@@ -33,7 +33,7 @@ def figura1():
          "Plataforma web del familiar\no cuidador",
          "Panel de avance del día · Centro de alertas")
     caja(ax, 3.0, 2.3, 4.0, 1.3,
-         "API central",
+         "Interfaz de programación central",
          "Autenticación · Consentimiento registrado · Reglas de negocio")
     caja(ax, 3.0, 0.3, 4.0, 1.3,
          "Base de datos",

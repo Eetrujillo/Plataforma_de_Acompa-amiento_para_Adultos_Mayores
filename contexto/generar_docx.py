@@ -190,7 +190,7 @@ for linea in (
     "4. ALCANCE Y DELIMITACIÓN",
     "4.1 Delimitación espacial, temporal y funcional",
     "4.2 Módulos que incluye la solución",
-    "4.3 Fuera del alcance de esta versión",
+    "4.3 Fuera del alcance de esta versión y trabajo futuro",
     "4.4 Ética y protección de datos",
     "4.5 Lo que el proyecto no promete",
     "4.6 Flujo de la solución",
@@ -433,30 +433,31 @@ tabla([
      "Página pública, acceso desde ella, usuarios de demostración y contenidos "
      "definitivos"),
 ], anchos=[4.2, 3.6, 7.2])
-fuente_tabla("Fuente: elaboración propia a partir del backlog del proyecto [8].")
-h2("4.3 Fuera del alcance de esta versión")
-p("Quedan fuera las funcionalidades que no tienen respaldo en las historias de "
-  "usuario o que no caben en el periodo académico. En cada caso la exclusión "
-  "responde a una razón de viabilidad concreta y no a un olvido, de modo que el "
-  "límite quede documentado para versiones posteriores.")
-vinieta("Ninguna historia de usuario define permisos distintos de los del familiar "
-        "propietario, y crear un rol administrador exigiría un modelo de "
-        "autorización adicional.", negrita_inicial="Rol administrador: ")
+fuente_tabla("Fuente: elaboración propia a partir de la lista de requerimientos del proyecto [8].")
+h2("4.3 Fuera del alcance de esta versión y trabajo futuro")
+p("Quedan fuera de esta versión las funcionalidades que no tienen respaldo en las "
+  "historias de usuario o que no caben en el periodo académico. En cada caso la "
+  "exclusión responde a una razón de viabilidad concreta y no a un olvido: quedan "
+  "documentadas como trabajo futuro, de modo que una versión posterior pueda "
+  "incorporarlas cuando el producto escale.")
 vinieta("El acompañamiento se resuelve con rutinas, avisos y alertas; no existe una "
         "historia de usuario que describa conversación.",
         negrita_inicial="Chat o mensajería interna: ")
-vinieta("Se sustituyen por notificaciones locales y del navegador, que no dependen "
-        "de un servicio pago.",
+vinieta("Se sustituyen por notificaciones locales y del navegador en esta versión; "
+        "un servicio externo de notificaciones queda como trabajo futuro, porque "
+        "depende de un proveedor pago.",
         negrita_inicial="Notificaciones mediante proveedor externo: ")
-vinieta("Se entrega un paquete de instalación para Android, porque publicar en "
-        "App Store exige una cuenta de desarrollador paga y un equipo con "
-        "sistema macOS.", negrita_inicial="Versión para iOS: ")
-vinieta("No figuran en el backlog y exceden las dieciséis semanas.",
+vinieta("Se entrega un paquete de instalación para Android en esta versión; la "
+        "versión para iOS queda como trabajo futuro, porque publicar en App Store "
+        "exige una cuenta de desarrollador paga y un equipo con sistema macOS.",
+        negrita_inicial="Versión para iOS: ")
+vinieta("No figuran en la lista de requerimientos y exceden las dieciséis semanas; "
+        "quedan documentadas como candidatas para versiones posteriores.",
         negrita_inicial="Registro diario de asistencia, zonas geográficas de "
         "vigilancia, integración con dispositivos conectados, análisis con "
         "inteligencia artificial e integración con instituciones de salud: ")
 vinieta("La historia de usuario correspondiente pide consulta en pantalla y la "
-        "exportación no está especificada.",
+        "exportación no está especificada; queda como trabajo futuro.",
         negrita_inicial="Exportación de reportes a PDF o Excel: ")
 h2("4.4 Ética y protección de datos")
 p("El proyecto trata datos personales de personas mayores y asume la Ley Estatutaria "
@@ -493,11 +494,11 @@ leyenda("Figura 1. Flujo de la solución propuesta")
 fuente_tabla("Fuente: elaboración propia.")
 h2("4.7 Limitaciones del alcance")
 p("Las limitaciones se derivan del alcance definido por las treinta historias de "
-  "usuario y no de una falta de previsión: lo que no está en el backlog no se "
-  "entrega en esta versión [8].")
-vinieta("se entregan los módulos de los sprints uno a tres; el rol administrador, la "
-        "mensajería interna, la exportación de reportes y la versión para iOS quedan "
-        "fuera.", negrita_inicial="Alcance funcional: ")
+  "usuario y no de una falta de previsión: lo que no está en la lista de "
+  "requerimientos no se entrega en esta versión [8].")
+vinieta("se entregan los módulos de los sprints uno a tres; la mensajería interna, "
+        "la exportación de reportes y la versión para iOS quedan documentadas como "
+        "trabajo futuro.", negrita_inicial="Alcance funcional: ")
 vinieta("la ubicación se captura solo cuando la persona activa el botón de ayuda y "
         "con consentimiento previo; no hay seguimiento continuo ni zonas "
         "geográficas de vigilancia.", negrita_inicial="Geolocalización: ")
@@ -554,7 +555,7 @@ vinieta("construye el estado del arte y el marco normativo, y sustenta las "
         "decisiones de diseño [5], [9].", negrita_inicial="Revisión documental: ")
 vinieta("las treinta historias de usuario se leen como fuente primaria de "
         "requisitos, con sus criterios de aceptación [8].",
-        negrita_inicial="Análisis del backlog: ")
+        negrita_inicial="Análisis de la lista de requerimientos: ")
 vinieta("contrasta la interfaz móvil con los umbrales de contraste y de tamaño "
         "táctil adoptados por el proyecto [8].",
         negrita_inicial="Revisión de accesibilidad: ")
@@ -592,7 +593,14 @@ p("A la fecha, el desarrollo ya cuenta con avance verificado sobre esta misma "
   "HU-28) y los usuarios de demostración (HU-29) están implementados y "
   "verificados; el esquema de datos de las fundaciones (HU-01) está definido y "
   "versionado en el repositorio. La capa de datos externa (HU-10) es el siguiente "
-  "incremento y el plan de sprints ordena el resto del recorrido.")
+  "incremento y el plan de sprints ordena el resto del recorrido. El trabajo por "
+  "venir dentro del periodo académico comprende, en orden de dependencia, el "
+  "consentimiento informado (HU-08), la capa de datos externa (HU-10), las rutinas "
+  "con recordatorios y el cumplimiento del día (HU-12, HU-13 y HU-18), la "
+  "validación del escaneo en dispositivo y el filtrado por vínculo (HU-21 y "
+  "HU-22), las emergencias con ubicación consentida (HU-23 y HU-24), el panel web "
+  "del familiar (HU-25), el funcionamiento sin conexión (HU-26) y los contenidos "
+  "definitivos (HU-30).")
 salto()
 
 # ==========================================================
@@ -831,9 +839,10 @@ tabla([
     ("Semanas", "Fase o sprint", "Actividades principales",
      "Historias de usuario", "Entregable"),
     ("1-2", "Fase 1 · Requisitos",
-     "Entrevistas a familiares, revisión documental y priorización del backlog",
+     "Entrevistas a familiares, revisión documental y priorización de la lista "
+     "de requerimientos",
      "HU-01 a HU-30",
-     "Backlog priorizado y criterios de aceptación"),
+     "Lista de requerimientos priorizada y criterios de aceptación"),
     ("3-5", "Fase 2 · Arquitectura y datos",
      "Arquitectura, modelo de datos, prototipos y política de tratamiento de "
      "datos",

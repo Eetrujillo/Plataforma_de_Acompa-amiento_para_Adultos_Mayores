@@ -54,6 +54,9 @@ acompañamiento de personas adultas mayores.
 | Módulos y rangos de HU (HU-001 a HU-011, etc.) no coincidían con el backlog real | Ocho módulos con la numeración real HU-01 a HU-30; sprints 1-3 reasignados (HU-01 a HU-10, HU-11 a HU-22, HU-23 a HU-30) |
 | Referencia [8] citaba "HU-001 a HU-030" | Actualizada al documento de historias del repositorio; referencia [28] cambiada de Capacitor a Expo |
 | Sin reflejo del avance ya construido | Párrafo de avance verificado en 5.4 (HU-03 a HU-07, HU-14 a HU-17, HU-19, HU-20, HU-27 a HU-29 implementadas; esquema de HU-01 versionado) |
+| El docx excluía el rol administrador, pero el equipo ya lo aceptó | 4.3 y 4.7 ya no lo listan como fuera de alcance; el administrador queda dentro (vista global) |
+| Sin separación clara entre hecho, por venir y futuro | 4.3 renombrada a «Fuera del alcance de esta versión y trabajo futuro» (cada ítem declara su razón y queda como candidato para escalar); 5.4 agrega el listado del trabajo por venir en orden de dependencia |
+| Términos de nicho («backlog», «API») fuera de su definición | «lista de requerimientos» y «interfaz de programación central» en todo el documento; «product backlog» solo dentro de la definición de Scrum en 5.2 y 7.3 |
 
 Verificación aritmética del presupuesto:
 10.800.000 + 8.200.000 + 290.000 + 686.000 = **19.976.000** ✔
