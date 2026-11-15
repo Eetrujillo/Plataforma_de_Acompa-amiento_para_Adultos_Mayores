@@ -8,6 +8,7 @@ Estructura tomada de documento_ideal.md (estructura semi-aprobada).
 Contenido base: situacion_actual.md, corregido y en español neutro.
 """
 from docx import Document
+import re
 from docx.shared import Pt, Cm, RGBColor, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -15,6 +16,16 @@ from docx.enum.section import WD_SECTION
 
 FUENTE = "Times New Roman"
 NEGRO = RGBColor(0, 0, 0)
+
+# Estilo IEEE: las referencias se numeran en orden de primera citación.
+# Secuencia observada en el cuerpo del documento; el mapa traduce cada número antiguo.
+ORDEN_CITACION = [1, 2, 3, 4, 5, 6, 9, 7, 8, 14, 18, 19, 21, 17, 10, 11, 12,
+                  13, 15, 16, 20, 22, 23, 24, 25, 26, 27, 28, 29]
+MAPA_CITAS = {viejo: nuevo for nuevo, viejo in enumerate(ORDEN_CITACION, start=1)}
+
+def citas(texto):
+    """Reemplaza [n] por el número canónico según el orden de primera citación."""
+    return re.sub(r"\[(\d+)\]", lambda m: f"[{MAPA_CITAS.get(int(m.group(1)), int(m.group(1)))}]", texto)
 
 doc = Document()
 
@@ -42,6 +53,7 @@ for estilo, tam in (("Heading 1", 14), ("Heading 2", 12), ("Heading 3", 12)):
 # ---------- helpers ----------
 
 def p(texto, justificado=True, sangria=True, negrita_inicial=None):
+    texto = citas(texto)
     par = doc.add_paragraph()
     par.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY if justificado else WD_ALIGN_PARAGRAPH.LEFT
     par.paragraph_format.line_spacing_rule = WD_LINE_SPACING.ONE_POINT_FIVE
@@ -55,6 +67,7 @@ def p(texto, justificado=True, sangria=True, negrita_inicial=None):
     return par
 
 def vinieta(texto, negrita_inicial=None):
+    texto = citas(texto)
     par = doc.add_paragraph(style="List Bullet")
     par.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     par.paragraph_format.line_spacing_rule = WD_LINE_SPACING.ONE_POINT_FIVE
@@ -92,7 +105,7 @@ def tabla(datos, anchos=None, tam_fuente=10):
             c = t.cell(i, j)
             c.text = ""
             par = c.paragraphs[0]
-            r = par.add_run(str(celda))
+            r = par.add_run(citas(str(celda)))
             r.font.name = FUENTE
             r.font.size = Pt(tam_fuente)
             if i == 0:
@@ -105,6 +118,7 @@ def tabla(datos, anchos=None, tam_fuente=10):
     return t
 
 def fuente_tabla(texto):
+    texto = citas(texto)
     par = doc.add_paragraph()
     par.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r = par.add_run(texto)
@@ -235,7 +249,7 @@ for linea in (
 par = doc.add_paragraph()
 par.paragraph_format.space_before = Pt(12)
 r = par.add_run("Nota: las siglas HU designan las historias de usuario del proyecto, "
-                "documento interno de requisitos citado como referencia [8].")
+                "documento interno de requisitos del proyecto.")
 r.font.size = Pt(10)
 r.italic = True
 salto()
@@ -1044,13 +1058,22 @@ refs = [
  "V. Agafonkin, «Leaflet — an open-source JavaScript library for interactive "
  "maps». [En línea]. Disponible en: https://leafletjs.com/",
 ]
+# Reordenar la lista según el orden de primera citación (índice i = número nuevo i).
+refs = [refs[n - 1] for n in ORDEN_CITACION]
+
 for i, ref in enumerate(refs, start=1):
-    par = doc.add_paragraph(f"[{i}] {ref}")
+    par = doc.add_paragraph()
     par.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     par.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
     par.paragraph_format.space_after = Pt(6)
     par.paragraph_format.left_indent = Cm(1.0)
     par.paragraph_format.first_line_indent = Cm(-1.0)
+    # Estilo IEEE: el nombre de la revista (el segmento entre «,» y «, vol.») va en cursiva.
+    partes = re.split(r"(,\s+[A-Z][^«,]*?)(,\s*vol\.)", ref)
+    par.add_run(f"[{i}] ")
+    for j, parte in enumerate(partes):
+        r = par.add_run(parte)
+        r.italic = (j % 3 == 1)
 
 # ---------- propiedades y guardado ----------
 doc.core_properties.title = ("Plataforma web y aplicación móvil de acompañamiento "
