@@ -387,20 +387,32 @@ h2("3.1 Objetivo general")
 p("Desarrollar una plataforma web y una aplicación móvil accesibles para el "
   "acompañamiento no presencial de personas adultas mayores en el departamento del "
   "Cauca, mediante la gestión de rutinas, recordatorios, alertas de emergencia y "
-  "ubicación consentida, aplicando una metodología ágil y criterios de accesibilidad, "
+  "ubicación consentida, sobre una arquitectura hexagonal y con prácticas de "
+  "integración y despliegue continuos, aplicando criterios de accesibilidad, "
   "seguridad y protección de datos [8].")
 h2("3.2 Objetivos específicos")
-vinieta("Identificar y priorizar los requerimientos funcionales y no funcionales del "
-        "sistema a partir de las treinta y ocho historias de usuario del proyecto, "
-        "agrupándolas por módulo y asignándolas a los sprints de trabajo [8].")
-vinieta("Diseñar la arquitectura de software por módulos completos, con separación "
-        "hexagonal y modelo de datos en MongoDB, de modo que sostengan la aplicación "
+vinieta("Gestionar los requerimientos del sistema a partir de las treinta y ocho "
+        "historias de usuario del proyecto [8], agrupándolas por módulo, asignándolas "
+        "a los sprints y manteniendo la trazabilidad entre requisito y entrega; este "
+        "objetivo queda bajo la responsabilidad principal de un integrante, que actúa "
+        "como propietario del producto.")
+vinieta("Diseñar la arquitectura hexagonal de puertos y adaptadores, con modelo de "
+        "datos en MongoDB y un contrato único de servicios que sostenga la aplicación "
         "móvil en React Native con Expo, la plataforma web y la interfaz de "
-        "programación central [8].")
-vinieta("Implementar los módulos de autenticación y consentimiento, gestión de "
-        "rutinas y actividades, monitoreo del cumplimiento y alertas de emergencia "
-        "con ubicación, junto con una interfaz móvil accesible para la persona "
-        "adulta mayor [8].")
+        "programación central; este objetivo queda bajo la responsabilidad principal "
+        "de un segundo integrante, a cargo de la arquitectura y de los datos.")
+vinieta("Implementar los módulos del sistema —cuentas y vinculación, rutinas con "
+        "recordatorios, panel web del familiar, alertas de emergencia con ubicación "
+        "consentida y funcionamiento sin conexión— con criterios de accesibilidad y "
+        "de protección de datos, y automatizar la construcción, las pruebas y el "
+        "despliegue mediante integración continua y contenedores; este objetivo queda "
+        "bajo la responsabilidad principal del tercer integrante, que coordina el "
+        "desarrollo y el despliegue.")
+p("Los tres objetivos sustentan el tamaño del equipo: cada uno tiene un responsable "
+  "principal que responde por su entrega, y los tres integrantes participan de las "
+  "revisiones de cada incremento, de modo que tres personas cubren el ciclo completo "
+  "de desarrollo —requisitos, arquitectura, implementación, verificación y "
+  "despliegue— sin depender de personal adicional.")
 salto()
 
 # ==========================================================
@@ -582,17 +594,17 @@ leyenda("Tabla 2. Fases, objetivos específicos, historias de usuario y entregab
 tabla([
     ("Fase", "Objetivo específico", "Historias de usuario", "Entregable", "Semanas"),
     ("Fase 1. Requisitos",
-     "Identificar y priorizar requerimientos desde las HU",
+     "Gestionar los requerimientos a partir de las HU",
      "HU-01 a HU-38",
      "Lista de requerimientos priorizada y criterios de aceptación",
      "1-2"),
     ("Fase 2. Arquitectura",
-     "Diseñar arquitectura por módulos completos y modelo de datos",
+     "Diseñar la arquitectura hexagonal y el modelo de datos",
      "HU-10, HU-12, HU-17, HU-28",
      "Documento de arquitectura, modelo de datos y prototipos de interfaz",
      "3-5"),
     ("Fase 3. Desarrollo",
-     "Implementar los módulos del sistema",
+     "Implementar los módulos y automatizar el despliegue",
      "Sprint 1: HU-01 a HU-15 · Sprint 2: HU-16 a HU-27 · Sprint 3: HU-28 a HU-38",
      "Tres incrementos usables, uno por sprint",
      "6-13"),
