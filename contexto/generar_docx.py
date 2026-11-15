@@ -344,9 +344,9 @@ p("El impacto económico se entiende desde el costo de no automatizar. Cuando el
   "Android sin costo de licencia [8].")
 p("La viabilidad técnica descansa en tres condiciones concretas: el equipo ya trabaja "
   "con el mismo conjunto de tecnologías que el proyecto emplea [8]; el modelo de datos "
-  "se resuelve con las entidades que las historias de usuario describen (usuario y "
-  "roles, rutina y actividad, dosificación, cita, alerta, tarea, alerta de "
-  "emergencia, vínculo y consentimiento); y la organización del desarrollo por "
+  "se resuelve con las entidades que las historias de usuario describen (cuenta, "
+  "perfil, vinculación, actividad, ocurrencia, evento de cumplimiento, alerta y "
+  "consentimiento); y la organización del desarrollo por "
   "módulos completos permite "
   "entregar cada parte del sistema terminada, sin esperar a las demás. A ello se suma "
   "una exigencia legal: el tratamiento de datos de personas mayores obliga a "
@@ -377,7 +377,7 @@ p("Desarrollar una plataforma web y una aplicación móvil accesibles para el "
   "seguridad y protección de datos [8].")
 h2("3.2 Objetivos específicos")
 vinieta("Identificar y priorizar los requerimientos funcionales y no funcionales del "
-        "sistema a partir de las treinta historias de usuario del proyecto, "
+        "sistema a partir de las treinta y ocho historias de usuario del proyecto, "
         "agrupándolas por módulo y asignándolas a los sprints de trabajo [8].")
 vinieta("Diseñar la arquitectura de software por módulos completos, con separación "
         "hexagonal y modelo de datos en MongoDB, de modo que sostengan la aplicación "
@@ -399,39 +399,35 @@ p("El alcance del proyecto se delimita en tres dimensiones. En lo espacial, la "
   "Desarrollo de Software, y se dirige a las familias del departamento del Cauca. En "
   "lo temporal, el trabajo ocupa las dieciséis semanas de un periodo académico, con "
   "dos informes parciales y un documento final. En lo funcional, el alcance "
-  "corresponde exactamente a las treinta historias de usuario de los sprints uno a "
+  "corresponde exactamente a las treinta y ocho historias de usuario de los sprints uno a "
   "tres [8]; ninguna funcionalidad ajena a ese conjunto se considera parte de la "
   "entrega.")
 h2("4.2 Módulos que incluye la solución")
-p("Los treinta requerimientos se agrupan en ocho módulos que siguen el recorrido de "
+p("Los treinta y ocho requerimientos se agrupan en seis módulos que siguen el recorrido de "
   "uso del sistema. La Tabla 1 indica qué historias de usuario cubre cada módulo y "
   "qué función resuelve, de modo que la relación entre el requisito y la entrega "
   "quede explícita para la revisión y la evaluación.")
 leyenda("Tabla 1. Módulos de la solución y historias de usuario que cubre cada uno")
 tabla([
     ("Módulo", "Historias de usuario", "Función que resuelve"),
-    ("Fundaciones de datos y capa de servicios", "HU-01, HU-02, HU-10",
-     "Base de datos externa, conexión segura del backend y contrato único de "
-     "servicios para web y móvil"),
-    ("Identidad, acceso y consentimiento", "HU-03 a HU-09",
-     "Registro, inicio y cierre de sesión, roles y consentimiento informado "
-     "registrado"),
-    ("Núcleo del cuidado", "HU-11 a HU-18",
-     "Panel único, rutinas con recordatorios locales, dosificación, citas, "
-     "alertas, tareas y cumplimiento del día"),
-    ("Vinculación familiar", "HU-19 a HU-22",
-     "Código QR de vinculación, escaneo con la cámara y filtrado de datos por "
-     "vínculo"),
-    ("Emergencias con ubicación consentida", "HU-23, HU-24",
-     "Botón de ayuda con cuenta regresiva, captura puntual de ubicación y "
-     "recepción en la web"),
-    ("Panel web del familiar", "HU-25",
-     "Avance del día y centro de alertas sobre el mismo contrato de servicios"),
-    ("Funcionamiento sin conexión", "HU-26",
-     "Cola local de eventos y sincronización al recuperar señal"),
-    ("Presentación y soporte", "HU-27 a HU-30",
-     "Página pública, acceso desde ella, usuarios de demostración y contenidos "
-     "definitivos"),
+    ("Fundaciones de datos y capa de servicios", "HU-01, HU-02, HU-15",
+     "Base de datos externa, conexión segura del backend, persistencia contra ella y "
+     "contrato único de servicios para web y móvil"),
+    ("Identidad y vinculación", "HU-03 a HU-14",
+     "Registro, confirmación de correo, sesión, recuperación de contraseña, perfil, "
+     "código de vinculación, consentimiento informado y desvinculación"),
+    ("Rutinas y cumplimiento", "HU-16 a HU-23",
+     "Agenda del día, gestión de actividades con categorías, recordatorios locales, "
+     "marcado de cumplimiento y funcionamiento sin conexión"),
+    ("Panel web del familiar", "HU-24 a HU-27",
+     "Estado y avance del día, historial de cumplimiento y aviso de actividad no "
+     "cumplida sobre el mismo contrato de servicios"),
+    ("Emergencias y ubicación al pedir ayuda", "HU-28 a HU-34",
+     "Botón de ayuda con cuenta regresiva, envío con mala conexión, alertas en la web, "
+     "captura puntual de ubicación, mapa y notificaciones del navegador"),
+    ("Presentación y soporte", "HU-35 a HU-38",
+     "Validación en dispositivo físico, página pública con botón de acceso, usuarios "
+     "de demostración y contenidos definitivos"),
 ], anchos=[4.2, 3.6, 7.2])
 fuente_tabla("Fuente: elaboración propia a partir de la lista de requerimientos del proyecto [8].")
 h2("4.3 Fuera del alcance de esta versión y trabajo futuro")
@@ -456,6 +452,11 @@ vinieta("No figuran en la lista de requerimientos y exceden las dieciséis seman
         negrita_inicial="Registro diario de asistencia, zonas geográficas de "
         "vigilancia, integración con dispositivos conectados, análisis con "
         "inteligencia artificial e integración con instituciones de salud: ")
+vinieta("La ubicación se comparte únicamente al pedir ayuda; el envío periódico o "
+        "continuo contradice la minimización de datos de la Ley 1581 de 2012 y queda "
+        "documentado como epic de trabajo futuro, junto con las tareas técnicas que "
+        "lo habilitan.",
+        negrita_inicial="Ubicación continua o periódica: ")
 vinieta("La historia de usuario correspondiente pide consulta en pantalla y la "
         "exportación no está especificada; queda como trabajo futuro.",
         negrita_inicial="Exportación de reportes a PDF o Excel: ")
@@ -493,7 +494,7 @@ figura("fig1_flujo.png", 15)
 leyenda("Figura 1. Flujo de la solución propuesta")
 fuente_tabla("Fuente: elaboración propia.")
 h2("4.7 Limitaciones del alcance")
-p("Las limitaciones se derivan del alcance definido por las treinta historias de "
+p("Las limitaciones se derivan del alcance definido por las treinta y ocho historias de "
   "usuario y no de una falta de previsión: lo que no está en la lista de "
   "requerimientos no se entrega en esta versión [8].")
 vinieta("se entregan los módulos de los sprints uno a tres; la mensajería interna, "
@@ -545,7 +546,7 @@ p("Scrum es un marco de trabajo liviano que ayuda a las personas y a los equipos
   "incremento usable [21]. Los tres integrantes asumen esas tres responsabilidades, "
   "una cada uno, y el asesor actúa como interesado que valida cada incremento.")
 p("Los elementos de trabajo se concretan así: la lista ordenada de requerimientos "
-  "(product backlog) son las treinta historias de usuario del proyecto [8]; la "
+  "(product backlog) son las treinta y ocho historias de usuario del proyecto [8]; la "
   "selección de historias y el plan de cada iteración forman el backlog del sprint; "
   "y el incremento es el resultado usable que queda al cierre de cada ciclo [21]. "
   "Los sprints duran dos semanas y cierran con reunión de revisión y de "
@@ -553,7 +554,7 @@ p("Los elementos de trabajo se concretan así: la lista ordenada de requerimient
 h2("5.3 Técnicas de recolección de información")
 vinieta("construye el estado del arte y el marco normativo, y sustenta las "
         "decisiones de diseño [5], [9].", negrita_inicial="Revisión documental: ")
-vinieta("las treinta historias de usuario se leen como fuente primaria de "
+vinieta("las treinta y ocho historias de usuario se leen como fuente primaria de "
         "requisitos, con sus criterios de aceptación [8].",
         negrita_inicial="Análisis de la lista de requerimientos: ")
 vinieta("contrasta la interfaz móvil con los umbrales de contraste y de tamaño "
@@ -568,39 +569,37 @@ tabla([
     ("Fase", "Objetivo específico", "Historias de usuario", "Entregable", "Semanas"),
     ("Fase 1. Requisitos",
      "Identificar y priorizar requerimientos desde las HU",
-     "HU-01 a HU-30",
+     "HU-01 a HU-38",
      "Lista de requerimientos priorizada y criterios de aceptación",
      "1-2"),
     ("Fase 2. Arquitectura",
      "Diseñar arquitectura por módulos completos y modelo de datos",
-     "HU-08, HU-12, HU-19, HU-23",
+     "HU-10, HU-12, HU-17, HU-28",
      "Documento de arquitectura, modelo de datos y prototipos de interfaz",
      "3-5"),
     ("Fase 3. Desarrollo",
      "Implementar los módulos del sistema",
-     "Sprint 1: HU-01 a HU-10 · Sprint 2: HU-11 a HU-22 · Sprint 3: HU-23 a HU-30",
+     "Sprint 1: HU-01 a HU-15 · Sprint 2: HU-16 a HU-27 · Sprint 3: HU-28 a HU-38",
      "Tres incrementos usables, uno por sprint",
      "6-13"),
 ], anchos=[3.0, 3.4, 4.6, 3.6, 1.6], tam_fuente=9)
 fuente_tabla("Fuente: elaboración propia.")
-p("Las treinta historias de usuario se ejecutan en tres sprints de desarrollo dentro "
+p("Las treinta y ocho historias de usuario se ejecutan en tres sprints de desarrollo dentro "
   "de la fase 3, de modo que cada sprint cierra con un incremento usable. Las "
   "semanas de cada fase están alineadas con el cronograma detallado de la sección 8.")
 p("A la fecha, el desarrollo ya cuenta con avance verificado sobre esta misma "
-  "lista de historias: la identidad y el acceso (HU-03 a HU-07), los cuatro "
-  "módulos del cuidado sobre almacenamiento provisional (HU-14 a HU-17), la "
-  "vinculación por código QR (HU-19 y HU-20), la presentación pública (HU-27 y "
-  "HU-28) y los usuarios de demostración (HU-29) están implementados y "
-  "verificados; el esquema de datos de las fundaciones (HU-01) está definido y "
-  "versionado en el repositorio. La capa de datos externa (HU-10) es el siguiente "
+  "lista de historias: la identidad y el acceso (HU-03, HU-05, HU-07 y HU-08), la "
+  "presentación pública con su botón de acceso (HU-36) y los usuarios de "
+  "demostración (HU-37) están implementados y verificados sobre almacenamiento "
+  "provisional; el esquema de datos de las fundaciones (HU-01) está definido y "
+  "versionado en el repositorio. La capa de datos externa (HU-15) es el siguiente "
   "incremento y el plan de sprints ordena el resto del recorrido. El trabajo por "
   "venir dentro del periodo académico comprende, en orden de dependencia, el "
-  "consentimiento informado (HU-08), la capa de datos externa (HU-10), las rutinas "
-  "con recordatorios y el cumplimiento del día (HU-12, HU-13 y HU-18), la "
-  "validación del escaneo en dispositivo y el filtrado por vínculo (HU-21 y "
-  "HU-22), las emergencias con ubicación consentida (HU-23 y HU-24), el panel web "
-  "del familiar (HU-25), el funcionamiento sin conexión (HU-26) y los contenidos "
-  "definitivos (HU-30).")
+  "consentimiento informado (HU-12), la capa de datos externa (HU-15), las rutinas "
+  "con recordatorios y el cumplimiento del día (HU-16 a HU-23), la validación del "
+  "escaneo en dispositivo físico (HU-35), el panel web del familiar (HU-24 a "
+  "HU-27), las emergencias con ubicación consentida (HU-28 a HU-34) y los "
+  "contenidos definitivos (HU-38).")
 salto()
 
 # ==========================================================
@@ -788,8 +787,8 @@ p("La parte servidora se construye sobre Node.js y Express. Node.js es un entorn
   "combinación reduce el código de infraestructura y concentra el esfuerzo en las "
   "reglas de negocio. El almacenamiento usa MongoDB con Prisma: MongoDB es una base "
   "de datos de documentos que guarda registros con estructura de campos y valores, "
-  "similar a objetos JSON [25], lo que se ajusta a entidades como rutinas, "
-  "dosificaciones, citas y alertas de emergencia; Prisma aporta una capa de acceso a datos "
+  "similar a objetos JSON [25], lo que se ajusta a entidades como cuentas, perfiles, "
+  "actividades, eventos de cumplimiento y alertas de emergencia; Prisma aporta una capa de acceso a datos "
   "tipada, con consultas y migraciones [26].")
 p("La aplicación móvil se construye con React Native, la biblioteca de Meta para "
   "construir interfaces nativas a partir de componentes de React [27], sobre Expo, "
@@ -841,26 +840,27 @@ tabla([
     ("1-2", "Fase 1 · Requisitos",
      "Entrevistas a familiares, revisión documental y priorización de la lista "
      "de requerimientos",
-     "HU-01 a HU-30",
+     "HU-01 a HU-38",
      "Lista de requerimientos priorizada y criterios de aceptación"),
     ("3-5", "Fase 2 · Arquitectura y datos",
      "Arquitectura, modelo de datos, prototipos y política de tratamiento de "
      "datos",
-     "HU-08, HU-12, HU-19, HU-23",
+     "HU-10, HU-12, HU-17, HU-28",
      "Documento de arquitectura, prototipos y consentimiento"),
     ("6-7", "Sprint 1 · Fundaciones e identidad",
-     "Base de datos, conexión del backend, registro, sesión, roles, "
-     "consentimiento y capa de datos",
-     "HU-01 a HU-10",
+     "Base de datos, conexión del backend, registro, sesión, perfil, código de "
+     "vinculación, consentimiento y capa de datos",
+     "HU-01 a HU-15",
      "Incremento 1 e informe parcial 1"),
-    ("8-10", "Sprint 2 · Núcleo del cuidado y vinculación",
-     "Rutinas, recordatorios, módulos del cuidado, cumplimiento y vínculo QR",
-     "HU-11 a HU-22",
+    ("8-10", "Sprint 2 · Rutinas, cumplimiento y panel web",
+     "Agenda del día, actividades con categorías, recordatorios, marcado de "
+     "cumplimiento, funcionamiento sin conexión y panel del familiar",
+     "HU-16 a HU-27",
      "Incremento 2"),
-    ("11-13", "Sprint 3 · Emergencias, panel web y cierre",
-     "Botón de ayuda con ubicación consentida, panel web, funcionamiento sin "
-     "conexión y presentación",
-     "HU-23 a HU-30",
+    ("11-13", "Sprint 3 · Emergencias, presentación y cierre",
+     "Botón de ayuda con ubicación consentida, alertas en la web, validación en "
+     "dispositivo, presentación y contenidos",
+     "HU-28 a HU-38",
      "Incremento 3 e informe parcial 2"),
     ("14-15", "Cierre documental",
      "Ajustes finales y redacción del documento",
@@ -870,10 +870,9 @@ tabla([
      "—", "Sustentación"),
 ], anchos=[1.6, 3.6, 4.6, 3.0, 3.0], tam_fuente=9)
 fuente_tabla("Fuente: elaboración propia.")
-p("Las treinta historias caben en las dieciséis semanas porque las dos primeras "
-  "fases no dependen del desarrollo y el tercer sprint concentra los ocho "
-  "requerimientos de emergencias, panel web, funcionamiento sin conexión y "
-  "cierre. Si un sprint se retrasa, el margen de la semana "
+p("Las treinta y ocho historias caben en las dieciséis semanas porque las dos primeras "
+  "fases no dependen del desarrollo y el tercer sprint concentra los once "
+  "requerimientos de emergencias, presentación y cierre. Si un sprint se retrasa, el margen de la semana "
   "quince absorbe el ajuste antes de la entrega del documento final.")
 figura("fig2_cronograma.png", 15.5)
 leyenda("Figura 2. Cronograma de actividades del proyecto por semana")
@@ -978,7 +977,7 @@ refs = [
  "octubre), por la cual se dictan disposiciones generales para la protección de "
  "datos personales», Diario Oficial 48.587, 18 oct. 2012. [En línea]. Disponible "
  "en: http://secretariasenado.gov.co/senado/basedoc/ley_1581_2012.html",
- "Equipo del proyecto, «Historias de usuario del proyecto HU-01 a HU-30 y "
+ "Equipo del proyecto, «Historias de usuario del proyecto HU-01 a HU-38 y "
  "reglas de desarrollo», documento interno, repositorio del proyecto, Popayán, "
  "Colombia, 2025.",
  "E. Amouzadeh, I. Dianat, J. Faradmal y M. Babamiri, «Optimizing mobile app "

@@ -1,18 +1,18 @@
 # Historias de Usuario — Plataforma de Acompañamiento para Adultos Mayores
 
-**Producto:** aplicación de acompañamiento para adultos mayores con recordatorios de dosificaciones indicadas por un médico, cargadas por un encargado.
-**Alcance de este documento:** funcionalidad observada y verificada en la sesión de desarrollo del 13 de noviembre de 2025 (rama `dev-kevin`, carpeta `mobile-app/`), ampliada para cubrir el alcance completo del anteproyecto.
-**Ampliación (versión de 30 historias):** se agregan ocho historias — HU-08, HU-12, HU-13, HU-18, HU-23, HU-24, HU-25 y HU-26 — para cubrir consentimiento informado, rutinas con recordatorios, registro de cumplimiento, alertas de emergencia con ubicación consentida, panel web del familiar y funcionamiento sin conexión. Las historias ya existentes conservan su contenido; su numeración cambia según la tabla de renumeración.
-**Criterio de orden:** las historias están numeradas en el orden en que deben desarrollarse, no en el orden en que se descubrieron.
+**Producto:** plataforma web y aplicación móvil de acompañamiento no presencial para personas adultas mayores, con rutinas y actividades por categorías (medicina, comida, ejercicio, cita), recordatorios, panel web del familiar, alertas de emergencia con ubicación consentida y funcionamiento sin conexión.
+**Alcance de este documento:** secuencia canónica de **38 historias de usuario**, resultado de la reestructuración del backlog descrita en `docs/propuesta-reestructuracion-jira.md`. El contenido del modelo (adulto mayor sin credenciales, único familiar con cuenta, actividades genéricas con categorías, ubicación capturada solo al pedir ayuda) está fundamentado en `contexto/situacion_actual.md`; la disciplina de redacción (criterios observables, dependencias explícitas, reglas de negocio con valores) toma de `contexto/pre_aprobada.md` su forma, no su contenido.
+**Numeración:** la secuencia local del repositorio manda y se extiende de 30 a 38; las historias de Jira se renumeran contra ella (ver «Renumeración 30 → 38» y la nota del mapeo de Jira).
+**Criterio de orden:** las historias están numeradas en el orden en que deben desarrollarse (dependencias primero), no en el orden en que se descubrieron.
 **Entrega:** cada historia entra en producción como un slice revisable; el corte, los tamaños y las ramas están en `docs/plan-de-slices.md`.
 
 ## Cómo se ordenó el backlog
 
 El orden responde a tres reglas aplicadas en este orden de prelación:
 
-1. **Dependencia técnica primero.** Ninguna historia aparece antes de aquello que necesita para existir: no hay módulos de datos sin base de datos conectada, no hay base de datos conectada sin base de datos creada, no hay filtrado por vínculo sin vinculación, y no hay avisos de emergencia sin consentimiento ni vínculo.
-2. **Riesgo de retrabajo.** Se adelanta lo que, si se deja para el final, obliga a rehacer trabajo ya hecho. Por eso la capa de datos contra la base externa va antes que los módulos CRUD (hacerlos primero sobre almacenamiento local implicaría reescribirlos), y el consentimiento va antes que cualquier captura de datos.
-3. **Valor para el usuario antes que presentación.** El núcleo del cuidado (rutinas, dosificación, citas, alertas, emergencias) precede a la vitrina (landing, botón de acceso) y al soporte de pruebas (usuarios demo, contenidos).
+1. **Dependencia técnica primero.** Ninguna historia aparece antes de aquello que necesita para existir: no hay capa de datos sin base de datos conectada, no hay panel web sin sesión, no hay actividades del día sin vinculación ni consentimiento, y no hay alertas recibidas sin botón de ayuda.
+2. **Riesgo de retrabajo.** Se adelanta lo que, si se deja para el final, obliga a rehacer trabajo ya hecho: la capa de datos contra la base externa va antes que los módulos, y el consentimiento va antes que cualquier captura de datos.
+3. **Valor para el usuario antes que presentación.** El núcleo del cuidado (rutinas, recordatorios, cumplimiento, emergencias) precede a la vitrina (presentación, botón de acceso) y al soporte de pruebas (usuarios demo, contenidos).
 
 Escala de prioridad usada:
 
@@ -23,22 +23,18 @@ Escala de prioridad usada:
 | **P2** | Soporte: facilita el uso, las pruebas o la comunicación, pero el producto funciona sin ello. |
 | **P3** | Cierre: depende de una decisión externa o de material provisto por terceros. |
 
-Estados: `Implementada` (código y pruebas existentes), `Pendiente de validación` (código listo, falta prueba en dispositivo real), `Pendiente` (no implementada). Varias historias ya están implementadas sobre almacenamiento local; su posición en la secuencia indica dónde corresponden en un desarrollo desde cero y qué falta para que la versión definitiva exista. Las ocho historias nuevas de esta ampliación entran todas como `Pendiente`.
+Estados: `Implementada (local, modelo anterior)` (existe un equivalente funcional sobre almacenamiento provisional, construido antes de la reestructuración), `Pendiente de rediseño` (existe un equivalente funcional que contradice el modelo fundamentado y debe rehacerse) y `Pendiente` (no implementada). Solo el acceso y la lectura del panel tienen equivalentes implementados sobre almacenamiento provisional; ninguna de esas implementaciones es la fuente de verdad hasta cerrar la capa de datos externa.
 
-### Secuencia de desarrollo
+### Secuencia por épicas
 
-| Fase | Foco | Historias |
+| Grupo | Historias | Foco |
 | --- | --- | --- |
-| 1 | Fundaciones de datos | HU-01, HU-02 |
-| 2 | Identidad, acceso, consentimiento y reglas de visibilidad | HU-03 a HU-09 |
-| 3 | Capa de datos contra la base externa | HU-10 |
-| 4 | Núcleo funcional del cuidado: rutinas, recordatorios y módulos | HU-11 a HU-18 |
-| 5 | Vinculación familiar | HU-19 a HU-22 |
-| 6 | Alertas de emergencia con ubicación consentida | HU-23, HU-24 |
-| 7 | Panel web para familiares y cuidadores | HU-25 |
-| 8 | Funcionamiento sin conexión | HU-26 |
-| 9 | Entrada y presentación | HU-27, HU-28 |
-| 10 | Soporte de pruebas y cierre de contenido | HU-29, HU-30 |
+| Fundaciones de datos | HU-01, HU-02, HU-15 | Base externa, conexión segura y persistencia contra ella |
+| Épica 1 — Identidad y vinculación | HU-03 a HU-14 | Cuenta del familiar, correo, sesión, perfil, código de vinculación, consentimiento y desvinculación |
+| Épica 2 — Rutinas y cumplimiento | HU-16 a HU-23 | Agenda del adulto mayor, gestión de actividades, recordatorios y funcionamiento sin conexión |
+| Épica 2 — Panel web del familiar | HU-24 a HU-27 | Estado y avance del día, historial y aviso de incumplimiento |
+| Épica 3 — Alertas y botón SOS | HU-28 a HU-34 | Botón de ayuda, envío con mala conexión, alertas, ubicación al pedir ayuda y notificaciones |
+| Cierre | HU-35 a HU-38 | Validación en dispositivo físico, presentación, usuarios demo y contenidos |
 
 ## Parámetros de arquitectura (restricciones del proyecto)
 
@@ -51,20 +47,22 @@ Estos parámetros son decisiones de diseño ya tomadas y condicionan todas las h
 | **P3 — Contrato único de acceso a datos** | Web y móvil consumen el mismo contrato de servicios; el detalle de la base de datos queda encapsulado del lado del servidor y no se expone al cliente. |
 | **P4 — Sin acceso directo del cliente a la base** | Ningún cliente abre conexiones a la base de datos: toda lectura y escritura pasa por la API del backend, que aplica validación y control de acceso. |
 
-## Actores del sistema
+## Actores y roles
 
-| Actor | Descripción | Persona de referencia |
+Se conservan los roles existentes; no se crean roles nuevos. Las responsabilidades y privilegios se reparten entre ellos según el modelo fundamentado (`docs/propuesta-reestructuracion-jira.md`, sección 3):
+
+| Rol | Destino en el modelo | Responsabilidades y privilegios |
 | --- | --- | --- |
-| Encargado / cuidador | Persona capacitada que administra la información y la agenda | `prueba@aam.demo` |
-| Adulto mayor | Usuario final con interfaz simplificada y tipografía grande | Don José Pérez (`adulto@aam.demo`) |
-| Familiar | Persona que se vincula al adulto mayor mediante código QR | María (`familiar@aam.demo`) |
-| Administrador | Super usuario con acceso total y rol no modificable | `admin@aam.demo` |
+| `familiar` | **Conservado; es el rol principal** | Único con cuenta. Administra perfil, actividades, vínculos, panel, alertas y desvinculación. Absorbe la administración que antes se repartía con el cuidador en la web. |
+| `cuidador` | **Conservado, sin cuenta propia** | Persona que opera presencialmente la app del adulto mayor (vinculación asistida, ayuda al marcado). Actúa sobre la app vinculada, no sobre la web. Ya no requiere registro propio. |
+| `adulto_mayor` | **Conservado, sin credenciales** | Usuario final de la app vinculada: ve su agenda, recibe recordatorios, marca cumplidos, pide ayuda. Nunca escribe correo ni contraseña. |
+| `administrador` | **Fuera del alcance funcional; conservado solo como cuenta de demostración** | La vista global pasa a ser privilegio exclusivo de la cuenta demo de evaluación; no forma parte de la funcionalidad entregable ni del anteproyecto. |
 
 ---
 
-# Fase 1 — Fundaciones de datos
+# Fundaciones de datos
 
-Sin base de datos creada y conectada no hay dónde persistir nada, y todo lo demás se construiría sobre almacenamiento local, que es desechable.
+Sin base de datos creada y conectada no hay dónde persistir nada, y todo lo demás se construiría sobre almacenamiento local, que es desechable. La capa de persistencia (HU-15) se construye antes de los módulos para que todos los CRUD se apoyen en ella.
 
 ## HU-01 — Crear y aprovisionar la base de datos externa
 
@@ -75,9 +73,9 @@ Sin base de datos creada y conectada no hay dónde persistir nada, y todo lo dem
 **Criterios de aceptación**
 
 1. Existe una instancia de base de datos dedicada al proyecto, alojada fuera del cliente web y de la aplicación móvil, alcanzable solo desde el backend.
-2. Se define y versiona el esquema de datos de las entidades del sistema: usuarios y roles, rutinas y actividades, dosificaciones, alertas, tareas, citas, alertas de emergencia, vínculos entre familiar y adulto mayor, y registros de consentimiento.
+2. Se define y versiona el esquema de datos de las entidades del modelo: cuenta, perfil, vinculación, actividad, ocurrencia, evento de cumplimiento, alerta y consentimiento.
 3. El esquema se aplica de forma reproducible sobre el motor declarado en `backend/prisma/schema.prisma`; una instancia nueva se deja operativa con un único procedimiento documentado y versionado, sin pasos manuales no registrados.
-4. El esquema declara las restricciones de integridad necesarias: correo único por usuario, referencias obligatorias al adulto mayor en los registros vinculados y borrado coherente de los datos dependientes.
+4. El esquema declara las restricciones de integridad necesarias: correo único por cuenta, referencias obligatorias al perfil del adulto mayor en los registros vinculados y borrado coherente de los datos dependientes.
 5. Se crea un usuario de aplicación con permisos mínimos sobre el esquema, distinto del usuario administrador, y no se reutilizan credenciales de otros entornos.
 6. Existen entornos separados para desarrollo y producción, y la base de producción no se usa con datos de prueba.
 7. El procedimiento de creación y aprovisionamiento queda documentado en el repositorio, incluyendo cómo restaurar una copia de respaldo.
@@ -104,41 +102,82 @@ Sin base de datos creada y conectada no hay dónde persistir nada, y todo lo dem
 
 ---
 
-# Fase 2 — Identidad, acceso, consentimiento y reglas de visibilidad
+# Épica 1 — Identidad y vinculación
 
-Todo dato del adulto mayor pertenece a alguien, no debe ser visible para cualquiera y no se guarda sin consentimiento registrado. Se resuelve antes de construir los módulos para no rehacerlos después.
+Todo dato del adulto mayor pertenece a alguien, no debe ser visible para cualquiera y no se guarda sin consentimiento registrado. La familia es la única con cuenta; el adulto mayor se vincula sin credenciales.
 
-## HU-03 — Registrarme como usuario nuevo
+## HU-03 — Registrarme como familiar
 
-**Como** usuario nuevo,
-**quiero** crear una cuenta con correo y contraseña,
-**para** usar la aplicación con mi propio perfil.
-
-**Criterios de aceptación**
-
-1. El registro exige un correo electrónico válido y no repetido; si el correo ya existe, se muestra un mensaje de error y no se crea la cuenta.
-2. La contraseña se almacena cifrada con SHA-256 y sal; nunca en texto plano.
-3. Al completar el registro se inicia la sesión y se redirige al panel principal.
-4. Un registro iniciado desde el teléfono asigna el rol *familiar* a la nueva cuenta.
-
-**Prioridad:** P0 · **Estado:** Implementada con persistencia local provisional · **Depende de:** HU-01, HU-02 (para la versión definitiva)
-
-## HU-04 — Iniciar sesión
-
-**Como** usuario registrado,
-**quiero** autenticarme con mi correo y contraseña,
-**para** recuperar mi sesión y mis datos.
+**Como** familiar de un adulto mayor,
+**quiero** crear mi cuenta con mi correo y una contraseña,
+**para** administrar las actividades y alertas de mi familiar.
 
 **Criterios de aceptación**
 
-1. Credenciales correctas: se abre el panel principal con la sesión activa.
-2. Credenciales incorrectas: se muestra un error y no se crea sesión.
-3. La sesión persiste después de recargar o reabrir la aplicación.
-4. Una sesión iniciada desde el teléfono toma el rol *familiar*, salvo que la cuenta sea administrador.
+1. Con un correo y una contraseña válidos, se crea la cuenta y se ve un mensaje de bienvenida.
+2. Si el correo tiene un formato inválido, se ve «Escribe un correo válido» y no se crea la cuenta.
+3. Si el correo ya tiene una cuenta, se ve «Este correo ya tiene una cuenta» con un enlace para iniciar sesión.
+4. La contraseña debe tener mínimo 8 caracteres, con letras y números; si no los cumple, se ve la regla explicada.
+5. No se puede terminar el registro sin aceptar la política de privacidad y el tratamiento de datos.
+6. Si se pierde la conexión al enviar el formulario, se ve un mensaje de error y se conserva lo escrito.
 
-**Prioridad:** P0 · **Estado:** Implementada · **Depende de:** HU-03
+**Regla de negocio:** un correo solo puede tener una cuenta (sin distinguir mayúsculas). Se registra la fecha y la versión de la política aceptada.
 
-## HU-05 — Cerrar sesión
+**Prioridad:** P0 · **Estado:** Implementada (local, modelo anterior) · **Depende de:** HU-01, HU-02 (para la versión definitiva)
+
+## HU-04 — Confirmar mi correo electrónico
+
+**Como** familiar recién registrado,
+**quiero** confirmar mi correo con un enlace,
+**para** demostrar que la cuenta es mía y poder recuperarla si olvido mi contraseña.
+
+**Criterios de aceptación**
+
+1. Después de registrarse, se recibe el correo con el enlace en menos de 5 minutos.
+2. Al abrir el enlace, el correo queda confirmado y se ve un mensaje que lo indica.
+3. Si el enlace venció (más de 24 horas) o ya fue usado, se ve un mensaje y se puede pedir uno nuevo.
+4. Se puede pedir un nuevo enlace máximo 3 veces por hora; al pasar ese límite se ve cuánto hay que esperar.
+5. Mientras no se confirme, el panel muestra un aviso visible con la opción de reenviar el correo.
+
+**Regla de negocio:** decisión pendiente sobre si no confirmar el correo bloquea alguna función (ver «Decisiones pendientes»).
+
+**Prioridad:** P0 · **Estado:** Pendiente · **Depende de:** HU-03
+
+## HU-05 — Iniciar sesión
+
+**Como** familiar registrado,
+**quiero** iniciar sesión con mi correo y contraseña,
+**para** consultar el panel de mi adulto mayor.
+
+**Criterios de aceptación**
+
+1. Con datos correctos, se entra al panel.
+2. Con datos incorrectos, se ve «Correo o contraseña incorrectos» sin que se indique cuál falló.
+3. Después de 5 intentos fallidos seguidos, no se puede iniciar sesión durante 15 minutos y se ve el tiempo restante.
+4. Si se abre una página del panel sin haber iniciado sesión, se lleva a la pantalla de inicio de sesión.
+5. Solo se ve la información del adulto mayor vinculado a la cuenta.
+
+**Regla de negocio:** el familiar entra por la plataforma web; el adulto mayor no usa esta pantalla (HU-11 y HU-13).
+
+**Prioridad:** P0 · **Estado:** Implementada (local, modelo anterior) · **Depende de:** HU-03
+
+## HU-06 — Recuperar mi contraseña
+
+**Como** familiar que olvidó su contraseña,
+**quiero** restablecerla desde mi correo,
+**para** recuperar el acceso a mi cuenta sin pedir ayuda a nadie.
+
+**Criterios de aceptación**
+
+1. Al escribir el correo, se ve siempre el mismo mensaje («Si existe una cuenta, te enviamos un enlace»), exista o no.
+2. El enlace recibido permite definir una contraseña nueva que cumpla las reglas de HU-03.
+3. El enlace funciona una sola vez y vence a los 60 minutos; si está vencido o usado, se ve un mensaje y se puede pedir otro.
+4. Al cambiar la contraseña, se cierran las sesiones anteriores.
+5. Si la nueva contraseña no cumple las reglas, se ven cuáles son y no se guarda el cambio.
+
+**Prioridad:** P0 · **Estado:** Pendiente · **Depende de:** HU-03
+
+## HU-07 — Cerrar sesión
 
 **Como** usuario autenticado,
 **quiero** cerrar sesión de forma explícita,
@@ -149,74 +188,139 @@ Todo dato del adulto mayor pertenece a alguien, no debe ser visible para cualqui
 1. Existe una acción de cierre de sesión en el panel principal.
 2. Al cerrarla se borra la sesión y se regresa a la presentación pública.
 3. Las pantallas internas dejan de ser accesibles mientras no haya sesión.
+4. El cierre no exige PIN ni mecanismo adicional; el cierre accidental en la app del adulto se mitiga con una confirmación simple (propuesta sobre el PIN, ver «Decisiones pendientes»).
 
-**Prioridad:** P1 · **Estado:** Implementada · **Depende de:** HU-04
+**Prioridad:** P1 · **Estado:** Implementada (local, modelo anterior) · **Depende de:** HU-05
 
-## HU-06 — Ser protegido contra el acceso sin sesión
+## HU-08 — Ser protegido contra el acceso sin sesión
 
 **Como** responsable del producto,
-**quiero** que las pantallas internas exijan una sesión válida,
+**quiero** que las pantallas internas exijan una sesión válida y vigente,
 **para** evitar que se exponga información del adulto mayor a terceros.
 
 **Criterios de aceptación**
 
 1. Cualquier ruta del panel redirige a la autenticación si no hay sesión activa.
 2. Al iniciar sesión correctamente se accede al panel con la sesión ya cargada.
-3. En la versión definitiva, la sesión se valida contra el backend y una sesión expirada se trata como ausencia de sesión.
+3. Si la sesión vence mientras se usa el panel, se pide entrar de nuevo sin perder el formulario que se estaba llenando.
+4. En la versión definitiva la sesión se valida contra el backend y una sesión expirada se trata como ausencia de sesión.
 
-**Prioridad:** P0 · **Estado:** Implementada (local) · **Depende de:** HU-04
+**Prioridad:** P0 · **Estado:** Implementada (local, modelo anterior) · **Depende de:** HU-05
 
-## HU-07 — Identificarme con un rol
+## HU-09 — Crear el perfil de mi adulto mayor
 
-**Como** usuario,
-**quiero** que el sistema identifique mi rol (`administrador`, `adulto_mayor`, `cuidador`, `familiar`),
-**para** que se comporte de acuerdo con mis responsabilidades.
-
-**Criterios de aceptación**
-
-1. La sesión almacena el rol del usuario y lo muestra en el panel.
-2. En web existe un selector de rol para pruebas; en móvil el rol se fija según el flujo de acceso.
-3. El rol *administrador* no puede modificarse desde la interfaz.
-
-**Prioridad:** P0 · **Estado:** Implementada · **Depende de:** HU-04
-
-## HU-08 — Otorgar y registrar el consentimiento informado *(nueva)*
-
-**Como** adulto mayor, o su cuidador actuando en su nombre,
-**quiero** registrar mi consentimiento para el tratamiento de mis datos,
-**para** que la plataforma solo guarde información cuando yo la autorice, conforme a la Ley Estatutaria 1581 de 2012.
+**Como** familiar,
+**quiero** registrar el perfil de mi adulto mayor con su nombre, un PIN y su zona horaria,
+**para** poder asignarle actividades y conectar su app.
 
 **Criterios de aceptación**
 
-1. Antes de guardar cualquier dato del adulto mayor, la aplicación presenta el documento de consentimiento y registra la fecha, la hora y la versión del documento aceptado.
-2. El consentimiento puede rechazarse: el sistema permite navegar la presentación pública y usar la sesión, pero no guarda datos del adulto mayor.
-3. El consentimiento es revocable desde el panel; al revocarlo, se detiene la captura de nuevas ubicaciones y de nuevos eventos, sin borrar el historial ya registrado.
-4. La ubicación se solicita únicamente al activar el botón de ayuda (HU-23) y nunca de forma continua; el permiso del sistema operativo se pide en ese momento.
-5. La versión del documento aceptado queda asociada a cada registro de consentimiento y es consultable por el usuario.
+1. Con nombre, PIN y zona horaria válidos, se crea el perfil y queda pendiente de vincular.
+2. Si se dejan el nombre o el PIN vacíos, se ve qué campo falta y no se crea el perfil.
+3. El PIN debe tener exactamente 4 números; si no, se ve el mensaje explicativo.
+4. Si no se elige zona horaria, se usa la de Colombia (America/Bogotá) y se ve en pantalla.
+5. Solo se pueden ver y editar perfiles creados desde la propia cuenta.
 
-**Prioridad:** P0 · **Estado:** Pendiente · **Depende de:** HU-03
+**Regla de negocio:** decisiones pendientes sobre el uso del PIN y sobre cuántos adultos mayores puede tener un familiar (ver «Decisiones pendientes»).
 
-## HU-09 — Definir la política de roles y la integración con el repositorio del equipo
+**Prioridad:** P0 · **Estado:** Pendiente · **Depende de:** HU-05
 
-**Como** equipo de desarrollo,
-**quiero** acordar qué ve y qué puede hacer cada rol, y cómo se integra esta aplicación con el `frontend/` existente,
-**para** evitar comportamientos contradictorios y decisiones duplicadas.
+## HU-10 — Generar un código de vinculación
+
+**Como** familiar,
+**quiero** generar un código (o QR) para mi adulto mayor,
+**para** que conecte su app con mi cuenta sin tener que crear una cuenta propia.
 
 **Criterios de aceptación**
 
-1. Documento de roles con permisos por pantalla y por operación.
-2. Decisión registrada: la aplicación Expo sustituye al `frontend/` o convive con él.
-3. Los flujos de acceso y las vistas quedan alineados con la decisión anterior antes de construir las pantallas de datos.
+1. Al generar el código, se ven el código, el QR y la fecha y hora en que vence (24 horas después).
+2. Si se genera un código nuevo, el anterior deja de servir.
+3. Un código ya usado no se puede volver a usar.
+4. Si el adulto mayor ya está vinculado, no se ofrece generar un código.
+5. Se puede copiar el código para enviarlo por otro medio.
 
-**Prioridad:** P1 · **Estado:** Pendiente (decisión del equipo) · **Depende de:** HU-07
+**Regla de negocio:** el código es aleatorio, dura 24 horas y sirve una sola vez (TEC-03). Sustituye al QR derivado del correo de la versión local por ser más seguro.
+
+**Prioridad:** P1 · **Estado:** Pendiente de rediseño · **Depende de:** HU-09
+
+## HU-11 — Vincular mi app con el código
+
+**Como** adulto mayor,
+**quiero** escribir o escanear el código que me dio mi familiar,
+**para** conectar mi app y ver mis actividades.
+
+**Criterios de aceptación**
+
+1. Con un código válido y vigente, y habiendo aceptado el consentimiento (HU-12), la app queda conectada y se ven las actividades.
+2. Si el código está vencido o es incorrecto, se ve un mensaje sencillo: «Pídele a tu familiar un código nuevo».
+3. Después de 5 intentos fallidos, no se puede intentar de nuevo por 15 minutos y se ve el aviso.
+4. Si no hay internet, se ve un mensaje que explica que se necesita conexión para vincular.
+5. Se puede escanear el QR con la cámara; si no se da permiso a la cámara, se puede escribir el código.
+
+**Regla de negocio:** los textos de esta pantalla usan letra grande (mínimo 20 sp) y alto contraste.
+
+**Prioridad:** P1 · **Estado:** Pendiente de rediseño · **Depende de:** HU-10, HU-12
+
+## HU-12 — Aceptar o rechazar el consentimiento
+
+**Como** adulto mayor,
+**quiero** leer qué información se comparte con mi familiar y decidir si la acepto,
+**para** usar la app sabiendo qué datos míos se ven.
+
+**Criterios de aceptación**
+
+1. Antes de terminar la vinculación, se ve en lenguaje sencillo y letra grande qué se comparte: si se cumplieron las actividades, las alertas de ayuda y la ubicación al pedir ayuda.
+2. Si no se acepta, la vinculación no se completa y se ve un mensaje que dice que no se compartirá nada.
+3. Si se acepta, queda registrado el día, la hora y la versión del texto aceptado (TEC-16).
+4. Si el texto cambia en el futuro, se pide aceptarlo de nuevo antes de seguir usando la app.
+5. Se puede volver a leer el texto desde los ajustes de la app.
+
+**Regla de negocio:** los datos de salud y ubicación son datos sensibles (Ley 1581 de 2012, Colombia). El texto debe ser validado por un asesor jurídico antes de publicarse.
+
+**Prioridad:** P0 · **Estado:** Pendiente · **Depende de:** ninguna (se muestra durante HU-11)
+
+## HU-13 — Mantener mi sesión abierta en la app
+
+**Como** adulto mayor con la app vinculada,
+**quiero** que la app me reconozca cada vez que la abro,
+**para** no tener que recordar ni escribir claves.
+
+**Criterios de aceptación**
+
+1. Si se abre la app días o semanas después de vincularla, se entra directo a las actividades.
+2. Si el familiar desvinculó, se ve un mensaje sencillo y la app lleva a la pantalla para vincular de nuevo.
+3. Si no hay internet, se entra igual y se ve la última rutina guardada.
+4. Si la desvinculación ocurrió mientras no había internet, al recuperar conexión se ve el aviso.
+
+**Regla de negocio:** el adulto mayor nunca escribe correo ni contraseña.
+
+**Prioridad:** P0 · **Estado:** Pendiente · **Depende de:** HU-11
+
+## HU-14 — Desvincular a mi adulto mayor
+
+**Como** familiar,
+**quiero** desconectar la app de mi adulto mayor de mi cuenta,
+**para** dejar de compartir información si cambia el celular o ya no corresponde.
+
+**Criterios de aceptación**
+
+1. Antes de desvincular, se ve un mensaje que explica qué pasará y hay que confirmar.
+2. Al confirmar, la app del adulto mayor deja de mostrar actividades y le aparece un aviso.
+3. Después de desvincular, ya no se reciben alertas ni datos de esa app.
+4. Se puede generar un nuevo código para vincular otro celular (HU-10).
+5. Solo el familiar dueño de la cuenta puede desvincular.
+
+**Regla de negocio:** decisión pendiente sobre el destino del historial de actividades tras la desvinculación (ver «Decisiones pendientes»).
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-11
 
 ---
 
-# Fase 3 — Capa de datos contra la base externa
+# Fundaciones de datos — capa de persistencia
 
-Se construye una sola vez, antes de los módulos, para que todos los CRUD se apoyen en ella en lugar de implementarse sobre almacenamiento local y reescribirse después.
+Se construye una sola vez, antes de los módulos de las épicas 2 y 3, para que todos los CRUD se apoyen en ella en lugar de implementarse sobre almacenamiento local y reescribirse después.
 
-## HU-10 — Persistir y sincronizar contra la base de datos externa
+## HU-15 — Persistir contra la base de datos externa
 
 **Como** usuario,
 **quiero** que mis datos y mi sesión vivan en la base de datos externa del sistema,
@@ -224,7 +328,7 @@ Se construye una sola vez, antes de los módulos, para que todos los CRUD se apo
 
 **Criterios de aceptación**
 
-1. Autenticación, rutinas, dosificaciones, alertas, tareas, citas, emergencias y vínculos se resuelven contra la API del backend, que a su vez opera sobre la base de datos externa independiente; el almacenamiento local deja de ser la fuente de verdad (parámetros P1 y P2).
+1. Cuentas, perfiles, vinculaciones, actividades y sus ocurrencias, eventos de cumplimiento, alertas de emergencia y consentimientos se resuelven contra la API del backend, que a su vez opera sobre la base de datos externa independiente; el almacenamiento local deja de ser la fuente de verdad (parámetros P1 y P2).
 2. El cliente no abre conexiones directas a la base de datos: toda lectura y escritura pasa por el backend, que valida los datos y aplica el control de acceso (parámetro P4).
 3. La capa de servicios conserva el mismo contrato para web y móvil, sin exponer el detalle de la base de datos al cliente (parámetro P3).
 4. La aplicación informa con claridad la indisponibilidad del servicio y no presenta datos locales como si fueran los almacenados en la base de datos.
@@ -234,334 +338,397 @@ Se construye una sola vez, antes de los módulos, para que todos los CRUD se apo
 
 ---
 
-# Fase 4 — Núcleo funcional del cuidado: rutinas, recordatorios y módulos
+# Épica 2 — Rutinas y cumplimiento, y panel web del familiar
 
-El contenedor primero; luego las rutinas con sus recordatorios y los módulos en orden de valor clínico: qué medicamento tomar, cuándo es la consulta, qué hay que avisar y qué queda pendiente. El día se cierra con el registro de cumplimiento.
+Las actividades son genéricas y por categorías: no existen módulos separados de dosificación ni de citas. El familiar administra desde la web; el adulto mayor ejecuta desde la app vinculada; el panel web es la vista del familiar.
 
-## HU-11 — Ver un panel único con los módulos del cuidado
-
-**Como** usuario autenticado,
-**quiero** un panel principal que reúna rutinas, dosificación, alertas, tareas y citas,
-**para** tener una sola vista operativa del día.
-
-**Criterios de aceptación**
-
-1. El panel presenta cuatro accesos: 💊 Dosificación, 🔔 Alertas, 📝 Tareas y 📅 Citas.
-2. Cada acceso navega a su pantalla de gestión.
-3. El panel muestra un distintivo con el rol del usuario en sesión.
-4. El acceso a la agenda de rutinas (HU-12) se incorpora al panel cuando esa historia se implemente, sin cambiar la mecánica de los cuatro existentes.
-
-**Prioridad:** P1 · **Estado:** Implementada (cuatro accesos; el quinto entra con HU-12) · **Depende de:** HU-06, HU-07
-
-## HU-12 — Crear rutinas con actividades programadas *(nueva)*
-
-**Como** encargado,
-**quiero** crear rutinas compuestas por actividades programadas,
-**para** que el adulto mayor tenga una agenda clara y ordenada de su día.
-
-**Criterios de aceptación**
-
-1. Puedo crear una rutina con nombre y un conjunto de actividades; cada actividad tiene título, fecha, hora e icono.
-2. Puedo editar y eliminar rutinas y actividades con confirmación en dos pasos.
-3. La agenda del día muestra las actividades ordenadas por hora y refleja los cambios de inmediato.
-4. Los campos obligatorios vacíos impiden guardar el registro.
-5. La agenda se accede desde el panel principal (HU-11), que suma el acceso de rutinas a los cuatro existentes.
-6. Las rutinas se conservan tras recargar la aplicación y, en la versión definitiva, residen en la base de datos externa conforme a HU-10.
-
-**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-10, HU-11
-
-## HU-13 — Recibir recordatorios locales de las actividades *(nueva)*
+## HU-16 — Ver mis actividades del día
 
 **Como** adulto mayor,
-**quiero** recibir un aviso en el dispositivo a la hora de cada actividad programada,
-**para** no olvidar lo que mi rutina del día contempla.
+**quiero** ver en una lista simple las actividades que me tocan hoy,
+**para** saber qué debo hacer y cuáles ya cumplí.
 
 **Criterios de aceptación**
 
-1. A la hora programada, el dispositivo muestra una notificación local con el título de la actividad.
-2. Si la actividad sigue pendiente diez minutos después, el aviso se repite una vez.
-3. Si la actividad ya fue marcada como realizada, no se emite el recordatorio repetido.
-4. Los recordatorios son locales al dispositivo: no dependen de un proveedor externo de notificaciones.
-5. El permiso de notificaciones se solicita de forma explícita; si se niega, se informa sin bloquear el resto de la aplicación.
+1. Se ven solo las actividades de hoy, ordenadas por hora.
+2. Cada actividad muestra su ícono, título y hora, y se distingue si está pendiente o completada.
+3. El texto tiene mínimo 20 sp y alto contraste.
+4. Si no hay actividades hoy, se ve el mensaje «Hoy no tienes actividades».
+5. Si no hay internet, se ve la última lista guardada y un aviso discreto de que se está sin conexión.
 
-**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-12
+**Regla de negocio:** «hoy» se calcula con la zona horaria del celular.
 
-## HU-14 — Registrar y administrar dosificaciones
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-13, HU-17
 
-**Como** encargado,
-**quiero** registrar las dosificaciones indicadas por el médico,
-**para** que el adulto mayor tenga un recordatorio claro de qué medicamento tomar y cuándo.
-
-**Criterios de aceptación**
-
-1. Puedo crear una dosificación con medicamento, dosis, horario (formato 24 h `HH:MM`) y notas.
-2. Puedo editar y eliminar dosificaciones existentes; el borrado requiere confirmación en dos pasos.
-3. El listado refleja los cambios de inmediato y los conserva tras recargar la aplicación.
-4. Los campos obligatorios vacíos impiden guardar el registro.
-
-**Prioridad:** P1 · **Estado:** Implementada (local) · **Depende de:** HU-10, HU-11
-
-## HU-15 — Agendar citas médicas
-
-**Como** encargado,
-**quiero** agendar citas con título, médico, lugar, fecha y hora,
-**para** que el adulto mayor y su familia conozcan los próximos compromisos médicos.
-
-**Criterios de aceptación**
-
-1. Puedo crear una cita con título, médico, lugar, fecha (`AAAA-MM-DD`) y hora.
-2. Las citas creadas aparecen en el listado con sus datos completos.
-3. Puedo editar y eliminar citas con confirmación en dos pasos.
-4. Los datos persisten entre sesiones.
-
-**Prioridad:** P1 · **Estado:** Implementada (local) · **Depende de:** HU-10, HU-11
-
-## HU-16 — Publicar y consultar alertas
-
-**Como** encargado,
-**quiero** publicar alertas con título, mensaje, nivel y fecha,
-**para** comunicar avisos relevantes al adulto mayor y su entorno.
-
-**Criterios de aceptación**
-
-1. Puedo crear una alerta con título, mensaje, nivel (*información* o *importante*) y fecha.
-2. El nivel se muestra diferenciado visualmente en el listado.
-3. Puedo editar y eliminar alertas con la misma mecánica de confirmación.
-4. Los datos persisten entre sesiones.
-
-**Prioridad:** P1 · **Estado:** Implementada (local) · **Depende de:** HU-10, HU-11
-
-## HU-17 — Gestionar tareas de cuidado
-
-**Como** encargado,
-**quiero** crear tareas de cuidado y marcarlas como completadas,
-**para** hacer seguimiento de las actividades pendientes del día.
-
-**Criterios de aceptación**
-
-1. Puedo crear una tarea con título.
-2. Puedo marcar y desmarcar una tarea como completada desde el listado.
-3. Puedo editar y eliminar tareas; el borrado requiere confirmación.
-4. El estado de completado se conserva tras recargar la aplicación.
-
-**Prioridad:** P2 · **Estado:** Implementada (local) · **Depende de:** HU-10, HU-11
-
-## HU-18 — Registrar el cumplimiento del día *(nueva)*
-
-**Como** adulto mayor,
-**quiero** marcar las actividades del día como realizadas,
-**para** que mi avance quede registrado y sea visible para quien me acompaña.
-
-**Criterios de aceptación**
-
-1. Desde la agenda del día puedo marcar y desmarcar una actividad como realizada.
-2. El panel muestra el avance del día (actividades realizadas y pendientes).
-3. Cada cambio genera un evento de cumplimiento con fecha y hora.
-4. El estado se conserva tras recargar la aplicación y queda visible para los vinculados cuando hay conexión (HU-25).
-
-**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-12
-
----
-
-# Fase 5 — Vinculación familiar
-
-Requiere cuentas con rol (fase 2) y datos ya persistidos (fase 3), porque el vínculo es lo que decide de quién son esos datos — y hacia quién viaja una emergencia.
-
-## HU-19 — Mostrar mi código QR de vinculación
+## HU-17 — Crear una actividad
 
 **Como** familiar,
-**quiero** ver mi código QR en la aplicación,
-**para** entregarlo al adulto mayor o a su cuidador y quedar vinculado.
+**quiero** crear una actividad con título, fecha, hora e ícono,
+**para** que mi adulto mayor sepa qué debe hacer y a qué hora.
 
 **Criterios de aceptación**
 
-1. La pantalla *Mi QR* muestra un código QR con el identificador de vinculación del familiar.
-2. El identificador se deriva del correo del familiar mediante SHA-256 (16 caracteres hexadecimales) y es verificable sin conexión a red.
-3. La pantalla funciona tanto en web como en móvil.
-4. El código del familiar de demostración María es `113232101e904ed4`.
+1. Con todos los datos completos, la actividad se guarda y aparece en la app del adulto mayor en menos de 1 minuto (si tiene internet).
+2. Si se dejan el título, la fecha, la hora o el ícono vacíos, se ve qué campo falta y no se guarda.
+3. El título puede tener hasta 60 caracteres; al pasar el límite se ve el aviso.
+4. Si se elige una fecha y hora que ya pasaron, se ve un aviso y hay que confirmar o corregir.
+5. La hora se entiende en la zona horaria del adulto mayor y se ve indicada en el formulario.
+6. Solo se pueden crear actividades para el propio adulto mayor.
 
-**Prioridad:** P1 · **Estado:** Implementada · **Depende de:** HU-07
+**Regla de negocio:** los íconos corresponden a categorías (por ejemplo medicina, comida, ejercicio, cita); la lista final la define diseño. La medicina y las citas son categorías de actividad, no módulos separados (fuente: `contexto/situacion_actual.md`).
 
-## HU-20 — Escanear un código QR para vincularme
+**Prioridad:** P1 · **Estado:** Pendiente de rediseño · **Depende de:** HU-09
 
-**Como** adulto mayor o cuidador,
-**quiero** escanear el código QR del familiar con la cámara del teléfono,
-**para** quedar vinculado a esa persona sin escribir datos.
+## HU-18 — Repetir una actividad
+
+**Como** familiar,
+**quiero** que una actividad se repita todos los días o en los días que elija,
+**para** no tener que crearla de nuevo cada día.
 
 **Criterios de aceptación**
 
-1. En el teléfono, el escaneo está disponible con la cámara (`expo-camera`).
-2. Si no hay sesión, el escaneo crea una sesión con rol *adulto_mayor* y el vínculo registrado.
-3. Si ya hay sesión, el rol pasa a *cuidador*, salvo que la cuenta sea administrador.
-4. En web no se ofrece la cámara: se muestra el aviso "El escaneo está solo en la aplicación".
-5. El acceso al escaneo está disponible desde la presentación pública y desde la pantalla de autenticación.
+1. Se puede elegir «una sola vez», «todos los días» o «días de la semana» al crear la actividad.
+2. Si se eligen días de la semana, hay que marcar al menos uno; si no, se ve el mensaje explicativo.
+3. Una actividad repetida aparece automáticamente cada día que corresponde en la app del adulto mayor.
+4. En el panel se ve un texto que resume la repetición (por ejemplo «Lunes, miércoles y viernes»).
 
-**Prioridad:** P1 · **Estado:** Implementada, pendiente de validación en dispositivo · **Depende de:** HU-19
+**Regla de negocio:** decisión pendiente sobre las opciones de repetición y si se necesita una fecha de finalización (ver «Decisiones pendientes»).
 
-## HU-21 — Validar el escaneo en dispositivo físico
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-17
+
+## HU-19 — Editar una actividad
+
+**Como** familiar,
+**quiero** cambiar los datos de una actividad,
+**para** mantener la rutina de mi adulto mayor al día cuando algo cambia.
+
+**Criterios de aceptación**
+
+1. Al guardar los cambios, la actividad se actualiza desde hoy en adelante.
+2. Los días anteriores conservan los datos con los que se cumplieron.
+3. Si la actividad de hoy ya fue completada, sigue marcada como completada.
+4. Si se cambia la hora, el adulto mayor ve la nueva hora en menos de 1 minuto (con internet).
+5. Se aplican las mismas validaciones de HU-17.
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-17
+
+## HU-20 — Eliminar una actividad
+
+**Como** familiar,
+**quiero** borrar una actividad que ya no aplica,
+**para** que mi adulto mayor no reciba recordatorios innecesarios.
+
+**Criterios de aceptación**
+
+1. Antes de borrar, se pide confirmar.
+2. Al confirmar, la actividad deja de aparecer y de generar recordatorios desde hoy.
+3. El historial de los días anteriores se conserva.
+4. Si no hay internet en el celular del adulto mayor, la actividad desaparece al reconectarse.
+5. No se genera aviso de incumplimiento (HU-27) por una actividad eliminada.
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-17
+
+## HU-21 — Recibir recordatorio de mis actividades
+
+**Como** adulto mayor,
+**quiero** recibir un aviso con sonido a la hora de mis actividades,
+**para** no olvidar tomar mis medicinas ni hacer mi rutina.
+
+**Criterios de aceptación**
+
+1. A la hora de la actividad, se recibe un aviso con el título y el ícono, aunque la app esté cerrada.
+2. Si no se marcó la actividad como completada, se recibe un segundo aviso 10 minutos después (decisión confirmada).
+3. Si ya se marcó como completada, no se recibe el segundo aviso.
+4. Los avisos suenan aunque no haya internet.
+5. Si se cambia la hora de la actividad, el aviso se actualiza a la nueva hora.
+6. Si las notificaciones del celular están bloqueadas, la app muestra un mensaje sencillo que explica cómo activarlas.
+
+**Regla de negocio:** esta historia declara la promesa observable del recordatorio; la programación técnica de los avisos (recordatorios locales programados en el celular, sin internet) es responsabilidad de la tarea técnica TEC-08. La repetición a los 10 minutos está confirmada.
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-16, HU-13
+
+## HU-22 — Marcar una actividad como completada
+
+**Como** adulto mayor,
+**quiero** tocar un botón grande en la actividad que ya hice,
+**para** que mi familia sepa que la cumplí.
+
+**Criterios de aceptación**
+
+1. Al tocar el botón, la actividad cambia de inmediato a «Completada» con un cambio visual claro.
+2. Si se comete un error, se puede tocar «Deshacer» durante los siguientes 10 segundos y la actividad vuelve a «Pendiente».
+3. Si se toca el botón dos veces seguidas, se cuenta una sola confirmación.
+4. Se guarda la hora exacta en que se tocó el botón.
+5. El botón tiene un área táctil de al menos 48 unidades (criterio de accesibilidad del proyecto).
+
+**Regla de negocio:** decisión pendiente sobre si se puede marcar una actividad antes de su hora (ver «Decisiones pendientes»).
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-16
+
+## HU-23 — Completar actividades sin internet
+
+**Como** adulto mayor,
+**quiero** poder marcar mis actividades aunque no tenga internet,
+**para** no perder mi registro cuando mi conexión falla.
+
+**Criterios de aceptación**
+
+1. Sin internet, se puede marcar la actividad y se ve como completada en la lista.
+2. Al recuperar la conexión, la confirmación llega al familiar en menos de 1 minuto.
+3. El familiar ve la hora en que realmente se tocó el botón, no la hora en que se envió.
+4. Si el envío falla, la app lo intenta de nuevo sin intervención del usuario.
+5. Si la actividad quedó completada a tiempo, el familiar no recibe un aviso de incumplimiento (HU-27), aunque la confirmación llegue tarde.
+
+**Regla de negocio:** la cola local y la sincronización son responsabilidad de la tarea técnica TEC-09.
+
+**Prioridad:** P2 · **Estado:** Pendiente · **Depende de:** HU-22
+
+## HU-24 — Ver el estado de las actividades del día
+
+**Como** familiar,
+**quiero** ver si cada actividad de hoy está pendiente, completada o vencida,
+**para** saber si mi adulto mayor está cumpliendo su rutina.
+
+**Criterios de aceptación**
+
+1. Cada actividad aparece como Pendiente, Completada o Vencida.
+2. Cuando el adulto mayor completa una actividad, el cambio se ve en menos de 10 segundos sin recargar la página (TEC-10).
+3. En las completadas se ve la hora en que se marcaron.
+4. Si no hay actividades hoy, se ve un mensaje con un acceso para crear una.
+5. Solo se ven las actividades del propio adulto mayor.
+
+**Regla de negocio:** una actividad es «Vencida» si pasaron 30 minutos de su hora sin ser completada.
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-05, HU-22
+
+## HU-25 — Ver el avance del día
+
+**Como** familiar,
+**quiero** ver cuántas actividades de hoy se han cumplido,
+**para** entender de un vistazo cómo va el día de mi adulto mayor.
+
+**Criterios de aceptación**
+
+1. Se ve el avance como texto y barra (por ejemplo «3 de 5»).
+2. El avance se actualiza cuando el adulto mayor completa una actividad, en menos de 10 segundos.
+3. Las actividades vencidas cuentan como no completadas.
+4. Si no hay actividades hoy, se ve «Sin actividades hoy» y no un 0 %.
+
+**Regla de negocio:** avance = actividades completadas ÷ actividades del día.
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-24
+
+## HU-26 — Consultar el historial de cumplimiento
+
+**Como** familiar,
+**quiero** ver el cumplimiento de la semana y del mes,
+**para** detectar si mi adulto mayor está dejando de cumplir su rutina.
+
+**Criterios de aceptación**
+
+1. Se puede elegir vista semanal o mensual y ver el porcentaje de cumplimiento de cada día.
+2. Al seleccionar un día, se ve qué actividades se cumplieron, cuáles no y a qué hora.
+3. Si no hay datos en el periodo, se ve un mensaje informativo.
+
+**Regla de negocio:** marcada como Fase 2 en el backlog; se respeta ese orden en la planificación.
+
+**Prioridad:** P2 · **Estado:** Pendiente · **Depende de:** HU-24
+
+## HU-27 — Recibir aviso de una actividad no cumplida
+
+**Como** familiar,
+**quiero** que la plataforma me avise si mi adulto mayor no cumplió una actividad,
+**para** llamarlo o intervenir a tiempo sin estar revisando el panel.
+
+**Criterios de aceptación**
+
+1. Si pasan 30 minutos desde la hora de la actividad sin que se marque como completada, se recibe un aviso con el título y la hora de esa actividad.
+2. Se recibe un solo aviso por actividad, aunque siga sin cumplirse.
+3. Si la actividad fue completada a tiempo (incluso sin internet y sincronizada después), no se recibe aviso; si ya se envió, se anula.
+4. Si la actividad fue eliminada, no se recibe aviso.
+5. El aviso se ve en el panel y como notificación del navegador, si está activada.
+
+**Regla de negocio:** los 30 minutos son el valor inicial; decisión pendiente si el familiar podrá cambiarlo (ver «Decisiones pendientes»). El proceso programado que revisa incumplimientos sin duplicar avisos es la tarea técnica TEC-11.
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-22, HU-23, HU-34
+
+---
+
+# Épica 3 — Alertas y botón SOS
+
+El título del proyecto lo exige: la persona mayor debe poder pedir ayuda y la familia debe recibirla. La ubicación se captura solo al pedir ayuda, nunca de forma continua (las historias de ubicación periódica de Jira pasaron al epic «Trabajo futuro: ubicación continua», fuera del backlog activo).
+
+## HU-28 — Pedir ayuda con el botón SOS
+
+**Como** adulto mayor,
+**quiero** un botón de ayuda siempre visible,
+**para** avisar a mi familia rápidamente si tengo una emergencia.
+
+**Criterios de aceptación**
+
+1. El botón rojo «SOS» se ve en la pantalla principal en todo momento.
+2. Al tocarlo, aparece una cuenta regresiva de 5 segundos con un botón grande «Cancelar».
+3. Si no se cancela, al terminar la cuenta se envía la alerta y se ve «Alerta enviada. Tu familia fue avisada».
+4. Si se toca «Cancelar», no se envía nada y se vuelve a la pantalla.
+5. Si se cierra la app durante la cuenta regresiva, no se envía la alerta.
+
+**Regla de negocio:** la cuenta regresiva dura 5 segundos.
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-13
+
+## HU-29 — Enviar el SOS aunque tenga mala conexión
+
+**Como** adulto mayor,
+**quiero** que mi alerta de ayuda se envíe apenas tenga conexión,
+**para** que mi familia se entere aunque mi señal falle en ese momento.
+
+**Criterios de aceptación**
+
+1. Si no hay internet al terminar la cuenta regresiva, se ve «No se pudo enviar. Lo intentaremos de nuevo».
+2. La app reintenta el envío cada 15 segundos hasta lograrlo.
+3. Cuando se envía, se ve el mensaje «Alerta enviada».
+4. El familiar ve la hora en que se presionó el botón, no la hora en que llegó.
+5. Si se cierra la app antes de que se envíe, la alerta pendiente se envía al volver a abrirla.
+
+**Regla de negocio:** intervalo de reintento propuesto: 15 segundos (por confirmar).
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-28
+
+## HU-30 — Recibir una alerta de SOS
+
+**Como** familiar,
+**quiero** recibir un aviso inmediato cuando mi adulto mayor pida ayuda,
+**para** reaccionar lo más rápido posible.
+
+**Criterios de aceptación**
+
+1. Se ve una alerta destacada, visual y con sonido, en menos de 10 segundos desde que el SOS llega.
+2. La alerta muestra el nombre del adulto mayor y la hora en que pidió ayuda.
+3. La alerta permanece visible hasta que se marque como atendida (HU-31).
+4. Si hubo desconexión, al volver se ven las alertas que no se habían visto.
+5. Solo se reciben alertas del propio adulto mayor.
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-28, HU-34
+
+## HU-31 — Marcar una alerta como atendida
+
+**Como** familiar,
+**quiero** indicar que ya atendí una alerta,
+**para** dejar constancia de que alguien se ocupó y no seguir viéndola como pendiente.
+
+**Criterios de aceptación**
+
+1. Al tocar «Atendida», la alerta queda registrada con el nombre y la hora.
+2. Al abrir una alerta atendida, se ve quién la atendió y cuándo.
+3. Mientras esté sin atender, la alerta sigue destacada en el panel.
+4. No se puede marcar como atendida una alerta de otro adulto mayor.
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-30
+
+## HU-32 — Compartir mi ubicación al pedir ayuda
+
+**Como** adulto mayor,
+**quiero** que mi ubicación se envíe junto con mi alerta de ayuda,
+**para** que mi familia sepa dónde estoy cuando más lo necesito.
+
+**Criterios de aceptación**
+
+1. La app pide permiso de ubicación solo mientras se usa, con un texto sencillo que explica para qué.
+2. Con el permiso dado, la ubicación actual se adjunta a la alerta de SOS.
+3. Si no se dio permiso o no se puede obtener la ubicación, la alerta se envía igual, sin ubicación.
+4. Si obtener la ubicación tarda más de 5 segundos, la alerta se envía sin esperarla.
+5. La ubicación se toma únicamente al pedir ayuda, no en otros momentos.
+
+**Regla de negocio:** en esta versión la ubicación solo se comparte al enviar un SOS.
+
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-28, HU-12
+
+## HU-33 — Ver en un mapa al pedir ayuda
+
+**Como** familiar,
+**quiero** ver en un mapa la ubicación desde donde mi adulto mayor pidió ayuda,
+**para** llegar hasta él o indicar a alguien cercano dónde ir.
+
+**Criterios de aceptación**
+
+1. Si la alerta incluye ubicación, al abrirla se ve un mapa con el punto marcado y la hora en que se tomó.
+2. Si la alerta no incluye ubicación, se ve el mensaje «Ubicación no disponible».
+3. Si el mapa no carga, se ve un mensaje de error y se puede reintentar.
+4. Solo se pueden ver ubicaciones del propio adulto mayor.
+
+**Regla de negocio:** mapas base de OpenStreetMap con Leaflet (TEC-12).
+
+**Prioridad:** P2 · **Estado:** Pendiente · **Depende de:** HU-30, HU-32
+
+## HU-34 — Activar las notificaciones en el navegador
+
+**Como** familiar,
+**quiero** autorizar las notificaciones de mi navegador,
+**para** enterarme de un SOS aunque no esté mirando la plataforma.
+
+**Criterios de aceptación**
+
+1. La primera vez que se entra, se ve una explicación clara de por qué son importantes y un botón para activarlas.
+2. Si se activan, se recibe una notificación de prueba que confirma que funcionan.
+3. Si se rechazan, se ve un aviso permanente en el panel que explica el riesgo y cómo activarlas.
+4. Si el navegador no las permite, se ve un mensaje que lo indica.
+
+**Regla de negocio:** por ahora las notificaciones del navegador son el único canal de aviso. Riesgo documentado: si el navegador está cerrado o sin permiso, el familiar puede no enterarse. Se recomienda agregar correo o SMS como respaldo cuanto antes (TEC-13).
+
+**Prioridad:** P2 · **Estado:** Pendiente · **Depende de:** HU-05
+
+---
+
+# Cierre — calidad, presentación y soporte
+
+## HU-35 — Validar el escaneo y vínculo en dispositivo físico
 
 **Como** equipo de calidad,
-**quiero** probar el escaneo de QR en un teléfono real con Expo Go,
-**para** confirmar el comportamiento de ambos flujos (invitado y autenticado).
+**quiero** probar la vinculación por código en un teléfono real con Expo Go,
+**para** confirmar el comportamiento de la vinculación (con credencial de cámara y con código escrito) en el dispositivo.
 
 **Criterios de aceptación**
 
-1. Invitado que escanea un QR válido termina como *adulto_mayor* con el vínculo registrado.
-2. Usuario autenticado que escanea un QR válido pasa a *cuidador*.
-3. Un QR inválido o ajeno muestra un error y no crea vínculo.
-4. Se registra la evidencia de la prueba (capturas y resultado).
+1. Con un código válido y vigente, la app del adulto mayor queda vinculada a la cuenta del familiar sin crear cuenta ni credenciales (HU-11).
+2. Un código vencido, usado o incorrecto muestra el mensaje de error y no crea vínculo.
+3. Tras 5 intentos fallidos se aplica el bloqueo de 15 minutos y se ve el aviso (HU-11).
+4. Se registra la evidencia de la prueba (capturas y resultado) en el repositorio.
 
-**Prioridad:** P1 · **Estado:** Pendiente (cierra HU-20) · **Depende de:** HU-20
+**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-11
 
-## HU-22 — Ver solo la información de mi vínculo
-
-**Como** familiar o cuidador,
-**quiero** que el panel muestre únicamente los datos del adulto mayor al que estoy vinculado,
-**para** no mezclar información de distintas personas.
-
-**Criterios de aceptación**
-
-1. Rutinas, dosificación, alertas, tareas y citas se filtran por el vínculo de la sesión.
-2. Sin vínculo activo se informa la situación y se ofrece la vinculación por QR.
-3. El administrador conserva la vista global.
-
-**Prioridad:** P1 · **Estado:** Pendiente (hoy los datos son globales y locales) · **Depende de:** HU-10, HU-20
-
----
-
-# Fase 6 — Alertas de emergencia con ubicación consentida
-
-El título del proyecto lo exige: la persona mayor debe poder pedir ayuda y la familia debe recibirla. Requiere consentimiento (fase 2), datos externos (fase 3) y vínculo (fase 5), porque la alerta viaja hacia quien está vinculado.
-
-## HU-23 — Solicitar ayuda con el botón de emergencia *(nueva)*
-
-**Como** adulto mayor,
-**quiero** activar un botón de emergencia que avise a mi familia con mi ubicación,
-**para** recibir apoyo rápido cuando lo necesito.
-
-**Criterios de aceptación**
-
-1. El botón de emergencia está disponible en la pantalla principal de la aplicación del adulto mayor, con área táctil ampliada.
-2. Al activarlo se muestra una cuenta regresiva de cinco segundos que puede cancelarse.
-3. Vencida la cuenta regresiva, se envía una alerta de emergencia con la hora de activación y, si el permiso fue otorgado y hay señal, con la ubicación del momento.
-4. La ubicación se captura solo en ese momento y nunca de forma continua (HU-08).
-5. Sin conexión, la alerta se guarda en la cola local (HU-26) y se envía al recuperar señal.
-6. La activación confirmada muestra un aviso de "ayuda solicitada" y queda registrada en el historial del dispositivo.
-
-**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-08, HU-10, HU-22
-
-## HU-24 — Recibir la emergencia en la plataforma web del familiar *(nueva)*
-
-**Como** familiar vinculado,
-**quiero** recibir la alerta de emergencia del adulto mayor en la plataforma web,
-**para** atender la situación de inmediato.
-
-**Criterios de aceptación**
-
-1. La plataforma web muestra el centro de alertas con las emergencias activas e históricas del adulto mayor vinculado.
-2. Una emergencia nueva se destaca visualmente y dispara una notificación del navegador si el permiso fue otorgado.
-3. La ubicación se muestra sobre un mapa base de OpenStreetMap solo cuando la alerta la incluye; si no, se muestran la hora y el aviso sin ubicación.
-4. Cada alerta registra la hora de activación, la hora de llegada y quién la atendió (marca de atención).
-
-**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-19, HU-23
-
----
-
-# Fase 7 — Panel web para familiares y cuidadores
-
-La plataforma web es la vista del familiar: la agenda del día, el cumplimiento y las emergencias del adulto mayor vinculado, sin instalar nada.
-
-## HU-25 — Consultar el avance del día desde la plataforma web *(nueva)*
-
-**Como** familiar vinculado,
-**quiero** ver desde la plataforma web el avance del día del adulto mayor,
-**para** acompañarlo sin llamarlo para cada verificación.
-
-**Criterios de aceptación**
-
-1. La plataforma web presenta la agenda del día: rutinas y actividades con su estado de cumplimiento, dosis del día y próximas citas.
-2. Solo se muestran los datos del adulto mayor vinculado (HU-22); el administrador conserva la vista global.
-3. La información se consulta en pantalla y la vista se actualiza al recargar o al recibir sincronización.
-4. La plataforma web consume el mismo contrato de servicios que la aplicación móvil (parámetro P3) y no abre conexión directa a la base de datos (parámetro P4).
-
-**Prioridad:** P1 · **Estado:** Pendiente · **Depende de:** HU-10, HU-18, HU-22
-
----
-
-# Fase 8 — Funcionamiento sin conexión
-
-El acompañamiento ocurre donde hay señal disponible, no donde la aplicación la supone. La cola local evita perder el registro del día y las alertas.
-
-## HU-26 — Operar sin conexión y sincronizar al recuperar red *(nueva)*
-
-**Como** adulto mayor,
-**quiero** que la aplicación funcione sin internet,
-**para** que el marcado de actividades y las alertas no se pierdan sin señal.
-
-**Criterios de aceptación**
-
-1. El marcado de actividades y la activación de la alerta de emergencia funcionan sin red mediante una cola local de eventos pendientes.
-2. Al recuperar señal, la cola se sincroniza contra la API del backend en el orden de creación y sin duplicados.
-3. La aplicación distingue visualmente lo guardado localmente de lo ya sincronizado.
-4. La sincronización y el aviso al cuidador requieren conexión: sin red, la alerta llega cuando el dispositivo recupera señal, y la aplicación lo informa en pantalla.
-5. La cola local sobrevive al cierre y reapertura de la aplicación.
-
-**Prioridad:** P2 · **Estado:** Pendiente · **Depende de:** HU-10, HU-18, HU-23
-
----
-
-# Fase 9 — Entrada y presentación
-
-Es la cara del producto, pero no bloquea nada del núcleo: puede construirse en paralelo y refinarse al final. Ambas ya existen como versión provisional.
-
-## HU-27 — Conocer la propuesta del producto
+## HU-36 — Conocer la propuesta del producto
 
 **Como** visitante,
-**quiero** acceder a una página de presentación con la visión, la misión y la información del producto,
-**para** entender qué ofrece la plataforma antes de registrarme.
+**quiero** acceder a una página de presentación con la visión, la misión y la información del producto, y un botón visible de inicio de sesión o registro,
+**para** entender qué ofrece la plataforma y llegar al formulario de acceso sin recorrer toda la página.
 
 **Criterios de aceptación**
 
 1. La página de inicio muestra una barra de navegación con las secciones *Visión*, *Misión* e *Información*.
 2. Cada sección presenta contenido legible y textos de marcador de posición reemplazables.
-3. La página se adapta a navegador de escritorio y a pantalla de teléfono.
-4. En dispositivo móvil se sirve una versión simplificada, con tipografía grande y menos elementos por pantalla.
+3. La página se adapta a navegador de escritorio y a pantalla de teléfono; en dispositivo móvil se sirve una versión simplificada, con tipografía grande y menos elementos por pantalla.
+4. El botón de *Iniciar sesión / Registrarme* aparece en la esquina de la barra de navegación, tanto en web como en móvil.
+5. Al pulsarlo se navega a la pantalla de autenticación (`/auth`).
+6. En web el botón es clicable en toda su superficie, sin zonas muertas.
 
-**Prioridad:** P2 · **Estado:** Implementada (textos provisionales, ver HU-30) · **Depende de:** nada
+**Prioridad:** P2 · **Estado:** Implementada (local, modelo anterior) · **Depende de:** nada
 
-## HU-28 — Iniciar sesión o registrarme desde la presentación
-
-**Como** visitante,
-**quiero** encontrar un botón visible de *Iniciar sesión / Registrarme* en la esquina de la barra de navegación,
-**para** llegar al formulario de acceso sin recorrer toda la página.
-
-**Criterios de aceptación**
-
-1. El botón aparece en la esquina de la barra de navegación, tanto en web como en móvil.
-2. Al pulsarlo se navega a la pantalla de autenticación (`/auth`).
-3. En web el botón es clicable en toda su superficie, sin zonas muertas.
-
-**Prioridad:** P2 · **Estado:** Implementada · **Depende de:** HU-27
-
----
-
-# Fase 10 — Soporte de pruebas y cierre de contenido
-
-## HU-29 — Contar con usuarios de demostración
+## HU-37 — Contar con usuarios de demostración
 
 **Como** evaluador o integrante del equipo,
-**quiero** que el sistema siembre usuarios de demostración en cada arranque,
-**para** probar los distintos roles sin crear cuentas manualmente.
+**quiero** que el sistema siembre los usuarios de demostración en cada arranque,
+**para** probar el sistema completo sin crear cuentas manualmente.
 
 **Criterios de aceptación**
 
-1. Se crean, de forma idempotente, las cuentas: `admin@aam.demo` / `admin123` (administrador), `prueba@aam.demo` / `prueba123` (cuidador), `adulto@aam.demo` / `adulto123` (adulto mayor) y `familiar@aam.demo` / `familiar123` (familiar).
+1. Se crea, de forma idempotente, la cuenta de familiar de demostración (`familiar@aam.demo` / `familiar123`): la única cuenta del modelo; el adulto mayor usa la app vinculada sin credenciales.
 2. Reiniciar la aplicación no duplica usuarios ni pisa contraseñas ya existentes.
-3. El rol *administrador* no puede ser degradado por ningún flujo de la aplicación.
+3. La app del adulto mayor de demostración queda lista para vincularse con el código del familiar sin escribir correo ni contraseña (HU-10 y HU-11).
+4. El rol administrador se conserva únicamente como cuenta de demostración fuera del alcance funcional (sección «Actores y roles»); no forma parte de la funcionalidad entregable.
 
-**Prioridad:** P2 · **Estado:** Implementada · **Depende de:** HU-03, HU-07
+**Prioridad:** P2 · **Estado:** Pendiente de rediseño · **Depende de:** HU-03
 
-## HU-30 — Contar con contenidos definitivos
+## HU-38 — Contar con contenidos definitivos
 
 **Como** responsable del producto,
 **quiero** reemplazar los textos provisionales de visión, misión e información,
@@ -569,86 +736,103 @@ Es la cara del producto, pero no bloquea nada del núcleo: puede construirse en 
 
 **Criterios de aceptación**
 
-1. Los textos de `src/content.ts` contienen la versión aprobada, sin marcadores de posición.
+1. Los textos de presentación contienen la versión aprobada, sin marcadores de posición.
 2. La revisión de contenido cubre web y móvil.
 
-**Prioridad:** P3 · **Estado:** Pendiente (depende de definición del cliente) · **Depende de:** HU-27
+**Prioridad:** P3 · **Estado:** Pendiente (depende de definición del cliente) · **Depende de:** HU-36
 
 ---
 
 ## Matriz de trazabilidad
 
-| Fase | Historias | Estado consolidado |
+| Grupo | Historias | Estado consolidado |
 | --- | --- | --- |
-| 1. Fundaciones de datos | HU-01, HU-02 | Pendiente (bloqueante) |
-| 2. Identidad, acceso y consentimiento | HU-03 a HU-09 | Mayormente implementada en local; HU-08 (consentimiento) y HU-09 pendientes |
-| 3. Capa de datos externa | HU-10 | Pendiente (bloqueante del núcleo) |
-| 4. Núcleo del cuidado | HU-11 a HU-18 | HU-11 y HU-14 a HU-17 implementadas sobre almacenamiento local; HU-12, HU-13 y HU-18 pendientes |
-| 5. Vinculación familiar | HU-19 a HU-22 | HU-19 y HU-20 implementadas; HU-21 y HU-22 pendientes |
-| 6. Emergencias con ubicación consentida | HU-23, HU-24 | Pendiente (nueva fase de la ampliación) |
-| 7. Panel web del familiar | HU-25 | Pendiente (nueva fase de la ampliación) |
-| 8. Funcionamiento sin conexión | HU-26 | Pendiente (nueva fase de la ampliación) |
-| 9. Entrada y presentación | HU-27, HU-28 | Implementada con textos provisionales |
-| 10. Soporte y cierre | HU-29, HU-30 | HU-29 implementada; HU-30 pendiente |
+| Fundaciones de datos | HU-01, HU-02, HU-15 | Pendiente (bloqueante); el esquema de HU-01 está definido y versionado en el repositorio |
+| Épica 1 — Identidad y vinculación | HU-03 a HU-14 | HU-03, HU-05, HU-07 y HU-08 implementadas sobre almacenamiento provisional; HU-04, HU-06, HU-09, HU-12, HU-13 y HU-14 pendientes; HU-10 y HU-11 pendientes de rediseño (el QR derivado del correo se sustituye por el código aleatorio de TEC-03) |
+| Épica 2 — Rutinas y cumplimiento | HU-16 a HU-23 | Pendiente; los módulos locales de dosificación, citas, alertas y tareas se retiran como pantallas separadas y la medicina y las citas quedan como categorías de actividad (HU-17) |
+| Épica 2 — Panel web del familiar | HU-24 a HU-27 | Pendiente |
+| Épica 3 — Alertas y botón SOS | HU-28 a HU-34 | Pendiente |
+| Cierre | HU-35 a HU-38 | HU-36 implementada (local, modelo anterior); HU-35, HU-37 y HU-38 pendientes |
 
-Restricciones transversales: los parámetros P1–P4 (base de datos externa independiente, persistencia local no definitiva, contrato único de servicios y acceso exclusivo vía backend) condicionan el diseño de todas las historias.
+Restricciones transversales: los parámetros P1–P4 (base de datos externa independiente, persistencia local no definitiva, contrato único de servicios y acceso exclusivo vía backend) condicionan el diseño de todas las historias. Todo lo implementado sobre almacenamiento provisional deja de ser fuente de verdad al cerrar HU-15.
 
 ### Camino crítico
 
-`HU-01 → HU-02 → HU-03 → HU-08 → HU-10 → HU-11 → HU-12 → HU-19 → HU-23 → HU-25`
+`HU-01 → HU-02 → HU-03 → HU-05 → HU-09 → HU-10 → HU-11 → HU-12 → HU-15 → HU-17 → HU-16 → HU-22 → HU-24 → HU-28 → HU-30 → HU-32 → HU-33`
 
-Todo el núcleo ya construido (HU-14 a HU-17, HU-19, HU-20) está hecho sobre almacenamiento local: hasta que HU-01, HU-02 y HU-10 estén cerradas, esos módulos funcionan solo en el dispositivo donde se crearon los datos. Las historias nuevas HU-12, HU-13, HU-18, HU-23, HU-24, HU-25 y HU-26 se construyen directamente contra la capa de datos externa, para no repetir el ciclo de implementar en local y reescribir.
+Del núcleo ya construido (HU-03, HU-05, HU-07, HU-08 y HU-36) todo corre sobre almacenamiento local del modelo anterior: hasta que HU-01, HU-02 y HU-15 estén cerradas, esos datos solo existen en el dispositivo donde se crearon. Las historias pendientes se construyen directamente contra la capa de datos externa, para no repetir el ciclo de implementar en local y reescribir.
 
-## Renumeración respecto de la versión de 22 historias (noviembre de 2025)
+## Renumeración 30 → 38
 
-| Historia de la versión de 22 HU | Historia actual | Motivo del movimiento |
+El conjunto pasa de 30 a 38 historias porque la granularidad del backlog de Jira es mayor (cada operación de gestión de actividades es una historia). Las locales que sobreviven conservan su identidad; las de Jira se insertan en orden de dependencia.
+
+| Historia de la versión de 30 HU | Historia canónica | Motivo |
 | --- | --- | --- |
-| HU-08 Política de roles | **HU-09** | Entra antes el consentimiento informado (nueva HU-08) |
-| HU-09 Persistir contra la base externa | **HU-10** | Corrimiento por la nueva HU-08 |
-| HU-10 Panel único | **HU-11** | Corrimiento |
-| HU-11 Dosificaciones | **HU-14** | Rutinas, recordatorios y cumplimiento entran antes en el núcleo |
-| HU-12 Citas | **HU-15** | Corrimiento |
-| HU-13 Alertas | **HU-16** | Corrimiento |
-| HU-14 Tareas | **HU-17** | Corrimiento |
-| HU-15 Mostrar QR | **HU-19** | Corrimiento |
-| HU-16 Escanear QR | **HU-20** | Corrimiento |
-| HU-17 Validar escaneo físico | **HU-21** | Corrimiento |
-| HU-18 Filtrar por vínculo | **HU-22** | Corrimiento |
-| HU-19 Landing | **HU-27** | Emergencias, panel web y sin conexión ocupan las fases 6 a 8 |
-| HU-20 Botón de acceso | **HU-28** | Corrimiento |
-| HU-21 Usuarios demo | **HU-29** | Corrimiento |
-| HU-22 Contenidos definitivos | **HU-30** | Corrimiento |
-| HU-01 a HU-07 | Sin cambio | Ya estaban en orden correcto |
-| *(nuevas)* HU-08 Consentimiento, HU-12 Rutinas, HU-13 Recordatorios, HU-18 Cumplimiento, HU-23 Botón de emergencia, HU-24 Emergencia en web, HU-25 Panel web, HU-26 Sin conexión | — | Ampliación para cubrir el alcance del anteproyecto |
+| HU-01 Crear base de datos | **HU-01** | Sin cambio |
+| HU-02 Conectar backend | **HU-02** | Sin cambio |
+| HU-03 Registrarme como usuario nuevo | **HU-03** | Reescrita con el contenido de Jira HU-001 (registro solo de familiar) |
+| HU-04 Iniciar sesión | **HU-05** | Reescrita con Jira HU-003; HU-04 queda para la confirmación de correo (nueva) |
+| HU-05 Cerrar sesión | **HU-07** | Sin PIN; la opción de cierre con PIN se descarta |
+| HU-06 Protección sin sesión | **HU-08** | Fundida con los criterios de sesión vencida de Jira HU-003 |
+| HU-08 Consentimiento | **HU-12** | Reescrita con Jira HU-008 + TEC-16 |
+| HU-10 Persistir contra la base externa | **HU-15** | Corrimiento por las historias nuevas de identidad |
+| HU-11 Panel del adulto | **HU-16** | Reescrita con Jira HU-017 (agenda del día con accesibilidad) |
+| HU-12 Rutinas | **HU-17** | Reescrita con Jira HU-012 (actividad genérica con categorías) |
+| HU-13 Recordatorios | **HU-21** | Reescrita con Jira HU-016 (repetición a 10 minutos confirmada) |
+| HU-18 Cumplimiento | **HU-22** | Reescrita con Jira HU-018 (área táctil de 48 unidades) |
+| HU-19 Mostrar QR | **HU-10** | Reescrita con Jira HU-006 (código aleatorio de un solo uso, vigencia 24 h) |
+| HU-20 Escanear QR | **HU-11** | Reescrita con Jira HU-007 |
+| HU-21 Validar escaneo físico | **HU-35** | Cierre de calidad; creada en Jira como SCRUM-60 |
+| HU-22 Filtrar por vínculo | — (criterio transversal) | Se materializa como criterio 5 de HU-05 y criterio 5 de HU-24 |
+| HU-23 Botón de emergencia | **HU-28** | Reescrita con Jira HU-023; la parte de ubicación pasa a HU-32 |
+| HU-24 Emergencia en web | **HU-30 y HU-31** | Dividida en recepción (Jira HU-026) y atención (Jira HU-027) |
+| HU-25 Panel web | **HU-24, HU-25 y HU-26** | Dividida en estado (Jira HU-020), avance (Jira HU-021) e historial (Jira HU-022) |
+| HU-26 Sin conexión | **HU-23** | Reescrita con Jira HU-019 + TEC-09 |
+| HU-27 Landing | **HU-36** | Fundida con el botón de acceso (HU-28 local) en una sola historia de presentación |
+| HU-28 Botón de acceso | **HU-36** | Fundida con la landing |
+| HU-29 Usuarios demo | **HU-37** | Ajustada al modelo nuevo: solo el familiar tiene cuenta; la app del adulto se vincula sin credenciales |
+| HU-30 Contenidos definitivos | **HU-38** | Sin cambio de contenido |
+| *(nuevas)* HU-04, HU-06, HU-09, HU-13, HU-14, HU-18, HU-19, HU-20, HU-24, HU-25, HU-26, HU-27, HU-29, HU-31, HU-32, HU-33, HU-34 | — | Historias nuevas adoptadas del backlog de Jira |
+| *(retiradas)* HU-09 Política de roles | — | Resuelta en la sección «Actores y roles», deja de ser historia abierta |
+| *(retiradas)* HU-14 Dosificaciones, HU-15 Citas, HU-16 Alertas informativas | — | La medicina y las citas se convierten en categorías de actividad (HU-17); las alertas informativas quedan cubiertas por el aviso de incumplimiento (HU-27) |
 
-## Renumeración respecto de la primera versión del documento
+### Nota del mapeo de HU-001…HU-034 de Jira
 
-| Historia anterior | Historia actual | Motivo del movimiento |
-| --- | --- | --- |
-| HU-21 Crear base de datos | **HU-01** | Es el primer paso real del desarrollo |
-| HU-22 Conectar base de datos | **HU-02** | Inmediatamente después de crearla |
-| HU-17 Persistir contra la base externa | **HU-10** | Antes de los módulos, para no reescribirlos |
-| HU-08 Panel único | **HU-11** | Es el contenedor de los módulos |
-| HU-09 Identificarme con un rol | **HU-07** | Va con la identidad, no con el panel |
-| HU-19 Política de roles | **HU-09** | Debe decidirse antes de las pantallas de datos |
-| HU-11 Alertas | **HU-16** | Prioridad menor que dosificación y citas |
-| HU-12 Tareas | **HU-17** | Prioridad de soporte, no clínica |
-| HU-13 Citas | **HU-15** | Mayor valor que alertas y tareas |
-| HU-14 Mostrar QR | **HU-19** | Corrimiento por las fases nuevas |
-| HU-15 Escanear QR | **HU-20** | Corrimiento por las fases nuevas |
-| HU-20 Validar escaneo físico | **HU-21** | Cierra el escaneo dentro de su propia fase |
-| HU-18 Filtrar por vínculo | **HU-22** | Corrimiento por las fases nuevas |
-| HU-01 Landing | **HU-27** | Presentación al final del núcleo |
-| HU-02 Botón de acceso | **HU-28** | Depende de la landing |
-| HU-07 Usuarios demo | **HU-29** | Apoyo de pruebas, no funcionalidad |
-| HU-16 Contenidos definitivos | **HU-30** | Cierre con dependencia externa |
-| HU-03, HU-04, HU-05, HU-06 | Sin cambio | Ya estaban en orden correcto |
+Según la propuesta (`docs/propuesta-reestructuracion-jira.md`, sección 5):
+
+| Jira | Canónica | Jira | Canónica |
+| --- | --- | --- | --- |
+| HU-001 | HU-03 | HU-002 | HU-04 |
+| HU-003 | HU-05 (CA de sesión vencida → HU-08) | HU-004 | HU-06 |
+| HU-005 | HU-09 | HU-006 | HU-10 |
+| HU-007 | HU-11 | HU-008 | HU-12 |
+| HU-009 | HU-13 | HU-010 | HU-14 |
+| HU-011 (PIN) | Propuesta de descarte (decisión pendiente 1) | HU-012 | HU-17 |
+| HU-013 | HU-18 | HU-014 | HU-19 |
+| HU-015 | HU-20 | HU-016 | HU-21 |
+| HU-017 | HU-16 | HU-018 | HU-22 |
+| HU-019 | HU-23 | HU-020 | HU-24 |
+| HU-021 | HU-25 | HU-022 | HU-26 |
+| HU-023 | HU-28 | HU-024 | HU-29 |
+| HU-025 | HU-34 | HU-026 | HU-30 |
+| HU-027 | HU-31 | HU-028 | HU-27 |
+| HU-029 | HU-32 | HU-030 | HU-33 |
+| HU-031 a HU-034 | Epic «Trabajo futuro: ubicación continua» (con TEC-14 y TEC-15), fuera del backlog activo | Subtarea SCRUM-4 | Descartada (vacía) |
+
+Las tareas técnicas TEC-01 a TEC-13 y TEC-16 se adoptan todas y acompañan a las historias canónicas que materializan; TEC-14 y TEC-15 pasan al epic de ubicación continua con HU-031 a HU-034.
+
+## Decisiones pendientes (confirmar con el equipo)
+
+1. **Uso del PIN (HU-005/HU-011 de Jira):** propuesta — descartar el PIN y el cierre de sesión con PIN; el cierre accidental se mitiga con una confirmación simple (HU-07).
+2. **Cuántos adultos mayores puede tener un familiar** (HU-005 de Jira → HU-09): sin definir.
+3. **Opciones de repetición y fecha de finalización** (HU-013 de Jira → HU-18): sin definir.
+4. **Destino del historial tras la desvinculación** (HU-010 de Jira → HU-14): sin definir.
+5. **Segundo aviso del recordatorio a los 10 minutos** (HU-016 de Jira → HU-21): confirmado; la repetición a los 10 minutos queda fijada en el criterio 2 de HU-21.
+6. **Si el familiar puede cambiar el umbral de 30 minutos del aviso de incumplimiento** (HU-027 de Jira → HU-27): sin definir.
 
 ## Notas de alcance
 
-- **Base de datos externa independiente (parámetro del proyecto):** el diseño objetivo contempla una base de datos propia y externa, operada por el backend, con la que el sistema se comunica a través de su capa de servicios. El aprovisionamiento y la conexión no se tratan como tareas de infraestructura fuera del backlog, sino como historias de usuario verificables: **HU-01** crea y aprovisiona la base de datos con su esquema y migraciones, y **HU-02** conecta el backend con ella de forma segura.
-- La persistencia actual (AsyncStorage en móvil, `localStorage` en web) es un apoyo provisional de desarrollo, no la arquitectura definitiva, y no se sincroniza entre dispositivos; su sustitución es el objeto de HU-10.
-- Las verificaciones ya realizadas sobre la versión implementada: comprobación de tipos (`tsc --noEmit`), análisis estático (`expo lint`), compilación web (`expo export --platform web`) y recorrido funcional completo en navegador (registro, sesión, alta/edición/borrado en los cuatro módulos, persistencia tras recarga, cierre de sesión y acceso con los cuatro usuarios de demostración).
-- Los textos de interfaz están en español; los identificadores y mensajes de confirmación de cambios se mantienen en inglés por convención del repositorio.
-- **Estado real del backend (verificado el 14-11-2025):** `backend/` contiene el esquema Prisma extendido a 11 modelos — `User`, `EmailVerificationToken`, `PasswordResetToken`, `PairingToken`, `Activity`, `SosAlert`, `Dosificacion`, `Alerta`, `Tarea`, `Cita` y `Vinculo` — más `Dockerfile` y `env.sample`; **no hay código de servidor** ni `package.json` ejecutable. El modelo `PairingToken` ya soporta la vinculación con vigencia y el uso único, `Activity` soporta las rutinas de HU-12 y `SosAlert` soporta las emergencias de HU-23 y HU-24. El campo `role` de `User` sigue validado como cadena; la reconciliación con los cuatro roles de la aplicación (`administrador`, `adulto_mayor`, `cuidador`, `familiar`) queda pendiente para la fase 3 y está documentada en `docs/auditoria-solid.md`.
-- **Ubicación y consentimiento:** la captura de ubicación existe únicamente dentro de la alerta de emergencia (HU-23) y está precedida por el consentimiento informado (HU-08); el historial de consentimiento se guarda en la base externa conforme a la Ley 1581 de 2012.
+- La persistencia actual (AsyncStorage en móvil, `localStorage` en web) es un apoyo provisional de desarrollo construido sobre el modelo anterior; su sustitución es el objeto de HU-15 y ninguna de las implementaciones vigentes es fuente de verdad.
+- El esquema del backend (`backend/prisma/schema.prisma`) todavía declara los modelos del modelo anterior (`Dosificacion`, `Alerta`, `Tarea`, `Cita`); su reconciliación con las entidades del modelo canónico (cuenta, perfil, vinculación, actividad, ocurrencia, evento de cumplimiento, alerta y consentimiento) se hace dentro de HU-01.
+- La captura de ubicación existe únicamente dentro de la alerta de emergencia (HU-28 y HU-32) y está precedida por el consentimiento informado (HU-12), conforme a la Ley 1581 de 2012.
+- Las verificaciones ya realizadas sobre la versión implementada (comprobación de tipos, análisis estático, compilación web y recorrido funcional en navegador) aplican a las historias marcadas «Implementada (local, modelo anterior)»; ninguna cubre aún los criterios de la versión definitiva.
