@@ -86,7 +86,7 @@ Cada slice corresponde a una o más historias del backlog. Los tamaños son esti
 - **Depende de:** S1. **Base:** S1. **Rama:** `feat/database-connection`.
 - **Tamaño estimado:** ~250 líneas.
 
-### S3 — Contrato de servicios y API de identidad (HU-09, primera parte)
+### S3 — Contrato de servicios y API de identidad (HU-10, primera parte)
 
 - **Alcance:** contrato HTTP de identidad (registro, login, sesión) en `backend/`, y adaptación de `mobile-app/src/services/auth.ts` para consumirlo detrás de la misma interfaz pública que usa la app hoy. Sin cambios de pantallas.
 - **Fuera de alcance:** datos del adulto mayor; migración de los módulos CRUD (S4 y S5); rediseño de interfaces de usuario.
@@ -95,7 +95,7 @@ Cada slice corresponde a una o más historias del backlog. Los tamaños son esti
 - **Depende de:** S2. **Base:** S2. **Rama:** `feat/identity-api`.
 - **Tamaño estimado:** ~400 líneas (es el slice más delicado: toca autenticación).
 
-### S4 — Datos del cuidado: dosificación y citas (HU-09, segunda parte; HU-11, HU-12)
+### S4 — Datos del cuidado: dosificación y citas (HU-10, segunda parte; HU-14, HU-15)
 
 - **Alcance:** endpoints y persistencia de dosificaciones y citas; adaptación de `mobile-app/src/services/collections.ts` para esas dos entidades; migración de sus pantallas sin cambiar la experiencia.
 - **Fuera de alcance:** alertas y tareas (S5); filtrado por vínculo (S6).
@@ -104,7 +104,7 @@ Cada slice corresponde a una o más historias del backlog. Los tamaños son esti
 - **Depende de:** S3. **Base:** S3. **Rama:** `feat/care-data-api`.
 - **Tamaño estimado:** ~400 líneas.
 
-### S5 — Datos del cuidado: alertas y tareas (HU-09, tercera parte; HU-13, HU-14)
+### S5 — Datos del cuidado: alertas y tareas (HU-10, tercera parte; HU-16, HU-17)
 
 - **Alcance:** endpoints y persistencia de alertas y tareas; adaptación del almacén compartido y de sus dos pantallas.
 - **Fuera de alcance:** cualquier cambio en dosificación y citas.
@@ -113,23 +113,23 @@ Cada slice corresponde a una o más historias del backlog. Los tamaños son esti
 - **Depende de:** S4. **Base:** S4. **Rama:** `feat/alerts-tasks-api`.
 - **Tamaño estimado:** ~350 líneas.
 
-### S6 — Ver solo la información del vínculo (HU-18)
+### S6 — Ver solo la información del vínculo (HU-22)
 
 - **Alcance:** filtrado por vínculo en el backend (alcance de datos por usuario), adaptación del panel, mensaje y acción cuando no hay vínculo activo, vista global para administrador.
-- **Fuera de alcance:** cambios en la generación o lectura del QR (HU-15 y HU-16 ya están).
+- **Fuera de alcance:** cambios en la generación o lectura del QR (HU-19 y HU-20 ya están).
 - **Cierre:** dos cuentas vinculadas a adultos mayores distintos no ven datos ajenos; el administrador conserva la vista global.
 - **Verificación:** prueba con dos vínculos distintos y una cuenta administrador; sin vínculo activo se informa y se ofrece la vinculación por QR.
-- **Depende de:** S5 y HU-16. **Base:** S5. **Rama:** `feat/data-scoping-by-link`.
+- **Depende de:** S5 y HU-20. **Base:** S5. **Rama:** `feat/data-scoping-by-link`.
 - **Tamaño estimado:** ~300 líneas.
 
-### S7 — Validar el escaneo en dispositivo físico (HU-17)
+### S7 — Validar el escaneo en dispositivo físico (HU-21)
 
 - **Alcance:** ninguna línea de código. Evidencia de prueba: capturas, resultados de ambos flujos, defectos encontrados y su corrección en su propio slice.
-- **Cierre:** los cuatro criterios de HU-17 verificados y registrados.
-- **Depende de:** HU-16 (ya implementada). **Base:** la que esté en revisión.
+- **Cierre:** los cuatro criterios de HU-21 verificados y registrados.
+- **Depende de:** HU-20 (ya implementada). **Base:** la que esté en revisión.
 - **Tamaño:** cero líneas de código; la evidencia se adjunta al PR o al documento de estado.
 
-### S8 — Contenidos definitivos (HU-22)
+### S8 — Contenidos definitivos (HU-30)
 
 - **Alcance:** `mobile-app/src/content.ts` con el contenido aprobado por el cliente.
 - **Cierre:** sin marcadores de posición; revisado en web y móvil.
@@ -165,7 +165,17 @@ Salen de `docs/auditoria-solid.md` (correcciones mínimas 1 a 5). No cambian com
 - **Cierre:** una regla de validación vive en un archivo; cambiar la paleta cambia toda la app.
 - **Depende de:** ninguno. **Base:** `dev-kevin`. **Rama:** `refactor/validation-and-theme`. **Tamaño:** ~250 líneas.
 
-## 6. Secuencia
+## 5b. Slices pendientes por la ampliación a 30 historias
+
+La ampliación de las historias de usuario a 30 (`docs/historias-de-usuario.md`, HU-08, HU-12, HU-13, HU-18, HU-23 a HU-26) agrega slices que aún no están desglosados. Se listan para que no queden fuera de la planificación; su desglose sigue la política de la sección 2 cuando toque ejecutarlos:
+
+- **S13 — Consentimiento informado (HU-08):** registro con fecha, hora y versión; revocación; puerta previa a toda captura de datos. Requiere el modelo de consentimiento en el esquema.
+- **S14 — Rutinas y cumplimiento (HU-12, HU-13, HU-18):** agenda con actividades, recordatorios locales y eventos de cumplimiento; usa `Activity` del esquema existente.
+- **S15 — Emergencias con ubicación consentida (HU-23, HU-24):** botón SOS con cuenta regresiva, captura puntual de ubicación, centro de alertas en web; usa `SosAlert` del esquema existente.
+- **S16 — Panel web del familiar (HU-25):** avance del día sobre el contrato de servicios común.
+- **S17 — Cola offline (HU-26):** eventos pendientes locales y sincronización sin duplicados.
+
+Dependencia transversal: S14 a S17 requieren S3 a S6 (capa de datos y filtrado por vínculo) y, para emergencias y ubicación, S13 (consentimiento) antes de capturar cualquier dato.
 
 ```
 dev-kevin (S0, ya integrado)
@@ -177,6 +187,8 @@ dev-kevin (S0, ya integrado)
                             └── S6 filtrado por vínculo ── requiere S5
 S7 evidencia de escaneo: cuando haya dispositivo disponible, contra la base en revisión
 S8 contenidos: cuando el cliente entregue el material
+S13–S17 ampliación (consentimiento, rutinas, emergencias, panel web, offline):
+   después de S6; S14–S17 requieren S13 antes de capturar datos sensibles
 ```
 
 S1 a S6 son **PRs encadenados**: cada uno apunta a la rama del anterior. Se revisan en orden y, al mergearse uno, el siguiente se rebasa sobre `dev`. Nunca hay un PR gigante esperando turno.
@@ -233,12 +245,12 @@ git diff --shortstat <base>..<slice> → N líneas autoradas
 | S0 Documentación | — | `dev-kevin` | `dev` | Contenido listo, push a `dev-kevin`; PR a `dev` pendiente de decisión |
 | S1 Base de datos | HU-01 | `feat/database-provisioning` | `dev` | Esquema y procedimiento listos y validados; falta aplicar a la instancia gestionada (requiere URI en `backend/.env`) |
 | S2 Conexión | HU-02 | `feat/database-connection` | S1 | No iniciado |
-| S3 Identidad | HU-09 (1/3) | `feat/identity-api` | S2 | No iniciado |
-| S4 Dosificación y citas | HU-09 (2/3), HU-11, HU-12 | `feat/care-data-api` | S3 | No iniciado |
-| S5 Alertas y tareas | HU-09 (3/3), HU-13, HU-14 | `feat/alerts-tasks-api` | S4 | No iniciado |
-| S6 Filtrado por vínculo | HU-18 | `feat/data-scoping-by-link` | S5 | No iniciado |
-| S7 Evidencia de escaneo | HU-17 | — | — | No iniciado (requiere dispositivo) |
-| S8 Contenidos | HU-22 | `docs/final-content` | `dev` | Bloqueado por el cliente |
+| S3 Identidad | HU-10 (1/3) | `feat/identity-api` | S2 | No iniciado |
+| S4 Dosificación y citas | HU-10 (2/3), HU-14, HU-15 | `feat/care-data-api` | S3 | No iniciado |
+| S5 Alertas y tareas | HU-10 (3/3), HU-16, HU-17 | `feat/alerts-tasks-api` | S4 | No iniciado |
+| S6 Filtrado por vínculo | HU-22 | `feat/data-scoping-by-link` | S5 | No iniciado |
+| S7 Evidencia de escaneo | HU-21 | — | — | No iniciado (requiere dispositivo) |
+| S8 Contenidos | HU-30 | `docs/final-content` | `dev` | Bloqueado por el cliente |
 | S9 Puertos de servicios | auditoría 1–2 | `refactor/service-ports` | `dev-kevin` | No iniciado |
 | S10 Política de roles | auditoría 3 | `refactor/role-policy` | `dev-kevin` | No iniciado |
 | S11 Módulos extensibles | auditoría 4–5 | `refactor/module-registry` | `dev-kevin` | No iniciado |
