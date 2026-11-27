@@ -222,3 +222,39 @@ consulta headers; viaja sólo en el correo (S4).
 - **L12** — Cobertura de revisión incompleta, registrada por honestidad: el candidato `3d68068..6cf42e0`
   (dominio y persistencia, 847 líneas) **no** se revisó de forma nativa. Lo que lo cubre hoy son los
   quince pins contra Mongo real y la verificación independiente; ninguna de las dos es una revisión.
+- **L13** — Hardening de los advisories de L11, por pedido del humano («dale»), en tres unidades con
+  rojo observado cada una: `R4-004` (el veredicto y el reclamo leen cada uno su hora; antes una
+  invitación que vencía durante la lectura se reclamaba con la hora vieja), `R1-001`/`R4-003` (el
+  perfil se lee SÓLO con el vínculo de la sesión que acepta; un vínculo `REVOKED` previo o una lectura
+  propia vacía responden el mismo `409` con la invitación consumida, adiós al `201` leído con el
+  vínculo del invitador y al `500` de ese borde) y `R1-002` (la propiedad del perfil se verifica antes
+  de leer o registrar los límites, así que un `404` no gasta el cupo de una IP compartida). Commit
+  `007739d`; **310/310** con base. `R4-001` queda mitigado por el mismo cambio; `R4-002` sigue abierto.
+- **L14** — Revisión nativa del candidato de hardening (`review-b4a1f8f1e9ce85b5`, 248 líneas):
+  **no se completó**. El lens `risk` falló dos veces con `Stream ended without finish_reason` (42 s y
+  46 s, con 24 k y 27 k caracteres de razonamiento y cero texto), y el proveedor reofreció el mismo
+  slot las dos veces. Misma causa, mismo síntoma: no se reintentó más. El linaje queda en estado
+  `reviewing` con autoridad preparada y sin veredicto; su disposición (abandonar o dejarlo) es del
+  humano, porque RESET y ABANDON son destructivos y requieren autorización explícita.
+- **L15** — Revisión nativa del candidato de dominio y persistencia (`review-bdf3ed2b3a9c867f`, 847
+  líneas, en un worktree temporal sobre `6cf42e0`): encontró un **CRITICAL** y el refutador lo
+  sostuvo — `R3-001`, `issueInvitation` hacía `updateMany` + `create` fuera de transacción, así que
+  dos emisiones simultáneas del mismo par podían dejar **dos tokens vivos**, contra S23. El comentario
+  del puerto argumentaba que el daño era nulo («los dos suman a la misma persona»); era falso, el daño
+  es que un token superado sigue sirviendo después de re-invitar. Corrección: índice parcial único
+  sobre `(seniorId, email)` limitado a las filas pendientes, más un reintento acotado en el adaptador
+  (commit `01e2c73`). El plan de corrección se declaró en 45 líneas y el cambio real midió 105: el
+  proveedor lo aceptó igual y pidió validación dirigida.
+- **L16** — El validador dirigido **rechazó la corrección** con `R3-REG-001`, y tenía razón: el
+  reintento trataba cualquier duplicate-key como la carrera del par, pero un `tokenHash` repetido
+  también choca contra su índice único, y en ese caso el segundo barrido revocaba una invitación viva
+  recién creada y el pedido igual fallaba, dejando el par con **cero** tokens vivos. Arreglado en
+  `ef6297c`: el reintento discrimina por `keyPattern` y sólo el índice del par califica. Pin nuevo
+  (dos emisiones simultáneas del mismo par con el mismo hash): con el reintento viejo deja `0`
+  pendientes y el pin falla; con el arreglo deja `1`. El linaje queda **escalado** y es terminal: no
+  admite otra corrección, y el candidato final necesita una revisión nueva si se quiere cobertura.
+  Checks: `typecheck` limpio, **312/312** con replica set real, 265 pass + 48 skipped sin base.
+- **L17** — Estado de cobertura al cerrar el round: el candidato de hardening y el de dominio y
+  persistencia **no** tienen revisión nativa aprobada. Lo que hay es verificación independiente PASS
+  más estas dos revisiones (una sin veredicto por falla del proveedor, otra escalada). No se reporta
+  como aprobado lo que no lo está.
