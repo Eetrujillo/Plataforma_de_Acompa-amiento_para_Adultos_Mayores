@@ -305,11 +305,87 @@ mongoTest('revokeCaregiverLink escribe REVOKED y conserva el documento del vínc
     caregiverId: OWNER_ID,
   }).lean();
   assert.equal(owner?.status, 'ACTIVE');
+  // S9 «no escribe nada»: el 409 deja el efecto neto en cero. El par rechazado
+  // sigue `ACTIVE`, el perfil conserva exactamente ese único vínculo activo y
+  // el vínculo revocado antes sigue revocado.
+  assert.equal(
+    await SeniorLinkModel.countDocuments({ seniorId: created.id, status: 'ACTIVE' }),
+    1,
+    'tras el 409 el perfil conserva su único vínculo activo',
+  );
+  assert.equal(
+    await SeniorLinkModel.countDocuments({ seniorId: created.id, status: 'REVOKED' }),
+    1,
+  );
 
   // S8: sin vínculo, o con un id que no son 24 hex, no se toca la base.
   assert.equal(await repo.revokeCaregiverLink(created.id, STRANGER_ID), 'NOT_LINKED');
   assert.equal(await repo.revokeCaregiverLink(created.id, 'no-es-un-id'), 'NOT_LINKED');
   assert.equal(await SeniorLinkModel.countDocuments({ seniorId: created.id }), 2);
+});
+
+// HU-012/S9 — el deshacer del 409 es de SU documento, no del perfil: una
+// revocación concurrente (o anterior) no se resucita. Sin esta separación, una
+// revocación que ya se había ganado volvería a `ACTIVE` y el familiar
+// desvinculado recuperaría el acceso sin que nadie lo pidiera.
+mongoTest('el 409 deshace sólo su propia escritura y no resucita al revocado', async () => {
+  await clean();
+  const repo = createMongooseSeniorRepository();
+  const created = await repo.createSeniorProfile(
+    taggedProfile('deshace@seniors.local'),
+    OWNER_ID,
+    NOW,
+  );
+  await repo.addCaregiverLink(
+    createFamilyLink({
+      seniorId: created.id,
+      caregiverId: FAMILY_ID,
+      invitedBy: OWNER_ID,
+      createdAt: NOW,
+    }),
+  );
+
+  // (1) El segundo familiar se revoca y queda un solo `ACTIVE` (el del alta).
+  assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'REVOKED');
+  // (2) Revocar al último se rechaza (S9): su escritura se deshace.
+  assert.equal(await repo.revokeCaregiverLink(created.id, OWNER_ID), 'LAST_CAREGIVER');
+
+  const links = await SeniorLinkModel.find({ seniorId: created.id }).lean();
+  const owner = links.find((link) => link.caregiverId.toString() === OWNER_ID);
+  const family = links.find((link) => link.caregiverId.toString() === FAMILY_ID);
+  assert.equal(owner?.status, 'ACTIVE', 'el deshacer devuelve su vínculo a ACTIVE');
+  assert.equal(family?.status, 'REVOKED', 'el deshacer no toca al familiar ya revocado');
+  assert.equal(links.length, 2, 'el deshacer no borra ni crea documentos');
+  // El familiar revocado sigue sin acceso: su revocación no se perdió (S7/S10).
+  assert.equal(await repo.findSeniorForCaregiver(created.id, FAMILY_ID), null);
+
+  // (3) La otra revocación sigue devolviendo su 204 idempotente, es decir el
+  // vínculo sigue `REVOKED` y no hubo ninguna transición nueva (S8).
+  assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'ALREADY_REVOKED');
+  assert.equal(
+    await SeniorLinkModel.countDocuments({ seniorId: created.id, status: 'ACTIVE' }),
+    1,
+  );
+
+  // (4) Y no queda nada trabado: cuando el familiar vuelve a estar vinculado por
+  // aceptar una invitación (S11), su revocación vuelve a funcionar.
+  await repo.addCaregiverLink(
+    createFamilyLink({
+      seniorId: created.id,
+      caregiverId: FAMILY_ID,
+      invitedBy: OWNER_ID,
+      createdAt: NOW,
+    }),
+  );
+  assert.equal(
+    await SeniorLinkModel.countDocuments({ seniorId: created.id, status: 'ACTIVE' }),
+    2,
+  );
+  assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'REVOKED');
+  assert.equal(
+    await SeniorLinkModel.countDocuments({ seniorId: created.id, status: 'ACTIVE' }),
+    1,
+  );
 });
 
 // HU-012/S11 — reactivar es un acto explícito: la aceptación de una invitación

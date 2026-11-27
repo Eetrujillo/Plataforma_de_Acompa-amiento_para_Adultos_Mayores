@@ -11,7 +11,10 @@
  * Sin vínculo se responde el `404 SENIOR_NOT_FOUND` del slice, nunca un `403`.
  *
  * El último vínculo activo no se revoca (S9): un perfil sin vínculos no se puede
- * volver a administrar, porque ninguna ruta crea un vínculo desde cero.
+ * volver a administrar, porque ninguna ruta crea un vínculo desde cero. El
+ * adaptador hace cumplir la regla con un compare-and-set más un deshacer, así
+ * que el efecto neto del `409` es cero y el perfil no queda huérfano ni con dos
+ * revocaciones simultáneas.
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { isObjectIdHex } from '../domain/seniorLink.ts';
@@ -62,7 +65,8 @@ export class RevokeCaregiverLink {
       throw new AppError(404, 'NOT_FOUND', CAREGIVER_NOT_LINKED_MESSAGE);
     }
     // S9: el perfil no puede quedar sin ningún vínculo activo. El adaptador ya
-    // no escribió nada: el 409 es la respuesta entera.
+    // deshizo su propia escritura, así que el efecto neto es cero y el 409 es la
+    // respuesta entera.
     if (outcome === 'LAST_CAREGIVER') {
       throw new AppError(409, 'LAST_CAREGIVER', LAST_CAREGIVER_MESSAGE);
     }

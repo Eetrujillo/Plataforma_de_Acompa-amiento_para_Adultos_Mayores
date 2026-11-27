@@ -17,7 +17,7 @@ export interface CaregiverSummary {
  * el contrato exige. `REVOKED` es la transición; `ALREADY_REVOKED` es la
  * idempotencia (204 sin efectos nuevos, S8); `NOT_LINKED` es el `404 NOT_FOUND`
  * del par inexistente o del id mal formado; `LAST_CAREGIVER` es el `409` de S9,
- * y en ese caso no se escribe nada.
+ * y en ese caso la revocación se deshace: el efecto neto es cero.
  */
 export type RevokeCaregiverLinkOutcome =
   | 'REVOKED'
@@ -75,8 +75,13 @@ export interface SeniorRepositoryPort {
    * HU-012/S7-S9: pasa el vínculo del par a `REVOKED` (desactivar, nunca
    * borrar: el documento queda con su `role`, `invitedBy` y `createdAt`). Nunca
    * toca otros vínculos, ni el perfil, ni `linkStatus`. Un id que no son 24 hex
-   * devuelve `NOT_LINKED` sin llegar al driver, y si el perfil quedaría con
-   * cero vínculos `ACTIVE` devuelve `LAST_CAREGIVER` sin escribir nada.
+   * devuelve `NOT_LINKED` sin llegar al driver.
+   *
+   * S9 no es una comprobación previa a la escritura: la transición es un
+   * compare-and-set sobre el documento y, si el perfil quedaría con cero
+   * vínculos `ACTIVE`, esa misma escritura se deshace. El efecto neto de un
+   * `LAST_CAREGIVER` es cero y el perfil nunca queda huérfano, tampoco cuando
+   * dos revocaciones simultáneas se cruzan.
    */
   revokeCaregiverLink(
     seniorId: string,

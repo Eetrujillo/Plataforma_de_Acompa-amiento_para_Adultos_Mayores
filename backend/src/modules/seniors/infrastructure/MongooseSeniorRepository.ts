@@ -15,8 +15,6 @@ import {
   isActiveLink,
   isObjectIdHex,
   reactivationFields,
-  revokeLink,
-  wouldLeaveSeniorOrphan,
 } from '../domain/seniorLink.ts';
 import type { SeniorLinkRecord, SeniorLinkRole, SeniorLinkStatus } from '../domain/seniorLink.ts';
 import type {
@@ -284,26 +282,43 @@ export function createMongooseSeniorRepository(): SeniorRepositoryPort {
       // S8: un id mal formado no llega al driver, igual que en
       // `assignPrimaryCaregiver`.
       if (!isObjectIdHex(seniorId) || !isObjectIdHex(caregiverId)) return 'NOT_LINKED';
-      // Los vínculos del perfil entran en UNA lectura: la transición y la regla
-      // del último familiar (S9) se deciden sobre el mismo conjunto.
-      const docs = await SeniorLinkModel.find({ seniorId }).lean();
-      const links = docs.map(mapSeniorLink);
-      const current = links.find((link) => link.caregiverId === caregiverId.toLowerCase());
-      if (current === undefined) return 'NOT_LINKED';
-      const revoked = revokeLink(current);
-      // S8: ya está en el estado final; no se reescribe.
-      if (revoked === current) return 'ALREADY_REVOKED';
-      // S9: dejaría el perfil sin ningún vínculo activo.
-      if (wouldLeaveSeniorOrphan(links, current.caregiverId)) return 'LAST_CAREGIVER';
-      // S7/S10: escritura condicional sobre el par. Nunca borra el documento y
-      // nunca toca otros vínculos, el perfil ni `linkStatus`.
-      const updated = await SeniorLinkModel.updateOne(
+      // S7/S9: la ESCRITURA es la cerca, no una lectura previa. Este slice no
+      // tiene transacciones y «leer los vínculos → decidir → escribir» pierde la
+      // actualización: con dos revocaciones simultáneas sobre los dos `ACTIVE`
+      // del mismo perfil, las dos leen dos activos, las dos pasan la regla del
+      // último familiar y las dos escriben, dejando el perfil con CERO vínculos
+      // activos —el huérfano permanente que S9 impide y que ninguna ruta puede
+      // reparar—. Por eso la transición es un compare-and-set sobre el documento
+      // y el saldo se comprueba después, con un deshacer compensatorio.
+      // `wouldLeaveSeniorOrphan` (que sí usa el doble en memoria, monohilo) no
+      // sirve acá: razona sobre un conjunto leído antes de escribir, y es
+      // exactamente lo que otra petición mueve debajo.
+      const revoked = await SeniorLinkModel.findOneAndUpdate(
         { seniorId, caregiverId, status: 'ACTIVE' },
-        { $set: { status: revoked.status } },
+        { $set: { status: 'REVOKED' } },
+        { new: true },
+      ).lean();
+      if (revoked === null) {
+        // S8: el par no matcheó. Una sola lectura distingue el vínculo
+        // inexistente (404) del que ya está en su estado final (204); no se
+        // vuelve a decidir nada sobre la transición.
+        const existing = await SeniorLinkModel.exists({ seniorId, caregiverId });
+        return existing === null ? 'NOT_LINKED' : 'ALREADY_REVOKED';
+      }
+      // S9, comprobado DESPUÉS de escribir, para que el conteo incluya lo que
+      // otras peticiones concurrentes ya hayan dejado en la base.
+      const activeCount = await SeniorLinkModel.countDocuments({ seniorId, status: 'ACTIVE' });
+      if (activeCount > 0) return 'REVOKED';
+      // S9: queda huérfano, así que se deshace ESTA escritura —filtrada por su
+      // `_id` y por `REVOKED`, así que nunca resucita otro vínculo— y el perfil
+      // recupera su vínculo activo. El efecto neto es cero aunque dos
+      // revocaciones se entrelacen; si otra petición ya lo devolvió a `ACTIVE`,
+      // el filtro no matchea y el deshacer no tiene nada que hacer.
+      await SeniorLinkModel.updateOne(
+        { _id: revoked._id, status: 'REVOKED' },
+        { $set: { status: 'ACTIVE' } },
       );
-      // Si otra petición revocó el vínculo entre la lectura y la escritura, el
-      // estado final ya es el pedido: la respuesta sigue siendo el 204.
-      return updated.modifiedCount > 0 ? 'REVOKED' : 'ALREADY_REVOKED';
+      return 'LAST_CAREGIVER';
     },
   };
 }
