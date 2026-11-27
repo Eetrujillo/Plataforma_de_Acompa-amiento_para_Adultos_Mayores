@@ -101,6 +101,11 @@ async function main(): Promise<void> {
       // HU-005/HU-007: los perfiles y sus vínculos comparten el reloj del
       // servidor; la persistencia es el adaptador mongoose del slice.
       seniorRepository,
+      // HU-012/T3: desvincular el dispositivo. Es el MISMO objeto que el
+      // escritor del canje (`redeemSeniorWriter`): la plataforma tiene un solo
+      // adaptador que escribe `linkStatus` (y el único que sube el
+      // `sessionVersion` de un perfil fuera del reset de contraseña).
+      seniorDevicePort: redeemSeniorWriter,
       // HU-008: emisión del QR de vinculación (S1-S15). El lector delega la
       // propiedad en el repositorio de seniors y detecta el documento sin
       // `linkStatus` (D12): ese perfil cuenta como ya vinculado.

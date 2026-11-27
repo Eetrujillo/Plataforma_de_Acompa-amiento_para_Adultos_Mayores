@@ -11,7 +11,7 @@ import type {
   StoredUser,
   UserRepositoryPort,
 } from '../../src/modules/auth/application/RegisterCaregiver.ts';
-import { InMemorySeniorRepository } from './seniorFakes.ts';
+import { InMemorySeniorRepository, InMemorySeniorDevice } from './seniorFakes.ts';
 import {
   InMemoryPairingTokenRepository,
   InMemoryRedeemSeniorWriter,
@@ -431,6 +431,8 @@ export interface Harness {
   repo: InMemoryUserRepository;
   /** HU-005/HU-007: doble del puerto de seniors, compartido con la app. */
   seniorRepo: InMemorySeniorRepository;
+  /** HU-012/T3: doble del puerto del dispositivo, compartido con la app. */
+  seniorDevice: InMemorySeniorDevice;
   /** HU-008: doble del almacén de tokens de vinculación, compartido con la app. */
   pairingRepo: InMemoryPairingTokenRepository;
   /** HU-009: doble del lector del canje, compartido con la app. */
@@ -453,6 +455,8 @@ export interface HarnessOptions {
   app?: AppOptions;
   /** HU-005/HU-007: repositorio de seniors compartido con la app (sembrar vínculos). */
   seniorRepository?: InMemorySeniorRepository;
+  /** HU-012/T3: doble del puerto del dispositivo (sembrar el `linkStatus` y el `sv`). */
+  seniorDevice?: InMemorySeniorDevice;
   /** HU-008: almacén de tokens de vinculación compartido con la app. */
   pairingTokenRepository?: InMemoryPairingTokenRepository;
   /** HU-008: codificador de QR alternativo (FailingQrEncoder para S4). */
@@ -519,6 +523,7 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
   const logger = new CapturingLogger();
   const clock = { now: FIXED_NOW };
   const seniorRepository = options.seniorRepository ?? new InMemorySeniorRepository();
+  const seniorDevice = options.seniorDevice ?? new InMemorySeniorDevice();
   const pairingTokenRepository =
     options.pairingTokenRepository ?? new InMemoryPairingTokenRepository();
   const redeemProfileReader = options.redeemProfileReader ?? new StaticRedeemReader();
@@ -556,6 +561,9 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       loginIpWindowMinutes: options.loginIpWindowMinutes ?? 15,
       // HU-005/HU-007: el mismo doble de seniors que exponen los tests.
       seniorRepository,
+      // HU-012/T3: la escritura del dispositivo es del slice pairing; en
+      // producción es el MISMO adaptador del canje, acá un doble propio.
+      seniorDevicePort: seniorDevice,
       // HU-008: emisión del QR con los dobles (o el codificador real). El lector
       // es el doble de seniors: en producción el adaptador de pairing añade la
       // detección del documento sin `linkStatus` (D12), pineada contra Mongo.
@@ -589,6 +597,7 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     app,
     repo,
     seniorRepo: seniorRepository,
+    seniorDevice,
     pairingRepo: pairingTokenRepository,
     redeemReader: redeemProfileReader,
     redeemWriter: redeemSeniorWriter,

@@ -47,5 +47,9 @@ export function createSeniorRoutes(
     requireCaregiver,
     controller.revokeCaregiver,
   );
+  // HU-012/T3: desvincular el dispositivo del adulto mayor (S2/S6/S8/S12-S13).
+  // Los mismos dos guards y el mismo 404 del slice; el efecto lo escribe el
+  // slice pairing en una sola escritura condicional.
+  router.delete('/:id/device', requireSession, requireCaregiver, controller.unlinkDevice);
   return router;
 }

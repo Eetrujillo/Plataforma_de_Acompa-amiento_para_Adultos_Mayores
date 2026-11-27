@@ -13,6 +13,7 @@ import { ListSeniorCaregivers } from '../application/ListSeniorCaregivers.ts';
 import { ListSeniorProfiles } from '../application/ListSeniorProfiles.ts';
 import { RevokeCaregiverInvitation } from '../application/RevokeCaregiverInvitation.ts';
 import { RevokeCaregiverLink } from '../application/RevokeCaregiverLink.ts';
+import { UnlinkSeniorDevice } from '../application/UnlinkSeniorDevice.ts';
 import { toPublicSenior } from '../domain/seniorProfile.ts';
 
 export interface SeniorsUseCases {
@@ -29,6 +30,8 @@ export interface SeniorsUseCases {
   acceptCaregiverInvitation: AcceptCaregiverInvitation;
   // HU-012: desvincular a un familiar (S7-S10, S14).
   revokeCaregiverLink: RevokeCaregiverLink;
+  // HU-012/T3: desvincular el dispositivo del adulto mayor (S2, S6, S8, S12-S13).
+  unlinkSeniorDevice: UnlinkSeniorDevice;
 }
 
 /** Mensaje de INVALID_BODY; `details.field` marca el campo que falló la forma. */
@@ -298,6 +301,25 @@ export function createSeniorController(useCases: SeniorsUseCases) {
           seniorId: seniorIdOf(req),
           caregiverId: sessionCaregiverId(req),
           targetCaregiverId: caregiverIdParam(req),
+        });
+        res.status(204).end();
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    /**
+     * HU-012/T3: `204` sin cuerpo. Desvincula el dispositivo del perfil: el
+     * JWT que el teléfono obtuvo en el canje deja de valer (sube el
+     * `sessionVersion`) y `linkStatus` vuelve a `PENDING`, así que el panel
+     * puede emitir un QR nuevo. Reintentar sobre un perfil ya desvinculado es
+     * otro `204` sin efectos nuevos (S8).
+     */
+    async unlinkDevice(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        await useCases.unlinkSeniorDevice.execute({
+          seniorId: seniorIdOf(req),
+          caregiverId: sessionCaregiverId(req),
         });
         res.status(204).end();
       } catch (error: unknown) {

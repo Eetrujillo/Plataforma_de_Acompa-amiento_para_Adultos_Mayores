@@ -47,6 +47,10 @@ export type {
   SeniorConsentWrite,
 } from './application/RedeemSeniorWriterPort.ts';
 export type { PairingLockoutPort } from './application/PairingLockoutPort.ts';
+export type {
+  SeniorDevicePort,
+  UnlinkDeviceOutcome,
+} from './application/SeniorDevicePort.ts';
 export { PAIRING_TOKEN_TTL_MINUTES } from './domain/pairingToken.ts';
 
 /**

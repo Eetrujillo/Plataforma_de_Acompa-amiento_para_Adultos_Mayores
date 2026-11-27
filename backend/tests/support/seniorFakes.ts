@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createOwnerLink, isObjectIdHex, revokeLink, wouldLeaveSeniorOrphan } from '../../src/modules/seniors/domain/seniorLink.ts';
 import type { SeniorLinkRecord } from '../../src/modules/seniors/domain/seniorLink.ts';
 import type {
+  LinkStatus,
   SeniorProfileDocument,
   SeniorProfileRecord,
 } from '../../src/modules/seniors/domain/seniorProfile.ts';
@@ -11,6 +12,10 @@ import type {
   RevokeCaregiverLinkOutcome,
   SeniorRepositoryPort,
 } from '../../src/modules/seniors/application/SeniorRepositoryPort.ts';
+import type {
+  SeniorDevicePort,
+  UnlinkDeviceOutcome,
+} from '../../src/modules/pairing/application/SeniorDevicePort.ts';
 
 /** Id como los ObjectId de Mongo: 24 caracteres hexadecimales. */
 function fakeObjectIdHex(): string {
@@ -180,5 +185,50 @@ export class InMemorySeniorRepository implements SeniorRepositoryPort {
     this.links[index] = revoked;
     this.revokeWrites += 1;
     return 'REVOKED';
+  }
+}
+
+/** El estado de vinculación de un perfil tal como el adaptador real lo guarda. */
+export interface SeniorDeviceState {
+  readonly linkStatus: LinkStatus;
+  /** `null` se lee como 0, la misma lectura del resto de la plataforma (S12). */
+  readonly sessionVersion: number | null;
+}
+
+/**
+ * HU-012/T3 — doble en memoria del puerto del DISPOSITIVO (`SeniorDevicePort`).
+ *
+ * Espeja la escritura condicional del adaptador real: filtro
+ * `linkStatus: { $ne: 'PENDING' }` y, en UNA sola operación, `linkStatus` a
+ * `PENDING` y `sessionVersion` + 1. Un perfil ya `PENDING` —o desconocido— no
+ * matchea y no escribe nada (S8). Los dos efectos van juntos porque el doble
+ * guarda un único registro, igual que el documento `User`.
+ */
+export class InMemorySeniorDevice implements SeniorDevicePort {
+  readonly seniors = new Map<string, SeniorDeviceState>();
+  /** Llamadas al puerto, incluidas las que no escriben. */
+  unlinkCalls = 0;
+  /** Escrituras que efectivamente cambiaron el estado (S8: el reintento no escribe). */
+  unlinkWrites = 0;
+  /** Los ids que llegaron al puerto, en orden: pina que el 404 no pasa por acá. */
+  readonly calls: string[] = [];
+
+  seed(seniorId: string, state: SeniorDeviceState): void {
+    this.seniors.set(seniorId, { ...state });
+  }
+
+  async unlinkDevice(seniorId: string): Promise<UnlinkDeviceOutcome> {
+    this.unlinkCalls += 1;
+    this.calls.push(seniorId);
+    const state = this.seniors.get(seniorId);
+    // El filtro real es `{ _id, linkStatus: { $ne: 'PENDING' } }`: un PENDING y
+    // un documento inexistente no matchean y dejan el `sessionVersion` quieto.
+    if (state === undefined || state.linkStatus === 'PENDING') return 'NOT_LINKED';
+    this.seniors.set(seniorId, {
+      linkStatus: 'PENDING',
+      sessionVersion: (state.sessionVersion ?? 0) + 1,
+    });
+    this.unlinkWrites += 1;
+    return 'UNLINKED';
   }
 }
