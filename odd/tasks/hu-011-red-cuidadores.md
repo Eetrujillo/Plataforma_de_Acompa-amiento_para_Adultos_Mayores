@@ -258,3 +258,25 @@ consulta headers; viaja sólo en el correo (S4).
   persistencia **no** tienen revisión nativa aprobada. Lo que hay es verificación independiente PASS
   más estas dos revisiones (una sin veredicto por falla del proveedor, otra escalada). No se reporta
   como aprobado lo que no lo está.
+- **L18** — Cobertura nativa del candidato final, en slices porque el rango completo (`2b9eb63..HEAD`,
+  4462 líneas, 38 paths) fue rechazado por el proveedor con `lens_context_budget_exceeded` sin crear
+  autoridad. Resultado por slice:
+  - **Casos de uso + HTTP** (`6cf42e0..5f41ad3`, 2850 líneas): `review-5ad91127c0d72e08`, dos
+    CRITICAL `deterministic` — `R1-001` y `R4-001`, los dos sobre la aceptación leyendo el perfil con
+    el vínculo del invitador cuando el vínculo de la sesión estaba `REVOKED` (el 201 falso). Era el
+    mismo defecto que `007739d` ya había corregido en la rama: la corrección se aplicó al candidato
+    (86 líneas, `AcceptCaregiverInvitation` + el pin que afirmaba el 201), el validador dirigido la
+    **aprobó** y la autoridad se quemó. Advisory `R4-002` sigue informativo.
+  - **Hardening y los dos fixes de concurrencia** (`5f41ad3..HEAD`): `review-bf0107d9456f810e`,
+    **aprobada y quemada**. Dos advisories no bloqueantes: `R4-001` **refutado** (el reintento puede
+    dejar el par en cero si el segundo `create` falla tras revocar; el refutador lo descartó) y
+    `R4-002` informativo (el límite por IP ya no cubre la lectura de propiedad, así que ids al azar se
+    pueden sondear sin cupo).
+  - **Dominio y persistencia** (`3d68068..6cf42e0`, 847 líneas): sin aprobación propia. Su linaje
+    `review-bdf3ed2b3a9c867f` quedó **escalado** (el validador rechazó la primera corrección), y el
+    `R3-001` que encontró más su corrección final (`ef6297c`) caen dentro del slice de hardening que sí
+    se aprobó. Ningún archivo del candidato final queda sin una revisión aprobada que lo cubra, pero
+    este slice **no** tiene veredicto como unidad: se dice así y no se presenta como aprobado.
+  - **Linaje colgado** `review-b4a1f8f1e9ce85b5` (estado `reviewing`): sigue sin veredicto por la falla
+    de transporte del proveedor. Abandonarlo es destructivo y necesita autorización explícita; queda a
+    la espera de la decisión del humano.
