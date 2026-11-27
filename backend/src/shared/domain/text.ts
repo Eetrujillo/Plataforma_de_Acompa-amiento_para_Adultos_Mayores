@@ -20,3 +20,20 @@ const PHONE_PATTERN = /^\+?[0-9\s-]{6,20}$/;
 export function isValidPhone(phone: string): boolean {
   return PHONE_PATTERN.test(phone);
 }
+
+/**
+ * Forma del correo. Vive acá por el mismo motivo que el nombre y el teléfono:
+ * auth lo valida al registrar (HU-001) y seniors al invitar a otro familiar
+ * (HU-011). Dos copias de esta expresión harían que la invitación aceptara una
+ * dirección que el registro rechaza.
+ */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Normaliza el correo a minúsculas y sin espacios en los bordes. */
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function isValidEmailFormat(email: string): boolean {
+  return EMAIL_PATTERN.test(email);
+}

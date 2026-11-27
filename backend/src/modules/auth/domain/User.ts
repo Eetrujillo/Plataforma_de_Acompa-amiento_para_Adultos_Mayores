@@ -1,12 +1,15 @@
 import {
   collapseSpaces,
+  isValidEmailFormat,
   isValidFullName,
   isValidPhone,
+  normalizeEmail,
 } from '../../../shared/domain/text.ts';
 
 // Las reglas de texto son compartidas: seniors (HU-005/HU-007) valida con las
-// mismas funciones, así no hay dos definiciones de "nombre válido".
-export { collapseSpaces, isValidFullName, isValidPhone };
+// mismas funciones, así no hay dos definiciones de "nombre válido". El correo se
+// sumó acá con HU-011, que invita a otro familiar por correo.
+export { collapseSpaces, isValidEmailFormat, isValidFullName, isValidPhone, normalizeEmail };
 
 export type UserRole = 'CAREGIVER' | 'SENIOR';
 
@@ -41,18 +44,8 @@ export interface UserEntity {
   readonly consent: ConsentEvidence;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Mínimo 8 caracteres, con al menos una letra y un dígito (docs/auth-api.md). */
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*[0-9]).{8,}$/;
-
-/** Normaliza el correo a minúsculas y sin espacios en los bordes. */
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-export function isValidEmailFormat(email: string): boolean {
-  return EMAIL_PATTERN.test(email);
-}
 
 export function isValidPassword(password: string): boolean {
   return PASSWORD_PATTERN.test(password);
