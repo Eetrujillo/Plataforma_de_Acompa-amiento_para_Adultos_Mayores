@@ -1,0 +1,179 @@
+# HU-011 — Red de cuidadores por invitación y cuidador principal
+
+Rama: `hu-011-red-cuidadores`, desde `main` (`2b9eb63`). Alcance de este round: **sólo backend**
+(`/api/seniors/:id/invitations`, `/api/invitations/accept`, `/api/seniors/:id/primary-caregiver`).
+La app React Native no existe en el repo: lo que vive en pantalla queda como contrato escrito.
+
+Código: `backend/src/modules/seniors/` (el vínculo es de este slice), `backend/src/shared/models/`
+(modelo de invitación y normalización de correo), contrato en `docs/seniors-api.md` y filas nuevas
+en `docs/error-handling.md`.
+
+## Specs
+
+### Del backlog (HU-011, los 12 criterios literales de `docs/backlog.md:160-173`)
+
+**S1** — «Un familiar ya vinculado puede incorporar a otro familiar al mismo adulto mayor.»
+
+**S2** — «La invitación es un token propio de 32 bytes, independiente del QR del adulto mayor: en la
+base queda solo su `sha256`, con `seniorId`, quién invitó, correo normalizado, vencimiento a 72 h,
+`usedAt` y `revokedAt`.»
+
+**S3** — «La respuesta al pedido de invitación es `202` siempre, exista o no una cuenta con ese
+correo.»
+
+**S4** — «El enlace se arma con `APP_URL` y viaja solo en el correo.»
+
+**S5** — «La aceptación es atómica y exige sesión: el invitado se identifica con su propia cuenta,
+nunca con la del invitado.» El segundo «invitado» del backlog es el invitador: la aceptación usa la
+sesión de quien acepta, jamás la de quien invitó.
+
+**S6** — «Usado, vencido y revocado responden el mismo `409`, sin distinguir cuál fue.»
+
+**S7** — «Aceptar no modifica los vínculos existentes: los vínculos son aditivos.»
+
+**S8** — «El invitador puede revocar una invitación pendiente, y el pedido de invitación tiene límite
+por ventana.»
+
+**S9** — «El nuevo familiar se identifica con su propia cuenta: no se comparte usuario ni
+contraseña.»
+
+**S10** — «Se puede asignar un cuidador principal entre los vinculados.»
+
+**S11** — «Un familiar no vinculado no puede invitar ni asignar: responde 404, nunca 403.»
+
+**S12** — «La incorporación queda registrada con quién la hizo y cuándo.»
+
+### Del contrato HTTP (lo que decide este round, `docs/seniors-api.md`)
+
+**S13** — Invitar: `POST /api/seniors/:id/invitations`, cuerpo `{ "email": "<correo>" }`. Guards
+`requireSession` + `requireRole('CAREGIVER')`, y además vínculo `ACTIVE` con ese perfil: sin vínculo
+responde `404 SENIOR_NOT_FOUND`, el mismo del slice, sin `details`.
+
+**S14** — Éxito de la invitación: `202 Accepted` con `{ "expiresAt": "<iso>" }`, y el mismo `202`
+byte a byte exista o no una cuenta con ese correo. Un correo con forma inválida es `400
+INVALID_EMAIL` **antes** de tocar nada: no revela si la cuenta existe.
+
+**S15** — Pendientes: `GET /api/seniors/:id/invitations` responde `200` con
+`{ "invitations": [ { "id", "email", "invitedBy", "createdAt", "expiresAt" } ] }`, sólo las que
+cumplen `usedAt: null`, `revokedAt: null` y vigentes. Es el soporte observable de S8 («revocar una
+pendiente» exige poder verla y tener su `id`).
+
+**S16** — Revocar: `DELETE /api/seniors/:id/invitations/:invitationId` fija `revokedAt` y responde
+`204`. Una invitación inexistente, ya usada o ya revocada responde `404 NOT_FOUND`: no hay nada
+pendiente que revocar.
+
+**S17** — Aceptar: `POST /api/invitations/accept`, cuerpo `{ "token": "<43 caracteres base64url>" }`.
+Guards `requireSession` + `requireRole('CAREGIVER')`, **sin** exigir vínculo previo: el invitado
+todavía no lo tiene. El correo de la sesión tiene que ser el correo normalizado de la invitación.
+
+**S18** — Forma del token: no cumplir `/^[A-Za-z0-9_-]{43}$/` es `400 VALIDATION_ERROR` (la forma es
+pública, no revela nada). Todo lo demás —token desconocido, `usedAt` presente, `revokedAt` presente,
+vencido, o sesión de otra persona— responde el **mismo** `409 INVITATION_NOT_USABLE`, byte a byte.
+
+**S19** — Éxito de la aceptación: `201 Created` con el perfil por la proyección pública
+(`toPublicSenior`) y el vínculo creado: `{ "senior": {...}, "link": { "seniorId", "caregiverId",
+"role", "invitedBy", "createdAt" } }`. Nunca ficha médica.
+
+**S20** — Cuidador principal: `PUT /api/seniors/:id/primary-caregiver`, cuerpo
+`{ "caregiverId": "<24 hex>" }`, responde `200` con `{ "primaryCaregiverId": "<24 hex>" }`. El
+vínculo objetivo pasa a `role: 'OWNER'` y el anterior vuelve a `'FAMILY'`, en una sola escritura
+atómica. Un `caregiverId` sin vínculo `ACTIVE` con ese perfil responde `404 NOT_FOUND`, nunca 403.
+
+**S21** — El principal es **etiqueta, no privilegio** (`profiles-hexagonal §2`, HU-005 S1/S2): los N
+familiares siguen teniendo permisos equivalentes y ninguno queda en solo lectura. Asignar principal
+no cambia ninguna autorización; la regla se pinea con un test, porque un `OWNER` con más permisos
+reabriría una HU cerrada.
+
+**S22** — La aceptación es atómica y falla cerrada: primero se reclama la invitación con una
+escritura condicional (`usedAt: null`, `revokedAt: null`, vigente) y sólo el pedido que gana sigue;
+después se escribe el vínculo con `addCaregiverLink`, que ya es idempotente y no revoca a nadie
+(S7). Si la escritura del vínculo falla **después** del reclamo, la invitación queda usada y el
+pedido responde `500`: se recupera invitando de nuevo, igual que el canje de HU-009 (S18). Un
+vínculo `REVOKED` existente **no** se reactiva: reactivarlo es decisión explícita de HU-012.
+
+**S23** — Un token por par `(seniorId, correo normalizado)`: emitir revoca la pendiente anterior de
+ese mismo par antes de crear la nueva, con la forma de `pairing-generator §3`. Invitar al mismo
+correo dos veces no da dos tokens vivos.
+
+**S24** — Límite por ventana en el pedido de invitación, con la forma de los throttles vigentes
+(`Map` en memoria por proceso, reloj inyectado, claves normalizadas, poda): por cuidador invitador y
+por IP, `429 TOO_MANY_REQUESTS` con `retryAfterSeconds`. Config nueva por `readPositiveInt`:
+`INVITE_TOKEN_TTL_MINUTES` (4320), `INVITE_THROTTLE_MAX` (10), `INVITE_THROTTLE_WINDOW_MINUTES`
+(60), `INVITE_IP_MAX_ATTEMPTS` (20), `INVITE_IP_WINDOW_MINUTES` (15), declaradas en `env.ts`, en
+`backend/env.sample` y en el `env.sample` de la raíz.
+
+**S25** — El correo es un tipo propio del `EmailSenderPort` (`sendCaregiverInvitationEmail`), nunca
+un reuso de `sendVerificationEmail` (`email-adapter` regla 5). El enlace se arma con `APP_URL` y no
+consulta headers; viaja sólo en el correo (S4).
+
+## Tasks
+
+- **T1** · S13-S16, S20-S21, S24 · inline · contrato: `docs/seniors-api.md` (las cinco rutas y sus
+  cuerpos), `docs/error-handling.md` (filas de `INVALID_EMAIL` e `INVITATION_NOT_USABLE`), los dos
+  `env.sample`. Sin código de producción; se revisa antes de implementar.
+- **T2** · S2, S18, S23 · inline · dominio: `domain/caregiverInvitation.ts` (forma y hash del token,
+  TTL, los cuatro estados que colapsan en un solo veredicto, normalización del correo) y el modelo
+  `shared/models/CaregiverInvitation.ts` con sus índices. Tests primero (rojo observado).
+- **T3** · S2, S6, S8, S22-S23 · inline · persistencia: `CaregiverInvitationRepositoryPort` +
+  adaptador Mongoose (crear revocando la pendiente anterior, reclamar atómico, revocar, listar
+  pendientes) y escritura atómica del principal entre los vínculos. Doce pins contra Mongo real con
+  prefijo `chk-*`.
+- **T4** · S1, S3-S7, S9, S12, S22 · inline · aplicación: `InviteCaregiver` (202 siempre, throttle,
+  enlace y correo), `AcceptCaregiverInvitation` (atómico, binding con la sesión, vínculo aditivo),
+  `RevokeCaregiverInvitation`, `AssignPrimaryCaregiver`.
+- **T5** · S13-S20, S24 · inline · HTTP: controlador y rutas, guards, montaje, composición en
+  `seniors/index.ts` y `server.ts`, config nueva en `env.ts`.
+- **T6** · docs · `profiles-hexagonal` (el principal como etiqueta y la invitación como única
+  escritura de vínculos por HTTP), `docs/estado-del-proyecto.md` (fila HU-011), `email-adapter` (el
+  tipo de correo nuevo).
+- **T7** · checks · `npm run typecheck`, `npm test` con y sin `MONGO_URL`, `npm run build`,
+  verificación independiente (**Risk: item 2**) y revisión nativa.
+
+## Log
+
+- **L1** — Pedido del humano, textual: «Leé, en este orden, antes de proponer nada: 1.
+  odd/tasks/hu-009-canje-qr.md — sobre todo L1 a L9 (decisiones y advisories). 2. docs/backlog.md —
+  la sección HU-011 completa y su contexto del Sprint 1. 3. docs/estado-del-proyecto.md — la tabla de
+  HUs y la sección 14. 4. docs/pairing-api.md, docs/seniors-api.md, docs/auth-api.md. 5. Las skills
+  obligatorias: .agents/skills/project/profiles-hexagonal y pairing-generator. (…) Quiero arrancar
+  HU-011: red de cuidadores por invitación (token propio de 32 bytes por correo, sólo sha256 en la
+  base, vencimiento 72h, 202 siempre, aceptación atómica con sesión, revocación, cuidador principal,
+  404 nunca 403). Los 12 criterios de aceptación están literales en docs/backlog.md. Reglas: - Antes
+  de escribir una línea, decime qué vas a hacer y esperá mi OK. - No inventes rutas ni endpoints.
+  Cruzad siempre el contrato en docs/*-api.md antes de implementar algo que un documento de estado
+  diga que falta: en HU-010 el estado afirmaba que faltaba un endpoint de regeneración y era falso, la
+  ruta ya estaba asignada en el contrato. - Trabajá con ODD: documento de feature en odd/tasks/,
+  test-first con rojo observado, commits en unidades revisables sobre rama propia. - Nada de push ni
+  merge sin que te lo pida.»
+- **L2** — Corrección al humano sobre su primera pregunta: la elección «¿mergeamos
+  fix/pairing-lockout-advisories a main o ramificamos desde la rama de fixes?» no se aplicaba.
+  `git diff main fix/pairing-lockout-advisories` da vacío, `git merge-base` devuelve `483c618` (la
+  punta de la rama de fixes) y `git log -1 --format=%P 2b9eb63` da `62ac691 483c618`: el merge ya
+  existía en `main` y `PairingLockoutPort` ya estaba en `main`. El humano confirmó después que
+  pusheó el merge: `origin/main...main` es `0 0`.
+- **L3** — Cruce de contrato antes de diseñar, con el precedente de HU-010 en la mano: HU-011 **sí**
+  carece de contrato, verificado en los tres documentos. `docs/seniors-api.md` tiene cinco rutas y
+  ninguna es de invitación; su sección de pendientes dice literalmente que el dominio modela el
+  vínculo `FAMILY` y el repositorio sabe escribirlo, «pero no hay un contrato HTTP que lo use».
+  `pairing-api.md` aclara que sus QR sólo vinculan. En código no hay ruta de invitación y
+  `status: 'REVOKED'` no se escribe en ningún lugar del backend. Conclusión: las rutas de S13-S20 son
+  diseño nuevo y se revisan como contrato antes de implementarse (T1).
+- **L4** — Decisiones que se cerraron con evidencia en vez de pregunta: **correo verificado** no
+  necesita guarda extra, porque `Login.ts:185` responde `403 EMAIL_NOT_VERIFIED` con
+  `emailVerifiedAt === null` y toda sesión de cuidador ya viene confirmada; **cuidador principal** es
+  etiqueta y no privilegio (S21), porque `profiles-hexagonal §2` y HU-005 S1/S2 ya decidieron que
+  `role` es informativo y que nadie manda más.
+- **L5** — Cuatro decisiones que el humano delegó («dale con lo que procede») y que quedan acá para
+  poder revertirlas barato mientras el round sólo tenga documentos: **(a)** la aceptación exige que
+  el correo de la sesión sea el correo normalizado de la invitación, y el desajuste responde el mismo
+  `409` genérico para no confirmar que el token existe; la consecuencia —quien se registró con otro
+  correo no puede aceptar— se resuelve re-invitando, sin tocar la base. **(b)** Un token desconocido
+  colapsa en el mismo `409` que usado, vencido y revocado, a diferencia del `404` del canje de QR: un
+  enlace de correo se reenvía, así que nada debe distinguir «nunca existió» de «ya se usó».
+  **(c)** Emitir revoca la pendiente anterior del mismo par `(seniorId, correo)` (S23). **(d)** El
+  correo de invitación se envía siempre que el pedido sea válido, exista o no cuenta: el `202`
+  uniforme y el throttle son el freno, y el invitado se registra con ese correo y después abre el
+  enlace.
+- **L6** — `Risk: item 2` (tokens de invitación, binding con la sesión, autorización de quién invita
+  y de quién asigna). No item 1: no hay migración ni borrado. No item 3: son rutas nuevas que pide el
+  backlog, no el cambio de un contrato existente.
