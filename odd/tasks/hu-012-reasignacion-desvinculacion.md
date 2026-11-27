@@ -51,10 +51,15 @@ un recurso que **existe y ya está en el estado final** responde `204` sin cuerp
 nuevos. Un `caregiverId` que nunca tuvo vínculo con ese perfil, o un perfil sin vínculo con quien
 pide, responde `404 NOT_FOUND`. Un `caregiverId` que no es `24` hex no llega al driver: mismo `404`.
 
-**S9** — El último vínculo activo no se revoca: si `DELETE /api/seniors/:id/caregivers/:caregiverId`
-dejaría el perfil con cero vínculos `ACTIVE`, responde `409 LAST_CAREGIVER` y no escribe nada. Un
-perfil sin vínculos queda huérfano para siempre: ninguna ruta crea un vínculo desde cero, porque la
-invitación de HU-011 exige un invitador ya vinculado.
+**S9** — El vínculo del principal no se revoca en el acto: responde `409 CURRENT_OWNER` y no escribe
+nada, porque la etiqueta se transfiere primero con `PUT /api/seniors/:id/primary-caregiver`. Con un
+`OWNER` siempre activo — el alta lo crea, la asignación lo promueve sin degradar a nadie antes, la
+reactivación es siempre `FAMILY` y el principal no se revoca —, revocar un `FAMILY` no puede dejar el
+perfil sin vínculos activos. La regla es por documento: sin conteos, sin deshacer y sin transacción
+(L9-L10), porque contar vínculos de varios documentos con una escritura compensatoria cambiaba una
+carrera angosta por una clase más amplia de peligros (L8). Un perfil sin vínculos queda huérfano para
+siempre: ninguna ruta crea un vínculo desde cero, porque la invitación de HU-011 exige un invitador ya
+vinculado.
 
 **S10** — Revocar a un familiar no borra nada más: ni el perfil, ni la ficha médica, ni la evidencia
 de consentimiento de la Ley 1581, ni las actividades o la bitácora del perfil (S5). Tampoco toca el
@@ -80,9 +85,9 @@ tocar la máquina de estados. No se agrega `UNLINKED`.
 
 **S14** — Quién puede: cualquier familiar con vínculo `ACTIVE` con el perfil, sin distinción de
 `role`. El principal es etiqueta, no privilegio (`profiles-hexagonal` §2, HU-005 S2): darle
-exclusividad para revocar reabriría una HU cerrada. Revocar el vínculo del `OWNER` deja el perfil sin
-principal y eso se permite; lo que no se permite es dejarlo con cero vínculos (S9). Un perfil ajeno o
-inexistente responde `404`, nunca `403`.
+exclusividad para revocar a otros reabriría una HU cerrada. Lo que sí es propio del principal es que
+su propio vínculo no se revoca en el acto (S9): transferir la etiqueta es un pedido aparte y
+explícito. Un perfil ajeno o inexistente responde `404`, nunca `403`.
 
 **S15** — Reasignar no es una ruta nueva: es la composición de S7 (cortar el acceso del anterior, que
 ocurre en el acto) con la superficie ya aprobada de HU-011 (el nuevo familiar entra aceptando una
@@ -103,17 +108,20 @@ extra. La evidencia de consentimiento de la Ley 1581 que escribe el canje queda 
 
 - **T1** · S6-S16 · contrato: `docs/seniors-api.md` (las dos rutas, cuerpos y errores),
   `docs/pairing-api.md` (la nota «estos QR sólo vinculan» y el cruce con la desvinculación),
-  `docs/error-handling.md` (fila `LAST_CAREGIVER`), `docs/estado-del-proyecto.md` (fila HU-012 y
-  §14). Sin código de producción; se revisa antes de implementar.
-- **T2** · S7-S10, S14 · revocar el vínculo de un familiar: transición de dominio, `revokeCaregiverLink`
-  en el puerto y su adaptador Mongoose, caso de uso `RevokeCaregiverLink`, ruta y controlador.
-  Tests primero, rojo observado.
+  `docs/error-handling.md` (fila del `409`), `docs/estado-del-proyecto.md` (fila HU-012 y §14). Sin
+  código de producción. **Hecho: `1efa9e0`.**
+- **T2** · S7-S10, S14 · revocar el vínculo de un familiar: transición de dominio, caso de uso, puerto
+  y adaptador Mongoose, ruta y controlador. **Hecho: `4e4085d`.**
 - **T3** · S2, S6, S8, S12-S13 · desvincular el dispositivo: escritura condicional de `linkStatus` en
-  el slice `pairing`, subida de `sessionVersion`, caso de uso, ruta y controlador. Tests primero.
-- **T4** · S11 · reactivación explícita en la aceptación: `addCaregiverLink` reactiva el par revocado
-  y se actualizan el comentario del puerto, la skill `profiles-hexagonal` y los pins de HU-011.
+  el slice `pairing`, subida de `sessionVersion`, caso de uso, ruta y controlador. **Hecho:
+  `465f99d`.**
+- **T4** · S11 · reactivación explícita en la aceptación, con los pins de HU-011 reescritos y la skill
+  `profiles-hexagonal` alineada. **Hecho: `0888687`.**
 - **T5** · checks · `npm run typecheck`, `npm test` con y sin `MONGO_URL`, `npm run build`,
-  verificación independiente (**Risk: item 1 + item 3**) y revisión nativa por commit.
+  verificación independiente (**Risk: item 1 + item 3**) y revisión nativa. **Hecho en parte:** los
+  tres comandos en verde y el verificador independiente corrido; la revisión nativa abrió cuatro
+  CRITICAL sobre el deshacer compensatorio, corregidos en `3e52be2` (ver L8-L11). Los commits
+  `f6c5876` y `3e52be2` son esa corrección.
 
 ## Log
 
@@ -150,3 +158,39 @@ extra. La evidencia de consentimiento de la Ley 1581 que escribe el canje queda 
   `409 LAST_CAREGIVER` sólo por cero vínculos (S9), `204` idempotente y `404` para lo inexistente
   (S8), reactivación explícita en la aceptación (S11), evidencia de consentimiento con el último
   valor (S17), criterio 3 partido en mitad servidor cerrada y mitad cliente pendiente (S16).
+- **L6** — Verificación independiente (`gentle-ai-verify`): PASS en S2, S4-S8, S10-S17, y **FAIL en
+  S9**. El adaptador era leer-decidir-escribir: dos revocaciones simultáneas de los dos vínculos
+  activos del mismo perfil dejaban cero vínculos, el huérfano permanente. Reproducido contra Mongo
+  real con dos sesiones.
+- **L7** — Primer intento de corrección (`f6c5876`): compare-and-set + conteo posterior + deshacer
+  compensatorio, con un pin de concurrencia que pineaba el conjunto cerrado de resultados seguros
+  («nunca cero activos; o gana uno o se rechazan los dos»). No se pinea «exactamente un ganador»:
+  depende del timing.
+- **L8** — Revisión nativa sobre `fff25cb..HEAD` (linaje `review-74e80bcf588a91d9`, cuatro lentes,
+  degrado alto): **cuatro CRITICAL sobre `f6c5876`**. R1-ABA: el deshacer sólo filtraba por `_id` y
+  `REVOKED`, así que un deshacer viejo podía resucitar un vínculo revocado después. R3-001: cuando
+  el compare-and-set devolvía `null`, la respuesta `ALREADY_REVOKED` salía de la existencia sola, y
+  el perdedor informaba `204` mientras el ganador restauraba el vínculo. R3-002: un conteo dentro de
+  la ventana incluía al propio objetivo, y un fallo del conteo o del deshacer dejaba el perfil sin
+  vínculos. R4-001: una muerte del proceso entre la escritura y el deshacer dejaba el último vínculo
+  `REVOKED` para siempre, y el reintento contestaba `204`. Diagnóstico compartido: el deshacer
+  cambiaba una carrera angosta por una clase más amplia de peligros.
+- **L9** — Decisión del humano sobre el diseño de la corrección, elegida en la lista de tres: **regla
+  del OWNER**. El vínculo del principal no se revoca en el acto; se transfiere primero con
+  `PUT /api/seniors/:id/primary-caregiver`. Con un `OWNER` siempre activo, revocar un `FAMILY` no
+  puede dejar el perfil sin vínculos: la regla es por documento, sin conteos, sin deshacer y sin
+  transacción. El `409` pasa a `CURRENT_OWNER`.
+- **L10** — Corrección aplicada (`3e52be2`): `revokeCaregiverLink` es una escritura condicionada a
+  `{ status: 'ACTIVE', role: 'FAMILY' }` y, si no matchea, UNA lectura del par que clasifica
+  `NOT_LINKED` / `ALREADY_REVOKED` / `CURRENT_OWNER`. Se borran el conteo, el deshacer y los helpers
+  de dominio que quedaron sin uso. `assignPrimaryCaregiver` pasa a promover antes de degradar: si el
+  objetivo se revoca en el medio, no degrada a nadie y el perfil conserva su principal.
+- **L11** — El presupuesto de corrección congelado por el proveedor era de 200 líneas de diff y la
+  corrección real mide 607 (224 adiciones, 383 borrados: borrar los pins del diseño descartado es la
+  mayor parte). El plan de corrección no se puede enviar por encima del presupuesto: el linaje queda
+  pendiente de liberación explícita del humano y la corrección se revisa como candidato nuevo.
+- **L12** — Advisory abierto que deja esta HU, fuera del alcance de HU-012: dos
+  `PUT /api/seniors/:id/primary-caregiver` simultáneos a destinos distintos pueden entrelazarse y
+  dejar el perfil sin `OWNER`. No lo introduce esta HU y cerrarlo necesita serialización por perfil.
+  Con la regla del OWNER, un perfil sin principal sigue siendo administrable (los `FAMILY` autorizan
+  igual), pero pierde la garantía de S9 ante un `DELETE` posterior.
