@@ -1,3 +1,5 @@
+import { Types } from 'mongoose';
+
 import { SeniorLinkModel } from '../../../shared/models/SeniorLink.ts';
 import { UserModel } from '../../../shared/models/User.ts';
 import { DEFAULT_TIMEZONE, isBloodType } from '../domain/seniorProfile.ts';
@@ -8,7 +10,7 @@ import type {
   SeniorProfileDocument,
   SeniorProfileRecord,
 } from '../domain/seniorProfile.ts';
-import { createOwnerLink, isActiveLink } from '../domain/seniorLink.ts';
+import { createOwnerLink, isActiveLink, isObjectIdHex } from '../domain/seniorLink.ts';
 import type { SeniorLinkRecord, SeniorLinkRole, SeniorLinkStatus } from '../domain/seniorLink.ts';
 import type { CaregiverSummary, SeniorRepositoryPort } from '../application/SeniorRepositoryPort.ts';
 
@@ -220,6 +222,36 @@ export function createMongooseSeniorRepository(): SeniorRepositoryPort {
           },
         ];
       });
+    },
+
+    async assignPrimaryCaregiver(
+      seniorId: string,
+      caregiverId: string,
+    ): Promise<string | null> {
+      // S11: un id mal formado no llega al driver, igual que en `loadAccessibleSenior`.
+      if (!isObjectIdHex(seniorId) || !isObjectIdHex(caregiverId)) return null;
+      const target = await SeniorLinkModel.findOne(
+        { seniorId, caregiverId, status: 'ACTIVE' },
+        { _id: 1 },
+      ).lean();
+      if (target === null) return null;
+      // S20/S21: una sola escritura para los dos efectos. Con un pipeline el rol
+      // lo decide cada documento, así que no hay dos pasos que puedan quedar a
+      // medias ni un instante sin principal. No toca `status`: es una etiqueta.
+      await SeniorLinkModel.updateMany({ seniorId, status: 'ACTIVE' }, [
+        {
+          $set: {
+            role: {
+              $cond: [
+                { $eq: ['$caregiverId', new Types.ObjectId(caregiverId)] },
+                'OWNER',
+                'FAMILY',
+              ],
+            },
+          },
+        },
+      ]);
+      return caregiverId;
     },
   };
 }

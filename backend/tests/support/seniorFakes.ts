@@ -129,4 +129,23 @@ export class InMemorySeniorRepository implements SeniorRepositoryPort {
     }
     return summaries;
   }
+
+  async assignPrimaryCaregiver(seniorId: string, caregiverId: string): Promise<string | null> {
+    // S11: sólo un vínculo activo puede ser principal.
+    const target = this.links.find(
+      (link) =>
+        link.seniorId === seniorId && link.caregiverId === caregiverId && link.status === 'ACTIVE',
+    );
+    if (target === undefined) return null;
+    // S20/S21: etiqueta, no privilegio. Los registros del dominio están
+    // congelados, así que se reemplazan; `status` no se toca.
+    this.links.forEach((link, index) => {
+      if (link.seniorId !== seniorId || link.status !== 'ACTIVE') return;
+      this.links[index] = Object.freeze({
+        ...link,
+        role: link.caregiverId === caregiverId ? ('OWNER' as const) : ('FAMILY' as const),
+      });
+    });
+    return caregiverId;
+  }
 }

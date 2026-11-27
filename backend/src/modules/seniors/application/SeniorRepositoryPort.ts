@@ -45,4 +45,13 @@ export interface SeniorRepositoryPort {
 
   /** S4: los N familiares del perfil, con nombre y rol. */
   listCaregiversOfSenior(seniorId: string): Promise<CaregiverSummary[]>;
+
+  /**
+   * S20/S21: deja `OWNER` al vínculo indicado y `FAMILY` a todos los demás, en
+   * UNA escritura sobre los vínculos activos del perfil. Es una etiqueta: no
+   * cambia ninguna autorización, y por eso no toca `status` ni revoca a nadie.
+   * Devuelve el id asignado, o `null` si ese familiar no tiene un vínculo
+   * `ACTIVE` con el perfil (el `404` de S11).
+   */
+  assignPrimaryCaregiver(seniorId: string, caregiverId: string): Promise<string | null>;
 }
