@@ -354,3 +354,42 @@ mongoTest('S23: dos emisiones simultáneas del mismo par dejan un solo token viv
   });
   assert.equal(revoked, 1, 'el token superado tiene que quedar revocado, no vivo');
 });
+
+mongoTest('S23: un tokenHash repetido no deja al par sin ningún token vivo', async () => {
+  // Regresión R3-REG-001, la que encontró el validador dirigido: si el reintento
+  // confunde el choque del índice de `tokenHash` con la carrera del par, el
+  // segundo barrido revoca a la que ganó y el pedido igual falla, así que el par
+  // queda con CERO tokens vivos en lugar de uno.
+  const repo = createMongooseCaregiverInvitationRepository();
+  const tokenHash = 'e'.repeat(64);
+
+  const results = await Promise.allSettled([
+    repo.issueInvitation({
+      seniorId: SENIOR_ID,
+      invitedBy: INVITER_ID,
+      email: ANA_EMAIL,
+      tokenHash,
+      expiresAt: new Date(NOW.getTime() + TTL_MS),
+      now: NOW,
+    }),
+    repo.issueInvitation({
+      seniorId: SENIOR_ID,
+      invitedBy: INVITER_ID,
+      email: ANA_EMAIL,
+      tokenHash,
+      expiresAt: new Date(NOW.getTime() + TTL_MS),
+      now: NOW,
+    }),
+  ]);
+
+  const pending = await CaregiverInvitationModel.countDocuments({
+    seniorId: SENIOR_ID,
+    email: ANA_EMAIL,
+    usedAt: null,
+    revokedAt: null,
+  });
+  assert.equal(pending, 1, 'el par no puede quedar sin ningún token vivo');
+
+  // Al menos una emisión se resolvió: un hash repetido no puede perder las dos.
+  assert.equal(results.some((result) => result.status === 'fulfilled'), true);
+});

@@ -31,15 +31,25 @@ function mapInvitation(doc: PersistedInvitation): CaregiverInvitationRecord {  r
 }
 
 const DUPLICATE_KEY = 11000;
+/** Nombre por defecto del índice parcial de S23 (`{ seniorId: 1, email: 1 }`). */
+const PAIR_INDEX = 'seniorId_1_email_1';
 
-/** Una emisión concurrente del mismo par perdió contra el índice parcial único. */
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: unknown }).code === DUPLICATE_KEY
-  );
+/**
+ * Sólo el choque del índice del par es la carrera que se resuelve reintentando.
+ * Un `tokenHash` repetido NO se reintenta: el segundo barrido del par podría
+ * revocar una invitación viva que otro pedido acaba de crear y, como el hash
+ * sigue chocando, el par quedaría con cero tokens vivos (regresión R3-REG-001
+ * que encontró el validador dirigido). Ante la duda no se reintenta.
+ */
+function isPairIndexDuplicate(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  if ((error as { code?: unknown }).code !== DUPLICATE_KEY) return false;
+  const keyPattern = (error as { keyPattern?: Record<string, unknown> }).keyPattern;
+  if (keyPattern !== undefined) {
+    return 'seniorId' in keyPattern && 'email' in keyPattern && !('tokenHash' in keyPattern);
+  }
+  const message = (error as { message?: unknown }).message;
+  return typeof message === 'string' && message.includes(PAIR_INDEX) && !message.includes('tokenHash');
 }
 
 /** Adaptador Mongoose del slice seniors (colección `caregiverinvitations`). */
@@ -68,7 +78,7 @@ export function createMongooseCaregiverInvitationRepository(): CaregiverInvitati
           });
           return mapInvitation(created.toObject());
         } catch (error: unknown) {
-          if (attempt === 0 && isDuplicateKeyError(error)) continue;
+          if (attempt === 0 && isPairIndexDuplicate(error)) continue;
           throw error;
         }
       }
