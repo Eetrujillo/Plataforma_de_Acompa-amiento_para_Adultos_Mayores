@@ -197,3 +197,28 @@ consulta headers; viaja sólo en el correo (S4).
   slice de ~400. La rama no se publica ni se mergea (decisión del humano); cuando se publique, la
   forma de entrega —tres o cuatro PRs encadenados por unidad, o uno solo asumiendo el costo de
   revisión— se decide ahí. `Risk: item 2`.
+- **L10** — Verificación independiente (`Risk: item 2`): **PASS en S1-S25**, sin bloqueantes, sobre
+  Mongo real y la pila Express real. Evidencia fuerte: el documento guardado tiene `tokenHash` y el
+  token crudo no aparece en la base, en la respuesta ni en los logs; los cinco casos de la aceptación
+  devuelven un cuerpo byte-idéntico; una sesión ajena deja la invitación pendiente y la persona
+  correcta después recibe `201`; 8 reclamaciones simultáneas dejan un ganador; el 202 es idéntico con
+  y sin cuenta y no hay ni una consulta a la cuenta; los cuatro intentos sin vínculo dan `404` y nunca
+  `403`; tras el swap del principal los dos siguen leyendo la ficha médica. La primera corrida se colgó
+  30 minutos en un `bash` sin reporte (misma incidencia que HU-009 L6) y se relanzó con sondas
+  acotadas por `timeout`. El nodo de Mongo del arnés usó bases `chk-*` y se borraron al terminar.
+- **L11** — Revisión nativa `review-f7b84555462dbfcb` sobre `6cf42e0..HEAD` (2897 líneas, lentes
+  `risk` + `resilience`), escalada por item 2: **aprobada y quemada**, sin corrección. Seis advisories
+  no bloqueantes, todos WARNING: `R1-001` y `R4-003` (una aceptación sobre un vínculo `REVOKED` previo
+  responde `201` con la proyección pública leída con el vínculo del invitador, y consume la invitación
+  sin dejar acceso: exposición de un vistazo y éxito enmascarado), `R1-002` (el límite por IP se
+  registra antes de verificar el vínculo, así que un cuidador autenticado puede gastar el cupo de una
+  IP compartida con `404`s), `R4-001` (el reclamo y el vínculo se escriben antes de leer el perfil: si
+  esa lectura falla, `500` con vínculo activo e invitación usada), `R4-002` (si el envío del correo
+  falla, la pendiente anterior ya quedó revocada y los contadores consumidos) y `R4-004` (**el `now`
+  se captura antes de la lectura asíncrona y se reusa en el reclamo: una invitación que vence durante
+  la lectura puede reclamarse con la hora vieja**). `R4-004`, `R1-001`/`R4-003` y `R1-002` son las que
+  valen trabajo posterior; ninguna se corrigió acá, porque cambiar el candidato después de quemar la
+  autoridad deja la aprobación cubriendo otro contenido.
+- **L12** — Cobertura de revisión incompleta, registrada por honestidad: el candidato `3d68068..6cf42e0`
+  (dominio y persistencia, 847 líneas) **no** se revisó de forma nativa. Lo que lo cubre hoy son los
+  quince pins contra Mongo real y la verificación independiente; ninguna de las dos es una revisión.
