@@ -2,7 +2,7 @@ import express from 'express';
 import type { Express } from 'express';
 import { buildAuthRouter, buildSessionGuard, buildSessionTokenPort } from './modules/auth/index.ts';
 import type { AuthDependencies } from './modules/auth/index.ts';
-import { buildSeniorsRouter } from './modules/seniors/index.ts';
+import { buildSeniorsRouter, buildInvitationRouter } from './modules/seniors/index.ts';
 import type { SeniorsDependencies } from './modules/seniors/index.ts';
 import { buildPairingRouter } from './modules/pairing/index.ts';
 import type { PairingDependencies } from './modules/pairing/index.ts';
@@ -52,6 +52,13 @@ export function buildApp(
       // D10: el único firmante es el JwtTokenService del módulo auth.
       { sessionToken: buildSessionTokenPort(deps) },
     ),
+  );
+  // HU-011/S17: aceptar una invitación NO cuelga de un perfil — el invitado
+  // todavía no está vinculado y no conoce el id del adulto mayor; el `seniorId`
+  // sale del token. Lleva sesión y rol, nunca un guard de vínculo.
+  app.use(
+    '/api/invitations',
+    buildInvitationRouter({ ...deps, requireSession: buildSessionGuard(deps) }),
   );
 
   app.use((_req: express.Request, res: express.Response) => {

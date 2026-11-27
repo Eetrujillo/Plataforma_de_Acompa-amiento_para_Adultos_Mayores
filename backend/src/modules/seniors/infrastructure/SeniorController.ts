@@ -1,11 +1,17 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../../shared/errors/AppError.ts';
+import { evidenceIp } from '../../../shared/domain/evidenceIp.ts';
 import { INVALID_SESSION_MESSAGE } from '../../../shared/middlewares/authMiddleware.ts';
+import { AcceptCaregiverInvitation } from '../application/AcceptCaregiverInvitation.ts';
+import { AssignPrimaryCaregiver } from '../application/AssignPrimaryCaregiver.ts';
 import { CreateSeniorProfile } from '../application/CreateSeniorProfile.ts';
 import { GetSeniorMedicalRecord } from '../application/GetSeniorMedicalRecord.ts';
 import { GetSeniorProfile } from '../application/GetSeniorProfile.ts';
+import { InviteCaregiver } from '../application/InviteCaregiver.ts';
+import { ListCaregiverInvitations } from '../application/ListCaregiverInvitations.ts';
 import { ListSeniorCaregivers } from '../application/ListSeniorCaregivers.ts';
 import { ListSeniorProfiles } from '../application/ListSeniorProfiles.ts';
+import { RevokeCaregiverInvitation } from '../application/RevokeCaregiverInvitation.ts';
 import { toPublicSenior } from '../domain/seniorProfile.ts';
 
 export interface SeniorsUseCases {
@@ -14,6 +20,12 @@ export interface SeniorsUseCases {
   getSeniorProfile: GetSeniorProfile;
   getSeniorMedicalRecord: GetSeniorMedicalRecord;
   listSeniorCaregivers: ListSeniorCaregivers;
+  // HU-011: la red de cuidadores por invitación (S13-S20).
+  inviteCaregiver: InviteCaregiver;
+  listCaregiverInvitations: ListCaregiverInvitations;
+  revokeCaregiverInvitation: RevokeCaregiverInvitation;
+  assignPrimaryCaregiver: AssignPrimaryCaregiver;
+  acceptCaregiverInvitation: AcceptCaregiverInvitation;
 }
 
 /** Mensaje de INVALID_BODY; `details.field` marca el campo que falló la forma. */
@@ -47,6 +59,15 @@ function sessionCaregiverId(req: Request): string {
     throw new AppError(401, 'UNAUTHORIZED', INVALID_SESSION_MESSAGE);
   }
   return user.id;
+}
+
+/** S17: la aceptación usa la cuenta de la SESIÓN, incluido su correo. */
+function sessionEmail(req: Request): string {
+  const user = req.sessionUser;
+  if (user === undefined) {
+    throw new AppError(401, 'UNAUTHORIZED', INVALID_SESSION_MESSAGE);
+  }
+  return user.email;
 }
 
 /**
@@ -104,6 +125,11 @@ function seniorIdOf(req: Request): string {
   // El router declara ':id'; si viniera vacío, es un id malformado y responde
   // el mismo 404 de siempre (S19) — no delata la forma del pedido.
   return typeof req.params['id'] === 'string' ? req.params['id'] : '';
+}
+
+function invitationIdOf(req: Request): string {
+  // S16: un `invitationId` malformado es el mismo 404 que una desconocida.
+  return typeof req.params['invitationId'] === 'string' ? req.params['invitationId'] : '';
 }
 
 /** Controlador HTTP del slice seniors (HU-005/HU-007). */
@@ -169,6 +195,116 @@ export function createSeniorController(useCases: SeniorsUseCases) {
         // S4: los N familiares del perfil, con rol informativo, sólo para
         // quien tiene vínculo.
         res.status(200).json({ caregivers });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    // ─── HU-011: red de cuidadores por invitación ───────────────────────────
+
+    /**
+     * S13/S14: `202` con `{ expiresAt }`, idéntico exista o no una cuenta con
+     * ese correo. El correo crudo entra al caso de uso, que responde
+     * `400 INVALID_EMAIL` ANTES de tocar nada; la IP sale del pedido (`req.ip`,
+     * la misma resolución que el canje del QR), nunca de un header.
+     */
+    async invite(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const raw = bodyObject(req.body);
+        const issued = await useCases.inviteCaregiver.execute({
+          seniorId: seniorIdOf(req),
+          caregiverId: sessionCaregiverId(req),
+          email: raw['email'],
+          ipAddress: evidenceIp(req.ip),
+        });
+        // El `202` no lleva nada más: ni el token (S4) ni el estado de la cuenta.
+        res.status(202).json({ expiresAt: issued.expiresAt.toISOString() });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    /** S15: sólo las pendientes, en el orden del puerto; vacía es `[]`. */
+    async listInvitations(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const result = await useCases.listCaregiverInvitations.execute({
+          seniorId: seniorIdOf(req),
+          caregiverId: sessionCaregiverId(req),
+        });
+        res.status(200).json({
+          invitations: result.invitations.map((invitation) => ({
+            id: invitation.id,
+            email: invitation.email,
+            invitedBy: invitation.invitedBy,
+            createdAt: invitation.createdAt.toISOString(),
+            expiresAt: invitation.expiresAt.toISOString(),
+          })),
+        });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    /** S16: fija `revokedAt` y responde `204` sin cuerpo. */
+    async revokeInvitation(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        await useCases.revokeCaregiverInvitation.execute({
+          seniorId: seniorIdOf(req),
+          caregiverId: sessionCaregiverId(req),
+          invitationId: invitationIdOf(req),
+        });
+        res.status(204).end();
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    /** S20: `{ primaryCaregiverId }`; es etiqueta, no privilegio (S21). */
+    async assignPrimary(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const raw = bodyObject(req.body);
+        const rawCaregiverId = raw['caregiverId'];
+        const result = await useCases.assignPrimaryCaregiver.execute({
+          seniorId: seniorIdOf(req),
+          caregiverId: sessionCaregiverId(req),
+          // S20: un `caregiverId` mal formado no es un 400: el contrato promete
+          // el mismo 404 que un vínculo inexistente, y el caso de uso lo aplica.
+          targetCaregiverId: typeof rawCaregiverId === 'string' ? rawCaregiverId : '',
+        });
+        res.status(200).json({ primaryCaregiverId: result.primaryCaregiverId });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    /**
+     * S17/S19: acepta la invitación con la CUENTA DE LA SESIÓN. Esta ruta no
+     * cuelga de `/api/seniors` porque el invitado todavía no está vinculado: el
+     * `seniorId` sale del token, no del cliente.
+     */
+    async acceptInvitation(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const raw = bodyObject(req.body);
+        const result = await useCases.acceptCaregiverInvitation.execute({
+          token: raw['token'],
+          sessionCaregiverId: sessionCaregiverId(req),
+          sessionEmail: sessionEmail(req),
+        });
+        // S19: proyección pública (nunca la ficha médica) y el vínculo creado.
+        // `result.senior` YA viene por `toPublicSenior` del caso de uso.
+        res.status(201).json({
+          senior: {
+            ...result.senior,
+            createdAt: result.senior.createdAt.toISOString(),
+          },
+          link: {
+            seniorId: result.link.seniorId,
+            caregiverId: result.link.caregiverId,
+            role: result.link.role,
+            invitedBy: result.link.invitedBy,
+            createdAt: result.link.createdAt.toISOString(),
+          },
+        });
       } catch (error: unknown) {
         next(error);
       }

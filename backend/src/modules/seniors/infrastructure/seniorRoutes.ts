@@ -22,5 +22,21 @@ export function createSeniorRoutes(
   // igual al objeto del alta y S11 (excluir médicos) se vuelve observable.
   router.get('/:id/medical', requireSession, requireCaregiver, controller.medical);
   router.get('/:id/caregivers', requireSession, requireCaregiver, controller.caregivers);
+  // HU-011: la red de cuidadores por invitación. Las cuatro cuelgan del perfil
+  // porque exigen el vínculo de quien pide; aceptar vive aparte (S17).
+  router.post('/:id/invitations', requireSession, requireCaregiver, controller.invite);
+  router.get('/:id/invitations', requireSession, requireCaregiver, controller.listInvitations);
+  router.delete(
+    '/:id/invitations/:invitationId',
+    requireSession,
+    requireCaregiver,
+    controller.revokeInvitation,
+  );
+  router.put(
+    '/:id/primary-caregiver',
+    requireSession,
+    requireCaregiver,
+    controller.assignPrimary,
+  );
   return router;
 }

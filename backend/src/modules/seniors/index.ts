@@ -1,18 +1,37 @@
 import type { RequestHandler, Router } from 'express';
+import { AcceptCaregiverInvitation } from './application/AcceptCaregiverInvitation.ts';
+import { AssignPrimaryCaregiver } from './application/AssignPrimaryCaregiver.ts';
+import type { CaregiverInvitationRepositoryPort } from './application/CaregiverInvitationRepositoryPort.ts';
 import { CreateSeniorProfile } from './application/CreateSeniorProfile.ts';
 import { GetSeniorMedicalRecord } from './application/GetSeniorMedicalRecord.ts';
 import { GetSeniorProfile } from './application/GetSeniorProfile.ts';
+import { InviteCaregiver } from './application/InviteCaregiver.ts';
+import { ListCaregiverInvitations } from './application/ListCaregiverInvitations.ts';
 import { ListSeniorCaregivers } from './application/ListSeniorCaregivers.ts';
 import { ListSeniorProfiles } from './application/ListSeniorProfiles.ts';
+import { RevokeCaregiverInvitation } from './application/RevokeCaregiverInvitation.ts';
 import type { SeniorRepositoryPort } from './application/SeniorRepositoryPort.ts';
+import type { Clock } from '../auth/application/RegisterCaregiver.ts';
+import type { LoginIpLimitPort } from '../auth/application/Login.ts';
+import { LoginIpThrottle } from '../auth/application/LoginIpThrottle.ts';
+import { ResendThrottle } from '../auth/application/ResendThrottle.ts';
+import type { EmailSenderPort } from '../auth/application/EmailSenderPort.ts';
 import { requireRole } from '../../shared/middlewares/requireRole.ts';
 import { createSeniorRoutes } from './infrastructure/seniorRoutes.ts';
+import { createInvitationRoutes } from './infrastructure/invitationRoutes.ts';
 import type { SeniorsUseCases } from './infrastructure/SeniorController.ts';
 import { createMongooseSeniorRepository } from './infrastructure/MongooseSeniorRepository.ts';
+import { createMongooseCaregiverInvitationRepository } from './infrastructure/MongooseCaregiverInvitationRepository.ts';
 
 export type { CaregiverSummary, SeniorRepositoryPort } from './application/SeniorRepositoryPort.ts';
+export type {
+  CaregiverInvitationRecord,
+  CaregiverInvitationRepositoryPort,
+  PendingInvitationSummary,
+} from './application/CaregiverInvitationRepositoryPort.ts';
 export type { SeniorMedicalRecord } from './domain/seniorProfile.ts';
 export { createMongooseSeniorRepository };
+export { createMongooseCaregiverInvitationRepository };
 export { requireRole } from '../../shared/middlewares/requireRole.ts';
 
 /** Dependencias del slice seniors, como el resto de los módulos (D6). */
@@ -20,6 +39,85 @@ export interface SeniorsDependencies {
   seniorRepository: SeniorRepositoryPort;
   /** Reloj del servidor: fija el instante del vínculo OWNER (el `createdAt` del perfil lo pone el motor). */
   clock: () => Date;
+
+  // ─── HU-011: red de cuidadores por invitación ─────────────────────────────
+
+  /** Colección propia de invitaciones (S2), adaptador mongoose o doble en tests. */
+  invitationRepository: CaregiverInvitationRepositoryPort;
+  /** Puerto de correo del módulo auth: la invitación usa su propio método (S25). */
+  emailSender: EmailSenderPort;
+  /** `APP_URL`: el enlace se arma de acá, nunca de los headers del pedido (S4). */
+  appUrl: string;
+  /** `INVITE_TOKEN_TTL_MINUTES` (4320 = 72 h), inyectado (S2). */
+  inviteTokenTtlMinutes: number;
+  /** `INVITE_THROTTLE_MAX` / `INVITE_THROTTLE_WINDOW_MINUTES`, por invitador (S24). */
+  inviteThrottleMax: number;
+  inviteThrottleWindowMinutes: number;
+  /** `INVITE_IP_MAX_ATTEMPTS` / `INVITE_IP_WINDOW_MINUTES`, por IP (S24). */
+  inviteIpMaxAttempts: number;
+  inviteIpWindowMinutes: number;
+  /**
+   * Límite por invitador, instancia propia (S24). Opcional para que un test
+   * inyecte el suyo; si falta, el montaje construye el in-memory de auth con la
+   * config de arriba (mismo mecanismo que los límites de pairing y login).
+   */
+  inviteThrottle?: ResendThrottle;
+  /** Límite por IP del pedido de invitación (S24), instancia propia. */
+  inviteIpThrottle?: LoginIpLimitPort;
+}
+
+/**
+ * Compone los casos de uso una sola vez por app: los comparten el router de
+ * `/api/seniors` y el de `/api/invitations` (la aceptación vive fuera del
+ * perfil, S17). Los dos throttles son inyectables para los tests, pero el
+ * default es el in-memory de auth con la config del slice — nunca un límite
+ * global compartido con el login.
+ */
+function composeSeniorsUseCases(deps: SeniorsDependencies): SeniorsUseCases {
+  const clock: Clock = { now: deps.clock };
+  const invitationDeps = {
+    seniorRepository: deps.seniorRepository,
+    invitationRepository: deps.invitationRepository,
+    clock,
+  };
+  return {
+    createSeniorProfile: new CreateSeniorProfile({
+      seniorRepository: deps.seniorRepository,
+      clock,
+    }),
+    listSeniorProfiles: new ListSeniorProfiles({ seniorRepository: deps.seniorRepository }),
+    getSeniorProfile: new GetSeniorProfile({ seniorRepository: deps.seniorRepository }),
+    getSeniorMedicalRecord: new GetSeniorMedicalRecord({
+      seniorRepository: deps.seniorRepository,
+    }),
+    listSeniorCaregivers: new ListSeniorCaregivers({ seniorRepository: deps.seniorRepository }),
+    // S24: los límites de la invitación son propios del slice; comparten el
+    // reloj del servidor para que la ventana avance con el `clock` inyectado.
+    inviteCaregiver: new InviteCaregiver({
+      ...invitationDeps,
+      emailSender: deps.emailSender,
+      appUrl: deps.appUrl,
+      ttlMinutes: deps.inviteTokenTtlMinutes,
+      inviterThrottle:
+        deps.inviteThrottle ??
+        new ResendThrottle(clock, {
+          max: deps.inviteThrottleMax,
+          windowMs: deps.inviteThrottleWindowMinutes * 60_000,
+        }),
+      ipThrottle:
+        deps.inviteIpThrottle ??
+        new LoginIpThrottle(clock, {
+          max: deps.inviteIpMaxAttempts,
+          windowMs: deps.inviteIpWindowMinutes * 60_000,
+        }),
+    }),
+    listCaregiverInvitations: new ListCaregiverInvitations(invitationDeps),
+    revokeCaregiverInvitation: new RevokeCaregiverInvitation(invitationDeps),
+    assignPrimaryCaregiver: new AssignPrimaryCaregiver({
+      seniorRepository: deps.seniorRepository,
+    }),
+    acceptCaregiverInvitation: new AcceptCaregiverInvitation(invitationDeps),
+  };
 }
 
 /**
@@ -31,18 +129,24 @@ export interface SeniorsDependencies {
 export function buildSeniorsRouter(
   deps: SeniorsDependencies & { requireSession: RequestHandler },
 ): Router {
-  const clock = { now: deps.clock };
-  const useCases: SeniorsUseCases = {
-    createSeniorProfile: new CreateSeniorProfile({
-      seniorRepository: deps.seniorRepository,
-      clock,
-    }),
-    listSeniorProfiles: new ListSeniorProfiles({ seniorRepository: deps.seniorRepository }),
-    getSeniorProfile: new GetSeniorProfile({ seniorRepository: deps.seniorRepository }),
-    getSeniorMedicalRecord: new GetSeniorMedicalRecord({
-      seniorRepository: deps.seniorRepository,
-    }),
-    listSeniorCaregivers: new ListSeniorCaregivers({ seniorRepository: deps.seniorRepository }),
-  };
-  return createSeniorRoutes(useCases, deps.requireSession, requireRole('CAREGIVER'));
+  return createSeniorRoutes(
+    composeSeniorsUseCases(deps),
+    deps.requireSession,
+    requireRole('CAREGIVER'),
+  );
+}
+
+/**
+ * HU-011/S17: router de `POST /api/invitations/accept`, montado por fuera de
+ * `/api/seniors` porque el invitado todavía no conoce —ni tiene por qué— el id
+ * del perfil. Lleva sesión y rol, nunca un guard de vínculo.
+ */
+export function buildInvitationRouter(
+  deps: SeniorsDependencies & { requireSession: RequestHandler },
+): Router {
+  return createInvitationRoutes(
+    composeSeniorsUseCases(deps),
+    deps.requireSession,
+    requireRole('CAREGIVER'),
+  );
 }

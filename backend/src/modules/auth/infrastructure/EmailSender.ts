@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type {
   AuthLogger,
+  CaregiverInvitationEmailMessage,
   EmailDeliveryResult,
   EmailSenderPort,
   PasswordResetEmailMessage,
@@ -104,6 +105,50 @@ function buildResetMessage(message: PasswordResetEmailMessage): MessageBody {
   return { subject, text, html };
 }
 
+/**
+ * Copy propio de HU-011/S25 (skill email-adapter reglas 4 y 5): frases cortas,
+ * el nombre del adulto mayor, el vencimiento y el aviso de un solo uso.
+ */
+function buildInvitationMessage(message: CaregiverInvitationEmailMessage): MessageBody {
+  const senior = message.seniorFullName.trim();
+  const greeting = 'Hola:';
+  const subject = 'Te invitaron a acompañar a un adulto mayor';
+  const intro =
+    senior === ''
+      ? 'Un familiar te invitó a acompañar a un adulto mayor en la plataforma:'
+      : `Un familiar te invitó a acompañar a ${senior} en la plataforma:`;
+  const text = [
+    greeting,
+    '',
+    intro,
+    '',
+    message.link,
+    '',
+    `Este enlace vence en ${message.expiresInMinutes} minutos y se puede usar una sola vez.`,
+    'Si no esperabas esta invitación, ignorá este mensaje.',
+    '',
+    'Plataforma de Acompañamiento para Adultos Mayores',
+  ].join('\n');
+  const html = [
+    '<p>',
+    escapeHtml(greeting),
+    '</p>',
+    '<p>',
+    escapeHtml(intro),
+    '</p>',
+    '<p><a href="',
+    message.link,
+    '">Aceptar la invitación</a></p>',
+    '<p>O copiá este enlace en tu navegador:<br>',
+    escapeHtml(message.link),
+    '</p>',
+    '<p>Este enlace vence en ',
+    String(message.expiresInMinutes),
+    ' minutos y se puede usar una sola vez. Si no esperabas esta invitación, ignorá este mensaje.</p>',
+  ].join('');
+  return { subject, text, html };
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -157,6 +202,16 @@ export function createEmailSender(config: SmtpConfig, logger: AuthLogger): Email
         );
         return { delivered: true, channel: 'console' };
       },
+      // HU-011: rama propia de la invitación de otro familiar (S25).
+      async sendCaregiverInvitationEmail(
+        message: CaregiverInvitationEmailMessage,
+      ): Promise<EmailDeliveryResult> {
+        logger.info(
+          `[email delivery: console] Invitación de otro familiar para ${message.to} ` +
+            `(vence en ${message.expiresInMinutes} minutos, de un solo uso): ${message.link}`,
+        );
+        return { delivered: true, channel: 'console' };
+      },
     };
   }
 
@@ -202,6 +257,33 @@ export function createEmailSender(config: SmtpConfig, logger: AuthLogger): Email
       } catch (error: unknown) {
         logger.warn(
           `[email delivery: smtp] el envío del correo de restablecimiento falló; el token quedó emitido y puede pedirse de nuevo: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+        return { delivered: false, channel: 'smtp' };
+      }
+    },
+    // HU-011: rama propia en el canal smtp. El fallo se informa con
+    // `delivered: false` y el caso de uso responde 500: la invitación ya quedó
+    // creada y se reintenta invitando de nuevo, que revoca la anterior.
+    async sendCaregiverInvitationEmail(
+      message: CaregiverInvitationEmailMessage,
+    ): Promise<EmailDeliveryResult> {
+      try {
+        const { subject, text, html } = buildInvitationMessage(message);
+        await transport.sendMail({
+          from: config.from,
+          to: message.to,
+          subject,
+          text,
+          html,
+        });
+        return { delivered: true, channel: 'smtp' };
+      } catch (error: unknown) {
+        // Nunca se loguea el enlace (S4): el mensaje del error de SMTP puede
+        // nombrar al destinatario, jamás al token.
+        logger.warn(
+          `[email delivery: smtp] el envío de la invitación falló; la invitación quedó creada y puede emitirse de nuevo: ${
             error instanceof Error ? error.message : String(error)
           }`,
         );

@@ -19,6 +19,8 @@ import {
 } from './pairingFakes.ts';
 import type { PairingQrEncoderPort } from '../../src/modules/pairing/application/PairingQrEncoderPort.ts';
 import { createPairingQrEncoder, PAIRING_TOKEN_TTL_MINUTES } from '../../src/modules/pairing/index.ts';
+import { INVITATION_TOKEN_TTL_MINUTES } from '../../src/modules/seniors/domain/caregiverInvitation.ts';
+import { InMemoryCaregiverInvitationRepository } from './caregiverInvitationFakes.ts';
 import type {
   ConsentEvidence,
   UserEntity,
@@ -31,6 +33,7 @@ import type { VerificationStorePort } from '../../src/modules/auth/application/R
 import type { VerificationTokenTarget } from '../../src/modules/auth/application/RequestEmailVerification.ts';
 import type {
   AuthLogger,
+  CaregiverInvitationEmailMessage,
   EmailDeliveryResult,
   EmailSenderPort,
   PasswordResetEmailMessage,
@@ -388,6 +391,19 @@ export class FakeEmailSender implements EmailSenderPort {
     return { delivered: true, channel: 'smtp' };
   }
 
+  // HU-011: rama propia de la invitación de otro familiar. `failNextInvitation`
+  // simula un envío caído (el pedido responde 500 y la invitación ya existe).
+  readonly caregiverInvitations: CaregiverInvitationEmailMessage[] = [];
+  failNextInvitation = false;
+
+  async sendCaregiverInvitationEmail(
+    message: CaregiverInvitationEmailMessage,
+  ): Promise<EmailDeliveryResult> {
+    if (this.failNextInvitation) return { delivered: false, channel: 'smtp' };
+    this.caregiverInvitations.push(message);
+    return { delivered: true, channel: 'smtp' };
+  }
+
   // HU-004: rama de reset en el doble — acumula por separado. `failNextReset`
   // simula un envío caído (delivered:false) y `explodeReset` una excepción;
   // las dos comprobaciones de S10 (el 202 no se rompe y queda un warn).
@@ -423,6 +439,8 @@ export interface Harness {
   redeemWriter: InMemoryRedeemSeniorWriter;
   /** HU-008: codificador del QR inyectado en la app (real por default). */
   qrEncoder: PairingQrEncoderPort;
+  /** HU-011: doble del puerto de invitaciones, compartido con la app. */
+  invitationRepo: InMemoryCaregiverInvitationRepository;
   hasher: PasswordHasherPort;
   sender: FakeEmailSender;
   logger: CapturingLogger;
@@ -444,6 +462,16 @@ export interface HarnessOptions {
   /** HU-009: dobles del canje (lector y escritor) compartidos con la app. */
   redeemProfileReader?: StaticRedeemReader;
   redeemSeniorWriter?: InMemoryRedeemSeniorWriter;
+  /** HU-011: almacén de invitaciones compartido con la app (sembrar pendientes). */
+  caregiverInvitationRepository?: InMemoryCaregiverInvitationRepository;
+  /** HU-011: INVITE_TOKEN_TTL_MINUTES (S2, default = la constante del dominio). */
+  inviteTokenTtlMinutes?: number;
+  /** HU-011: límite por cuidador invitador (S24). */
+  inviteThrottleMax?: number;
+  inviteThrottleWindowMinutes?: number;
+  /** HU-011: límite por IP del pedido de invitación (S24). */
+  inviteIpMaxAttempts?: number;
+  inviteIpWindowMinutes?: number;
   /** HU-009: REDEEM_MAX_ATTEMPTS / REDEEM_LOCKOUT_MINUTES / REDEEM_IP_*. */
   redeemMaxAttempts?: number;
   redeemLockoutMinutes?: number;
@@ -496,6 +524,8 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
   const redeemProfileReader = options.redeemProfileReader ?? new StaticRedeemReader();
   const redeemSeniorWriter = options.redeemSeniorWriter ?? new InMemoryRedeemSeniorWriter();
   const qrEncoder = options.qrEncoder ?? createPairingQrEncoder();
+  const invitationRepository =
+    options.caregiverInvitationRepository ?? new InMemoryCaregiverInvitationRepository();
   const app = buildApp(
     {
       userRepository: repo,
@@ -544,6 +574,14 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       redeemLockoutMinutes: options.redeemLockoutMinutes ?? 15,
       redeemIpMaxAttempts: options.redeemIpMaxAttempts ?? 20,
       redeemIpWindowMinutes: options.redeemIpWindowMinutes ?? 15,
+      // HU-011: invitación de otro familiar; los throttles se construyen acá
+      // como en pairing y sus límites salen de la config, salvo override.
+      invitationRepository,
+      inviteTokenTtlMinutes: options.inviteTokenTtlMinutes ?? INVITATION_TOKEN_TTL_MINUTES,
+      inviteThrottleMax: options.inviteThrottleMax ?? 10,
+      inviteThrottleWindowMinutes: options.inviteThrottleWindowMinutes ?? 60,
+      inviteIpMaxAttempts: options.inviteIpMaxAttempts ?? 20,
+      inviteIpWindowMinutes: options.inviteIpWindowMinutes ?? 15,
     },
     options.app,
   );
@@ -555,6 +593,7 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     redeemReader: redeemProfileReader,
     redeemWriter: redeemSeniorWriter,
     qrEncoder,
+    invitationRepo: invitationRepository,
     hasher,
     sender,
     logger,
@@ -602,8 +641,26 @@ export async function get(
   return request('GET', base, path, null, headers);
 }
 
+export async function put(
+  base: string,
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<PostResult> {
+  return request('PUT', base, path, JSON.stringify(body), headers);
+}
+
+/** DELETE sin cuerpo: la revocación responde 204 sin body (HU-011/S16). */
+export async function del(
+  base: string,
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<PostResult> {
+  return request('DELETE', base, path, null, headers);
+}
+
 async function request(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   base: string,
   path: string,
   body: string | null,

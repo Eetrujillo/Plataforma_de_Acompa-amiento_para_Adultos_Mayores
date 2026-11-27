@@ -10,6 +10,7 @@ import {
 } from './modules/auth/index.ts';
 import type { AuthLogger } from './modules/auth/index.ts';
 import { createMongooseSeniorRepository } from './modules/seniors/index.ts';
+import { createMongooseCaregiverInvitationRepository } from './modules/seniors/index.ts';
 import {
   createMongoosePairingSeniorReader,
   createMongoosePairingTokenRepository,
@@ -57,6 +58,8 @@ async function main(): Promise<void> {
   // HU-005/HU-007: el slice seniors tiene su propio adaptador (D6): perfiles
   // en `users` con la ficha médica y vínculos en `seniorlinks`.
   const seniorRepository = createMongooseSeniorRepository();
+  // HU-011: las invitaciones de otro familiar viven en su propia colección (S2).
+  const caregiverInvitationRepository = createMongooseCaregiverInvitationRepository();
   // HU-008: credenciales de vinculación en su colección propia (D6) y el QR
   // codificado por el puerto propio (D9). El lector de perfiles es la misma
   // instancia del repositorio de seniors (D4): una sola fuente de verdad.
@@ -116,6 +119,15 @@ async function main(): Promise<void> {
       redeemIpMaxAttempts: env.redeemIpMaxAttempts,
       redeemIpWindowMinutes: env.redeemIpWindowMinutes,
       redeemRecoveryMinutes: env.redeemRecoveryMinutes,
+      // HU-011: red de cuidadores por invitación. Las invitaciones tienen su
+      // colección; el correo es el puerto del módulo auth (`emailSender` de
+      // arriba) y el enlace sale de `APP_URL` (S4).
+      invitationRepository: caregiverInvitationRepository,
+      inviteTokenTtlMinutes: env.inviteTokenTtlMinutes,
+      inviteThrottleMax: env.inviteThrottleMax,
+      inviteThrottleWindowMinutes: env.inviteThrottleWindowMinutes,
+      inviteIpMaxAttempts: env.inviteIpMaxAttempts,
+      inviteIpWindowMinutes: env.inviteIpWindowMinutes,
     },
     { trustProxyHops: env.trustProxyHops },
   );

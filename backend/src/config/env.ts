@@ -47,6 +47,16 @@ export interface AppEnv {
   redeemIpWindowMinutes: number;
   /** D15.3: ventana del replay de recuperación (`REDEEM_RECOVERY_MINUTES`). */
   redeemRecoveryMinutes: number;
+  /**
+   * HU-011: invitación de otro familiar. `INVITE_TOKEN_TTL_MINUTES` es la
+   * vigencia del token (S2, 72 h) y los dos pares son los límites por ventana
+   * del pedido de invitación (S24): por cuidador invitador y por IP.
+   */
+  inviteTokenTtlMinutes: number;
+  inviteThrottleMax: number;
+  inviteThrottleWindowMinutes: number;
+  inviteIpMaxAttempts: number;
+  inviteIpWindowMinutes: number;
   /** SMTP para el correo de verificación; sin host el canal es console (D4). */
   smtp: {
     host: string | null;
@@ -203,6 +213,14 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     redeemIpWindowMinutes: readPositiveInt(source, 'REDEEM_IP_WINDOW_MINUTES', 15),
     // D15.3: el reintento que recupera una respuesta perdida tiene 15 minutos.
     redeemRecoveryMinutes: readPositiveInt(source, 'REDEEM_RECOVERY_MINUTES', 15),
+    // HU-011: 72 h de vigencia para que el invitado no dependa de estar
+    // esperando el correo (S2); los límites comparten la postura defensiva de
+    // los demás throttles y son enteros positivos o su default (C3).
+    inviteTokenTtlMinutes: readPositiveInt(source, 'INVITE_TOKEN_TTL_MINUTES', 4320),
+    inviteThrottleMax: readPositiveInt(source, 'INVITE_THROTTLE_MAX', 10),
+    inviteThrottleWindowMinutes: readPositiveInt(source, 'INVITE_THROTTLE_WINDOW_MINUTES', 60),
+    inviteIpMaxAttempts: readPositiveInt(source, 'INVITE_IP_MAX_ATTEMPTS', 20),
+    inviteIpWindowMinutes: readPositiveInt(source, 'INVITE_IP_WINDOW_MINUTES', 15),
     smtp: {
       host: readOptionalString(source, 'SMTP_HOST'),
       port: readInt(source, 'SMTP_PORT', 587),
