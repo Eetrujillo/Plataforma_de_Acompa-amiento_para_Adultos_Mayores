@@ -38,5 +38,14 @@ export function createSeniorRoutes(
     requireCaregiver,
     controller.assignPrimary,
   );
+  // HU-012: desvincular a un familiar. `caregiverId` es el `id` del listado de
+  // familiares; el guard de vínculo vive en el caso de uso y responde el mismo
+  // 404 del slice (S7/S14).
+  router.delete(
+    '/:id/caregivers/:caregiverId',
+    requireSession,
+    requireCaregiver,
+    controller.revokeCaregiver,
+  );
   return router;
 }

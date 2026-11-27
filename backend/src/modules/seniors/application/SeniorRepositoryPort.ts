@@ -13,6 +13,19 @@ export interface CaregiverSummary {
 }
 
 /**
+ * HU-012/S7-S9: resultado de revocar un vínculo, con la distinción exacta que
+ * el contrato exige. `REVOKED` es la transición; `ALREADY_REVOKED` es la
+ * idempotencia (204 sin efectos nuevos, S8); `NOT_LINKED` es el `404 NOT_FOUND`
+ * del par inexistente o del id mal formado; `LAST_CAREGIVER` es el `409` de S9,
+ * y en ese caso no se escribe nada.
+ */
+export type RevokeCaregiverLinkOutcome =
+  | 'REVOKED'
+  | 'ALREADY_REVOKED'
+  | 'NOT_LINKED'
+  | 'LAST_CAREGIVER';
+
+/**
  * Puerto de persistencia del slice seniors. Los vínculos viven en su propia
  * colección, así que este adaptador no lo comparte el módulo de auth (D6).
  */
@@ -54,4 +67,16 @@ export interface SeniorRepositoryPort {
    * `ACTIVE` con el perfil (el `404` de S11).
    */
   assignPrimaryCaregiver(seniorId: string, caregiverId: string): Promise<string | null>;
+
+  /**
+   * HU-012/S7-S9: pasa el vínculo del par a `REVOKED` (desactivar, nunca
+   * borrar: el documento queda con su `role`, `invitedBy` y `createdAt`). Nunca
+   * toca otros vínculos, ni el perfil, ni `linkStatus`. Un id que no son 24 hex
+   * devuelve `NOT_LINKED` sin llegar al driver, y si el perfil quedaría con
+   * cero vínculos `ACTIVE` devuelve `LAST_CAREGIVER` sin escribir nada.
+   */
+  revokeCaregiverLink(
+    seniorId: string,
+    caregiverId: string,
+  ): Promise<RevokeCaregiverLinkOutcome>;
 }

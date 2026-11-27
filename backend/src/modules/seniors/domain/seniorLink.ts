@@ -59,6 +59,30 @@ export function isActiveLink(link: SeniorLinkRecord): boolean {
 }
 
 /**
+ * HU-012/S7/S10: revocar es **desactivar, nunca borrar**. El registro conserva
+ * `role`, `invitedBy` y `createdAt`; sólo cambia `status`. Es idempotente: un
+ * vínculo ya `REVOKED` se devuelve tal cual (S8), así el caso de uso no escribe
+ * de nuevo sobre lo que ya está en su estado final.
+ */
+export function revokeLink(link: SeniorLinkRecord): SeniorLinkRecord {
+  if (link.status === 'REVOKED') return link;
+  return Object.freeze({ ...link, status: 'REVOKED' as const });
+}
+
+/**
+ * HU-012/S9: un perfil sin ningún vínculo `ACTIVE` no se puede volver a
+ * administrar — ninguna ruta crea un vínculo desde cero —, así que revocar al
+ * último familiar no se permite. `links` son los de un solo adulto mayor.
+ */
+export function wouldLeaveSeniorOrphan(
+  links: readonly SeniorLinkRecord[],
+  caregiverId: string,
+): boolean {
+  const active = links.filter(isActiveLink);
+  return active.length === 1 && active[0]?.caregiverId === caregiverId;
+}
+
+/**
  * S2: OWNER y FAMILY autorizan igual. `links` son los de un solo adulto mayor;
  * filtrarlos es responsabilidad de la consulta.
  */

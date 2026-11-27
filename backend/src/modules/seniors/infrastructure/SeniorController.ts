@@ -12,6 +12,7 @@ import { ListCaregiverInvitations } from '../application/ListCaregiverInvitation
 import { ListSeniorCaregivers } from '../application/ListSeniorCaregivers.ts';
 import { ListSeniorProfiles } from '../application/ListSeniorProfiles.ts';
 import { RevokeCaregiverInvitation } from '../application/RevokeCaregiverInvitation.ts';
+import { RevokeCaregiverLink } from '../application/RevokeCaregiverLink.ts';
 import { toPublicSenior } from '../domain/seniorProfile.ts';
 
 export interface SeniorsUseCases {
@@ -26,6 +27,8 @@ export interface SeniorsUseCases {
   revokeCaregiverInvitation: RevokeCaregiverInvitation;
   assignPrimaryCaregiver: AssignPrimaryCaregiver;
   acceptCaregiverInvitation: AcceptCaregiverInvitation;
+  // HU-012: desvincular a un familiar (S7-S10, S14).
+  revokeCaregiverLink: RevokeCaregiverLink;
 }
 
 /** Mensaje de INVALID_BODY; `details.field` marca el campo que falló la forma. */
@@ -130,6 +133,12 @@ function seniorIdOf(req: Request): string {
 function invitationIdOf(req: Request): string {
   // S16: un `invitationId` malformado es el mismo 404 que una desconocida.
   return typeof req.params['invitationId'] === 'string' ? req.params['invitationId'] : '';
+}
+
+function caregiverIdParam(req: Request): string {
+  // S8 de HU-012: un `caregiverId` malformado es el mismo 404 que un vínculo
+  // inexistente; el caso de uso lo aplica después de autorizar el perfil.
+  return typeof req.params['caregiverId'] === 'string' ? req.params['caregiverId'] : '';
 }
 
 /** Controlador HTTP del slice seniors (HU-005/HU-007). */
@@ -272,6 +281,25 @@ export function createSeniorController(useCases: SeniorsUseCases) {
           targetCaregiverId: typeof rawCaregiverId === 'string' ? rawCaregiverId : '',
         });
         res.status(200).json({ primaryCaregiverId: result.primaryCaregiverId });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    /**
+     * HU-012/S7: `204` sin cuerpo. Revocar es desactivar: el vínculo queda
+     * `REVOKED` con su rol, su invitador y su fecha, y el perfil no cambia.
+     * Reintentar sobre lo ya revocado es otro `204` sin efectos nuevos (S8), y
+     * dejar el perfil sin vínculos activos es `409 LAST_CAREGIVER` (S9).
+     */
+    async revokeCaregiver(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        await useCases.revokeCaregiverLink.execute({
+          seniorId: seniorIdOf(req),
+          caregiverId: sessionCaregiverId(req),
+          targetCaregiverId: caregiverIdParam(req),
+        });
+        res.status(204).end();
       } catch (error: unknown) {
         next(error);
       }

@@ -256,6 +256,62 @@ mongoTest('listCaregiversOfSenior devuelve los N familiares vinculados', async (
   assert.deepEqual(caregivers.map((caregiver) => caregiver.role).sort(), ['FAMILY', 'OWNER']);
 });
 
+// HU-012/S7-S10 — revocar es desactivar: el documento del vínculo queda.
+mongoTest('revokeCaregiverLink escribe REVOKED y conserva el documento del vínculo', async () => {
+  await clean();
+  const repo = createMongooseSeniorRepository();
+  const created = await repo.createSeniorProfile(
+    taggedProfile('revoca-familiar@seniors.local'),
+    OWNER_ID,
+    NOW,
+  );
+  await repo.addCaregiverLink(
+    createFamilyLink({
+      seniorId: created.id,
+      caregiverId: FAMILY_ID,
+      invitedBy: OWNER_ID,
+      createdAt: NOW,
+    }),
+  );
+
+  assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'REVOKED');
+
+  // El documento NO se borra: quedan los dos vínculos y sólo cambió el `status`.
+  const links = await SeniorLinkModel.find({ seniorId: created.id }).lean();
+  assert.equal(links.length, 2, 'revocar no borra el documento del vínculo');
+  const family = links.find((link) => link.caregiverId.toString() === FAMILY_ID);
+  assert.ok(family !== undefined);
+  assert.equal(family.status, 'REVOKED');
+  // Rol, invitador y fecha del alta sobreviven a la revocación (S7).
+  assert.equal(family.role, 'FAMILY');
+  assert.equal(family.invitedBy?.toString(), OWNER_ID);
+  assert.equal(family.createdAt.toISOString(), NOW.toISOString());
+  // El otro vínculo no se tocó.
+  assert.equal(
+    links.find((link) => link.caregiverId.toString() === OWNER_ID)?.status,
+    'ACTIVE',
+  );
+
+  // El revocado deja de autorizar y desaparece del listado (sólo ACTIVE).
+  assert.equal(await repo.findSeniorForCaregiver(created.id, FAMILY_ID), null);
+  // El perfil sigue accesible para el otro familiar: revocar no lo tocó (S10).
+  assert.notEqual(await repo.findSeniorForCaregiver(created.id, OWNER_ID), null);
+
+  // S8: repetirlo es idempotente y no reescribe; S9: el último activo no se revoca.
+  assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'ALREADY_REVOKED');
+  assert.equal(await repo.revokeCaregiverLink(created.id, OWNER_ID), 'LAST_CAREGIVER');
+  const owner = await SeniorLinkModel.findOne({
+    seniorId: created.id,
+    caregiverId: OWNER_ID,
+  }).lean();
+  assert.equal(owner?.status, 'ACTIVE');
+
+  // S8: sin vínculo, o con un id que no son 24 hex, no se toca la base.
+  assert.equal(await repo.revokeCaregiverLink(created.id, STRANGER_ID), 'NOT_LINKED');
+  assert.equal(await repo.revokeCaregiverLink(created.id, 'no-es-un-id'), 'NOT_LINKED');
+  assert.equal(await SeniorLinkModel.countDocuments({ seniorId: created.id }), 2);
+});
+
 // El índice único de `email` sigue siendo honesto con el correo sintético.
 mongoTest('el correo sintético del perfil es único en la colección users', async () => {
   await clean();

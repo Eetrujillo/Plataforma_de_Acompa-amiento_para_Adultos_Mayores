@@ -10,9 +10,19 @@ import type {
   SeniorProfileDocument,
   SeniorProfileRecord,
 } from '../domain/seniorProfile.ts';
-import { createOwnerLink, isActiveLink, isObjectIdHex } from '../domain/seniorLink.ts';
+import {
+  createOwnerLink,
+  isActiveLink,
+  isObjectIdHex,
+  revokeLink,
+  wouldLeaveSeniorOrphan,
+} from '../domain/seniorLink.ts';
 import type { SeniorLinkRecord, SeniorLinkRole, SeniorLinkStatus } from '../domain/seniorLink.ts';
-import type { CaregiverSummary, SeniorRepositoryPort } from '../application/SeniorRepositoryPort.ts';
+import type {
+  CaregiverSummary,
+  RevokeCaregiverLinkOutcome,
+  SeniorRepositoryPort,
+} from '../application/SeniorRepositoryPort.ts';
 
 /** Documento leído de la colección `users` con la forma que el mapeo necesita. */
 interface PersistedSenior {
@@ -252,6 +262,35 @@ export function createMongooseSeniorRepository(): SeniorRepositoryPort {
         },
       ]);
       return caregiverId;
+    },
+
+    async revokeCaregiverLink(
+      seniorId: string,
+      caregiverId: string,
+    ): Promise<RevokeCaregiverLinkOutcome> {
+      // S8: un id mal formado no llega al driver, igual que en
+      // `assignPrimaryCaregiver`.
+      if (!isObjectIdHex(seniorId) || !isObjectIdHex(caregiverId)) return 'NOT_LINKED';
+      // Los vínculos del perfil entran en UNA lectura: la transición y la regla
+      // del último familiar (S9) se deciden sobre el mismo conjunto.
+      const docs = await SeniorLinkModel.find({ seniorId }).lean();
+      const links = docs.map(mapSeniorLink);
+      const current = links.find((link) => link.caregiverId === caregiverId.toLowerCase());
+      if (current === undefined) return 'NOT_LINKED';
+      const revoked = revokeLink(current);
+      // S8: ya está en el estado final; no se reescribe.
+      if (revoked === current) return 'ALREADY_REVOKED';
+      // S9: dejaría el perfil sin ningún vínculo activo.
+      if (wouldLeaveSeniorOrphan(links, current.caregiverId)) return 'LAST_CAREGIVER';
+      // S7/S10: escritura condicional sobre el par. Nunca borra el documento y
+      // nunca toca otros vínculos, el perfil ni `linkStatus`.
+      const updated = await SeniorLinkModel.updateOne(
+        { seniorId, caregiverId, status: 'ACTIVE' },
+        { $set: { status: revoked.status } },
+      );
+      // Si otra petición revocó el vínculo entre la lectura y la escritura, el
+      // estado final ya es el pedido: la respuesta sigue siendo el 204.
+      return updated.modifiedCount > 0 ? 'REVOKED' : 'ALREADY_REVOKED';
     },
   };
 }

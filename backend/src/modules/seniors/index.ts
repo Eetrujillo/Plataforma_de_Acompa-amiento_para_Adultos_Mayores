@@ -10,6 +10,7 @@ import { ListCaregiverInvitations } from './application/ListCaregiverInvitations
 import { ListSeniorCaregivers } from './application/ListSeniorCaregivers.ts';
 import { ListSeniorProfiles } from './application/ListSeniorProfiles.ts';
 import { RevokeCaregiverInvitation } from './application/RevokeCaregiverInvitation.ts';
+import { RevokeCaregiverLink } from './application/RevokeCaregiverLink.ts';
 import type { SeniorRepositoryPort } from './application/SeniorRepositoryPort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
 import type { LoginIpLimitPort } from '../auth/application/Login.ts';
@@ -117,6 +118,10 @@ function composeSeniorsUseCases(deps: SeniorsDependencies): SeniorsUseCases {
       seniorRepository: deps.seniorRepository,
     }),
     acceptCaregiverInvitation: new AcceptCaregiverInvitation(invitationDeps),
+    // HU-012: desvincular a un familiar; el guard de vínculo es del caso de uso.
+    revokeCaregiverLink: new RevokeCaregiverLink({
+      seniorRepository: deps.seniorRepository,
+    }),
   };
 }
 

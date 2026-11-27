@@ -1,6 +1,7 @@
 /**
  * HU-011 — los mensajes que viajan al cliente en el flujo de invitación de otro
- * familiar.
+ * familiar. HU-012 suma acá los de la desvinculación de un familiar: es el mismo
+ * panel del cuidador y el mismo slice.
  *
  * Viven fuera de los casos de uso por el mismo motivo que `pairingMessages.ts`:
  * los comparten los cuatro casos de uso, el controlador y los dobles de los
@@ -34,6 +35,13 @@ export const CAREGIVER_NOT_LINKED_MESSAGE = 'Ese familiar no está vinculado a e
 /** `429 TOO_MANY_REQUESTS` por cuidador invitador (S24). */
 export const INVITE_LIMIT_MESSAGE =
   'Enviaste demasiadas invitaciones. Esperá unos minutos antes de enviar otra.';
+
+/**
+ * `409 LAST_CAREGIVER` (HU-012/S9): el perfil quedaría sin ningún vínculo
+ * activo, y uno sin vínculos no se puede volver a administrar.
+ */
+export const LAST_CAREGIVER_MESSAGE =
+  'No podés desvincular al último familiar: el perfil quedaría sin nadie que lo administre';
 
 /** `429 TOO_MANY_REQUESTS` por IP (S24). */
 export const INVITE_IP_LIMIT_MESSAGE =

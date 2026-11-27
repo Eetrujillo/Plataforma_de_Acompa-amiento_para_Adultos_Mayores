@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { createOwnerLink } from '../../src/modules/seniors/domain/seniorLink.ts';
+import { createOwnerLink, isObjectIdHex, revokeLink, wouldLeaveSeniorOrphan } from '../../src/modules/seniors/domain/seniorLink.ts';
 import type { SeniorLinkRecord } from '../../src/modules/seniors/domain/seniorLink.ts';
 import type {
   SeniorProfileDocument,
@@ -8,6 +8,7 @@ import type {
 } from '../../src/modules/seniors/domain/seniorProfile.ts';
 import type {
   CaregiverSummary,
+  RevokeCaregiverLinkOutcome,
   SeniorRepositoryPort,
 } from '../../src/modules/seniors/application/SeniorRepositoryPort.ts';
 
@@ -34,6 +35,9 @@ export class InMemorySeniorRepository implements SeniorRepositoryPort {
   linkError: Error | null = null;
   createCalls = 0;
   linkCalls = 0;
+  /** HU-012: revocaciones pedidas y cuántas de ellas escribieron de verdad (S8/S9). */
+  revokeCalls = 0;
+  revokeWrites = 0;
 
   async createSeniorProfile(
     profile: SeniorProfileDocument,
@@ -147,5 +151,34 @@ export class InMemorySeniorRepository implements SeniorRepositoryPort {
       });
     });
     return caregiverId;
+  }
+
+  /**
+   * HU-012/S7-S9: mismo contrato que el adaptador real. La transición y la
+   * regla del último familiar salen del dominio (`revokeLink`,
+   * `wouldLeaveSeniorOrphan`), así que el doble no puede desviarse de él.
+   */
+  async revokeCaregiverLink(
+    seniorId: string,
+    caregiverId: string,
+  ): Promise<RevokeCaregiverLinkOutcome> {
+    this.revokeCalls += 1;
+    if (!isObjectIdHex(seniorId) || !isObjectIdHex(caregiverId)) return 'NOT_LINKED';
+    const requested = seniorId.toLowerCase();
+    const index = this.links.findIndex(
+      (link) =>
+        link.seniorId.toLowerCase() === requested &&
+        link.caregiverId.toLowerCase() === caregiverId.toLowerCase(),
+    );
+    if (index === -1) return 'NOT_LINKED';
+    const current = this.links[index];
+    if (current === undefined) return 'NOT_LINKED';
+    const revoked = revokeLink(current);
+    if (revoked === current) return 'ALREADY_REVOKED';
+    const ofSenior = this.links.filter((link) => link.seniorId.toLowerCase() === requested);
+    if (wouldLeaveSeniorOrphan(ofSenior, current.caregiverId)) return 'LAST_CAREGIVER';
+    this.links[index] = revoked;
+    this.revokeWrites += 1;
+    return 'REVOKED';
   }
 }
