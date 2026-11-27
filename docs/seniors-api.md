@@ -339,7 +339,9 @@ Efectos, en este orden:
    `POST /api/pairing/redeem` deja de valer en el acto (el guard compara el claim `sv` contra
    `sessionVersion`). Es la misma maquinaria de HU-004; no existe un «token de dispositivo» guardado
    aparte.
-2. `linkStatus` vuelve a `'PENDING'` con una escritura condicional sobre `linkStatus: 'LINKED'`, en
+2. `linkStatus` vuelve a `'PENDING'` con una escritura condicional sobre `linkStatus: { $ne: 'PENDING' }`
+   —el mismo criterio con el que el lector del canje cuenta como vinculado un documento sin el campo,
+   así que un perfil legacy también se puede desvincular—, en
    el slice `pairing` (el único que lo escribe). El panel puede entonces generar un QR nuevo con
    `POST /api/pairing/qr`, porque la emisión exige `PENDING`.
 
