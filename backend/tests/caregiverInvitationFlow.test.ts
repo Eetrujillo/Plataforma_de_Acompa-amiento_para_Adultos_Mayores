@@ -346,6 +346,59 @@ test('S24: el límite por cuidador responde 429 con retryAfterSeconds', async ()
   assert.equal(stack.invitations.issueCalls, 3);
 });
 
+test('R1-002: los 404 de un perfil ajeno no consumen el cupo por IP', async () => {
+  // El cupo de la IP es el de la ventana: dos pedidos lo agotan.
+  const stack = makeStack({ ipMax: 2 });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const error = await captureError(() =>
+      stack.invite.execute({
+        seniorId: SENIOR_ID,
+        // Autenticado, pero sin vínculo con este perfil: nunca fue autorizado.
+        caregiverId: STRANGER_ID,
+        email: `intento-${attempt}@example.com`,
+        ipAddress: IP,
+      }),
+    );
+    assert.equal(error.statusCode, 404, `intento ${attempt}`);
+    assert.equal(error.code, 'SENIOR_NOT_FOUND');
+  }
+
+  // La invitación legítima desde la MISMA IP sigue pasando: los pedidos que
+  // nunca se autorizaron no pudieron gastar el presupuesto compartido.
+  const issued = await stack.invite.execute({
+    seniorId: SENIOR_ID,
+    caregiverId: INVITER_ID,
+    email: 'legitima@example.com',
+    ipAddress: IP,
+  });
+  assert.ok(issued.expiresAt instanceof Date);
+  assert.equal(stack.invitations.issueCalls, 1);
+  assert.equal(stack.sender.invitations.length, 1);
+});
+
+test('R1-002: los 404 de un perfil ajeno tampoco consumen el cupo del invitador', async () => {
+  const stack = makeStack({ inviterMax: 1 });
+  // El mismo cuidador autorizado apunta a un perfil que no es suyo.
+  const error = await captureError(() =>
+    stack.invite.execute({
+      seniorId: '507f1f77bcf86cd7994390ff',
+      caregiverId: INVITER_ID,
+      email: 'intento@example.com',
+      ipAddress: IP,
+    }),
+  );
+  assert.equal(error.statusCode, 404);
+
+  // Con el único cupo intacto, el mismo cuidador puede invitar a SU perfil.
+  await stack.invite.execute({
+    seniorId: SENIOR_ID,
+    caregiverId: INVITER_ID,
+    email: 'legitima@example.com',
+    ipAddress: IP,
+  });
+  assert.equal(stack.invitations.issueCalls, 1);
+});
+
 test('S24: el límite por IP frena a otro cuidador sobre la misma conexión', async () => {
   const stack = makeStack({ ipMax: 2, ipWindowMinutes: 15 });
   for (const email of ['ana@example.com', 'bea@example.com']) {
@@ -631,7 +684,7 @@ test('S12/S7: la aceptación suma un vínculo FAMILY con quién la hizo y cuánd
   assert.notEqual(await stack.seniors.findSeniorForCaregiver(SENIOR_ID, INVITED_ID), null);
 });
 
-test('S22: el vínculo REVOKED previo no se reactiva al aceptar', async () => {
+test('R1-001/R4-003: un vínculo REVOKED previo responde el mismo 409 y consume la invitación', async () => {
   const seniors = seededSeniors();
   // El invitado ya estuvo vinculado y se le dio de baja (HU-012 lo decide después).
   seniors.links.push(
@@ -647,19 +700,105 @@ test('S22: el vínculo REVOKED previo no se reactiva al aceptar', async () => {
   const stack = makeStack({ seniors });
   const token = await inviteAndToken(stack, 'nuevo@example.com');
 
-  const result = await stack.accept.execute({
-    token,
-    sessionCaregiverId: INVITED_ID,
-    sessionEmail: 'nuevo@example.com',
-  });
+  const error = await captureError(() =>
+    stack.accept.execute({
+      token,
+      sessionCaregiverId: INVITED_ID,
+      sessionEmail: 'nuevo@example.com',
+    }),
+  );
 
-  // `addCaregiverLink` es idempotente: devuelve el vínculo existente tal cual.
-  assert.equal(result.link.status, 'REVOKED');
+  // El MISMO 409 de los otros cinco casos, byte a byte: nunca un 201 con un
+  // perfil que la sesión no puede leer, y nunca un `500`.
+  assert.equal(
+    envelope(error),
+    JSON.stringify({
+      statusCode: 409,
+      code: 'INVITATION_NOT_USABLE',
+      message: INVITATION_NOT_USABLE_MESSAGE,
+      details: null,
+    }),
+  );
+  // Ni un dato del adulto mayor en la respuesta.
+  assert.equal(error.details, undefined);
+
+  // El vínculo no se reactiva y no se duplica: `addCaregiverLink` es idempotente.
   assert.equal(stack.seniors.links.length, 3);
   assert.equal(stack.seniors.links[2]?.status, 'REVOKED');
   assert.equal(stack.seniors.links[2]?.role, 'FAMILY');
+  // Falla cerrada documentada: la invitación quedó consumida (S22).
+  assert.ok(stack.invitations.byToken(token)?.usedAt instanceof Date);
   // Y sigue sin autorizar: un vínculo inactivo no da acceso.
   assert.equal(await stack.seniors.findSeniorForCaregiver(SENIOR_ID, INVITED_ID), null);
+});
+
+test('R1-001/R4-003: si el perfil no se lee con el vínculo propio, es el mismo 409, nunca 500', async () => {
+  const stack = makeStack();
+  const token = await inviteAndToken(stack, 'nuevo@example.com');
+  // El perfil desapareció entre la emisión y la aceptación: nadie puede leerlo,
+  // tampoco el invitador. La aceptación no inventa otro camino de lectura.
+  stack.seniors.profiles.delete(SENIOR_ID);
+
+  const error = await captureError(() =>
+    stack.accept.execute({
+      token,
+      sessionCaregiverId: INVITED_ID,
+      sessionEmail: 'nuevo@example.com',
+    }),
+  );
+
+  assert.equal(error.statusCode, 409);
+  assert.equal(error.code, 'INVITATION_NOT_USABLE');
+  assert.equal(error.message, INVITATION_NOT_USABLE_MESSAGE);
+  assert.equal(error.details, undefined);
+  assert.ok(stack.invitations.byToken(token)?.usedAt instanceof Date);
+});
+
+test('R4-004: una invitación que vence durante la lectura no se reclama con la hora vieja', async () => {
+  const stack = makeStack();
+  const token = await inviteAndToken(stack, 'nuevo@example.com');
+  const invitation = stack.invitations.byToken(token);
+  assert.ok(invitation !== null);
+
+  // Primera lectura: un milisegundo ANTES del vencimiento. Las siguientes, uno
+  // después: el reloj avanza mientras el caso de uso espera la lectura del
+  // almacén, así que en el instante del reclamo la invitación ya venció.
+  const beforeExpiry = new Date(invitation.expiresAt.getTime() - 1);
+  const afterExpiry = new Date(invitation.expiresAt.getTime() + 1);
+  let readings = 0;
+  const accept = new AcceptCaregiverInvitation({
+    seniorRepository: stack.seniors,
+    invitationRepository: stack.invitations,
+    clock: {
+      now: (): Date => {
+        readings += 1;
+        return readings === 1 ? beforeExpiry : afterExpiry;
+      },
+    },
+  });
+
+  const error = await captureError(() =>
+    accept.execute({
+      token,
+      sessionCaregiverId: INVITED_ID,
+      sessionEmail: 'nuevo@example.com',
+    }),
+  );
+
+  // El mismo 409 uniforme: el veredicto y el reclamo leen cada uno su hora.
+  assert.equal(
+    envelope(error),
+    JSON.stringify({
+      statusCode: 409,
+      code: 'INVITATION_NOT_USABLE',
+      message: INVITATION_NOT_USABLE_MESSAGE,
+      details: null,
+    }),
+  );
+  assert.ok(readings >= 2, 'el reclamo no puede reusar la hora de la lectura previa');
+  // Ni la invitación usada ni el vínculo escrito.
+  assert.equal(stack.invitations.byToken(token)?.usedAt, null);
+  assert.equal(stack.seniors.links.length, 2);
 });
 
 test('S22: si el reclamo pierde la carrera, la respuesta es el mismo 409', async () => {

@@ -275,7 +275,14 @@ Lo que la aceptación **no** hace:
 - No modifica los vínculos existentes. El vínculo es aditivo: se agrega `FAMILY` y no se revoca a
   nadie.
 - No reactiva un vínculo `REVOKED` previo: reactivarlo es una decisión explícita de HU-012. La
-  invitación se consume y el vínculo queda como estaba.
+  invitación se consume, el vínculo queda como estaba y la respuesta es el mismo `409
+  INVITATION_NOT_USABLE` del resto de los casos: sin perfil, sin datos del adulto mayor y sin un
+  código que distinga este motivo de los otros.
+- **Nunca lee el perfil con la autorización de otro cuidador.** La lectura se hace sólo con el
+  vínculo de la sesión que acepta. Si ese vínculo no queda `ACTIVE` —el caso del `REVOKED` previo—
+  o la lectura propia no devuelve nada, la respuesta es el mismo `409 INVITATION_NOT_USABLE` y la
+  invitación queda consumida: la aceptación falla cerrada, nunca responde `500` ni un `201` con un
+  perfil que la sesión no puede abrir, y se recupera invitando de nuevo.
 - No toca la ficha médica, ni `linkStatus`, ni la evidencia de consentimiento del titular.
 
 Es atómica y falla cerrada: primero se reclama la invitación con una sola escritura condicional

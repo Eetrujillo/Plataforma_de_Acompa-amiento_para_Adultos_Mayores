@@ -11,10 +11,18 @@
  *   (c) RECIÉN AHORA el reclamo atómico. Reclamar antes de (b) dejaría que una
  *       sesión ajena queme la invitación de otra persona sin poder usarla. Si
  *       el reclamo devuelve `null` (otro pedido ganó la carrera), el mismo 409.
+ *       El reclamo lee SU hora: reusar la del veredicto dejaría que una
+ *       invitación que vence durante la lectura se reclame con la hora vieja
+ *       (advisory R4-004).
  *   (d) Escritura del vínculo con la SESIÓN, nunca con la del invitador (S5/S9).
  *       Es aditiva (S7) e idempotente: no revoca, no reactiva y no toca a nadie
  *       más. Si falla después del reclamo, la invitación ya quedó usada y el
  *       error sube como 500: falla cerrada (S22), se recupera invitando de nuevo.
+ *   (e) Lectura del perfil SÓLO con el vínculo de la sesión que acepta. Si el
+ *       vínculo que devuelve (d) no es `ACTIVE` —un `REVOKED` previo, que esta
+ *       HU no reactiva— o la lectura propia no devuelve nada, la respuesta es
+ *       el MISMO 409, con la invitación ya consumida: falla cerrada y nunca se
+ *       lee un perfil con la autorización de otro cuidador (R1-001/R4-003).
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import type { Clock } from '../../auth/application/RegisterCaregiver.ts';
@@ -23,7 +31,7 @@ import {
   hashInvitationToken,
   isInvitationTokenWellFormed,
 } from '../domain/caregiverInvitation.ts';
-import { createFamilyLink } from '../domain/seniorLink.ts';
+import { createFamilyLink, isActiveLink } from '../domain/seniorLink.ts';
 import type { SeniorLinkRecord } from '../domain/seniorLink.ts';
 import { toPublicSenior } from '../domain/seniorProfile.ts';
 import type { PublicSenior } from '../domain/seniorProfile.ts';
@@ -80,19 +88,25 @@ export class AcceptCaregiverInvitation {
     }
     const token: string = command.token;
     const tokenHash = hashInvitationToken(token);
-    const now = this.clock.now();
 
     // (b) S5/S6: se decide ANTES de reclamar, para que una sesión ajena no
-    // queme una invitación que no puede usar.
+    // queme una invitación que no puede usar. El veredicto lee el reloj en el
+    // momento en que decide; nadie guarda una hora para más tarde (R4-004).
     const invitation = await this.invitationRepository.findByTokenHash(tokenHash);
     if (invitation === null) throw notUsableError();
-    if (evaluateInvitationUsability(invitation, command.sessionEmail, now) !== 'USABLE') {
+    if (
+      evaluateInvitationUsability(invitation, command.sessionEmail, this.clock.now()) !==
+      'USABLE'
+    ) {
       throw notUsableError();
     }
 
     // (c) S22: reclamo de un solo uso. El perdedor de la carrera recibe el
-    // mismo 409; nadie distingue «ya se usó» de «nunca existió».
-    const claimed = await this.invitationRepository.claimInvitation(tokenHash, now);
+    // mismo 409; nadie distingue «ya se usó» de «nunca existió». La hora se lee
+    // ACÁ, después de la lectura asíncrona: la que vio el veredicto puede haber
+    // quedado vieja si la invitación venció mientras se esperaba (R4-004).
+    const claimedAt = this.clock.now();
+    const claimed = await this.invitationRepository.claimInvitation(tokenHash, claimedAt);
     if (claimed === null) throw notUsableError();
 
     // (d) S7/S12: vínculo aditivo con quién invitó y cuándo se aceptó. La
@@ -103,31 +117,25 @@ export class AcceptCaregiverInvitation {
         seniorId: claimed.seniorId,
         caregiverId: command.sessionCaregiverId,
         invitedBy: claimed.invitedBy,
-        createdAt: now,
+        createdAt: claimedAt,
       }),
     );
 
-    // S19: el perfil sale por la proyección pública (nunca la ficha médica).
-    // La lectura se autoriza con el vínculo recién escrito; en el caso
-    // documentado de un vínculo `REVOKED` previo (S22) ese vínculo no autoriza
-    // —reactivarlo es de HU-012—, así que se lee con el del invitador, que es
-    // quien tenía el perfil cuando emitió la invitación. Ninguna de las dos
-    // lecturas muestra el perfil a alguien sin un vínculo activo con él.
-    let senior = await this.seniorRepository.findSeniorForCaregiver(
+    // (e) R1-001: un vínculo que no quedó `ACTIVE` no autoriza nada. Responder
+    // 201 acá mostraría el perfil a quien no tiene acceso y dejaría el vínculo
+    // en `REVOKED` con la invitación quemada: éxito enmascarado.
+    if (!isActiveLink(link)) throw notUsableError();
+
+    // S19: el perfil sale por la proyección pública (nunca la ficha médica) y
+    // se lee SÓLO con la autorización de la sesión que acepta. Si esa lectura
+    // no devuelve nada, la respuesta es el mismo 409 —nunca un 500, nunca la
+    // lectura con el vínculo de otro cuidador— y la invitación queda consumida:
+    // es la falla cerrada documentada (R4-003).
+    const senior = await this.seniorRepository.findSeniorForCaregiver(
       claimed.seniorId,
       command.sessionCaregiverId,
     );
-    if (senior === null) {
-      senior = await this.seniorRepository.findSeniorForCaregiver(
-        claimed.seniorId,
-        claimed.invitedBy,
-      );
-    }
-    if (senior === null) {
-      throw new Error(
-        `[invitation] el perfil ${claimed.seniorId} no quedó accesible después de escribir el vínculo; la invitación quedó usada`,
-      );
-    }
+    if (senior === null) throw notUsableError();
 
     return { senior: toPublicSenior(senior), link };
   }

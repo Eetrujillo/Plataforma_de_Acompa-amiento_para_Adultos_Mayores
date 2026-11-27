@@ -5,11 +5,13 @@
  *
  *   1. Correo: se normaliza y se valida la FORMA antes de tocar nada (S14). Un
  *      `INVALID_EMAIL` no consume cupo ni escribe, así tampoco revela cuentas.
- *   2. Límites (S24): primero el de la IP (lectura previa) y después el del
+ *   2. Propiedad del perfil (S13): sin vínculo `ACTIVE` → `404 SENIOR_NOT_FOUND`,
+ *      nunca un `403` que confirmaría que el id existe. Va ANTES de los límites
+ *      a propósito: un pedido que nunca se autorizó no puede gastar el cupo de
+ *      una IP compartida (NAT/proxy) ni el del invitador (R1-002).
+ *   3. Límites (S24): primero el de la IP (lectura previa) y después el del
  *      cuidador invitador; recién con los dos cupos se registra el intento, y
  *      un intento bloqueado no se cuenta (skill rate-limiting regla 6).
- *   3. Propiedad del perfil (S13): sin vínculo `ACTIVE` → `404 SENIOR_NOT_FOUND`,
- *      nunca un `403` que confirmaría que el id existe.
  *   4. Token de 32 bytes, hash y `expiresAt` desde el TTL inyectado (S2).
  *   5. `issueInvitation`, que revoca la pendiente del mismo par antes de crear
  *      (S23): nunca quedan dos tokens vivos para la misma persona.
@@ -102,7 +104,16 @@ export class InviteCaregiver {
       throw new AppError(400, 'INVALID_EMAIL', INVALID_EMAIL_MESSAGE, { field: 'email' });
     }
 
-    // 2. Límites. El de la IP es una lectura previa (no registra nada) y el del
+    // 2. El perfil existe y es de este familiar (S13): si no, el 404 del slice.
+    // Se resuelve ANTES de los límites (R1-002): un pedido sin autorización no
+    // consume el cupo compartido de la IP ni el del invitador.
+    const senior = await loadAccessibleSenior(
+      this.seniorRepository,
+      command.seniorId,
+      command.caregiverId,
+    );
+
+    // 3. Límites. El de la IP es una lectura previa (no registra nada) y el del
     // invitador consume el cupo; el intento rechazado no cuenta (regla 6).
     const ip = command.ipAddress ?? '';
     const ipDecision = this.ipThrottle.check(ip);
@@ -120,13 +131,6 @@ export class InviteCaregiver {
     // El pedido pasó los dos límites: recién ahora el intento ocupa la ventana
     // de la IP (la misma semántica que el registro de un fallo del canje).
     this.ipThrottle.recordFailure(ip);
-
-    // 3. El perfil existe y es de este familiar (S13): si no, el 404 del slice.
-    const senior = await loadAccessibleSenior(
-      this.seniorRepository,
-      command.seniorId,
-      command.caregiverId,
-    );
 
     // 4. Token opaco y vencimiento desde la config (S2).
     const now = this.clock.now();
