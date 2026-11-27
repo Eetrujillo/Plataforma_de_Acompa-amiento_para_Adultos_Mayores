@@ -1,28 +1,19 @@
 /**
  * HU-012 / T2 — pin contra MongoDB REAL de la revocación concurrente (S9).
  *
- * El adaptador Mongoose decide la regla del último familiar (S9) sobre una
- * lectura y escribe después. Con dos revocaciones simultáneas sobre los dos
- * vínculos `ACTIVE` del mismo perfil, el «leer y después decidir» deja que las
- * dos pasen la comprobación y que las dos escriban: el perfil termina con CERO
- * vínculos activos, el huérfano permanente que S9 existe para impedir, y
- * ninguna ruta puede repararlo (la invitación de HU-011 exige un invitador ya
- * vinculado).
+ * La regla del `OWNER` sostiene la invariante **por construcción**: el alta
+ * escribe un `OWNER` `ACTIVE`, `assignPrimaryCaregiver` deja exactamente uno, la
+ * reactivación sólo vuelve como `FAMILY` y revocar es UNA escritura condicionada
+ * a `{ status: 'ACTIVE', role: 'FAMILY' }`. No hay conteo ni deshacer, así que
+ * ninguna carrera puede dejar el perfil sin principal.
  *
- * Este archivo pina la única propiedad que importa y que ningún doble en
- * memoria puede ver, porque es una carrera real entre dos peticiones:
+ * Este archivo pina lo que ningún doble en memoria puede ver, porque es una
+ * carrera real entre dos peticiones:
  *
- * - nunca quedan cero vínculos `ACTIVE` (S9);
- * - como mucho UNA de las dos revocaciones queda escrita;
- * - el resultado cae en un conjunto cerrado de dos formas seguras: (i) una de
- *   las dos gana y queda 1 `ACTIVE` / 1 `REVOKED`, o (ii) las dos se rechazan y
- *   el efecto neto es cero: 2 `ACTIVE` / 0 `REVOKED`.
- *
- * No se pinea «exactamente un ganador»: cual de las dos formas sale depende del
- * intercalado de milisegundos entre las dos escrituras y los dos conteos, así
- * que sería un pin flaky. Lo que S9 garantiza es la invariante de seguridad
- * —el perfil nunca queda huérfano—, no la elección de un ganador; forzar esa
- * elección exigiría una primitiva de serialización que este slice no tiene.
+ * - dos revocaciones simultáneas de vínculos `FAMILY` no tocan al `OWNER`: los
+ *   dos ganan, el `OWNER` sigue `ACTIVE` y nunca quedan cero `ACTIVE`;
+ * - revocar al `OWNER` en paralelo con otra revocación siempre se rechaza y no
+ *   escribe nada, haya los vínculos que haya.
  *
  * Misma disciplina que los demás pines: sin `MONGO_URL` se saltea entero, se
  * niega a correr contra una base que no empiece con `chk-`, usa el prefijo
@@ -47,6 +38,7 @@ const EMAIL_PREFIX = 'chk-hu012-race-';
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 const OWNER_ID = '507f1f77bcf86cd7994390b1';
 const FAMILY_ID = '507f1f77bcf86cd7994390b2';
+const OTHER_FAMILY_ID = '507f1f77bcf86cd7994390b3';
 
 function extractDbName(url: string): string | null {
   try {
@@ -118,18 +110,15 @@ function taggedProfile(email: string): SeniorProfileDocument {
   return { ...senior, email: `${EMAIL_PREFIX}${email}` };
 }
 
-/** Los dos vínculos `ACTIVE` del perfil: el del alta y el del segundo familiar. */
-async function seedTwoActiveLinks(seniorProfileEmail: string): Promise<string> {
+/** El `OWNER` del alta y dos `FAMILY`: el mínimo para dos revocaciones legales. */
+async function seedLinks(seniorProfileEmail: string): Promise<string> {
   const repo = createMongooseSeniorRepository();
   const created = await repo.createSeniorProfile(taggedProfile(seniorProfileEmail), OWNER_ID, NOW);
-  await repo.addCaregiverLink(
-    createFamilyLink({
-      seniorId: created.id,
-      caregiverId: FAMILY_ID,
-      invitedBy: OWNER_ID,
-      createdAt: NOW,
-    }),
-  );
+  for (const caregiverId of [FAMILY_ID, OTHER_FAMILY_ID]) {
+    await repo.addCaregiverLink(
+      createFamilyLink({ seniorId: created.id, caregiverId, invitedBy: OWNER_ID, createdAt: NOW }),
+    );
+  }
   return created.id;
 }
 
@@ -141,102 +130,77 @@ after(async () => {
   await disconnect();
 });
 
-// HU-012/S9 — la revocación concurrente no puede dejar el perfil huérfano.
-mongoTest('dos revocaciones simultáneas nunca dejan el perfil sin vínculos ACTIVE', async () => {
+// HU-012/S9 — dos revocaciones de FAMILY a la vez no tocan al `OWNER`.
+mongoTest('dos revocaciones simultáneas de FAMILY dejan al OWNER intacto', async () => {
   await clean();
-  const seniorId = await seedTwoActiveLinks('carrera@seniors.local');
+  const seniorId = await seedLinks('carrera@seniors.local');
   const repo = createMongooseSeniorRepository();
-  assert.equal(await SeniorLinkModel.countDocuments({ seniorId, status: 'ACTIVE' }), 2);
 
-  // Las dos peticiones revocan un vínculo distinto, a la vez.
+  const outcomes = await Promise.all([
+    repo.revokeCaregiverLink(seniorId, FAMILY_ID),
+    repo.revokeCaregiverLink(seniorId, OTHER_FAMILY_ID),
+  ]);
+
+  const links = await SeniorLinkModel.find({ seniorId }).lean();
+  const owner = links.find((link) => link.caregiverId.toString() === OWNER_ID);
+  const detail =
+    `resultados=${JSON.stringify(outcomes)} ` +
+    `vínculos=${JSON.stringify(
+      links.map((link) => ({ caregiverId: link.caregiverId.toString(), status: link.status })),
+    )}`;
+
+  // Las dos ganan: la escritura está condicionada al par `ACTIVE` y `FAMILY`.
+  assert.deepEqual(outcomes, ['REVOKED', 'REVOKED'], detail);
+  // Y el `OWNER` no se movió: es lo que mantiene el perfil administrable.
+  assert.equal(owner?.status, 'ACTIVE', `el OWNER sigue ACTIVE — ${detail}`);
+  assert.equal(owner?.role, 'OWNER', detail);
+  // La invariante de S9 sigue en pie por construcción, no por conteo.
+  assert.equal(links.filter((link) => link.status === 'ACTIVE').length, 1, detail);
+  // Revocar no borra documentos: siguen siendo tres.
+  assert.equal(links.length, 3, `revocar no borra documentos — ${detail}`);
+  assert.notEqual(await repo.findSeniorForCaregiver(seniorId, OWNER_ID), null);
+  assert.equal(await repo.findSeniorForCaregiver(seniorId, FAMILY_ID), null);
+
+  // Y es repetible: sobre lo ya revocado, el 204 idempotente de S8.
+  assert.equal(await repo.revokeCaregiverLink(seniorId, FAMILY_ID), 'ALREADY_REVOKED');
+  assert.equal(await repo.revokeCaregiverLink(seniorId, OTHER_FAMILY_ID), 'ALREADY_REVOKED');
+});
+
+// HU-012/S9 — la negativa al `OWNER` no depende de cuántos vínculos haya: es la
+// etiqueta, no el saldo, lo que decide, y por eso no hay carrera posible.
+mongoTest('revocar al OWNER en paralelo con un FAMILY siempre se rechaza', async () => {
+  await clean();
+  const seniorId = await seedLinks('carrera-owner@seniors.local');
+  const repo = createMongooseSeniorRepository();
+
   const outcomes = await Promise.all([
     repo.revokeCaregiverLink(seniorId, OWNER_ID),
     repo.revokeCaregiverLink(seniorId, FAMILY_ID),
   ]);
 
   const links = await SeniorLinkModel.find({ seniorId }).lean();
-  const activeCount = links.filter((link) => link.status === 'ACTIVE').length;
-  const revokedCount = links.filter((link) => link.status === 'REVOKED').length;
   const detail =
     `resultados=${JSON.stringify(outcomes)} ` +
-    `activos=${activeCount} revocados=${revokedCount} ` +
     `vínculos=${JSON.stringify(
       links.map((link) => ({ caregiverId: link.caregiverId.toString(), status: link.status })),
     )}`;
 
-  // S9 es exactamente esta afirmación: nunca cero. Con la lectura previa a la
-  // escritura las dos peticiones ganan y el perfil queda sin administración.
-  assert.ok(activeCount >= 1, `el perfil nunca queda sin vínculos ACTIVE — ${detail}`);
-  // El documento del vínculo nunca se borra: siguen siendo dos.
-  assert.equal(links.length, 2, `revocar no borra documentos — ${detail}`);
-  // Y como mucho una de las dos transiciones quedó escrita.
-  assert.ok(revokedCount <= 1, `como mucho una revocación queda escrita — ${detail}`);
-
-  const revokedOutcomes = outcomes.filter((outcome) => outcome === 'REVOKED').length;
-  const lastOutcomes = outcomes.filter((outcome) => outcome === 'LAST_CAREGIVER').length;
-
-  // El conjunto cerrado: o gana una, o se rechazan las dos. No se pinea
-  // «exactamente un ganador» porque depende del intercalado de milisegundos
-  // entre las escrituras y los conteos, y sería un pin que falla por carga de
-  // la máquina. La invariante que importa es que el perfil nunca quede
-  // huérfano, y esa ya está arriba.
-  assert.ok(
-    (revokedOutcomes === 1 && lastOutcomes === 1) ||
-      (revokedOutcomes === 0 && lastOutcomes === 2),
-    `el resultado está en el conjunto seguro (una gana, o se rechazan las dos) — ${detail}`,
-  );
-
-  if (revokedOutcomes === 1) {
-    // (i) Una ganó: la otra deshizo su escritura y el perfil conserva un solo
-    // vínculo activo, el de la petición rechazada.
-    assert.equal(activeCount, 1, `forma (i): queda un vínculo activo — ${detail}`);
-    assert.equal(revokedCount, 1, `forma (i): queda una revocación escrita — ${detail}`);
-    return;
-  }
-
-  // (ii) Las dos se rechazaron: el efecto neto es cero y los dos vínculos
-  // siguen `ACTIVE`, así que los dos siguen autorizando.
-  assert.equal(activeCount, 2, `forma (ii): los dos vínculos siguen activos — ${detail}`);
-  assert.equal(revokedCount, 0, `forma (ii): no quedó ninguna revocación escrita — ${detail}`);
-  assert.notEqual(await repo.findSeniorForCaregiver(seniorId, OWNER_ID), null);
-  assert.notEqual(await repo.findSeniorForCaregiver(seniorId, FAMILY_ID), null);
-
-  // El 409 dijo la verdad y es repetible: con los dos vínculos activos, revocar
-  // uno se permite y deja al otro solo; revocar al que queda vuelve a dar el
-  // `LAST_CAREGIVER` con efecto neto cero (el deshacer sigue funcionando después
-  // de la carrera); y reintentar el ya revocado es el 204 idempotente de S8.
-  assert.equal(await repo.revokeCaregiverLink(seniorId, OWNER_ID), 'REVOKED');
-  assert.equal(await repo.revokeCaregiverLink(seniorId, FAMILY_ID), 'LAST_CAREGIVER');
-  const afterRetry = await SeniorLinkModel.find({ seniorId }).lean();
+  assert.equal(outcomes[0], 'CURRENT_OWNER', `el OWNER nunca se revoca — ${detail}`);
+  assert.equal(outcomes[1], 'REVOKED', `el FAMILY sí se revoca — ${detail}`);
   assert.equal(
-    afterRetry.filter((link) => link.status === 'ACTIVE').length,
-    1,
-    'el 409 repetido sigue dejando exactamente un vínculo activo',
-  );
-  assert.equal(
-    afterRetry.find((link) => link.caregiverId.toString() === FAMILY_ID)?.status,
+    links.find((link) => link.caregiverId.toString() === OWNER_ID)?.status,
     'ACTIVE',
-    'el vínculo del segundo 409 vuelve a quedar ACTIVE',
+    detail,
   );
-  assert.equal(await repo.revokeCaregiverLink(seniorId, OWNER_ID), 'ALREADY_REVOKED');
+  // Quedan el `OWNER` y el tercer `FAMILY`: nunca cero `ACTIVE`.
+  assert.equal(links.filter((link) => link.status === 'ACTIVE').length, 2, detail);
+
+  // El 409 es repetible y sigue sin escribir, también después de la carrera.
+  assert.equal(await repo.revokeCaregiverLink(seniorId, OWNER_ID), 'CURRENT_OWNER');
+  assert.equal(
+    await SeniorLinkModel.countDocuments({ seniorId, role: 'OWNER', status: 'ACTIVE' }),
+    1,
+    'exactamente un OWNER activo',
+  );
 });
 
-// HU-012/S9 — la carrera repetida no acumula daño ni pierde vínculos.
-mongoTest('la carrera repetida termina siempre con un vínculo ACTIVE', async () => {
-  await clean();
-  const seniorId = await seedTwoActiveLinks('carrera-repetida@seniors.local');
-  const repo = createMongooseSeniorRepository();
-
-  for (let round = 0; round < 5; round += 1) {
-    // Cada vuelta arranca con los dos vínculos activos, como una aceptación
-    // de invitación (S11) los devolvería.
-    await SeniorLinkModel.updateMany({ seniorId }, { $set: { status: 'ACTIVE' } });
-    await Promise.all([
-      repo.revokeCaregiverLink(seniorId, OWNER_ID),
-      repo.revokeCaregiverLink(seniorId, FAMILY_ID),
-    ]);
-    const activeCount = await SeniorLinkModel.countDocuments({ seniorId, status: 'ACTIVE' });
-    assert.ok(activeCount >= 1, `vuelta ${round}: el perfil conserva al menos un ACTIVE`);
-  }
-  assert.equal(await SeniorLinkModel.countDocuments({ seniorId }), 2);
-});

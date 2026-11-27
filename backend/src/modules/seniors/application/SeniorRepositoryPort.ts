@@ -16,14 +16,14 @@ export interface CaregiverSummary {
  * HU-012/S7-S9: resultado de revocar un vínculo, con la distinción exacta que
  * el contrato exige. `REVOKED` es la transición; `ALREADY_REVOKED` es la
  * idempotencia (204 sin efectos nuevos, S8); `NOT_LINKED` es el `404 NOT_FOUND`
- * del par inexistente o del id mal formado; `LAST_CAREGIVER` es el `409` de S9,
- * y en ese caso la revocación se deshace: el efecto neto es cero.
+ * del par inexistente o del id mal formado; `CURRENT_OWNER` es el `409` de S9:
+ * el `OWNER` del perfil no se revoca, así que no se escribe nada.
  */
 export type RevokeCaregiverLinkOutcome =
   | 'REVOKED'
   | 'ALREADY_REVOKED'
   | 'NOT_LINKED'
-  | 'LAST_CAREGIVER';
+  | 'CURRENT_OWNER';
 
 /**
  * Puerto de persistencia del slice seniors. Los vínculos viven en su propia
@@ -77,11 +77,11 @@ export interface SeniorRepositoryPort {
    * toca otros vínculos, ni el perfil, ni `linkStatus`. Un id que no son 24 hex
    * devuelve `NOT_LINKED` sin llegar al driver.
    *
-   * S9 no es una comprobación previa a la escritura: la transición es un
-   * compare-and-set sobre el documento y, si el perfil quedaría con cero
-   * vínculos `ACTIVE`, esa misma escritura se deshace. El efecto neto de un
-   * `LAST_CAREGIVER` es cero y el perfil nunca queda huérfano, tampoco cuando
-   * dos revocaciones simultáneas se cruzan.
+   * S9 es la regla del `OWNER`, sostenida por construcción: la transición es
+   * UNA escritura condicionada al par `ACTIVE` y `FAMILY`. El `OWNER` activo no
+   * se revoca —devuelve `CURRENT_OWNER` y no escribe nada: se transfiere
+   * primero con `assignPrimaryCaregiver`—, así que el perfil nunca queda sin
+   * vínculos activos, tampoco con revocaciones simultáneas.
    */
   revokeCaregiverLink(
     seniorId: string,

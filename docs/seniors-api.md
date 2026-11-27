@@ -366,19 +366,20 @@ borrar: el documento queda, con su `role`, `invitedBy` y `createdAt`. El familia
 | El vínculo ya estaba `REVOKED` | `204`, sin efectos nuevos |
 | `caregiverId` sin vínculo con ese perfil, o que no es `24` hex | `404 NOT_FOUND` |
 | El perfil no es de quien pide, no existe o el id está mal formado | `404 SENIOR_NOT_FOUND` |
-| Quedaría el perfil con cero vínculos `ACTIVE` | `409 LAST_CAREGIVER`: la revocación se deshace en el acto y el efecto neto es cero |
+| Se intenta revocar al `OWNER` del perfil | `409 CURRENT_OWNER`: el principal no se revoca, hay que transferir la etiqueta primero |
 
-Cualquier familiar con vínculo `ACTIVE` puede revocar, sin distinción de `role`: el cuidador principal
-es una etiqueta, no un privilegio. Revocar al `OWNER` habiendo otros deja el perfil sin principal y se
-permite; lo que no se permite es dejarlo sin ningún vínculo, porque un perfil huérfano no se puede
-volver a administrar: ninguna ruta crea un vínculo desde cero (la invitación de HU-011 exige un
-invitador ya vinculado).
+Cualquier familiar con vínculo `ACTIVE` puede revocar los vínculos `FAMILY` del perfil, sin distinción de
+`role`: el cuidador principal es una etiqueta, no un privilegio. Lo que no se puede es revocar al `OWNER`:
+la etiqueta se transfiere primero con `PUT /api/seniors/:id/primary-caregiver`, y entonces ese vínculo es
+`FAMILY` y se desvincula como cualquier otro. Esa regla es lo que mantiene el perfil administrable:
+siempre conserva el vínculo `ACTIVE` del principal, y ninguna ruta crea un vínculo desde cero (la
+invitación de HU-011 exige un invitador ya vinculado).
 
-El `409` no es una comprobación hecha antes de escribir: la revocación se aplica con una escritura
-condicionada al vínculo del par y, si el perfil queda sin vínculos `ACTIVE`, esa misma escritura se
-deshace. Por eso el efecto neto es cero y el perfil nunca termina con cero vínculos activos, tampoco
-cuando dos familiares se revocan mutuamente en el mismo instante: cada petición deshace solo la suya,
-así que la que ya se había ganado no se resucita.
+El `409` no borra ni deshace nada: la revocación es UNA escritura condicionada a que el par esté `ACTIVE`
+y sea `FAMILY`, así que cuando no matchea no hay efecto que revertir y el perfil conserva todos sus
+vínculos activos, también cuando dos familiares revocan en el mismo instante. La garantía es estructural:
+el alta escribe un `OWNER`, `PUT /primary-caregiver` deja exactamente uno, la reactivación de una
+invitación sólo vuelve como `FAMILY` y el `OWNER` no se revoca.
 
 ### Reasignar el perfil a otro familiar
 

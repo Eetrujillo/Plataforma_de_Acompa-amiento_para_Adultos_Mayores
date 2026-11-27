@@ -297,17 +297,16 @@ mongoTest('revokeCaregiverLink escribe REVOKED y conserva el documento del vínc
   // El perfil sigue accesible para el otro familiar: revocar no lo tocó (S10).
   assert.notEqual(await repo.findSeniorForCaregiver(created.id, OWNER_ID), null);
 
-  // S8: repetirlo es idempotente y no reescribe; S9: el último activo no se revoca.
+  // S8: repetirlo es idempotente y no reescribe; S9: el OWNER no se revoca.
   assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'ALREADY_REVOKED');
-  assert.equal(await repo.revokeCaregiverLink(created.id, OWNER_ID), 'LAST_CAREGIVER');
+  assert.equal(await repo.revokeCaregiverLink(created.id, OWNER_ID), 'CURRENT_OWNER');
   const owner = await SeniorLinkModel.findOne({
     seniorId: created.id,
     caregiverId: OWNER_ID,
   }).lean();
   assert.equal(owner?.status, 'ACTIVE');
-  // S9 «no escribe nada»: el 409 deja el efecto neto en cero. El par rechazado
-  // sigue `ACTIVE`, el perfil conserva exactamente ese único vínculo activo y
-  // el vínculo revocado antes sigue revocado.
+  // S9 «no escribe nada»: el par rechazado sigue `ACTIVE`, el perfil conserva
+  // exactamente ese único vínculo activo y el revocado antes sigue revocado.
   assert.equal(
     await SeniorLinkModel.countDocuments({ seniorId: created.id, status: 'ACTIVE' }),
     1,
@@ -324,11 +323,9 @@ mongoTest('revokeCaregiverLink escribe REVOKED y conserva el documento del vínc
   assert.equal(await SeniorLinkModel.countDocuments({ seniorId: created.id }), 2);
 });
 
-// HU-012/S9 — el deshacer del 409 es de SU documento, no del perfil: una
-// revocación concurrente (o anterior) no se resucita. Sin esta separación, una
-// revocación que ya se había ganado volvería a `ACTIVE` y el familiar
-// desvinculado recuperaría el acceso sin que nadie lo pidiera.
-mongoTest('el 409 deshace sólo su propia escritura y no resucita al revocado', async () => {
+// HU-012/S9 — la regla del `OWNER` no tiene deshacer: el 409 no escribe nada,
+// así que no hay escritura que deshacer ni revocación anterior que resucitar.
+mongoTest('el 409 del OWNER no escribe nada ni resucita al revocado', async () => {
   await clean();
   const repo = createMongooseSeniorRepository();
   const created = await repo.createSeniorProfile(
@@ -347,28 +344,24 @@ mongoTest('el 409 deshace sólo su propia escritura y no resucita al revocado', 
 
   // (1) El segundo familiar se revoca y queda un solo `ACTIVE` (el del alta).
   assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'REVOKED');
-  // (2) Revocar al último se rechaza (S9): su escritura se deshace.
-  assert.equal(await repo.revokeCaregiverLink(created.id, OWNER_ID), 'LAST_CAREGIVER');
+  // (2) El `OWNER` se rechaza sin escribir: su vínculo nunca pasó por `REVOKED`.
+  assert.equal(await repo.revokeCaregiverLink(created.id, OWNER_ID), 'CURRENT_OWNER');
 
   const links = await SeniorLinkModel.find({ seniorId: created.id }).lean();
   const owner = links.find((link) => link.caregiverId.toString() === OWNER_ID);
   const family = links.find((link) => link.caregiverId.toString() === FAMILY_ID);
-  assert.equal(owner?.status, 'ACTIVE', 'el deshacer devuelve su vínculo a ACTIVE');
-  assert.equal(family?.status, 'REVOKED', 'el deshacer no toca al familiar ya revocado');
-  assert.equal(links.length, 2, 'el deshacer no borra ni crea documentos');
+  assert.equal(owner?.status, 'ACTIVE', 'el 409 no escribe: el OWNER sigue ACTIVE');
+  assert.equal(owner?.role, 'OWNER');
+  assert.equal(family?.status, 'REVOKED', 'la revocación anterior no se resucita');
+  assert.equal(links.length, 2, 'ni se borra ni se crea ningún documento');
   // El familiar revocado sigue sin acceso: su revocación no se perdió (S7/S10).
   assert.equal(await repo.findSeniorForCaregiver(created.id, FAMILY_ID), null);
 
-  // (3) La otra revocación sigue devolviendo su 204 idempotente, es decir el
-  // vínculo sigue `REVOKED` y no hubo ninguna transición nueva (S8).
+  // (3) Reintentar es idempotente y sin transiciones nuevas (S8).
   assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'ALREADY_REVOKED');
-  assert.equal(
-    await SeniorLinkModel.countDocuments({ seniorId: created.id, status: 'ACTIVE' }),
-    1,
-  );
+  assert.equal(await repo.revokeCaregiverLink(created.id, OWNER_ID), 'CURRENT_OWNER');
 
-  // (4) Y no queda nada trabado: cuando el familiar vuelve a estar vinculado por
-  // aceptar una invitación (S11), su revocación vuelve a funcionar.
+  // (4) Y cuando el familiar vuelve por una aceptación (S11), se revoca otra vez.
   await repo.addCaregiverLink(
     createFamilyLink({
       seniorId: created.id,
@@ -376,10 +369,6 @@ mongoTest('el 409 deshace sólo su propia escritura y no resucita al revocado', 
       invitedBy: OWNER_ID,
       createdAt: NOW,
     }),
-  );
-  assert.equal(
-    await SeniorLinkModel.countDocuments({ seniorId: created.id, status: 'ACTIVE' }),
-    2,
   );
   assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'REVOKED');
   assert.equal(

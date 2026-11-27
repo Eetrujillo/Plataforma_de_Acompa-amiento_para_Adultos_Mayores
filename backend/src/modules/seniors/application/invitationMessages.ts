@@ -37,11 +37,12 @@ export const INVITE_LIMIT_MESSAGE =
   'Enviaste demasiadas invitaciones. Esperá unos minutos antes de enviar otra.';
 
 /**
- * `409 LAST_CAREGIVER` (HU-012/S9): el perfil quedaría sin ningún vínculo
- * activo, y uno sin vínculos no se puede volver a administrar.
+ * `409 CURRENT_OWNER` (HU-012/S9): el `OWNER` del perfil no se revoca —es lo
+ * que mantiene el perfil administrable—, así que se transfiere la etiqueta
+ * primero.
  */
-export const LAST_CAREGIVER_MESSAGE =
-  'No podés desvincular al último familiar: el perfil quedaría sin nadie que lo administre';
+export const CURRENT_OWNER_MESSAGE =
+  'No podés desvincular al cuidador principal: transferí la etiqueta primero con PUT /api/seniors/:id/primary-caregiver';
 
 /** `429 TOO_MANY_REQUESTS` por IP (S24). */
 export const INVITE_IP_LIMIT_MESSAGE =

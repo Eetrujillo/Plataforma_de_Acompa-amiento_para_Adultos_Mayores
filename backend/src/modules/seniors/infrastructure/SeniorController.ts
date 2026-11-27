@@ -293,7 +293,8 @@ export function createSeniorController(useCases: SeniorsUseCases) {
      * HU-012/S7: `204` sin cuerpo. Revocar es desactivar: el vínculo queda
      * `REVOKED` con su rol, su invitador y su fecha, y el perfil no cambia.
      * Reintentar sobre lo ya revocado es otro `204` sin efectos nuevos (S8), y
-     * dejar el perfil sin vínculos activos es `409 LAST_CAREGIVER` (S9).
+     * el vínculo del principal no se revoca en el acto: es `409 CURRENT_OWNER`
+     * (S9), porque la etiqueta se transfiere primero.
      */
     async revokeCaregiver(req: Request, res: Response, next: NextFunction): Promise<void> {
       try {

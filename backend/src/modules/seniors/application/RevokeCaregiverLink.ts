@@ -10,11 +10,13 @@
  * distinción de `role` — el principal es una etiqueta, no un privilegio (S14).
  * Sin vínculo se responde el `404 SENIOR_NOT_FOUND` del slice, nunca un `403`.
  *
- * El último vínculo activo no se revoca (S9): un perfil sin vínculos no se puede
- * volver a administrar, porque ninguna ruta crea un vínculo desde cero. El
- * adaptador hace cumplir la regla con un compare-and-set más un deshacer, así
- * que el efecto neto del `409` es cero y el perfil no queda huérfano ni con dos
- * revocaciones simultáneas.
+ * El `OWNER` del perfil no se revoca (S9): es lo único que garantiza que el
+ * perfil siempre tenga quien lo administre, porque ninguna ruta crea un vínculo
+ * desde cero. Para desvincular al principal hay que transferir la etiqueta
+ * primero con `PUT /api/seniors/:id/primary-caregiver`; entonces el vínculo es
+ * `FAMILY` y se revoca como cualquier otro. La regla la sostiene el adaptador
+ * en una sola escritura condicionada a que el par sea `ACTIVE` y `FAMILY`, así
+ * que no hay conteo, ni deshacer, ni ventana de carrera.
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { isObjectIdHex } from '../domain/seniorLink.ts';
@@ -22,7 +24,7 @@ import type { SeniorRepositoryPort } from './SeniorRepositoryPort.ts';
 import { loadAccessibleSenior } from './loadAccessibleSenior.ts';
 import {
   CAREGIVER_NOT_LINKED_MESSAGE,
-  LAST_CAREGIVER_MESSAGE,
+  CURRENT_OWNER_MESSAGE,
 } from './invitationMessages.ts';
 
 export interface RevokeCaregiverLinkCommand {
@@ -64,11 +66,10 @@ export class RevokeCaregiverLink {
     if (outcome === 'NOT_LINKED') {
       throw new AppError(404, 'NOT_FOUND', CAREGIVER_NOT_LINKED_MESSAGE);
     }
-    // S9: el perfil no puede quedar sin ningún vínculo activo. El adaptador ya
-    // deshizo su propia escritura, así que el efecto neto es cero y el 409 es la
-    // respuesta entera.
-    if (outcome === 'LAST_CAREGIVER') {
-      throw new AppError(409, 'LAST_CAREGIVER', LAST_CAREGIVER_MESSAGE);
+    // S9: el principal no se revoca. El adaptador no escribió nada: la
+    // etiqueta se transfiere primero y recién entonces se desvincula.
+    if (outcome === 'CURRENT_OWNER') {
+      throw new AppError(409, 'CURRENT_OWNER', CURRENT_OWNER_MESSAGE);
     }
     // `REVOKED` y `ALREADY_REVOKED` comparten la respuesta: 204 sin cuerpo y sin
     // efectos nuevos sobre lo que ya estaba revocado (S8).

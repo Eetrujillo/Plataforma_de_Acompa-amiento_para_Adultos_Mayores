@@ -2,8 +2,7 @@
  * HU-012 / T2 — revocar el vínculo de un familiar, por unidad (S7-S10, S14).
  *
  * Dos capas:
- * - la **transición del dominio** (`revokeLink`, `wouldLeaveSeniorOrphan`), que
- *   decide el estado final y la regla del último familiar sin tocar la base;
+ * - la **regla del `OWNER`** (S9): el principal no se revoca, se transfiere;
  * - el **contrato del puerto** `revokeCaregiverLink` y el caso de uso
  *   `RevokeCaregiverLink`, afirmados contra el doble en memoria que espeja al
  *   adaptador Mongoose.
@@ -19,13 +18,14 @@ import {
   canCaregiverAccessSenior,
   createFamilyLink,
   createOwnerLink,
-  revokeLink,
-  wouldLeaveSeniorOrphan,
 } from '../src/modules/seniors/domain/seniorLink.ts';
 import type { SeniorLinkRecord } from '../src/modules/seniors/domain/seniorLink.ts';
 import type { SeniorProfileRecord } from '../src/modules/seniors/domain/seniorProfile.ts';
 import { RevokeCaregiverLink } from '../src/modules/seniors/application/RevokeCaregiverLink.ts';
-import { CAREGIVER_NOT_LINKED_MESSAGE } from '../src/modules/seniors/application/invitationMessages.ts';
+import {
+  CAREGIVER_NOT_LINKED_MESSAGE,
+  CURRENT_OWNER_MESSAGE,
+} from '../src/modules/seniors/application/invitationMessages.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../src/modules/seniors/application/loadAccessibleSenior.ts';
 import { InMemorySeniorRepository } from './support/seniorFakes.ts';
 
@@ -109,79 +109,6 @@ function linkOf(seniors: InMemorySeniorRepository, caregiverId: string): SeniorL
   return link;
 }
 
-// ─── Dominio: revocar es desactivar, nunca borrar (S7/S10) ─────────────────
-
-test('S7/S10: revokeLink deja el vínculo REVOKED conservando rol, invitador y alta', () => {
-  const active = createFamilyLink({
-    seniorId: SENIOR_ID,
-    caregiverId: FAMILY_ID,
-    invitedBy: OWNER_ID,
-    createdAt: CREATED_AT,
-  });
-
-  const revoked = revokeLink(active);
-
-  assert.equal(revoked.status, 'REVOKED');
-  // El registro no se borra ni se recorta: sólo cambia el estado.
-  assert.deepEqual(revoked, {
-    seniorId: SENIOR_ID,
-    caregiverId: FAMILY_ID,
-    role: 'FAMILY',
-    status: 'REVOKED',
-    invitedBy: OWNER_ID,
-    createdAt: CREATED_AT,
-  });
-  // El original no se muta: el dominio devuelve un registro nuevo.
-  assert.equal(active.status, 'ACTIVE');
-});
-
-test('S8: revokeLink sobre un vínculo ya REVOKED no cambia nada (idempotente)', () => {
-  const revoked = revokeLink(
-    createOwnerLink({ seniorId: SENIOR_ID, caregiverId: OWNER_ID, createdAt: CREATED_AT }),
-  );
-
-  assert.deepEqual(revokeLink(revoked), revoked);
-  assert.equal(revokeLink(revoked).status, 'REVOKED');
-});
-
-// ─── Dominio: el perfil no queda sin ningún vínculo activo (S9) ────────────
-
-test('S9: wouldLeaveSeniorOrphan es falso mientras quede otro vínculo activo', () => {
-  const links = [
-    createOwnerLink({ seniorId: SENIOR_ID, caregiverId: OWNER_ID, createdAt: CREATED_AT }),
-    createFamilyLink({
-      seniorId: SENIOR_ID,
-      caregiverId: FAMILY_ID,
-      invitedBy: OWNER_ID,
-      createdAt: CREATED_AT,
-    }),
-  ];
-
-  assert.equal(wouldLeaveSeniorOrphan(links, OWNER_ID), false);
-  assert.equal(wouldLeaveSeniorOrphan(links, FAMILY_ID), false);
-});
-
-test('S9: wouldLeaveSeniorOrphan es verdadero con un solo vínculo activo', () => {
-  const links = [
-    createOwnerLink({ seniorId: SENIOR_ID, caregiverId: OWNER_ID, createdAt: CREATED_AT }),
-    revokeLink(
-      createFamilyLink({
-        seniorId: SENIOR_ID,
-        caregiverId: FAMILY_ID,
-        invitedBy: OWNER_ID,
-        createdAt: CREATED_AT,
-      }),
-    ),
-  ];
-
-  assert.equal(wouldLeaveSeniorOrphan(links, OWNER_ID), true);
-  // El que ya está revocado no es el último activo: revocarlo otra vez deja
-  // el perfil administrable (idempotencia de S8, no un 409).
-  assert.equal(wouldLeaveSeniorOrphan(links, FAMILY_ID), false);
-  // Y un id sin vínculo nunca deja huérfano a nadie.
-  assert.equal(wouldLeaveSeniorOrphan(links, UNLINKED_ID), false);
-});
-
 // ─── Puerto: el contrato del adaptador, contra el doble en memoria ─────────
 
 test('S7/S10: revokeCaregiverLink desactiva el par y el documento sigue existiendo', async () => {
@@ -221,16 +148,19 @@ test('S8: revocar lo ya revocado devuelve ALREADY_REVOKED sin escribir de nuevo'
   assert.equal(linkOf(seniors, FAMILY_ID).status, 'REVOKED');
 });
 
-test('S9: el último vínculo activo devuelve LAST_CAREGIVER y no escribe nada', async () => {
+test('S9: el OWNER activo no se revoca y no escribe nada (CURRENT_OWNER)', async () => {
   const seniors = seededSeniors();
 
+  assert.equal(await seniors.revokeCaregiverLink(SENIOR_ID, OWNER_ID), 'CURRENT_OWNER');
+  // La negativa no escribe: el principal sigue `ACTIVE` y sigue autorizando.
+  assert.equal(seniors.revokeWrites, 0);
+  assert.equal(linkOf(seniors, OWNER_ID).status, 'ACTIVE');
+  assert.equal(linkOf(seniors, OWNER_ID).role, 'OWNER');
+  assert.equal(canCaregiverAccessSenior(seniors.links, OWNER_ID), true);
+  // Y el FAMILY del mismo perfil se revoca igual, sin tocar al principal.
   assert.equal(await seniors.revokeCaregiverLink(SENIOR_ID, FAMILY_ID), 'REVOKED');
-  assert.equal(await seniors.revokeCaregiverLink(SENIOR_ID, OWNER_ID), 'LAST_CAREGIVER');
-
   assert.equal(seniors.revokeWrites, 1);
   assert.equal(linkOf(seniors, OWNER_ID).status, 'ACTIVE');
-  // El perfil sigue administrable.
-  assert.equal(canCaregiverAccessSenior(seniors.links, OWNER_ID), true);
 });
 
 test('S8: sin vínculo con el perfil, o con un id mal formado, devuelve NOT_LINKED', async () => {
@@ -346,7 +276,7 @@ test('S8: un caregiverId sin vínculo, o mal formado, es 404 NOT_FOUND', async (
   assert.equal(seniors.revokeWrites, 0);
 });
 
-test('S9: el caso de uso responde 409 LAST_CAREGIVER sin escribir nada', async () => {
+test('S9: el caso de uso responde 409 CURRENT_OWNER sin escribir nada', async () => {
   const seniors = seededSeniors();
   const revoke = new RevokeCaregiverLink({ seniorRepository: seniors });
   await revoke.execute({
@@ -355,7 +285,7 @@ test('S9: el caso de uso responde 409 LAST_CAREGIVER sin escribir nada', async (
     targetCaregiverId: FAMILY_ID,
   });
 
-  const last = await captureError(() =>
+  const owner = await captureError(() =>
     revoke.execute({
       seniorId: SENIOR_ID,
       caregiverId: OWNER_ID,
@@ -363,9 +293,10 @@ test('S9: el caso de uso responde 409 LAST_CAREGIVER sin escribir nada', async (
     }),
   );
 
-  assert.equal(last.statusCode, 409);
-  assert.equal(last.code, 'LAST_CAREGIVER');
-  assert.equal(last.details, undefined);
+  assert.equal(owner.statusCode, 409);
+  assert.equal(owner.code, 'CURRENT_OWNER');
+  assert.equal(owner.message, CURRENT_OWNER_MESSAGE);
+  assert.equal(owner.details, undefined);
   // Sólo la revocación anterior escribió: el 409 no dejó rastro.
   assert.equal(seniors.revokeWrites, 1);
   assert.equal(linkOf(seniors, OWNER_ID).status, 'ACTIVE');

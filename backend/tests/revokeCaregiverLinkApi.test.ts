@@ -3,7 +3,7 @@
  *
  * `DELETE /api/seniors/:id/caregivers/:caregiverId` del contrato de
  * `docs/seniors-api.md`: el `204` sin cuerpo, el `204` idempotente sobre lo ya
- * revocado, el `409 LAST_CAREGIVER` que no escribe nada y las dos familias de
+ * revocado, el `409 CURRENT_OWNER` que no escribe nada y las dos familias de
  * `404`.
  *
  * Criterio del archivo, el mismo de `caregiverInvitationApi.test.ts`: donde el
@@ -19,7 +19,7 @@ import { createFamilyLink } from '../src/modules/seniors/domain/seniorLink.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../src/modules/seniors/application/loadAccessibleSenior.ts';
 import {
   CAREGIVER_NOT_LINKED_MESSAGE,
-  LAST_CAREGIVER_MESSAGE,
+  CURRENT_OWNER_MESSAGE,
 } from '../src/modules/seniors/application/invitationMessages.ts';
 import {
   FIXED_NOW,
@@ -30,6 +30,7 @@ import {
   get,
   makeHarness,
   post,
+  put,
   withServer,
 } from './support/registerHarness.ts';
 import type { Harness } from './support/registerHarness.ts';
@@ -183,36 +184,46 @@ test('S8: el segundo DELETE sobre lo ya revocado es 204 y no escribe de nuevo', 
   });
 });
 
-test('S9: revocar el último vínculo activo es 409 LAST_CAREGIVER y no escribe', async () => {
+test('S9: revocar al OWNER es 409 CURRENT_OWNER; transferir la etiqueta y entonces sí revocarlo es 204', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
     const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
-    const maliciosa = await seedCaregiver(harness, base, 'familiar@example.com');
+    const familiar = await seedCaregiver(harness, base, 'familiar@example.com');
     const seniorId = await createSenior(base, dueña.token);
-    linkFamily(harness, seniorId, maliciosa.userId, dueña.userId);
-    // La segunda familiar ya está revocada: quedaría sólo la dueña.
-    const primera = await del(
-      base,
-      revokePath(seniorId, maliciosa.userId),
-      auth(dueña.token),
-    );
-    assert.equal(primera.status, 204, `cuerpo: ${primera.text}`);
+    linkFamily(harness, seniorId, familiar.userId, dueña.userId);
     const writesBefore = harness.seniorRepo.revokeWrites;
 
-    const last = await del(base, revokePath(seniorId, dueña.userId), auth(dueña.token));
-    assert.equal(last.status, 409, `cuerpo: ${last.text}`);
-    const envelope = errorEnvelope(last.json);
-    assert.equal(envelope.code, 'LAST_CAREGIVER');
-    assert.equal(envelope.message, LAST_CAREGIVER_MESSAGE);
-    assert.equal(envelope.details, undefined);
-    // Nada se escribió y el perfil sigue administrable.
+    // (1) El principal no se revoca: 409 del contrato y CERO escrituras.
+    const negada = await del(base, revokePath(seniorId, dueña.userId), auth(dueña.token));
+    assert.equal(negada.status, 409, `cuerpo: ${negada.text}`);
+    assert.equal(errorEnvelope(negada.json).code, 'CURRENT_OWNER');
+    assert.equal(errorEnvelope(negada.json).message, CURRENT_OWNER_MESSAGE);
     assert.equal(harness.seniorRepo.revokeWrites, writesBefore);
+    // El perfil sigue administrable: su vínculo `ACTIVE` sigue ahí.
     const detalle = await get(base, `${SENIORS}/${seniorId}`, auth(dueña.token));
     assert.equal(detalle.status, 200, `cuerpo: ${detalle.text}`);
+
+    // (2) Se transfiere la etiqueta: el principal pasa a ser el familiar.
+    const asignado = await put(
+      base,
+      `${SENIORS}/${seniorId}/primary-caregiver`,
+      { caregiverId: familiar.userId },
+      auth(dueña.token),
+    );
+    assert.equal(asignado.status, 200, `cuerpo: ${asignado.text}`);
+
+    // (3) El que era principal ya es `FAMILY`: su propia revocación es 204.
+    const revocada = await del(base, revokePath(seniorId, dueña.userId), auth(familiar.token));
+    assert.equal(revocada.status, 204, `cuerpo: ${revocada.text}`);
+    assert.equal(revocada.text, '');
+    assert.equal(harness.seniorRepo.revokeWrites, writesBefore + 1);
+    // El nuevo principal sigue activo: el perfil nunca quedó sin vínculos.
+    const vigente = await get(base, `${SENIORS}/${seniorId}`, auth(familiar.token));
+    assert.equal(vigente.status, 200, `cuerpo: ${vigente.text}`);
   });
 });
 
-test('S14: cualquier vínculo activo revoca, incluido el del OWNER', async () => {
+test('S14: un FAMILY revoca a otro FAMILY: el rol es una etiqueta, no un privilegio', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
     const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
@@ -222,21 +233,12 @@ test('S14: cualquier vínculo activo revoca, incluido el del OWNER', async () =>
     linkFamily(harness, seniorId, familiar.userId, dueña.userId);
     linkFamily(harness, seniorId, otra.userId, dueña.userId);
 
-    // Un FAMILY revoca al OWNER: el principal es etiqueta, no privilegio.
-    const revoked = await del(base, revokePath(seniorId, dueña.userId), auth(familiar.token));
+    // `otra` no es principal y aun así revoca: la etiqueta no da privilegios.
+    const revoked = await del(base, revokePath(seniorId, familiar.userId), auth(otra.token));
     assert.equal(revoked.status, 204, `cuerpo: ${revoked.text}`);
 
-    const conAcceso = await get(base, `${SENIORS}/${seniorId}`, auth(familiar.token));
-    assert.equal(conAcceso.status, 200, `cuerpo: ${conAcceso.text}`);
-    const sinAcceso = await get(base, `${SENIORS}/${seniorId}`, auth(dueña.token));
+    const sinAcceso = await get(base, `${SENIORS}/${seniorId}`, auth(familiar.token));
     assert.equal(sinAcceso.status, 404, `cuerpo: ${sinAcceso.text}`);
-
-    // El vínculo revocado conserva su rol: se desactiva, no se reescribe.
-    const ownerLink = harness.seniorRepo.links.find(
-      (candidate) => candidate.caregiverId === dueña.userId,
-    );
-    assert.equal(ownerLink?.role, 'OWNER');
-    assert.equal(ownerLink?.status, 'REVOKED');
     assert.equal(harness.seniorRepo.links.length, 3);
   });
 });

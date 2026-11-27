@@ -4,8 +4,6 @@ import {
   createOwnerLink,
   isObjectIdHex,
   reactivateLink,
-  revokeLink,
-  wouldLeaveSeniorOrphan,
 } from '../../src/modules/seniors/domain/seniorLink.ts';
 import type { SeniorLinkRecord } from '../../src/modules/seniors/domain/seniorLink.ts';
 import type {
@@ -174,9 +172,10 @@ export class InMemorySeniorRepository implements SeniorRepositoryPort {
   }
 
   /**
-   * HU-012/S7-S9: mismo contrato que el adaptador real. La transición y la
-   * regla del último familiar salen del dominio (`revokeLink`,
-   * `wouldLeaveSeniorOrphan`), así que el doble no puede desviarse de él.
+   * HU-012/S7-S9: mismo contrato que el adaptador real. Revocar es desactivar y
+   * el `OWNER` activo no se revoca (S9): la etiqueta se transfiere primero con
+   * `assignPrimaryCaregiver`. Esa regla es la que garantiza, por construcción,
+   * que el perfil nunca quede sin vínculos activos.
    */
   async revokeCaregiverLink(
     seniorId: string,
@@ -193,11 +192,10 @@ export class InMemorySeniorRepository implements SeniorRepositoryPort {
     if (index === -1) return 'NOT_LINKED';
     const current = this.links[index];
     if (current === undefined) return 'NOT_LINKED';
-    const revoked = revokeLink(current);
-    if (revoked === current) return 'ALREADY_REVOKED';
-    const ofSenior = this.links.filter((link) => link.seniorId.toLowerCase() === requested);
-    if (wouldLeaveSeniorOrphan(ofSenior, current.caregiverId)) return 'LAST_CAREGIVER';
-    this.links[index] = revoked;
+    if (current.status === 'REVOKED') return 'ALREADY_REVOKED';
+    // S9: el principal no se revoca, se transfiere.
+    if (current.role === 'OWNER') return 'CURRENT_OWNER';
+    this.links[index] = Object.freeze({ ...current, status: 'REVOKED' as const });
     this.revokeWrites += 1;
     return 'REVOKED';
   }

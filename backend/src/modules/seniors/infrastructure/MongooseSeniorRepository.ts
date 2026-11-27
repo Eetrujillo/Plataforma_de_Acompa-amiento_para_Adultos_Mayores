@@ -1,5 +1,3 @@
-import { Types } from 'mongoose';
-
 import { SeniorLinkModel } from '../../../shared/models/SeniorLink.ts';
 import { UserModel } from '../../../shared/models/User.ts';
 import { DEFAULT_TIMEZONE, isBloodType } from '../domain/seniorProfile.ts';
@@ -251,27 +249,22 @@ export function createMongooseSeniorRepository(): SeniorRepositoryPort {
     ): Promise<string | null> {
       // S11: un id mal formado no llega al driver, igual que en `loadAccessibleSenior`.
       if (!isObjectIdHex(seniorId) || !isObjectIdHex(caregiverId)) return null;
-      const target = await SeniorLinkModel.findOne(
+      // HU-012: primero se promueve y después se degrada al resto. Si el objetivo
+      // se revocó en el medio, la promoción no matchea y no se degrada a nadie:
+      // el perfil conserva su principal. Degradar primero dejaba el perfil sin
+      // ningún `OWNER` cuando la revocación del objetivo caía entre la lectura y
+      // la escritura, y sin principal desaparece el vínculo que garantiza que el
+      // perfil nunca quede sin vínculos activos (S9 de HU-012).
+      const promoted = await SeniorLinkModel.updateOne(
         { seniorId, caregiverId, status: 'ACTIVE' },
-        { _id: 1 },
-      ).lean();
-      if (target === null) return null;
-      // S20/S21: una sola escritura para los dos efectos. Con un pipeline el rol
-      // lo decide cada documento, así que no hay dos pasos que puedan quedar a
-      // medias ni un instante sin principal. No toca `status`: es una etiqueta.
-      await SeniorLinkModel.updateMany({ seniorId, status: 'ACTIVE' }, [
-        {
-          $set: {
-            role: {
-              $cond: [
-                { $eq: ['$caregiverId', new Types.ObjectId(caregiverId)] },
-                'OWNER',
-                'FAMILY',
-              ],
-            },
-          },
-        },
-      ]);
+        { $set: { role: 'OWNER' } },
+      );
+      if (promoted.matchedCount === 0) return null;
+      // S20/S21: es una etiqueta, no un privilegio. No toca `status` ni revoca a nadie.
+      await SeniorLinkModel.updateMany(
+        { seniorId, status: 'ACTIVE', caregiverId: { $ne: caregiverId } },
+        { $set: { role: 'FAMILY' } },
+      );
       return caregiverId;
     },
 
@@ -282,43 +275,27 @@ export function createMongooseSeniorRepository(): SeniorRepositoryPort {
       // S8: un id mal formado no llega al driver, igual que en
       // `assignPrimaryCaregiver`.
       if (!isObjectIdHex(seniorId) || !isObjectIdHex(caregiverId)) return 'NOT_LINKED';
-      // S7/S9: la ESCRITURA es la cerca, no una lectura previa. Este slice no
-      // tiene transacciones y «leer los vínculos → decidir → escribir» pierde la
-      // actualización: con dos revocaciones simultáneas sobre los dos `ACTIVE`
-      // del mismo perfil, las dos leen dos activos, las dos pasan la regla del
-      // último familiar y las dos escriben, dejando el perfil con CERO vínculos
-      // activos —el huérfano permanente que S9 impide y que ninguna ruta puede
-      // reparar—. Por eso la transición es un compare-and-set sobre el documento
-      // y el saldo se comprueba después, con un deshacer compensatorio.
-      // `wouldLeaveSeniorOrphan` (que sí usa el doble en memoria, monohilo) no
-      // sirve acá: razona sobre un conjunto leído antes de escribir, y es
-      // exactamente lo que otra petición mueve debajo.
+      // S9, regla del OWNER: el principal no se revoca nunca. La transición es
+      // UNA escritura condicionada al par `ACTIVE` y `FAMILY`: sin conteo, sin
+      // deshacer y sin ventana entre decidir y escribir. El perfil conserva su
+      // `OWNER` `ACTIVE` por construcción —el alta lo escribe,
+      // `assignPrimaryCaregiver` deja exactamente uno y la reactivación sólo
+      // vuelve como `FAMILY`—, así que ninguna carrera puede dejarlo huérfano.
       const revoked = await SeniorLinkModel.findOneAndUpdate(
-        { seniorId, caregiverId, status: 'ACTIVE' },
+        { seniorId, caregiverId, status: 'ACTIVE', role: 'FAMILY' },
         { $set: { status: 'REVOKED' } },
-        { new: true },
       ).lean();
-      if (revoked === null) {
-        // S8: el par no matcheó. Una sola lectura distingue el vínculo
-        // inexistente (404) del que ya está en su estado final (204); no se
-        // vuelve a decidir nada sobre la transición.
-        const existing = await SeniorLinkModel.exists({ seniorId, caregiverId });
-        return existing === null ? 'NOT_LINKED' : 'ALREADY_REVOKED';
-      }
-      // S9, comprobado DESPUÉS de escribir, para que el conteo incluya lo que
-      // otras peticiones concurrentes ya hayan dejado en la base.
-      const activeCount = await SeniorLinkModel.countDocuments({ seniorId, status: 'ACTIVE' });
-      if (activeCount > 0) return 'REVOKED';
-      // S9: queda huérfano, así que se deshace ESTA escritura —filtrada por su
-      // `_id` y por `REVOKED`, así que nunca resucita otro vínculo— y el perfil
-      // recupera su vínculo activo. El efecto neto es cero aunque dos
-      // revocaciones se entrelacen; si otra petición ya lo devolvió a `ACTIVE`,
-      // el filtro no matchea y el deshacer no tiene nada que hacer.
-      await SeniorLinkModel.updateOne(
-        { _id: revoked._id, status: 'REVOKED' },
-        { $set: { status: 'ACTIVE' } },
-      );
-      return 'LAST_CAREGIVER';
+      if (revoked !== null) return 'REVOKED';
+      // S8/S9: sin match, UNA lectura del par clasifica la respuesta. El único
+      // `ACTIVE` que no matchea es el `OWNER` (o un rol que otra petición acaba
+      // de mover debajo), y en los dos casos la respuesta es la misma: primero
+      // se transfiere la etiqueta.
+      const existing = await SeniorLinkModel.findOne(
+        { seniorId, caregiverId },
+        { _id: 0, status: 1 },
+      ).lean();
+      if (existing === null) return 'NOT_LINKED';
+      return existing.status === 'REVOKED' ? 'ALREADY_REVOKED' : 'CURRENT_OWNER';
     },
   };
 }
