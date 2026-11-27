@@ -177,3 +177,23 @@ consulta headers; viaja sólo en el correo (S4).
 - **L6** — `Risk: item 2` (tokens de invitación, binding con la sesión, autorización de quién invita
   y de quién asigna). No item 1: no hay migración ni borrado. No item 3: son rutas nuevas que pide el
   backlog, no el cambio de un contrato existente.
+- **L7** — Implementación de T2 a T5 en cuatro unidades, test-first con rojo observado en cada una:
+  `ae9e9ad` (dominio del token, modelo, traslado de la regla de correo a `shared/domain/text.ts`),
+  `6cf42e0` (repositorio de invitaciones y escritura atómica del principal, con quince pins contra
+  Mongo real), `5f41ad3` (los cinco casos de uso, el correo propio del puerto, las cinco rutas, la
+  config y el montaje). Rojos: `ERR_MODULE_NOT_FOUND` en el dominio y en el repositorio, 12 de 12
+  fallos de ruta en el archivo HTTP antes de existir las rutas. Verdes: `typecheck` limpio; **306/306**
+  con replica set real; **260 pass + 46 skipped** sin base.
+- **L8** — Decisiones que tomaron los workers y el padre aceptó, registradas para poder revertirlas:
+  el enlace es `${APP_URL}/accept-invitation?token=…` (página del panel, análoga a `/verify-email`),
+  y por eso se corrigió el comentario de `env.sample` que decía `/invitations/accept`; el límite por
+  IP del invitador usa `LoginIpThrottle.check` + `recordFailure` porque el puerto no expone otro
+  método de consumo — la semántica es «un cupo por intento aceptado» y el nombre del método es el
+  único costo, no se amplió un puerto de un slice ya aprobado; y la aceptación lee el perfil con el
+  vínculo recién escrito y, si ese vínculo estaba `REVOKED` (S22), con el del invitador, de modo que
+  si los dos estuvieran revocados la respuesta es `500` con la invitación usada: es el borde que
+  HU-012 tiene que cerrar, no una decisión de esta HU.
+- **L9** — Frontera de entrega registrada: 4094 líneas autoradas en cinco commits, muy por encima del
+  slice de ~400. La rama no se publica ni se mergea (decisión del humano); cuando se publique, la
+  forma de entrega —tres o cuatro PRs encadenados por unidad, o uno solo asumiendo el costo de
+  revisión— se decide ahí. `Risk: item 2`.

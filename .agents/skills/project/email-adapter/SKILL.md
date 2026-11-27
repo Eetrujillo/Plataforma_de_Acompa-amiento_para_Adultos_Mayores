@@ -31,7 +31,8 @@ emailSender.sendVerificationEmail({ to, fullName, link, expiresInHours })
    desarrollo y en el arranque de la VPS. Por eso producción tiene que tener SMTP configurado: con el
    canal `console` los enlaces quedan en los logs del servidor.
 4. **Copy en español y accesible para adultos mayores:** frases cortas, texto plano de respaldo (`text`) junto al `html`, y aviso explícito de vencimiento y de un solo uso.
-5. **Nuevo tipo de correo = método nuevo en el puerto** (`sendPasswordResetEmail`, etc.), con su rama en `console` y en `smtp`. No se reutiliza `sendVerificationEmail` cambiando el copy por parámetro.
+5. **Nuevo tipo de correo = método nuevo en el puerto** (`sendPasswordResetEmail`, `sendCaregiverInvitationEmail`), con su rama en `console` y en `smtp`. No se reutiliza `sendVerificationEmail` cambiando el copy por parámetro.
+   El de invitación (HU-011) entrega `link`, `seniorFullName` y `expiresInMinutes`; el token en claro vive sólo dentro de ese enlace y el aviso del canal `console` no lo repite fuera de él.
 
 ## Pruebas
 - Los tests no tocan SMTP: usan un fake con `sendVerificationEmail` que acumula en un array (`backend/tests/authEmailVerification.test.js`, `createFakeEmailSender()`).

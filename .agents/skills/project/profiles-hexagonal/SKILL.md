@@ -127,6 +127,12 @@ backend/src/modules/seniors/
 - Todas las rutas llevan los dos guards, sesión primero: sin token `401 UNAUTHORIZED`, con sesión
   de otro rol `403 FORBIDDEN` (S20). El contrato HTTP completo está en `docs/seniors-api.md`; los
   errores, en `docs/error-handling.md`.
-- Hoy la única escritura de vínculos por HTTP es el alta (vínculo `OWNER`). La invitación de otro
-  familiar con token propio (HU-011) no tiene contrato todavía: el dominio ya la modela
-  (`createFamilyLink`) y el puerto ya sabe escribirla de forma idempotente sin revocar a nadie.
+- Hoy las escrituras de vínculos por HTTP son el alta (vínculo `OWNER`) y la aceptación de una
+  invitación (HU-011, vínculo `FAMILY` con `invitedBy`). La invitación vive en su propia colección
+  (`caregiverinvitations`) y su contrato está en `docs/seniors-api.md`; nunca reusa el QR del adulto
+  mayor (L11 del backlog), porque ese token significa «este es su dispositivo».
+- El **cuidador principal** (HU-011) es la etiqueta `role: 'OWNER'` del vínculo: se reasigna con una
+  sola escritura atómica sobre los vínculos activos y **no** cambia ninguna autorización. Quien le dé
+  privilegios reabre HU-005 (S1/S2) y esta sección.
+- Revocar un vínculo `ACTIVE` y reasignar el perfil siguen siendo de HU-012: aceptar una invitación
+  nunca reactiva un vínculo `REVOKED` previo.

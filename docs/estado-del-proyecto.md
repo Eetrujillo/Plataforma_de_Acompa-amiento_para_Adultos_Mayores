@@ -491,7 +491,7 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ no iniciado
 | HU-008 | Generar el QR de vinculación | ✅ | Backend completo: token 32 bytes, PNG data URL, invalidación previa, `503` cerrado |
 | HU-009 | Vincular el dispositivo con consentimiento | ✅ | Canje de un solo uso, consentimiento previo obligatorio, bloqueo tras 5 fallos, recuperación de respuesta perdida |
 | HU-010 | Regenerar el QR | ✅ | Backend completo en `POST /api/pairing/qr`: emitir invalida los no usados, reemplazado responde byte-idéntico a vencido, `expiresAt` real. Los dos criterios del panel son del cliente, que no existe |
-| HU-011 | Red de cuidadores y asignación | ❌ | Sólo existe la lectura de cuidadores de un perfil (`GET /:id/caregivers`) |
+| HU-011 | Red de cuidadores y asignación | ✅ | Cinco rutas: invitar (202 siempre), listar pendientes, revocar, aceptar (201) y asignar cuidador principal (etiqueta, no privilegio). Token propio de 32 bytes, sólo `sha256` en base, 72 h; aceptación atómica con la sesión y un único 409 para usado, vencido, revocado, desconocido y ajeno |
 | HU-012 | Reasignación y desvinculación | ❌ | El modelo soporta `REVOKED`; no hay flujo |
 
 ### Sprint 2 — Actividades, bitácora, sin conexión (HU-013 a HU-022, HU-029, HU-030)
