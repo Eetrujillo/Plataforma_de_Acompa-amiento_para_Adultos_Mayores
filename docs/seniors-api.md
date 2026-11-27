@@ -19,10 +19,10 @@ El perfil ya no lleva `caregiverId`: la propiedad es un registro de la colecció
 | --- | --- |
 | `seniorId` | id del adulto mayor. |
 | `caregiverId` | id del familiar vinculado. |
-| `role` | `OWNER` (el familiar que dio el alta) o `FAMILY` (el resto). Informativo: **no** cambia permisos. |
+| `role` | `OWNER` (cuidador principal) o `FAMILY` (el resto). Informativo: **no** cambia permisos. El alta crea el `OWNER` y HU-011 puede reasignarlo entre los vinculados: nadie queda en solo lectura. |
 | `status` | `ACTIVE` o `REVOKED`. Solo un vínculo activo autoriza; revocar desactiva, nunca borra. |
-| `invitedBy` | quién agregó el vínculo; `null` en el vínculo `OWNER` del alta. |
-| `createdAt` | fecha del vínculo. |
+| `invitedBy` | quién agregó el vínculo: `null` en el `OWNER` del alta, y el familiar que invitó cuando el vínculo nace de una invitación (HU-011). |
+| `createdAt` | fecha del vínculo, que es también la fecha de la incorporación. |
 
 Consecuencias:
 
@@ -148,6 +148,168 @@ Enumera los N familiares del adulto mayor (solo vínculos `ACTIVE`), del víncul
 más nuevo. El `role` es el informativo del vínculo. El listado solo lo ve un familiar vinculado
 al perfil; en cualquier otro caso responde el mismo `404 SENIOR_NOT_FOUND`.
 
+## Red de cuidadores por invitación — HU-011
+
+Un familiar ya vinculado incorpora a otro familiar sin compartir credenciales (L11 del backlog). La
+invitación es un token **propio**, independiente del QR del adulto mayor: el QR significa «este es su
+dispositivo» y emitirlo invalida el anterior, así que nunca se reusa para sumar un familiar.
+
+La invitación vive en su propia colección (`caregiverinvitations`) y guarda `seniorId`, `invitedBy`,
+`email` normalizado, `tokenHash` (`sha256`; el token en claro nunca se guarda), `expiresAt` (72 h),
+`usedAt` y `revokedAt`. El token en claro viaja **solo** en el correo; el enlace se arma con
+`APP_URL`, nunca con los headers del pedido.
+
+Los cinco pedidos de esta HU, y por qué uno vive fuera de `/api/seniors`:
+
+| Pedido | Ruta |
+| --- | --- |
+| Invitar a otro familiar | `POST /api/seniors/:id/invitations` |
+| Ver las invitaciones pendientes | `GET /api/seniors/:id/invitations` |
+| Revocar una pendiente | `DELETE /api/seniors/:id/invitations/:invitationId` |
+| Aceptar una invitación | `POST /api/invitations/accept` |
+| Asignar el cuidador principal | `PUT /api/seniors/:id/primary-caregiver` |
+
+`POST /api/invitations/accept` no cuelga de un perfil porque el invitado **todavía no está
+vinculado**: no tiene forma legítima de conocer el `id` del adulto mayor, y pedírselo al cliente
+sería confiar en un dato que el servidor ya tiene dentro del token.
+
+### POST /api/seniors/:id/invitations
+
+```http
+POST /api/seniors/507f1f77bcf86cd799439011/invitations
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{ "email": "ana@example.com" }
+```
+
+```http
+202 Accepted
+
+{ "expiresAt": "2026-11-08T20:41:00.000Z" }
+```
+
+El `202` es **siempre el mismo**, exista o no una cuenta con ese correo: distinguirlos convertiría la
+ruta en un verificador de cuentas. El correo se envía igual cuando la cuenta todavía no existe (la
+persona se registra con esa dirección y después abre el enlace).
+
+- El correo se normaliza (recorte y minúsculas) antes de guardarse; un formato inválido es `400
+  INVALID_EMAIL` **antes** de tocar nada, así que tampoco revela si la cuenta existe.
+- Un familiar sin vínculo `ACTIVE` con ese perfil recibe `404 SENIOR_NOT_FOUND`, nunca `403`: un `403`
+  confirmaría que el id existe.
+- Emitir revoca la invitación pendiente anterior del mismo par `(perfil, correo)`: no hay dos tokens
+  vivos para la misma persona. Igual que el QR, se invalida antes de crear.
+- Si el correo no puede salir, la invitación ya quedó creada y el pedido responde `500`: se
+  reintenta invitando de nuevo, que revoca la anterior.
+- Límite por ventana, por cuidador invitador (`INVITE_THROTTLE_MAX` por
+  `INVITE_THROTTLE_WINDOW_MINUTES`) y por IP (`INVITE_IP_MAX_ATTEMPTS` por
+  `INVITE_IP_WINDOW_MINUTES`): `429 TOO_MANY_REQUESTS` con `retryAfterSeconds`.
+
+### GET /api/seniors/:id/invitations
+
+```http
+200 OK
+
+{ "invitations": [ { "id": "665f0c…", "email": "ana@example.com", "invitedBy": "507f1f…",
+                     "createdAt": "2026-11-05T20:41:00.000Z",
+                     "expiresAt": "2026-11-08T20:41:00.000Z" } ] }
+```
+
+Solo las pendientes (`usedAt: null`, `revokedAt: null`, vigentes), de la más reciente a la más
+antigua. Sin pendientes: `{ "invitations": [] }`, no un `404`. Existe para que la revocación sea
+observable: sin el `id` no hay forma de revocar. Lo ve solo un familiar vinculado al perfil; en
+cualquier otro caso, el mismo `404 SENIOR_NOT_FOUND`.
+
+### DELETE /api/seniors/:id/invitations/:invitationId
+
+```http
+204 No Content
+```
+
+Fija `revokedAt` y no borra nada. Una invitación inexistente, ya usada o ya revocada responde `404
+NOT_FOUND`: no hay nada pendiente que revocar, y distinguir «nunca existió» de «ya se usó» sería
+información sobre otra persona. Un familiar sin vínculo con el perfil recibe el mismo `404
+SENIOR_NOT_FOUND` de siempre.
+
+Revocar no toca el vínculo de nadie: dar de baja a un familiar ya vinculado es HU-012.
+
+### POST /api/invitations/accept
+
+```http
+POST /api/invitations/accept
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{ "token": "«43 caracteres base64url»" }
+```
+
+```http
+201 Created
+
+{
+  "senior": { "id": "…", "fullName": "Rosa Pérez", "timezone": "America/Bogota",
+              "linkStatus": "LINKED", "createdAt": "…" },
+  "link": { "seniorId": "…", "caregiverId": "…", "role": "FAMILY",
+            "invitedBy": "…", "createdAt": "…" }
+}
+```
+
+Exige sesión, y **la cuenta que acepta es la de la sesión**, nunca la del invitador: no se comparte
+usuario ni contraseña. El correo de la sesión tiene que ser el correo normalizado de la invitación;
+si no coincide, la respuesta es el mismo `409` genérico, para no confirmar que el token existe.
+
+El `senior` sale de la proyección pública (`toPublicSenior`): no viaja la ficha médica.
+
+| Status | `error.code` | Cuándo |
+| --- | --- | --- |
+| `400` | `VALIDATION_ERROR` | el token no tiene la forma de 43 caracteres base64url. La forma es pública, así que decirlo no revela nada. |
+| `409` | `INVITATION_NOT_USABLE` | el token está usado, vencido, revocado, no existe, o la sesión no es la persona invitada. **Mismo status, mismo código y mismo mensaje en los cinco casos.** |
+| `401` / `403` | `UNAUTHORIZED` / `FORBIDDEN` | sin sesión, o con sesión de otro rol. |
+
+A diferencia del canje del QR, que responde `404` a un token que la base no conoce, acá un token
+desconocido cae en el mismo `409`: un enlace de correo se reenvía, se copia y se reescribe, y nada
+debe distinguir «nunca existió» de «ya se usó».
+
+Lo que la aceptación **no** hace:
+
+- No modifica los vínculos existentes. El vínculo es aditivo: se agrega `FAMILY` y no se revoca a
+  nadie.
+- No reactiva un vínculo `REVOKED` previo: reactivarlo es una decisión explícita de HU-012. La
+  invitación se consume y el vínculo queda como estaba.
+- No toca la ficha médica, ni `linkStatus`, ni la evidencia de consentimiento del titular.
+
+Es atómica y falla cerrada: primero se reclama la invitación con una sola escritura condicional
+(`usedAt: null`, `revokedAt: null`, vigente) y solo el pedido que gana sigue; después se escribe el
+vínculo. Si el vínculo falla **después** del reclamo, la invitación queda usada y la respuesta es
+`500`: se recupera invitando de nuevo, igual que el canje del QR.
+
+### PUT /api/seniors/:id/primary-caregiver
+
+```http
+PUT /api/seniors/507f1f77bcf86cd799439011/primary-caregiver
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{ "caregiverId": "507f1f77bcf86cd799439012" }
+```
+
+```http
+200 OK
+
+{ "primaryCaregiverId": "507f1f77bcf86cd799439012" }
+```
+
+El vínculo del `caregiverId` pasa a `role: 'OWNER'` y el `OWNER` anterior vuelve a `'FAMILY'`, en una
+sola escritura atómica sobre los vínculos activos del perfil.
+
+**Es una etiqueta, no un privilegio.** Los N familiares siguen teniendo permisos equivalentes
+(HU-005): el principal no lee ni escribe nada que otro vinculado no pueda leer ni escribir, y nadie
+queda en solo lectura. Convertirlo en un rol con más permisos reabriría una decisión cerrada.
+
+Un `caregiverId` mal formado o sin vínculo `ACTIVE` con ese perfil responde `404 NOT_FOUND`, nunca
+`403`, y un familiar sin vínculo con el perfil recibe `404 SENIOR_NOT_FOUND`: nunca se confirma que
+una cuenta o un id exista.
+
 ## Sin PIN, y por qué
 
 - El contrato **no acepta ni devuelve PIN**. El anteproyecto exige la ausencia de credenciales para
@@ -198,7 +360,6 @@ Consecuencias:
 
 ## Pendientes que esta HU deja anotados
 
-- Invitación de otro familiar con token propio (HU-011, L11 del backlog). El dominio ya modela el
-  vínculo `FAMILY` y el repositorio ya sabe escribirlo de forma idempotente, pero no hay un
-  contrato HTTP que lo use.
+- Dar de baja a un familiar ya vinculado y reasignar el perfil a otro (HU-012). Revocar una
+  invitación **pendiente** sí está cubierto arriba; revocar un vínculo `ACTIVE`, no.
 - Edición de la ficha médica por el familiar y su consentimiento separado (HU-012 y HU-025).
