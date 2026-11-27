@@ -14,6 +14,7 @@ import {
   createOwnerLink,
   isActiveLink,
   isObjectIdHex,
+  reactivationFields,
   revokeLink,
   wouldLeaveSeniorOrphan,
 } from '../domain/seniorLink.ts';
@@ -183,6 +184,18 @@ export function createMongooseSeniorRepository(): SeniorRepositoryPort {
       if (!isActiveLink(link)) {
         throw new Error('Solo se agregan vínculos activos');
       }
+      // HU-012/S11: si el par ya existía y está `REVOKED`, la aceptación de una
+      // invitación lo reactiva. Es UNA escritura condicionada a que siga
+      // `REVOKED`: dos aceptaciones simultáneas no resucitan dos veces, el
+      // documento no se recrea y `createdAt` (la fecha del alta original) queda
+      // intacto. El índice único (seniorId, caregiverId) sigue viendo un solo
+      // par, porque acá nunca se inserta.
+      const reactivated = await SeniorLinkModel.findOneAndUpdate(
+        { seniorId: link.seniorId, caregiverId: link.caregiverId, status: 'REVOKED' },
+        { $set: reactivationFields(link.invitedBy) },
+        { new: true },
+      ).lean();
+      if (reactivated !== null) return mapSeniorLink(reactivated);
       try {
         const stored = await SeniorLinkModel.findOneAndUpdate(
           { seniorId: link.seniorId, caregiverId: link.caregiverId },

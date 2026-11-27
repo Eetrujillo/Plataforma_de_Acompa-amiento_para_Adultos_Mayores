@@ -312,6 +312,101 @@ mongoTest('revokeCaregiverLink escribe REVOKED y conserva el documento del vínc
   assert.equal(await SeniorLinkModel.countDocuments({ seniorId: created.id }), 2);
 });
 
+// HU-012/S11 — reactivar es un acto explícito: la aceptación de una invitación
+// del mismo par vuelve a dejar `ACTIVE` el vínculo, sin recrear el documento.
+mongoTest('addCaregiverLink reactiva el vínculo REVOKED del par', async () => {
+  await clean();
+  const repo = createMongooseSeniorRepository();
+  const created = await repo.createSeniorProfile(
+    taggedProfile('reactiva@seniors.local'),
+    OWNER_ID,
+    NOW,
+  );
+  const OTHER_INVITER_ID = '507f1f77bcf86cd7994390a4';
+  const LATER = new Date(NOW.getTime() + 60 * 60_000);
+
+  await repo.addCaregiverLink(
+    createFamilyLink({
+      seniorId: created.id,
+      caregiverId: FAMILY_ID,
+      invitedBy: OWNER_ID,
+      createdAt: NOW,
+    }),
+  );
+  assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'REVOKED');
+  assert.equal(await repo.findSeniorForCaregiver(created.id, FAMILY_ID), null);
+
+  // La invitación nueva trae otro invitador y otra hora: ninguno de los dos
+  // reescribe la fecha del alta original.
+  const reactivated = await repo.addCaregiverLink(
+    createFamilyLink({
+      seniorId: created.id,
+      caregiverId: FAMILY_ID,
+      invitedBy: OTHER_INVITER_ID,
+      createdAt: LATER,
+    }),
+  );
+
+  assert.equal(reactivated.status, 'ACTIVE');
+  assert.equal(reactivated.role, 'FAMILY');
+  assert.equal(reactivated.invitedBy, OTHER_INVITER_ID);
+  assert.equal(reactivated.createdAt.toISOString(), NOW.toISOString());
+
+  // Un solo documento para el par: se reactivó, no se duplicó.
+  assert.equal(
+    await SeniorLinkModel.countDocuments({ seniorId: created.id, caregiverId: FAMILY_ID }),
+    1,
+  );
+  assert.equal(await SeniorLinkModel.countDocuments({ seniorId: created.id }), 2);
+  const stored = await SeniorLinkModel.findOne({
+    seniorId: created.id,
+    caregiverId: FAMILY_ID,
+  }).lean();
+  assert.equal(stored?.status, 'ACTIVE');
+  assert.equal(stored?.createdAt.toISOString(), NOW.toISOString());
+  // Volver a `ACTIVE` es lo que devuelve el acceso (falla cerrada al revés).
+  assert.notEqual(await repo.findSeniorForCaregiver(created.id, FAMILY_ID), null);
+  // Ningún otro vínculo del perfil se tocó.
+  const owner = await SeniorLinkModel.findOne({
+    seniorId: created.id,
+    caregiverId: OWNER_ID,
+  }).lean();
+  assert.equal(owner?.status, 'ACTIVE');
+  assert.equal(owner?.role, 'OWNER');
+
+  // Dos aceptaciones simultáneas del par revocado: la escritura condicionada a
+  // `status: 'REVOKED'` deja una sola transición y un solo documento.
+  assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'REVOKED');
+  await Promise.all([
+    repo.addCaregiverLink(
+      createFamilyLink({
+        seniorId: created.id,
+        caregiverId: FAMILY_ID,
+        invitedBy: OTHER_INVITER_ID,
+        createdAt: LATER,
+      }),
+    ),
+    repo.addCaregiverLink(
+      createFamilyLink({
+        seniorId: created.id,
+        caregiverId: FAMILY_ID,
+        invitedBy: OWNER_ID,
+        createdAt: LATER,
+      }),
+    ),
+  ]);
+  assert.equal(
+    await SeniorLinkModel.countDocuments({ seniorId: created.id, caregiverId: FAMILY_ID }),
+    1,
+  );
+  const afterRace = await SeniorLinkModel.findOne({
+    seniorId: created.id,
+    caregiverId: FAMILY_ID,
+  }).lean();
+  assert.equal(afterRace?.status, 'ACTIVE');
+  assert.equal(afterRace?.createdAt.toISOString(), NOW.toISOString());
+});
+
 // El índice único de `email` sigue siendo honesto con el correo sintético.
 mongoTest('el correo sintético del perfil es único en la colección users', async () => {
   await clean();

@@ -11,6 +11,7 @@ import {
   createOwnerLink,
   isObjectIdHex,
   linkedCaregiverIds,
+  reactivateLink,
 } from '../src/modules/seniors/domain/seniorLink.ts';
 import type { SeniorLinkRecord } from '../src/modules/seniors/domain/seniorLink.ts';
 
@@ -84,6 +85,44 @@ test('linkedCaregiverIds no repite familiares', () => {
     linkedCaregiverIds([link(), link({ caregiverId: OWNER_ID })]),
     [OWNER_ID],
   );
+});
+
+// HU-012/S11 — la reactivación es el único camino de vuelta, y es una
+// transición del dominio: conserva el par y la fecha del alta original.
+test('reactivateLink devuelve ACTIVE el vínculo revocado conservando el alta', () => {
+  const newInviterId = '507f1f77bcf86cd799439014';
+  const revoked = link({
+    caregiverId: FAMILY_ID,
+    role: 'FAMILY',
+    status: 'REVOKED',
+    invitedBy: OWNER_ID,
+  });
+
+  const reactivated = reactivateLink(revoked, newInviterId);
+
+  // El par no se mueve: es el mismo documento, reactivado.
+  assert.equal(reactivated.seniorId, SENIOR_ID);
+  assert.equal(reactivated.caregiverId, FAMILY_ID);
+  assert.equal(reactivated.status, 'ACTIVE');
+  assert.equal(reactivated.role, 'FAMILY');
+  assert.equal(reactivated.invitedBy, newInviterId);
+  assert.equal(reactivated.createdAt, CREATED_AT);
+  // Y vuelve a autorizar, que es el punto de la transición.
+  assert.equal(canCaregiverAccessSenior([reactivated], FAMILY_ID), true);
+  // El original no se mutó: los registros están congelados.
+  assert.equal(revoked.status, 'REVOKED');
+  assert.equal(revoked.invitedBy, OWNER_ID);
+});
+
+// S11/S3 — reconfirmar un vínculo activo no escribe nada: es idempotente.
+test('reactivateLink sobre un vínculo ACTIVE lo devuelve tal cual (idempotente)', () => {
+  const active = link({ caregiverId: FAMILY_ID, role: 'FAMILY', invitedBy: OWNER_ID });
+  const newInviterId = '507f1f77bcf86cd799439014';
+
+  const again = reactivateLink(active, newInviterId);
+
+  assert.equal(again, active, 'sin transición no hay escritura');
+  assert.deepEqual(again, active);
 });
 
 // S19 — el id se valida en forma antes de ir a la base.

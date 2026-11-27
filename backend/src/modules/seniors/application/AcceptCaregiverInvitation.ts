@@ -15,14 +15,18 @@
  *       invitación que vence durante la lectura se reclame con la hora vieja
  *       (advisory R4-004).
  *   (d) Escritura del vínculo con la SESIÓN, nunca con la del invitador (S5/S9).
- *       Es aditiva (S7) e idempotente: no revoca, no reactiva y no toca a nadie
- *       más. Si falla después del reclamo, la invitación ya quedó usada y el
- *       error sube como 500: falla cerrada (S22), se recupera invitando de nuevo.
+ *       No revoca y no toca a nadie más. Es idempotente y, desde HU-012/S11,
+ *       también es el ÚNICO lugar donde un vínculo `REVOKED` de ese mismo par
+ *       vuelve a `ACTIVE`: la solicitud es explícita y la firma el invitado con
+ *       su propia sesión. Si falla después del reclamo, la invitación ya quedó
+ *       usada y el error sube como 500: falla cerrada (S22), se recupera
+ *       invitando de nuevo.
  *   (e) Lectura del perfil SÓLO con el vínculo de la sesión que acepta. Si el
- *       vínculo que devuelve (d) no es `ACTIVE` —un `REVOKED` previo, que esta
- *       HU no reactiva— o la lectura propia no devuelve nada, la respuesta es
- *       el MISMO 409, con la invitación ya consumida: falla cerrada y nunca se
- *       lee un perfil con la autorización de otro cuidador (R1-001/R4-003).
+ *       vínculo que devuelve (d) no es `ACTIVE` —una escritura que no dejó el
+ *       vínculo activo, sea por el motivo que sea— o la lectura propia no
+ *       devuelve nada, la respuesta es el MISMO 409, con la invitación ya
+ *       consumida: falla cerrada y nunca se lee un perfil con la autorización
+ *       de otro cuidador (R1-001/R4-003).
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import type { Clock } from '../../auth/application/RegisterCaregiver.ts';
@@ -109,9 +113,10 @@ export class AcceptCaregiverInvitation {
     const claimed = await this.invitationRepository.claimInvitation(tokenHash, claimedAt);
     if (claimed === null) throw notUsableError();
 
-    // (d) S7/S12: vínculo aditivo con quién invitó y cuándo se aceptó. La
-    // escritura es idempotente y no toca los vínculos existentes; un `REVOKED`
-    // previo se devuelve tal cual, sin reactivarse (eso es HU-012).
+    // (d) S7/S12: vínculo con quién invitó y cuándo se aceptó. La escritura es
+    // idempotente y no toca los vínculos existentes; desde HU-012/S11, un
+    // `REVOKED` de ESTE par se reactiva acá (status, rol y invitador nuevos,
+    // `createdAt` original) y es el único acto que lo hace.
     const link = await this.seniorRepository.addCaregiverLink(
       createFamilyLink({
         seniorId: claimed.seniorId,

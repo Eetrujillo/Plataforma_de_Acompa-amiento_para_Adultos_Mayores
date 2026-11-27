@@ -360,3 +360,68 @@ test('S14: con una sesión de rol SENIOR la revocación es 403 FORBIDDEN', async
     assert.equal(errorEnvelope(result.json).code, 'FORBIDDEN');
   });
 });
+
+/** Invita por HTTP y devuelve el token en claro que viajó en el correo (S4 de HU-011). */
+async function inviteToken(
+  harness: Harness,
+  base: string,
+  seniorId: string,
+  token: string,
+  email: string,
+): Promise<string> {
+  const invited = await post(base, `${SENIORS}/${seniorId}/invitations`, { email }, auth(token));
+  assert.equal(invited.status, 202, `cuerpo: ${invited.text}`);
+  const sent = harness.sender.caregiverInvitations.at(-1);
+  assert.ok(sent !== undefined, 'la invitación tiene que salir por correo');
+  const plain = new URL(sent.link).searchParams.get('token');
+  assert.ok(plain !== null, 'el enlace del correo lleva el token');
+  return plain;
+}
+
+/**
+ * HU-012/S4/S11 de punta a punta por HTTP: revocar corta el acceso en el acto y
+ * el mismo par sólo vuelve por la aceptación de una invitación nueva.
+ */
+test('S4/S11: revocar, reinvitar y aceptar devuelve el acceso al mismo familiar', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña-circulo@example.com');
+    const familiar = await seedCaregiver(harness, base, 'familiar-circulo@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+
+    // El primer vínculo nace como en HU-011: invitación real y aceptación real.
+    const primerToken = await inviteToken(harness, base, seniorId, dueña.token, familiar.email);
+    const aceptada = await post(
+      base,
+      '/api/invitations/accept',
+      { token: primerToken },
+      auth(familiar.token),
+    );
+    assert.equal(aceptada.status, 201, `cuerpo: ${aceptada.text}`);
+
+    const revocada = await del(base, revokePath(seniorId, familiar.userId), auth(dueña.token));
+    assert.equal(revocada.status, 204, `cuerpo: ${revocada.text}`);
+
+    // S4: el acceso del anterior queda cortado en el acto, con el 404 del slice.
+    const sinAcceso = await get(base, `${SENIORS}/${seniorId}`, auth(familiar.token));
+    assert.equal(sinAcceso.status, 404, `cuerpo: ${sinAcceso.text}`);
+    assert.equal(errorEnvelope(sinAcceso.json).code, 'SENIOR_NOT_FOUND');
+
+    // S11: el mismo par vuelve, y sólo por el acto que puede devolverlo.
+    const segundoToken = await inviteToken(harness, base, seniorId, dueña.token, familiar.email);
+    const vuelta = await post(
+      base,
+      '/api/invitations/accept',
+      { token: segundoToken },
+      auth(familiar.token),
+    );
+    assert.equal(vuelta.status, 201, `cuerpo: ${vuelta.text}`);
+    const cuerpo = vuelta.json as { link: { role: string; seniorId: string } };
+    assert.equal(cuerpo.link.seniorId, seniorId);
+    assert.equal(cuerpo.link.role, 'FAMILY');
+
+    // Y el perfil vuelve a estar a su alcance: el acceso volvió de verdad.
+    const conAcceso = await get(base, `${SENIORS}/${seniorId}`, auth(familiar.token));
+    assert.equal(conAcceso.status, 200, `cuerpo: ${conAcceso.text}`);
+  });
+});

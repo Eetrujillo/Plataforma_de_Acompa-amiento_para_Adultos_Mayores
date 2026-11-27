@@ -272,18 +272,20 @@ debe distinguir «nunca existió» de «ya se usó».
 
 Lo que la aceptación **no** hace:
 
-- No modifica los vínculos existentes. El vínculo es aditivo: se agrega `FAMILY` y no se revoca a
-  nadie.
-- No reactiva un vínculo `REVOKED` previo: reactivarlo es una decisión explícita de HU-012. La
-  invitación se consume, el vínculo queda como estaba y la respuesta es el mismo `409
-  INVITATION_NOT_USABLE` del resto de los casos: sin perfil, sin datos del adulto mayor y sin un
-  código que distinga este motivo de los otros.
-- **Nunca lee el perfil con la autorización de otro cuidador.** La lectura se hace sólo con el
-  vínculo de la sesión que acepta. Si ese vínculo no queda `ACTIVE` —el caso del `REVOKED` previo—
-  o la lectura propia no devuelve nada, la respuesta es el mismo `409 INVITATION_NOT_USABLE` y la
-  invitación queda consumida: la aceptación falla cerrada, nunca responde `500` ni un `201` con un
-  perfil que la sesión no puede abrir, y se recupera invitando de nuevo.
+- No modifica los vínculos de otros familiares. El vínculo es aditivo para quien no estaba: se
+  agrega `FAMILY` y no se revoca a nadie.
 - No toca la ficha médica, ni `linkStatus`, ni la evidencia de consentimiento del titular.
+- **Nunca lee el perfil con la autorización de otro cuidador.** La lectura se hace sólo con el
+  vínculo de la sesión que acepta. Si ese vínculo no queda `ACTIVE` —una escritura que no lo dejó
+  activo— o la lectura propia no devuelve nada, la respuesta es el mismo `409 INVITATION_NOT_USABLE`
+  y la invitación queda consumida: la aceptación falla cerrada, nunca responde `500` ni un `201` con
+  un perfil que la sesión no puede abrir, y se recupera invitando de nuevo.
+
+Lo que sí hace, y es el único lugar donde pasa: si el par `(seniorId, caregiverId)` ya tenía un
+vínculo `REVOKED` —porque a ese familiar se lo desvinculó en HU-012—, la aceptación lo **reactiva**
+con `status: 'ACTIVE'`, `role: 'FAMILY'`, `invitedBy` del nuevo invitador y su `createdAt` original.
+Se reactiva el documento existente, nunca se crea otro, y el detalle está en «Reactivar un vínculo
+revocado».
 
 Es atómica y falla cerrada: primero se reclama la invitación con una sola escritura condicional
 (`usedAt: null`, `revokedAt: null`, vigente) y solo el pedido que gana sigue; después se escribe el
@@ -389,9 +391,15 @@ que tenía menos el revocado, y por eso el paso 1 es el que corta el acceso prim
 
 Un vínculo `REVOKED` se reactiva **solo** por la aceptación de una invitación de ese mismo par: el
 invitado acepta con su propia sesión y el vínculo existente vuelve a `ACTIVE`, con `role: 'FAMILY'`,
-`invitedBy` del nuevo invitador y su `createdAt` original. No hay ninguna otra ruta que lo reactive, y
-«agregar» un familiar sigue sin revivir un vínculo por sí solo: reactivar es el efecto de un acto
-explícito del invitado, nunca un efecto de agregar.
+`invitedBy` del nuevo invitador y su `createdAt` original. No hay ninguna otra ruta que lo reactive,
+ni un campo del cuerpo que lo pida: reactivar es el efecto de un acto explícito del invitado, nunca
+un efecto de «agregar» un familiar por sí solo.
+
+La escritura es una sola y condicionada a que el par siga `REVOKED`, así que dos aceptaciones
+simultáneas no reactivan dos veces ni duplican nada: el documento se reactiva, no se recrea, y la
+colección conserva un único documento por par (índice único `(seniorId, caregiverId)`). La
+aceptación sigue fallando cerrada: si el vínculo no queda `ACTIVE`, la respuesta es el mismo `409
+INVITATION_NOT_USABLE` de siempre.
 
 ## Sin PIN, y por qué
 

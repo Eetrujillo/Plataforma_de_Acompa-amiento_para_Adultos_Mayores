@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import { createOwnerLink, isObjectIdHex, revokeLink, wouldLeaveSeniorOrphan } from '../../src/modules/seniors/domain/seniorLink.ts';
+import {
+  createOwnerLink,
+  isObjectIdHex,
+  reactivateLink,
+  revokeLink,
+  wouldLeaveSeniorOrphan,
+} from '../../src/modules/seniors/domain/seniorLink.ts';
 import type { SeniorLinkRecord } from '../../src/modules/seniors/domain/seniorLink.ts';
 import type {
   LinkStatus,
@@ -109,13 +115,22 @@ export class InMemorySeniorRepository implements SeniorRepositoryPort {
 
   async addCaregiverLink(link: SeniorLinkRecord): Promise<SeniorLinkRecord> {
     this.linkCalls += 1;
-    // S3: un vínculo ya existente se devuelve tal cual — sin duplicar y sin
-    // tocar los demás, como el upsert del adaptador real.
-    const existing = this.links.find(
+    // S3: un vínculo ya existente no se duplica y no toca a los demás, como el
+    // upsert del adaptador real. HU-012/S11: si además está `REVOKED`, se
+    // reactiva con la MISMA transición del dominio que usa el adaptador (y por
+    // eso conserva la fecha del alta original); un `ACTIVE` se devuelve tal cual.
+    const index = this.links.findIndex(
       (candidate) =>
         candidate.seniorId === link.seniorId && candidate.caregiverId === link.caregiverId,
     );
-    if (existing !== undefined) return existing;
+    const existing = index === -1 ? undefined : this.links[index];
+    if (existing !== undefined) {
+      const reactivated = reactivateLink(existing, link.invitedBy);
+      if (reactivated === existing) return existing;
+      if (this.linkError !== null) throw this.linkError;
+      this.links[index] = reactivated;
+      return reactivated;
+    }
     if (this.linkError !== null) throw this.linkError;
     this.links.push(link);
     return link;

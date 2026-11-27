@@ -51,8 +51,11 @@ export interface SeniorRepositoryPort {
 
   /**
    * S1/S3: idempotente para un vínculo ya existente; nunca revoca los demás.
-   * Un vínculo existente que está `REVOKED` se devuelve tal cual: reactivarlo
-   * es una decisión explícita de HU-012, no un efecto de "agregar" (D2).
+   * HU-012/S11: un vínculo `REVOKED` de ese par se **reactiva** en vez de
+   * devolverse sin cambios —`status` a `ACTIVE`, `role` a `FAMILY`, `invitedBy`
+   * del invitador nuevo y `createdAt` intacto—, en UNA escritura condicionada a
+   * que el par siga `REVOKED`. Es el único camino de vuelta y lo dispara un solo
+   * acto: la aceptación de una invitación de ese mismo par.
    */
   addCaregiverLink(link: SeniorLinkRecord): Promise<SeniorLinkRecord>;
 

@@ -8,6 +8,10 @@
  * cuándo) y S22 (reclamo atómico, falla cerrada). S8/S10/S16/S20/S21/S24 se
  * pinean acá en lo que toca a la aplicación; la persistencia tiene sus propios
  * tests con Mongo (`caregiverInvitation.mongo.test.ts`).
+ *
+ * HU-012 / T4 lo extiende con S11: revocar a un familiar (S7 de HU-012) y
+ * volver a invitarlo ya no es un callejón sin salida, porque la aceptación de
+ * una invitación del mismo par reactiva el vínculo.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,6 +28,7 @@ import {
 import { InviteCaregiver } from '../src/modules/seniors/application/InviteCaregiver.ts';
 import { AcceptCaregiverInvitation } from '../src/modules/seniors/application/AcceptCaregiverInvitation.ts';
 import { RevokeCaregiverInvitation } from '../src/modules/seniors/application/RevokeCaregiverInvitation.ts';
+import { RevokeCaregiverLink } from '../src/modules/seniors/application/RevokeCaregiverLink.ts';
 import { AssignPrimaryCaregiver } from '../src/modules/seniors/application/AssignPrimaryCaregiver.ts';
 import {
   CAREGIVER_NOT_LINKED_MESSAGE,
@@ -77,9 +82,12 @@ function seniorRecord(): SeniorProfileRecord {
   };
 }
 
-/** El adulto mayor de la HU con dos familiares vinculados (el invitador y otro). */
-function seededSeniors(): InMemorySeniorRepository {
-  const seniors = new InMemorySeniorRepository();
+/**
+ * El adulto mayor de la HU con dos familiares vinculados (el invitador y otro).
+ * `seedBase` siembra sobre un doble concreto: los tests que necesitan otro
+ * comportamiento de escritura traen el suyo, sin dejar de ver los mismos datos.
+ */
+function seedBase<T extends InMemorySeniorRepository>(seniors: T): T {
   seniors.profiles.set(SENIOR_ID, seniorRecord());
   seniors.links.push(
     createOwnerLink({ seniorId: SENIOR_ID, caregiverId: INVITER_ID, createdAt: NOW }),
@@ -91,6 +99,10 @@ function seededSeniors(): InMemorySeniorRepository {
     }),
   );
   return seniors;
+}
+
+function seededSeniors(): InMemorySeniorRepository {
+  return seedBase(new InMemorySeniorRepository());
 }
 
 interface StackOptions {
@@ -188,10 +200,11 @@ function tokenFromLink(link: string): string {
 async function inviteAndToken(
   stack: Stack,
   email = 'nuevo@example.com',
+  inviterId = INVITER_ID,
 ): Promise<string> {
   await stack.invite.execute({
     seniorId: SENIOR_ID,
-    caregiverId: INVITER_ID,
+    caregiverId: inviterId,
     email,
     ipAddress: IP,
   });
@@ -684,19 +697,118 @@ test('S12/S7: la aceptación suma un vínculo FAMILY con quién la hizo y cuánd
   assert.notEqual(await stack.seniors.findSeniorForCaregiver(SENIOR_ID, INVITED_ID), null);
 });
 
-test('R1-001/R4-003: un vínculo REVOKED previo responde el mismo 409 y consume la invitación', async () => {
+// ─── HU-012/T4 — S11: la invitación de un par revocado lo reactiva ────────
+
+/**
+ * Cambiado por S11 de HU-012. Hasta HU-011 este pin afirmaba lo contrario —
+ * aceptar NUNCA reactivaba un vínculo `REVOKED`, y la respuesta era el mismo
+ * `409`—, y esa regla tenía un costo que el humano no aceptó: revocar a un
+ * familiar lo bloqueaba para siempre, porque ninguna ruta crea un vínculo desde
+ * cero. HU-012 decide que la aceptación de una invitación de ESE mismo par es
+ * el único acto que reactiva; el `409` de falla cerrada sigue vigente para el
+ * caso que lo justifica: un vínculo que, después de escribir, no quedó `ACTIVE`
+ * (el pin de acá abajo).
+ */
+test('S11/S15: revocar y volver a invitar reactiva el vínculo del par y devuelve el acceso', async () => {
   const seniors = seededSeniors();
-  // El invitado ya estuvo vinculado y se le dio de baja (HU-012 lo decide después).
+  // El invitado ya estaba vinculado desde hace una semana: ése es el vínculo
+  // que HU-012 revoca con `DELETE /api/seniors/:id/caregivers/:caregiverId`.
+  const originalLinkedAt = new Date(NOW.getTime() - 7 * 24 * 60 * 60_000);
   seniors.links.push(
-    Object.freeze({
+    createFamilyLink({
       seniorId: SENIOR_ID,
       caregiverId: INVITED_ID,
-      role: 'FAMILY' as const,
-      status: 'REVOKED' as const,
       invitedBy: INVITER_ID,
-      createdAt: NOW,
+      createdAt: originalLinkedAt,
     }),
   );
+  const stack = makeStack({ seniors });
+  const revokeLink = new RevokeCaregiverLink({ seniorRepository: seniors });
+
+  // Paso 1 de la reasignación: revocar es desactivar, nunca borrar (S7/S10).
+  // El caso de uso es el que responde `204` sin cuerpo por HTTP.
+  await revokeLink.execute({
+    seniorId: SENIOR_ID,
+    caregiverId: INVITER_ID,
+    targetCaregiverId: INVITED_ID,
+  });
+  const revoked = stack.seniors.links.find((link) => link.caregiverId === INVITED_ID);
+  assert.equal(revoked?.status, 'REVOKED');
+  assert.equal(stack.seniors.links.length, 3, 'revocar no borra el documento del vínculo');
+  assert.equal(await stack.seniors.findSeniorForCaregiver(SENIOR_ID, INVITED_ID), null);
+
+  // Paso 2: el nuevo familiar (otro invitador vinculado) lo vuelve a invitar y
+  // el invitado acepta con su propia sesión. Sólo `ACTIVE` autoriza.
+  const token = await inviteAndToken(stack, 'nuevo@example.com', OTHER_FAMILY_ID);
+  const acceptedAt = new Date(NOW.getTime() + 5 * 60_000);
+  stack.clock.now = acceptedAt;
+  const result = await stack.accept.execute({
+    token,
+    sessionCaregiverId: INVITED_ID,
+    sessionEmail: 'nuevo@example.com',
+  });
+
+  // Es el `201` del contrato: la proyección pública y el vínculo reactivado.
+  assert.equal(result.link.status, 'ACTIVE');
+  assert.equal(result.link.role, 'FAMILY');
+  assert.equal(
+    result.link.invitedBy,
+    OTHER_FAMILY_ID,
+    'la reactivación toma el invitador de la invitación nueva',
+  );
+  assert.equal(
+    result.link.createdAt.toISOString(),
+    originalLinkedAt.toISOString(),
+    'la fecha del alta original no se reescribe',
+  );
+  assert.deepEqual(Object.keys(result.senior).sort(), [
+    'createdAt',
+    'fullName',
+    'id',
+    'linkStatus',
+    'timezone',
+  ]);
+  assert.equal(result.senior.id, SENIOR_ID);
+
+  // Un solo documento para el par: se reactivó, no se duplicó.
+  assert.equal(stack.seniors.links.length, 3);
+  assert.equal(
+    stack.seniors.links.filter((link) => link.caregiverId === INVITED_ID).length,
+    1,
+  );
+  // La invitación quedó usada y el familiar vuelve a ver el perfil.
+  assert.deepEqual(stack.invitations.byToken(token)?.usedAt, acceptedAt);
+  assert.notEqual(await stack.seniors.findSeniorForCaregiver(SENIOR_ID, INVITED_ID), null);
+  const reactivated = stack.seniors.links.find((link) => link.caregiverId === INVITED_ID);
+  assert.ok(reactivated !== undefined);
+  assert.equal(canCaregiverAccessSenior([reactivated], INVITED_ID), true);
+  // Y nadie más se tocó: los otros dos vínculos siguen activos y con su rol.
+  assert.deepEqual(
+    stack.seniors.links.map((link) => [link.caregiverId, link.role, link.status]),
+    [
+      [INVITER_ID, 'OWNER', 'ACTIVE'],
+      [OTHER_FAMILY_ID, 'FAMILY', 'ACTIVE'],
+      [INVITED_ID, 'FAMILY', 'ACTIVE'],
+    ],
+  );
+});
+
+/**
+ * El doble que NO reactiva: simula la única escritura que mantiene el `409` de
+ * falla cerrada (R1-001), porque devuelve el vínculo sin dejarlo `ACTIVE`.
+ */
+class LinkThatStaysRevoked extends InMemorySeniorRepository {
+  override async addCaregiverLink(link: SeniorLinkRecord): Promise<SeniorLinkRecord> {
+    return Object.freeze({ ...link, status: 'REVOKED' as const });
+  }
+}
+
+// Reemplaza al pin de HU-011 que afirmaba «un vínculo REVOKED previo responde
+// 409»: la decisión cambió (S11 de HU-012), pero la falla cerrada que ese pin
+// protegía no. Si la escritura no deja el vínculo `ACTIVE`, la respuesta sigue
+// siendo el MISMO 409 de los otros cinco casos, byte a byte.
+test('R1-001/R4-003: si el vínculo no queda ACTIVE, la respuesta sigue siendo el mismo 409', async () => {
+  const seniors = seedBase(new LinkThatStaysRevoked());
   const stack = makeStack({ seniors });
   const token = await inviteAndToken(stack, 'nuevo@example.com');
 
@@ -708,8 +820,6 @@ test('R1-001/R4-003: un vínculo REVOKED previo responde el mismo 409 y consume 
     }),
   );
 
-  // El MISMO 409 de los otros cinco casos, byte a byte: nunca un 201 con un
-  // perfil que la sesión no puede leer, y nunca un `500`.
   assert.equal(
     envelope(error),
     JSON.stringify({
@@ -722,13 +832,11 @@ test('R1-001/R4-003: un vínculo REVOKED previo responde el mismo 409 y consume 
   // Ni un dato del adulto mayor en la respuesta.
   assert.equal(error.details, undefined);
 
-  // El vínculo no se reactiva y no se duplica: `addCaregiverLink` es idempotente.
-  assert.equal(stack.seniors.links.length, 3);
-  assert.equal(stack.seniors.links[2]?.status, 'REVOKED');
-  assert.equal(stack.seniors.links[2]?.role, 'FAMILY');
+  // No se escribió ningún vínculo y el perfil no se leyó con el vínculo ajeno.
+  assert.equal(stack.seniors.links.length, 2);
   // Falla cerrada documentada: la invitación quedó consumida (S22).
   assert.ok(stack.invitations.byToken(token)?.usedAt instanceof Date);
-  // Y sigue sin autorizar: un vínculo inactivo no da acceso.
+  // Y no autoriza: un vínculo inactivo no da acceso.
   assert.equal(await stack.seniors.findSeniorForCaregiver(SENIOR_ID, INVITED_ID), null);
 });
 

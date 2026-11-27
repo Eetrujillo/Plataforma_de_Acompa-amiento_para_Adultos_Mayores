@@ -100,7 +100,8 @@ backend/src/modules/seniors/
   domain/seniorProfile.ts          fábrica createSenior, validación de la ficha, zona horaria,
   │                                proyecciones toPublicSenior / toSeniorMedicalRecord
   domain/seniorLink.ts             reglas del vínculo: createOwnerLink / createFamilyLink,
-  │                                isActiveLink, canCaregiverAccessSenior, isObjectIdHex
+  │                                isActiveLink, canCaregiverAccessSenior, isObjectIdHex,
+  │                                revokeLink / reactivateLink (vuelta sólo por invitación, HU-012)
   application/CreateSeniorProfile.ts
   application/ListSeniorProfiles.ts
   application/GetSeniorProfile.ts
@@ -134,5 +135,9 @@ backend/src/modules/seniors/
 - El **cuidador principal** (HU-011) es la etiqueta `role: 'OWNER'` del vínculo: se reasigna con una
   sola escritura atómica sobre los vínculos activos y **no** cambia ninguna autorización. Quien le dé
   privilegios reabre HU-005 (S1/S2) y esta sección.
-- Revocar un vínculo `ACTIVE` y reasignar el perfil siguen siendo de HU-012: aceptar una invitación
-  nunca reactiva un vínculo `REVOKED` previo.
+- Revocar un vínculo `ACTIVE` y reasignar el perfil son de HU-012: aceptar una invitación nunca
+  reactiva un vínculo `REVOKED` de otro par. La excepción es el MISMO par `(seniorId, caregiverId)`
+  que acepta: ahí la aceptación sí lo reactiva (S11 de HU-012, `reactivateLink` en el dominio y una
+  escritura condicionada en el adaptador), porque sin eso revocar a un familiar lo bloquearía para
+  siempre. La falla cerrada no cambia: si el vínculo no queda `ACTIVE`, la aceptación responde el
+  mismo `409` y nunca lee el perfil.
