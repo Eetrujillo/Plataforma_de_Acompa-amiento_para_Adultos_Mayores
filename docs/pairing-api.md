@@ -176,7 +176,14 @@ Requiere sesión de `CAREGIVER`. Devuelve sólo los perfiles del familiar con un
 - Escaneo del QR en el teléfono del adulto mayor: HU-009. La pantalla de escaneo, la validación
   local del sobre, el consentimiento en pantalla y el guardado cifrado del token de dispositivo
   (MMKV) son de la app; el endpoint de canje ya existe y el contrato es el de arriba.
-- Desvinculación y reasignación del dispositivo (HU-012): estos QR sólo vinculan.
+- Desvinculación del dispositivo (HU-012): estos QR **sólo vinculan**. Desvincular es
+  `DELETE /api/seniors/:id/device`, documentado en `docs/seniors-api.md` porque el perfil es el
+  recurso. Ese pedido sube `sessionVersion` del adulto mayor —el JWT que devolvió el canje deja de
+  valer— y devuelve `linkStatus` a `PENDING`, así que el mismo perfil puede recibir un QR nuevo.
+- El modal de confirmación y el aviso en pantalla al detectar la desvinculación son del cliente
+  (HU-012). El servidor garantiza la mitad que le toca: el token viejo ya no sirve. La respuesta que
+  recibe el teléfono es el `401 UNAUTHORIZED` genérico de siempre, a propósito: no hay un código que
+  distinga «me desvincularon» de «mi sesión venció».
 
 Ver también `.agents/skills/project/pairing-generator/SKILL.md` (reglas del token) y
 `.agents/skills/project/qr-adapter/SKILL.md` (payload y presentación del QR).

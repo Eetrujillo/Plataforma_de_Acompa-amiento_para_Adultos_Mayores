@@ -11,6 +11,11 @@ Código: `backend/src/modules/seniors/` (el vínculo es de este slice) y `backen
 (la relación con el dispositivo es de este slice: `MongoosePairingSeniorWriter` es el único escritor
 de `linkStatus`). Contrato en `docs/seniors-api.md`, `docs/pairing-api.md` y `docs/error-handling.md`.
 
+**Frontera de la unidad de entrega**: la rama está apilada sobre `hu-011-red-cuidadores` (`fff25cb`),
+y ese commit es el corte del slice. El diff rama-vs-`origin/main` incluye HU-011 (4439 líneas) y **no**
+es una unidad revisable: la entrega son los commits de HU-012 sobre `fff25cb`, y el candidato de
+revisión nativa es cada uno de ellos por separado.
+
 ## Specs
 
 ### Del backlog (HU-012, los cinco criterios literales de `docs/backlog.md:175-181`)

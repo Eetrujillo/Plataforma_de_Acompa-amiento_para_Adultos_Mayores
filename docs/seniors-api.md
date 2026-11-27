@@ -317,6 +317,82 @@ Un `caregiverId` mal formado o sin vínculo `ACTIVE` con ese perfil responde `40
 `403`, y un familiar sin vínculo con el perfil recibe `404 SENIOR_NOT_FOUND`: nunca se confirma que
 una cuenta o un id exista.
 
+## Desvinculación y reasignación — HU-012
+
+Dos rutas, un solo efecto cada una. **Desvincular el dispositivo** y **desvincular a un familiar**
+son operaciones distintas: ninguna implica la otra y ninguna borra nada.
+
+### DELETE /api/seniors/:id/device
+
+Guards `requireSession` + `requireRole('CAREGIVER')` y vínculo `ACTIVE` con el perfil. Sin vínculo,
+el mismo `404 SENIOR_NOT_FOUND` de este slice.
+
+```http
+204 No Content
+```
+
+Efectos, en este orden:
+
+1. `sessionVersion` del adulto mayor sube: el JWT que el teléfono obtuvo en
+   `POST /api/pairing/redeem` deja de valer en el acto (el guard compara el claim `sv` contra
+   `sessionVersion`). Es la misma maquinaria de HU-004; no existe un «token de dispositivo» guardado
+   aparte.
+2. `linkStatus` vuelve a `'PENDING'` con una escritura condicional sobre `linkStatus: 'LINKED'`, en
+   el slice `pairing` (el único que lo escribe). El panel puede entonces generar un QR nuevo con
+   `POST /api/pairing/qr`, porque la emisión exige `PENDING`.
+
+No revoca vínculos de familiares, no toca la ficha médica, no borra actividades ni bitácora y deja
+intacta la evidencia de consentimiento de la Ley 1581. Reintentar sobre un perfil ya desvinculado
+responde `204` sin efectos nuevos.
+
+### DELETE /api/seniors/:id/caregivers/:caregiverId
+
+Mismos guards. `caregiverId` es el `id` que devuelve `GET /api/seniors/:id/caregivers`.
+
+```http
+204 No Content
+```
+
+El vínculo del par `(seniorId, caregiverId)` pasa a `status: 'REVOKED'`. Revocar es desactivar, nunca
+borrar: el documento queda, con su `role`, `invitedBy` y `createdAt`. El familiar desaparece de
+`GET /api/seniors/:id/caregivers` (que enumera solo `ACTIVE`) y su próxima llamada al panel recibe el
+`404 SENIOR_NOT_FOUND` de siempre.
+
+| Caso | Respuesta |
+| --- | --- |
+| El vínculo estaba `ACTIVE` y se revoca | `204` |
+| El vínculo ya estaba `REVOKED` | `204`, sin efectos nuevos |
+| `caregiverId` sin vínculo con ese perfil, o que no es `24` hex | `404 NOT_FOUND` |
+| El perfil no es de quien pide, no existe o el id está mal formado | `404 SENIOR_NOT_FOUND` |
+| Quedaría el perfil con cero vínculos `ACTIVE` | `409 LAST_CAREGIVER`, sin escribir nada |
+
+Cualquier familiar con vínculo `ACTIVE` puede revocar, sin distinción de `role`: el cuidador principal
+es una etiqueta, no un privilegio. Revocar al `OWNER` habiendo otros deja el perfil sin principal y se
+permite; lo que no se permite es dejarlo sin ningún vínculo, porque un perfil huérfano no se puede
+volver a administrar: ninguna ruta crea un vínculo desde cero (la invitación de HU-011 exige un
+invitador ya vinculado).
+
+### Reasignar el perfil a otro familiar
+
+No hay una tercera ruta: reasignar es la composición de las dos superficies ya aprobadas.
+
+1. `DELETE /api/seniors/:id/caregivers/:anterior` corta el acceso del anterior en el acto.
+2. El nuevo familiar entra por la invitación de HU-011 (`POST /api/seniors/:id/invitations` y
+   `POST /api/invitations/accept`). Si ya estaba vinculado, alcanza con
+   `PUT /api/seniors/:id/primary-caregiver`.
+
+Las actividades y la bitácora no se mueven porque cuelgan del perfil, no del familiar. El precio de
+esta forma es que no es una sola transacción: entre el paso 1 y el 2 el perfil queda con los vínculos
+que tenía menos el revocado, y por eso el paso 1 es el que corta el acceso primero.
+
+### Reactivar un vínculo revocado
+
+Un vínculo `REVOKED` se reactiva **solo** por la aceptación de una invitación de ese mismo par: el
+invitado acepta con su propia sesión y el vínculo existente vuelve a `ACTIVE`, con `role: 'FAMILY'`,
+`invitedBy` del nuevo invitador y su `createdAt` original. No hay ninguna otra ruta que lo reactive, y
+«agregar» un familiar sigue sin revivir un vínculo por sí solo: reactivar es el efecto de un acto
+explícito del invitado, nunca un efecto de agregar.
+
 ## Sin PIN, y por qué
 
 - El contrato **no acepta ni devuelve PIN**. El anteproyecto exige la ausencia de credenciales para
@@ -344,6 +420,12 @@ así que un valor inventado no puede convertirse en Bogotá sin que nadie se ent
   filtro exige `linkStatus: 'PENDING'`, así que la carrera de dos canjes no produce dos vínculos.
   El slice seniors no escribe `LINKED` nunca; al leerlo no distingue quién lo escribió.
 
+Desde HU-012 el campo además **retrocede**: `DELETE /api/seniors/:id/device` vuelve `LINKED` a
+`PENDING` con la misma forma condicional, y en el mismo acto sube `sessionVersion` del perfil para
+matar el JWT del teléfono. Los valores siguen siendo dos: no hay un estado `UNLINKED`, porque
+`PENDING` ya significa «ningún dispositivo reclamado» y es la precondición que exige la emisión del
+QR.
+
 El alta escribe `linkStatus: 'PENDING'` siempre, así que ningún perfil del rewrite queda sin el
 campo. Si un documento llegara sin él (escrito a mano o por una versión anterior del modelo), el
 adaptador de este slice lo lee como `PENDING` para poder mostrarlo.
@@ -367,6 +449,7 @@ Consecuencias:
 
 ## Pendientes que esta HU deja anotados
 
-- Dar de baja a un familiar ya vinculado y reasignar el perfil a otro (HU-012). Revocar una
-  invitación **pendiente** sí está cubierto arriba; revocar un vínculo `ACTIVE`, no.
+- Dar de baja a un familiar ya vinculado y reasignar el perfil a otro: cubierto por HU-012 (§
+  Desvinculación y reasignación). Revocar una invitación **pendiente** está arriba; revocar un vínculo
+  `ACTIVE` es `DELETE /api/seniors/:id/caregivers/:caregiverId`.
 - Edición de la ficha médica por el familiar y su consentimiento separado (HU-012 y HU-025).
