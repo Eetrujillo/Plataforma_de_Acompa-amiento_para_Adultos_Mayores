@@ -28,5 +28,18 @@ caregiverInvitationSchema.index({ tokenHash: 1 }, { unique: true });
 // Emitir revoca la pendiente del mismo par `(seniorId, email)` y el listado lee
 // por `seniorId`: el prefijo sirve a las dos consultas calientes.
 caregiverInvitationSchema.index({ seniorId: 1, email: 1, usedAt: 1, revokedAt: 1 });
+// S23: un solo token vivo por par, garantizado por la BASE y no por el barrido
+// previo (advisory R3-001). Dos emisiones simultáneas del mismo correo pueden
+// no ver ninguna fila pendiente y crear dos tokens; con este índice parcial la
+// segunda pierde contra el duplicado y el adaptador la reintenta revocando a la
+// que ganó. Las revocadas y usadas quedan fuera del índice para poder guardar
+// el historial de S2.
+caregiverInvitationSchema.index(
+  { seniorId: 1, email: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { usedAt: { $eq: null }, revokedAt: { $eq: null } },
+  },
+);
 
 export const CaregiverInvitationModel = model('CaregiverInvitation', caregiverInvitationSchema);

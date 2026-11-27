@@ -41,9 +41,11 @@ export interface CaregiverInvitationRepositoryPort {
   /**
    * S23: revoca la pendiente anterior del mismo par `(seniorId, email)` y crea
    * la nueva, en ese orden — igual que la emisión del QR invalida antes de
-   * crear. Dos emisiones simultáneas del mismo correo pueden dejar dos tokens
-   * vivos; el daño es nulo porque los dos suman a la misma persona al mismo
-   * perfil, así que no se paga el costo de una transacción por eso.
+   * crear. La exclusividad no la da ese barrido, que sólo alcanza a las filas ya
+   * escritas (advisory R3-001): la da el índice parcial único del modelo, y el
+   * adaptador reintenta una vez cuando una emisión simultánea del mismo par
+   * pierde contra el duplicado. Un token superado nunca queda vivo: dejarlo vivo
+   * después de re-invitar es exactamente lo que este criterio prohíbe.
    */
   issueInvitation(input: IssueInvitationInput): Promise<CaregiverInvitationRecord>;
 

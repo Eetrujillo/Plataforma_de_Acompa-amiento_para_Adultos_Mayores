@@ -18,8 +18,7 @@ interface PersistedInvitation {
   createdAt: Date;
 }
 
-function mapInvitation(doc: PersistedInvitation): CaregiverInvitationRecord {
-  return {
+function mapInvitation(doc: PersistedInvitation): CaregiverInvitationRecord {  return {
     id: doc._id.toString(),
     seniorId: doc.seniorId.toString(),
     invitedBy: doc.invitedBy.toString(),
@@ -31,26 +30,50 @@ function mapInvitation(doc: PersistedInvitation): CaregiverInvitationRecord {
   };
 }
 
+const DUPLICATE_KEY = 11000;
+
+/** Una emisión concurrente del mismo par perdió contra el índice parcial único. */
+function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === DUPLICATE_KEY
+  );
+}
+
 /** Adaptador Mongoose del slice seniors (colección `caregiverinvitations`). */
 export function createMongooseCaregiverInvitationRepository(): CaregiverInvitationRepositoryPort {
   return {
     async issueInvitation(input): Promise<CaregiverInvitationRecord> {
-      // S23: primero se revoca la pendiente del mismo par, después se crea. Si
-      // el orden se invierte, la nueva cae dentro del propio barrido.
-      await CaregiverInvitationModel.updateMany(
-        { seniorId: input.seniorId, email: input.email, usedAt: null, revokedAt: null },
-        { $set: { revokedAt: input.now } },
-      );
-      const created = await CaregiverInvitationModel.create({
-        seniorId: input.seniorId,
-        invitedBy: input.invitedBy,
-        email: input.email,
-        tokenHash: input.tokenHash,
-        expiresAt: input.expiresAt,
-        usedAt: null,
-        revokedAt: null,
-      });
-      return mapInvitation(created.toObject());
+      // S23/R3-001: el barrido previo sólo alcanza a las filas YA escritas. Dos
+      // emisiones simultáneas del mismo par pueden no ver ninguna pendiente y
+      // crear dos tokens vivos, así que la garantía la da el índice parcial
+      // único del modelo: la segunda choca contra el duplicado y se reintenta
+      // una sola vez, y ese reintento ya revoca a la que ganó.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await CaregiverInvitationModel.updateMany(
+          { seniorId: input.seniorId, email: input.email, usedAt: null, revokedAt: null },
+          { $set: { revokedAt: input.now } },
+        );
+        try {
+          const created = await CaregiverInvitationModel.create({
+            seniorId: input.seniorId,
+            invitedBy: input.invitedBy,
+            email: input.email,
+            tokenHash: input.tokenHash,
+            expiresAt: input.expiresAt,
+            usedAt: null,
+            revokedAt: null,
+          });
+          return mapInvitation(created.toObject());
+        } catch (error: unknown) {
+          if (attempt === 0 && isDuplicateKeyError(error)) continue;
+          throw error;
+        }
+      }
+      // Inalcanzable: el segundo intento o devuelve o lanza.
+      throw new Error('No se pudo emitir la invitación');
     },
 
     async claimInvitation(tokenHash, now): Promise<CaregiverInvitationRecord | null> {

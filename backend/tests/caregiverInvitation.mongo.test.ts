@@ -329,3 +329,28 @@ mongoTest('S20: ocho asignaciones simultáneas dejan un solo OWNER', async () =>
   assert.equal(owners.length, 1);
   assert.equal(current[ANA_ID], 'OWNER');
 });
+
+mongoTest('S23: dos emisiones simultáneas del mismo par dejan un solo token vivo', async () => {
+  // Advisory R3-001: el barrido previo sólo alcanza a las filas ya escritas, así
+  // que sin una garantía de la base las dos emisiones pueden crear dos tokens
+  // vivos y el superado sigue sirviendo después de re-invitar.
+  await Promise.all([
+    issue({ tokenHash: 'a'.repeat(64) }),
+    issue({ tokenHash: 'b'.repeat(64) }),
+  ]);
+
+  const pending = await CaregiverInvitationModel.countDocuments({
+    seniorId: SENIOR_ID,
+    email: ANA_EMAIL,
+    usedAt: null,
+    revokedAt: null,
+  });
+  assert.equal(pending, 1);
+
+  const revoked = await CaregiverInvitationModel.countDocuments({
+    seniorId: SENIOR_ID,
+    email: ANA_EMAIL,
+    revokedAt: { $ne: null },
+  });
+  assert.equal(revoked, 1, 'el token superado tiene que quedar revocado, no vivo');
+});
