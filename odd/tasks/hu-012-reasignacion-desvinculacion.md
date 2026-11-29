@@ -194,3 +194,16 @@ extra. La evidencia de consentimiento de la Ley 1581 que escribe el canje queda 
   dejar el perfil sin `OWNER`. No lo introduce esta HU y cerrarlo necesita serialización por perfil.
   Con la regla del OWNER, un perfil sin principal sigue siendo administrable (los `FAMILY` autorizan
   igual), pero pierde la garantía de S9 ante un `DELETE` posterior.
+- **L13** — Ronda de hardening después de la aprobación, sobre los advisories **R1-001, R2-002, R3-001,
+  R4-001 y R4-002** (R2-001 quedó refutado). `assignPrimaryCaregiver` pasó a leer el principal
+  anterior, promover al objetivo con una escritura condicionada a su vínculo `ACTIVE` y degradar **un
+  solo** documento. La regla literal de degradar al principal ajeno más antiguo leído *después* de
+  promover quedó **roja en la ronda 4** del pin de concurrencia: con dos principales y una ronda que
+  apunta a esos dos, cada petición degradaba la promoción de la otra. La forma que queda elige la
+  víctima del conjunto anterior a la promoción y degrada sólo si esta petición cambió el rol, así que
+  la carrera no puede dejar el perfil sin principal. Estado aceptado y documentado: el perfil puede
+  quedar con dos principales —seguro, porque los dos autorizan y los dos están protegidos de la
+  revocación— y una reasignación al principal vigente no lo repara. La skill `profiles-hexagonal` deja
+  de citar `revokeLink`, que ya no existe, y el contrato de `PUT /primary-caregiver` deja de afirmar
+  «una sola escritura atómica». Checks: `typecheck` limpio, **355/355** con replica set real, `build`
+  verde.

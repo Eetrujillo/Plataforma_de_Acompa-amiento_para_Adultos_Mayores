@@ -308,8 +308,21 @@ Content-Type: application/json
 { "primaryCaregiverId": "507f1f77bcf86cd799439012" }
 ```
 
-El vínculo del `caregiverId` pasa a `role: 'OWNER'` y el `OWNER` anterior vuelve a `'FAMILY'`, en una
-sola escritura atómica sobre los vínculos activos del perfil.
+El vínculo del `caregiverId` pasa a `role: 'OWNER'` y un principal ajeno vuelve a `'FAMILY'`, en dos
+escrituras sobre los vínculos activos del perfil: **primero se promueve al objetivo** —una escritura
+condicionada a que su vínculo siga `ACTIVE`; si no matchea, la respuesta es el `404` de abajo y no se
+escribe nada más— y **después se degrada UN solo principal ajeno**, el `OWNER` activo con el
+`createdAt` más antiguo, elegido con un orden determinista. El objetivo nunca se degrada en su propia
+petición y no hay `updateMany` sobre todos los demás.
+
+No es una transacción y no hace falta que lo sea. Una interrupción entre las dos escrituras deja un
+principal de más: es un **estado seguro** —los dos autorizan y los dos quedan protegidos de la
+revocación, porque el `409 CURRENT_OWNER` de `DELETE /api/seniors/:id/caregivers/:caregiverId` cubre a
+cualquier `OWNER` activo— y nunca deja el perfil sin principal; las peticiones siguientes no lo
+empeoran. La promoción tampoco depende de una lectura previa de autorización: el objetivo se promueve
+sólo si su vínculo sigue activo, y la degradación sólo ocurre si esa promoción cambió el vínculo, así
+que dos reasignaciones simultáneas a objetivos distintos convergen en vez de degradarse la una a la
+otra.
 
 **Es una etiqueta, no un privilegio.** Los N familiares siguen teniendo permisos equivalentes
 (HU-005): el principal no lee ni escribe nada que otro vinculado no pueda leer ni escribir, y nadie
@@ -380,7 +393,7 @@ invitación de HU-011 exige un invitador ya vinculado).
 El `409` no borra ni deshace nada: la revocación es UNA escritura condicionada a que el par esté `ACTIVE`
 y sea `FAMILY`, así que cuando no matchea no hay efecto que revertir y el perfil conserva todos sus
 vínculos activos, también cuando dos familiares revocan en el mismo instante. La garantía es estructural:
-el alta escribe un `OWNER`, `PUT /primary-caregiver` deja exactamente uno, la reactivación de una
+el alta escribe un `OWNER`, `PUT /primary-caregiver` nunca deja el perfil sin uno, la reactivación de una
 invitación sólo vuelve como `FAMILY` y el `OWNER` no se revoca.
 
 ### Reasignar el perfil a otro familiar

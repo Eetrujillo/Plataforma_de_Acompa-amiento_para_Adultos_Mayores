@@ -63,8 +63,15 @@ export interface SeniorRepositoryPort {
   listCaregiversOfSenior(seniorId: string): Promise<CaregiverSummary[]>;
 
   /**
-   * S20/S21: deja `OWNER` al vínculo indicado y `FAMILY` a todos los demás, en
-   * UNA escritura sobre los vínculos activos del perfil. Es una etiqueta: no
+   * S20/S21: deja `OWNER` al vínculo indicado y `FAMILY` al principal anterior,
+   * en dos escrituras: primero promueve al objetivo con una escritura condicionada
+   * a su vínculo `ACTIVE`, después degrada UN solo principal ajeno —el `OWNER`
+   * activo más antiguo y distinto del objetivo—. El objetivo nunca se degrada en
+   * su propia petición, y la víctima se elige con una regla que cualquier petición
+   * concurrente calcula igual, así que dos reasignaciones simultáneas convergen en
+   * vez de limpiarse. Una interrupción entre las dos escrituras deja un principal
+   * de más: es un estado seguro —los dos autorizan y los dos quedan protegidos de
+   * la revocación— que nunca deja el perfil sin principal. Es una etiqueta: no
    * cambia ninguna autorización, y por eso no toca `status` ni revoca a nadie.
    * Devuelve el id asignado, o `null` si ese familiar no tiene un vínculo
    * `ACTIVE` con el perfil (el `404` de S11).

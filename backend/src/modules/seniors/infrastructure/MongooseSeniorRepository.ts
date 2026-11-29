@@ -249,20 +249,47 @@ export function createMongooseSeniorRepository(): SeniorRepositoryPort {
     ): Promise<string | null> {
       // S11: un id mal formado no llega al driver, igual que en `loadAccessibleSenior`.
       if (!isObjectIdHex(seniorId) || !isObjectIdHex(caregiverId)) return null;
-      // HU-012: primero se promueve y después se degrada al resto. Si el objetivo
-      // se revocó en el medio, la promoción no matchea y no se degrada a nadie:
-      // el perfil conserva su principal. Degradar primero dejaba el perfil sin
-      // ningún `OWNER` cuando la revocación del objetivo caía entre la lectura y
-      // la escritura, y sin principal desaparece el vínculo que garantiza que el
-      // perfil nunca quede sin vínculos activos (S9 de HU-012).
+      // HU-012: primero se lee quién es el principal anterior (el `OWNER` activo
+      // más antiguo y distinto del objetivo, mismo orden `{ createdAt, _id }` que
+      // calcula cualquier otra petición) y después se promueve al objetivo, en UNA
+      // escritura condicionada a su vínculo `ACTIVE`. Leer antes de promover es lo
+      // que hace segura la carrera: la víctima pertenece al conjunto de principales
+      // que existía **antes** de la promoción, así que dos peticiones simultáneas a
+      // objetivos distintos no pueden degradarse la una a la otra.
+      const previous = await SeniorLinkModel.findOne(
+        { seniorId, status: 'ACTIVE', role: 'OWNER', caregiverId: { $ne: caregiverId } },
+        { _id: 1 },
+      )
+        .sort({ createdAt: 1, _id: 1 })
+        .lean();
       const promoted = await SeniorLinkModel.updateOne(
         { seniorId, caregiverId, status: 'ACTIVE' },
         { $set: { role: 'OWNER' } },
       );
+      // Si el objetivo se revocó en el medio, la promoción no matchea, se responde
+      // `null` (el 404 de siempre) y no se escribe nada más: el perfil conserva su
+      // principal.
       if (promoted.matchedCount === 0) return null;
-      // S20/S21: es una etiqueta, no un privilegio. No toca `status` ni revoca a nadie.
-      await SeniorLinkModel.updateMany(
-        { seniorId, status: 'ACTIVE', caregiverId: { $ne: caregiverId } },
+      // S20/S21: es una etiqueta, no un privilegio. La degradación no toca
+      // `status` ni revoca a nadie.
+      //
+      // Propiedad que sostiene la regla del `OWNER` (S9) y que la carrera no puede
+      // romper: el objetivo se promueve primero y jamás lo degrada su propia
+      // petición; la degradación es UN solo documento, elegido por una regla que
+      // toda petición concurrente calcula igual (el principal anterior más
+      // antiguo), y sólo ocurre si esta petición promovió de verdad. De ahí que dos
+      // reasignaciones simultáneas a objetivos distintos converjan en vez de
+      // limpiarse: como mínimo el objetivo cuya promoción sí cambió el vínculo
+      // sobrevive, porque la víctima que elige no es un principal nacido en la
+      // misma carrera. Una interrupción entre las dos escrituras deja un principal
+      // de más: es un estado seguro —los dos autorizan y los dos quedan protegidos
+      // de la revocación—, no empeora con las peticiones siguientes y nunca deja el
+      // perfil sin principal.
+      if (previous === null || promoted.modifiedCount === 0) return caregiverId;
+      // Condicionada a que siga siendo el `OWNER` activo: si otra petición ya la
+      // degradó, este `updateOne` no escribe y la etiqueta no se duplica.
+      await SeniorLinkModel.updateOne(
+        { _id: previous._id, status: 'ACTIVE', role: 'OWNER' },
         { $set: { role: 'FAMILY' } },
       );
       return caregiverId;
@@ -279,8 +306,9 @@ export function createMongooseSeniorRepository(): SeniorRepositoryPort {
       // UNA escritura condicionada al par `ACTIVE` y `FAMILY`: sin conteo, sin
       // deshacer y sin ventana entre decidir y escribir. El perfil conserva su
       // `OWNER` `ACTIVE` por construcción —el alta lo escribe,
-      // `assignPrimaryCaregiver` deja exactamente uno y la reactivación sólo
-      // vuelve como `FAMILY`—, así que ninguna carrera puede dejarlo huérfano.
+      // `assignPrimaryCaregiver` nunca lo deja sin principal y la reactivación
+      // sólo vuelve como `FAMILY`—, así que ninguna carrera puede dejarlo
+      // huérfano.
       const revoked = await SeniorLinkModel.findOneAndUpdate(
         { seniorId, caregiverId, status: 'ACTIVE', role: 'FAMILY' },
         { $set: { status: 'REVOKED' } },

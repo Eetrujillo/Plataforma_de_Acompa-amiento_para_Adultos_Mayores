@@ -3,10 +3,14 @@
  * (S10/S20/S21).
  *
  * Es una **etiqueta, no un privilegio** (`profiles-hexagonal §2`, HU-005
- * S1/S2): el vínculo indicado pasa a `OWNER` y el anterior vuelve a `FAMILY` en
- * una sola escritura atómica del repositorio, sin tocar `status` ni revocar a
- * nadie. Los N familiares siguen teniendo permisos equivalentes; convertir el
- * principal en un rol con más permisos reabriría una HU cerrada.
+ * S1/S2): el vínculo indicado pasa a `OWNER` y el principal anterior vuelve a
+ * `FAMILY`, sin tocar `status` ni revocar a nadie. Son dos escrituras del
+ * repositorio —promover al objetivo, después degradar UN principal ajeno—, no
+ * una transacción: una interrupción entre las dos deja un principal de más, que
+ * es un estado seguro porque ninguno de los dos puede revocarse y el perfil
+ * nunca queda sin vínculo activo (S9 de HU-012). Los N familiares siguen
+ * teniendo permisos equivalentes; convertir el principal en un rol con más
+ * permisos reabriría una HU cerrada.
  *
  * Un `caregiverId` mal formado o sin vínculo `ACTIVE` con el perfil responde
  * `404 NOT_FOUND`, y un familiar sin vínculo con el perfil recibe el mismo

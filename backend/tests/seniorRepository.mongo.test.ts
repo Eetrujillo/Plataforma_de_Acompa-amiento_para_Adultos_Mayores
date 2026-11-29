@@ -28,6 +28,7 @@ const NOW = new Date('2026-01-01T00:00:00.000Z');
 const OWNER_ID = '507f1f77bcf86cd7994390a1';
 const FAMILY_ID = '507f1f77bcf86cd7994390a2';
 const STRANGER_ID = '507f1f77bcf86cd7994390a3';
+const SECOND_FAMILY_ID = '507f1f77bcf86cd7994390a5';
 
 function extractDbName(url: string): string | null {
   try {
@@ -214,6 +215,184 @@ mongoTest('un vínculo REVOKED no autoriza la lectura del perfil', async () => {
 
   assert.equal(await repo.findSeniorForCaregiver(created.id, OWNER_ID), null);
   assert.deepEqual(await repo.listSeniorsForCaregiver(OWNER_ID), []);
+});
+
+// HU-012/S20-S21 — reasignar el principal deja exactamente un `OWNER` activo:
+// el objetivo. La etiqueta se mueve, no se suma (S2: no cambia permisos).
+mongoTest('assignPrimaryCaregiver deja un solo OWNER activo: el objetivo', async () => {
+  await clean();
+  const repo = createMongooseSeniorRepository();
+  const created = await repo.createSeniorProfile(
+    taggedProfile('principal@seniors.local'),
+    OWNER_ID,
+    NOW,
+  );
+  await repo.addCaregiverLink(
+    createFamilyLink({
+      seniorId: created.id,
+      caregiverId: FAMILY_ID,
+      invitedBy: OWNER_ID,
+      createdAt: NOW,
+    }),
+  );
+
+  assert.equal(await repo.assignPrimaryCaregiver(created.id, FAMILY_ID), FAMILY_ID);
+
+  const owners = await SeniorLinkModel.find({
+    seniorId: created.id,
+    status: 'ACTIVE',
+    role: 'OWNER',
+  }).lean();
+  assert.equal(owners.length, 1, 'exactamente un OWNER activo');
+  assert.equal(owners[0]?.caregiverId.toString(), FAMILY_ID);
+  // El anterior vuelve a `FAMILY` y sigue `ACTIVE`: la etiqueta no revoca.
+  const previous = await SeniorLinkModel.findOne({
+    seniorId: created.id,
+    caregiverId: OWNER_ID,
+  }).lean();
+  assert.equal(previous?.role, 'FAMILY');
+  assert.equal(previous?.status, 'ACTIVE');
+  // Los dos siguen autorizando (S21): el rol es informativo.
+  assert.notEqual(await repo.findSeniorForCaregiver(created.id, OWNER_ID), null);
+  assert.notEqual(await repo.findSeniorForCaregiver(created.id, FAMILY_ID), null);
+});
+
+// HU-012/S20 — sin vínculo `ACTIVE` no se promueve a nadie: el principal del
+// perfil queda intacto, sea por un id ajeno o por uno ya revocado.
+mongoTest('assignPrimaryCaregiver devuelve null sin vínculo ACTIVE y no toca al principal', async () => {
+  await clean();
+  const repo = createMongooseSeniorRepository();
+  const created = await repo.createSeniorProfile(
+    taggedProfile('sin-vinculo@seniors.local'),
+    OWNER_ID,
+    NOW,
+  );
+  await repo.addCaregiverLink(
+    createFamilyLink({
+      seniorId: created.id,
+      caregiverId: FAMILY_ID,
+      invitedBy: OWNER_ID,
+      createdAt: NOW,
+    }),
+  );
+  assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'REVOKED');
+
+  // Un id sin ningún vínculo con el perfil (el 404 de S11).
+  assert.equal(await repo.assignPrimaryCaregiver(created.id, STRANGER_ID), null);
+  // Un par con vínculo, pero `REVOKED`: tampoco alcanza.
+  assert.equal(await repo.assignPrimaryCaregiver(created.id, FAMILY_ID), null);
+  // Un id que no son 24 hex no llega al driver.
+  assert.equal(await repo.assignPrimaryCaregiver(created.id, 'no-es-un-id'), null);
+
+  const owners = await SeniorLinkModel.find({
+    seniorId: created.id,
+    status: 'ACTIVE',
+    role: 'OWNER',
+  }).lean();
+  assert.equal(owners.length, 1, 'el principal del perfil no se movió');
+  assert.equal(owners[0]?.caregiverId.toString(), OWNER_ID);
+  const revoked = await SeniorLinkModel.findOne({
+    seniorId: created.id,
+    caregiverId: FAMILY_ID,
+  }).lean();
+  assert.equal(revoked?.status, 'REVOKED', 'un vínculo revocado no se resucita al asignar');
+  assert.equal(revoked?.role, 'FAMILY', 'ni se le cambia el rol');
+});
+
+// HU-012/S20 — dos reasignaciones seguidas convergen: el segundo objetivo queda
+// como único principal y el anterior vuelve a `FAMILY`.
+mongoTest('assignPrimaryCaregiver dos veces deja al segundo objetivo como único principal', async () => {
+  await clean();
+  const repo = createMongooseSeniorRepository();
+  const created = await repo.createSeniorProfile(
+    taggedProfile('dos-veces@seniors.local'),
+    OWNER_ID,
+    NOW,
+  );
+  for (const caregiverId of [FAMILY_ID, SECOND_FAMILY_ID]) {
+    await repo.addCaregiverLink(
+      createFamilyLink({
+        seniorId: created.id,
+        caregiverId,
+        invitedBy: OWNER_ID,
+        createdAt: NOW,
+      }),
+    );
+  }
+
+  assert.equal(await repo.assignPrimaryCaregiver(created.id, FAMILY_ID), FAMILY_ID);
+  assert.equal(
+    await SeniorLinkModel.countDocuments({ seniorId: created.id, status: 'ACTIVE', role: 'OWNER' }),
+    1,
+  );
+
+  assert.equal(await repo.assignPrimaryCaregiver(created.id, SECOND_FAMILY_ID), SECOND_FAMILY_ID);
+
+  const owners = await SeniorLinkModel.find({
+    seniorId: created.id,
+    status: 'ACTIVE',
+    role: 'OWNER',
+  }).lean();
+  assert.equal(owners.length, 1, 'sigue habiendo exactamente un OWNER activo');
+  assert.equal(owners[0]?.caregiverId.toString(), SECOND_FAMILY_ID);
+  // Los tres vínculos siguen `ACTIVE`: reasignar no revoca a nadie.
+  assert.equal(
+    await SeniorLinkModel.countDocuments({ seniorId: created.id, status: 'ACTIVE' }),
+    3,
+  );
+});
+
+// HU-012/S9 — el estado de dos principales (el que deja una interrupción entre
+// las dos escrituras de la reasignación) es seguro: ninguno de los dos se puede
+// revocar, así que el perfil conserva siempre al menos un vínculo activo.
+mongoTest('con dos OWNER activos revocar a cualquiera se rechaza y el perfil sigue administrable', async () => {
+  await clean();
+  const repo = createMongooseSeniorRepository();
+  const created = await repo.createSeniorProfile(
+    taggedProfile('dos-principales@seniors.local'),
+    OWNER_ID,
+    NOW,
+  );
+  await repo.addCaregiverLink(
+    createFamilyLink({
+      seniorId: created.id,
+      caregiverId: FAMILY_ID,
+      invitedBy: OWNER_ID,
+      createdAt: NOW,
+    }),
+  );
+  // El segundo principal se escribe a propósito: es el estado intermedio que
+  // una caída entre la promoción y la degradación puede dejar en la base.
+  await SeniorLinkModel.updateOne(
+    { seniorId: created.id, caregiverId: FAMILY_ID },
+    { $set: { role: 'OWNER' } },
+  );
+
+  // Ninguno de los dos es `FAMILY`: los dos son principales y los dos protegidos.
+  assert.equal(await repo.revokeCaregiverLink(created.id, OWNER_ID), 'CURRENT_OWNER');
+  assert.equal(await repo.revokeCaregiverLink(created.id, FAMILY_ID), 'CURRENT_OWNER');
+
+  const links = await SeniorLinkModel.find({ seniorId: created.id }).lean();
+  const detail = JSON.stringify(
+    links.map((link) => ({
+      caregiverId: link.caregiverId.toString(),
+      role: link.role,
+      status: link.status,
+    })),
+  );
+  assert.equal(
+    links.filter((link) => link.status === 'ACTIVE').length,
+    2,
+    `el 409 no escribe: los dos vínculos siguen activos — ${detail}`,
+  );
+  assert.equal(
+    links.filter((link) => link.status === 'ACTIVE' && link.role === 'OWNER').length,
+    2,
+    `los dos siguen siendo principales — ${detail}`,
+  );
+  // Un vínculo activo alcanza para que el perfil siga siendo administrable (S10).
+  assert.notEqual(await repo.findSeniorForCaregiver(created.id, OWNER_ID), null);
+  assert.notEqual(await repo.findSeniorForCaregiver(created.id, FAMILY_ID), null);
 });
 
 // S4 — el listado de familiares de un adulto, con nombre y rol.

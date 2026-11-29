@@ -35,7 +35,11 @@ código tal como está escrito (código `backend/src/modules/seniors/`, `backend
   (`OWNER`/`FAMILY`) es informativo, no cambia comportamiento.
 - Agregar un familiar es idempotente y no toca los vínculos existentes (S3): entra como `FAMILY`
   y el índice único impide duplicar a la misma persona.
-- Revocar es **desactivar, nunca borrar**: el `status` pasa a `REVOKED` y el registro queda.
+- Revocar es **desactivar, nunca borrar**: el `status` pasa a `REVOKED` y el registro queda. La
+  transición no vive en el dominio: `domain/seniorLink.ts` no tiene ninguna función de revocación,
+  porque la regla entera —condicionar la escritura al par `ACTIVE` y `FAMILY` y responder
+  `CURRENT_OWNER` cuando no matchea— se resuelve en UNA escritura del adaptador
+  (`revokeCaregiverLink` de `MongooseSeniorRepository`).
 - **Un vínculo inactivo no autoriza** (D2). Toda lectura del slice exige vínculo `ACTIVE`: la
   lista, el detalle, la ficha médica y el listado de familiares consultan por el puerto, que
   autoriza contra `seniorlinks` en la consulta.
@@ -101,7 +105,10 @@ backend/src/modules/seniors/
   │                                proyecciones toPublicSenior / toSeniorMedicalRecord
   domain/seniorLink.ts             reglas del vínculo: createOwnerLink / createFamilyLink,
   │                                isActiveLink, canCaregiverAccessSenior, isObjectIdHex,
-  │                                revokeLink / reactivateLink (vuelta sólo por invitación, HU-012)
+  │                                reactivateLink / reactivationFields (vuelta sólo por
+  │                                invitación, HU-012). Revocar NO es una transición de
+  │                                dominio: es una escritura condicionada del adaptador
+  │                                sobre `{ status: 'ACTIVE', role: 'FAMILY' }`
   application/CreateSeniorProfile.ts
   application/ListSeniorProfiles.ts
   application/GetSeniorProfile.ts
@@ -132,9 +139,13 @@ backend/src/modules/seniors/
   invitación (HU-011, vínculo `FAMILY` con `invitedBy`). La invitación vive en su propia colección
   (`caregiverinvitations`) y su contrato está en `docs/seniors-api.md`; nunca reusa el QR del adulto
   mayor (L11 del backlog), porque ese token significa «este es su dispositivo».
-- El **cuidador principal** (HU-011) es la etiqueta `role: 'OWNER'` del vínculo: se reasigna con una
-  sola escritura atómica sobre los vínculos activos y **no** cambia ninguna autorización. Quien le dé
-  privilegios reabre HU-005 (S1/S2) y esta sección.
+- El **cuidador principal** (HU-011) es la etiqueta `role: 'OWNER'` del vínculo: se reasigna con
+  DOS escrituras del adaptador —promueve al objetivo con una escritura condicionada a su vínculo
+  `ACTIVE` y después degrada a `FAMILY` a UN solo principal ajeno, el de `createdAt` más antiguo—,
+  nunca con un `updateMany` sobre todos los demás, y **no** cambia ninguna autorización. El objetivo
+  no se degrada en su propia petición y una interrupción entre las dos escrituras deja un principal
+  de más: es un estado seguro (los dos autorizan y los dos están protegidos de la revocación) que
+  nunca deja el perfil sin principal. Quien le dé privilegios reabre HU-005 (S1/S2) y esta sección.
 - Revocar un vínculo `ACTIVE` y reasignar el perfil son de HU-012: aceptar una invitación nunca
   reactiva un vínculo `REVOKED` de otro par. La excepción es el MISMO par `(seniorId, caregiverId)`
   que acepta: ahí la aceptación sí lo reactiva (S11 de HU-012, `reactivateLink` en el dominio y una
