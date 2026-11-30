@@ -298,3 +298,15 @@ desconocido.
   anotada para no repetir el gasto: el plan se declaró **después** de commitear la corrección, y el
   proveedor podría estar tratándolo como candidato ya cambiado. La próxima vez: declarar el plan
   antes de tocar el archivo.
+- **L17** — Revisión nativa del delta de `b4d8238` en el linaje **`review-dd6b117b8bb179b6`**
+  (73 líneas, `risk` + `reliability`): **aprobada y quemada**, con tres
+  hallazgos y sólo uno refutado. `R1-001` era un CRITICAL —una URL con `%2F` podía escapar del espacio
+  `chk-` y borrar otra base— y el refutador **lo refutó**; `R3-001` (que el path decodificado se
+  reasignara sin normalizar, así que la base borrada no era la validada) y `R3-002` (la limpieza
+  conectaba aunque el setup nunca hubiera funcionado, pagando un segundo timeout) eran **ciertos y
+  míos**. Cerrados en **`546857b`** con un helper único en `backend/tests/support/mongoTestDb.ts`:
+  el nombre se normaliza a **UN** segmento que empiece con `chk-`, `isolatedUrl` devuelve `null` si el
+  guard rechaza, y la limpieza sólo corre si el archivo llegó a conectar. Probado caso por caso —
+  barra final normaliza, segundo segmento y `%2F` rechazan, `prod` rechaza, `chk-x` aísla— y la suite
+  entera sigue en **407/407** con replica set real.
+
