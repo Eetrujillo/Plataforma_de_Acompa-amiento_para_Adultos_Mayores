@@ -1,8 +1,9 @@
 # Activities API — contrato del módulo de actividades
 
 Una actividad es lo que el familiar agenda para el adulto mayor: un título y un momento. Este
-documento cubre **sólo** la creación (HU-013). Repetir, editar, eliminar, aprobar y listar la rutina
-son HUs distintas y no tienen contrato acá todavía (ver «Lo que esta HU no expone»).
+documento cubre **sólo** la creación (HU-013) y su repetición (HU-014). Editar, eliminar, aprobar y
+listar la rutina son HUs distintas y no tienen contrato acá todavía (ver «Lo que este contrato todavía
+no expone»).
 
 Todas las rutas exigen `Authorization: Bearer <jwt>` de un usuario con rol `CAREGIVER`. Sin token:
 `401 UNAUTHORIZED`. Con sesión de otro rol: `403 FORBIDDEN`. El guard de rol es
@@ -30,10 +31,11 @@ La zona horaria del perfil es la autoridad para interpretar una fecha. Todo lo d
 | `createdBy` | `ObjectId` en hex del familiar | **la sesión**, nunca el cuerpo |
 | `createdAt`, `updatedAt` | fecha ISO-8601 en UTC | el servidor |
 
-No hay descripción, ni repetición, ni adjuntos, ni campos de aprobación en esta HU. Un campo que no
-esté en la tabla es `400 INVALID_BODY` con `details.field`: la ruta **no** ignora lo que no entiende,
-porque un `repeat` silenciado haría que el panel creyera que la repetición quedó guardada, y la
-repetición es HU-014.
+La tabla es también el **JSON de lectura**: son nueve campos y ninguna ocurrencia de una serie agrega
+otros («Repetir una actividad»). No hay descripción, ni adjuntos, ni campos de aprobación en esta HU.
+Un campo que no esté en la tabla ni sea el `repeat` de HU-014 es `400 INVALID_BODY` con
+`details.field`: la ruta **no** ignora lo que no entiende, porque un campo silenciado haría que el
+panel creyera que quedó guardado.
 
 ## La zona horaria la resuelve el servidor, no el cliente
 
@@ -69,7 +71,9 @@ Dos bordes del calendario, con su respuesta:
 
 - Una hora de pared que **no existe** en esa zona —el hueco que abre el cambio de horario— es
   `400 INVALID_SCHEDULED_AT`. `America/Bogota` no tiene cambios de horario, pero `timezone` es una
-  zona IANA libre y el contrato no puede depender de dónde vive la persona.
+  zona IANA libre y el contrato no puede depender de dónde vive la persona. En una serie (HU-014) el
+  hueco se resuelve ocurrencia por ocurrencia: la que se está creando sí es este mismo `400` y las
+  demás se omiten con `OCCURRENCE_SKIPPED` («Repetir una actividad»).
 - Una hora **ambigua** —la que se repite cuando el reloj atrasa— se resuelve en su **primera**
   ocurrencia y no es un error. Es determinista y está documentado para que nadie tenga que adivinar.
 - Una zona que el `runtime` **no conozca** —un documento editado a mano, una base IANA vieja— es
@@ -80,7 +84,9 @@ Dos bordes del calendario, con su respuesta:
 ## POST /api/seniors/:id/activities — HU-013
 
 Guards `requireSession` + `requireRole('CAREGIVER')` y vínculo `ACTIVE` con el perfil. Sin vínculo, el
-mismo `404 SENIOR_NOT_FOUND` de este slice.
+mismo `404 SENIOR_NOT_FOUND` de este slice. Acá se documenta el pedido **sin** repetición; el campo
+opcional `repeat`, la respuesta con `occurrences` y `INVALID_REPEAT` son de HU-014 y están en «Repetir
+una actividad».
 
 ```http
 201 Created
@@ -119,7 +125,7 @@ Errores:
 | --- | --- | --- |
 | `400` | `INVALID_TITLE` | el título falta, no es texto, queda vacío después de normalizar, o supera los 60 caracteres. `details.field: "title"` |
 | `400` | `INVALID_SCHEDULED_AT` | `localDateTime` falta, no es texto, no tiene la forma `YYYY-MM-DDTHH:mm`, la fecha no existe en el calendario (`2026-02-30`), o la hora de pared no existe en la zona del perfil. `details.field: "localDateTime"` |
-| `400` | `INVALID_BODY` | el cuerpo no es un objeto, o trae un campo que esta HU no define; `details.field` marca cuál (en el cuerpo no-objeto no hay campo que marcar). Los dos campos que la HU **sí** define tienen su propio código cualquiera sea su tipo: un `title` numérico es `INVALID_TITLE` y un `localDateTime` numérico es `INVALID_SCHEDULED_AT` |
+| `400` | `INVALID_BODY` | el cuerpo no es un objeto, o trae un campo que este contrato no define —`repeat` ya no está en esa lista: es de HU-014 y tiene su propio código—; `details.field` marca cuál (en el cuerpo no-objeto no hay campo que marcar). Los campos que el contrato **sí** define tienen su propio código cualquiera sea su tipo: un `title` numérico es `INVALID_TITLE`, un `localDateTime` numérico es `INVALID_SCHEDULED_AT` y un `repeat` mal formado es `INVALID_REPEAT` |
 | `401` | `UNAUTHORIZED` | no hay sesión, o el token no sirve |
 | `403` | `FORBIDDEN` | la sesión no es de rol `CAREGIVER` |
 | `404` | `SENIOR_NOT_FOUND` | el perfil es ajeno, no existe, el id está mal formado o es el de un `CAREGIVER`: **mismo status, mismo código y mismo mensaje en los cuatro casos**, sin `details` |
@@ -163,6 +169,124 @@ Detalles que fija el contrato:
   `null`, para que el cliente no distinga «no hay advertencias» de «el servidor no las manda».
 - `SCHEDULED_IN_PAST` no bloquea nada: la actividad queda en el mismo estado que cualquier otra y
   sigue el camino de aprobación de HU-017.
+- Con repetición (HU-014) se evalúa **sólo sobre la primera ocurrencia**, con el mismo reloj leído una
+  sola vez por pedido; las ocurrencias siguientes no se comparan contra el reloj («Repetir una
+  actividad»).
+
+## Repetir una actividad — HU-014
+
+El cuerpo acepta un campo **opcional** `repeat`. Sin él, el pedido y la respuesta son los de HU-013
+byte a byte. Con él, el pedido crea una **serie**: la misma actividad agendada en los días que diga la
+regla, con la hora de pared y la zona de siempre.
+
+| `repeat.type` | Qué genera |
+| --- | --- |
+| ausente o `"ONCE"` | una sola ocurrencia: la de `localDateTime` |
+| `"DAILY"` | una ocurrencia por día |
+| `"WEEKLY"` | una ocurrencia por cada día de `daysOfWeek` |
+
+Los nombres son exactos y el conjunto es cerrado: `"ones"`, `"DIARIO"` o cualquier otro `type` es
+`400 INVALID_REPEAT`. Los otros campos de `repeat`:
+
+| Campo | Regla | Cuándo |
+| --- | --- | --- |
+| `daysOfWeek` | arreglo **no vacío** de enteros ISO-8601, `1` = lunes … `7` = domingo, únicos y en cualquier orden | sólo `WEEKLY`; es el «al menos un día» del criterio |
+| `endsAt` | fecha local `YYYY-MM-DD` en el `timezone` del perfil, no anterior a la fecha local de la primera ocurrencia | toda repetición |
+| `maxOccurrences` | entero de `1` a `366` | toda repetición |
+
+Una serie abierta no existe: `DAILY` y `WEEKLY` exigen **exactamente uno** de `endsAt` o
+`maxOccurrences`. Ninguno, o los dos, es `400 INVALID_REPEAT`. El tope de `366` —un año— es defensivo,
+no una regla de producto.
+
+`ONCE` —o el campo ausente— no lleva ninguno de los tres: `daysOfWeek`, `endsAt` o `maxOccurrences`
+junto a `ONCE` es `400 INVALID_REPEAT`, no un campo ignorado. Es la misma razón de HU-013: lo que la
+ruta no entiende se rechaza, porque el panel creería que quedó guardado.
+
+Pedido con repetición:
+
+```http
+POST /api/seniors/507f1f77bcf86cd799439011/activities
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{
+  "title": "Caminata matutina",
+  "localDateTime": "2026-03-16T08:30",
+  "repeat": { "type": "WEEKLY", "daysOfWeek": [1, 3, 5], "maxOccurrences": 3 }
+}
+```
+
+La respuesta de una serie agrega `occurrences` al sobre de HU-013:
+
+```http
+201 Created
+
+{
+  "activity": {
+    "id": "6710f2a41b2c3d4e5f607182",
+    "seniorId": "507f1f77bcf86cd799439011",
+    "title": "Caminata matutina",
+    "scheduledAt": "2026-03-16T13:30:00.000Z",
+    "timezone": "America/Bogota",
+    "status": "PENDING_APPROVAL",
+    "createdBy": "507f1f77bcf86cd799439012",
+    "createdAt": "2026-11-05T20:41:00.000Z",
+    "updatedAt": "2026-11-05T20:41:00.000Z"
+  },
+  "occurrences": [
+    { "id": "6710f2a41b2c3d4e5f607182", "…": "…", "scheduledAt": "2026-03-16T13:30:00.000Z" },
+    { "id": "6710f2a41b2c3d4e5f607183", "…": "…", "scheduledAt": "2026-03-18T13:30:00.000Z" },
+    { "id": "6710f2a41b2c3d4e5f607184", "…": "…", "scheduledAt": "2026-03-20T13:30:00.000Z" }
+  ],
+  "warnings": []
+}
+```
+
+- `activity` es la **primera** ocurrencia y `occurrences` las trae **todas**, en orden cronológico y
+  con la primera incluida. `warnings` es **siempre** un arreglo, como en HU-013.
+- Cada ocurrencia se serializa con **exactamente** los nueve campos de HU-013 (`id`, `seniorId`,
+  `title`, `scheduledAt`, `timezone`, `status`, `createdBy`, `createdAt`, `updatedAt`). La serie **no**
+  agrega `seriesId` ni `repeat` al JSON: son persistencia, el panel ya sabe qué pidió, y un mapper
+  menos es un lugar menos donde divergir. Leer la serie es de HU-018.
+- Cada ocurrencia conserva la **hora de pared** de `localDateTime` —`08:30` en el ejemplo— y su
+  instante UTC se resuelve contra el `timezone` del perfil día por día, nunca sumando 24 horas: un
+  `DAILY` que cruza un cambio de horario mueve el instante y deja la hora de pared igual. La regla de
+  la zona es la de la skill `activities-hexagonal` §2.
+- Toda ocurrencia nace en el mismo estado que una actividad de una sola vez («El estado de la
+  actividad»): la repetición no adelanta nada de HU-017.
+- Sin `repeat`, y también con `"ONCE"` explícito, el sobre **no** cambia: `201` con
+  `{ activity, warnings }` y sin `occurrences`. Es el cuerpo de HU-013 byte a byte, y su pin sigue
+  comparándolo entero.
+
+### Las advertencias de una serie
+
+`warnings` sigue siendo un arreglo y una serie puede traer dos códigos; ninguno es un `400`:
+
+| `code` | Cuándo | Efecto |
+| --- | --- | --- |
+| `SCHEDULED_IN_PAST` | la **primera** ocurrencia es anterior al reloj del servidor | la serie se crea igual |
+| `OCCURRENCE_SKIPPED` | una ocurrencia cae en una hora de pared que **no existe** en el `timezone` del perfil —el hueco de un cambio de horario— | esa ocurrencia se **omite** y el resto de la serie se crea igual |
+
+```json
+{ "code": "OCCURRENCE_SKIPPED", "message": "…" }
+```
+
+- `SCHEDULED_IN_PAST` se evalúa **sólo sobre la primera ocurrencia**, con el reloj del servidor leído
+  una sola vez por pedido (§ La advertencia de fecha pasada). Una serie cuya primera fecha ya pasó se
+  crea y advierte; las ocurrencias siguientes no se comparan contra el reloj.
+- `OCCURRENCE_SKIPPED` existe porque una serie larga no se rechaza entera por un día raro: se omite la
+  ocurrencia imposible y se crea el resto.
+- La **primera** ocurrencia no se omite nunca: si su hora de pared no existe en la zona, es
+  `400 INVALID_SCHEDULED_AT` como en HU-013 y no se crea nada.
+
+### Errores propios de la repetición
+
+Se suman a los de HU-013; los guards, el `401`, el `403` y el `404 SENIOR_NOT_FOUND` uniforme no
+cambian con una serie, porque la autorización no mira el cuerpo del pedido.
+
+| Status | `error.code` | Cuándo |
+| --- | --- | --- |
+| `400` | `INVALID_REPEAT` | la regla no es válida: un `repeat` que no es un objeto, un `type` que no es `ONCE`, `DAILY` o `WEEKLY`, `WEEKLY` sin `daysOfWeek` o con un arreglo vacío, un día repetido, fuera de `1..7` o que no es entero, `DAILY` o `WEEKLY` sin exactamente uno de `endsAt` / `maxOccurrences`, `endsAt` malformado o anterior a la primera ocurrencia, `maxOccurrences` fuera de `1..366`, o `daysOfWeek` / `endsAt` / `maxOccurrences` junto a `ONCE`. `details.field: "repeat"` |
 
 ## El estado de la actividad
 
@@ -182,14 +306,14 @@ mayor hasta la aprobación» se cumple por construcción. Cuando HU-018 construy
 filtrar `status: 'APPROVED'`; queda escrito acá para que no se invente después como si fuera un campo
 más.
 
-## Lo que esta HU no expone
+## Lo que este contrato todavía no expone
 
-No hay `GET`, `PATCH`, `DELETE` ni ruta de listado de actividades, y no es un olvido:
+No hay `GET`, `PATCH`, `DELETE` ni ruta de listado de actividades, y no es un olvido. Repetir salió de
+esta lista con HU-014: su contrato está en «Repetir una actividad».
 
 | Superficie | HU dueña |
 | --- | --- |
 | Listar la rutina del día | HU-018 |
-| Repetir (una vez, diario, días sueltos) | HU-014 |
 | Editar la información de las ocurrencias | HU-015 |
 | Eliminar y retirar de la rutina | HU-016 |
 | Aprobar, rechazar y designar al cuidador de confianza | HU-017 |

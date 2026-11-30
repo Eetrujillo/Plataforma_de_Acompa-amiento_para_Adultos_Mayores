@@ -56,7 +56,7 @@ Cada request recibe un id antes de llegar a cualquier ruta:
 | `400` | `WEAK_PASSWORD` | la contraseña no cumple la regla (mínimo 8 caracteres, con al menos una letra y un dígito) |
 | `400` | `TERMS_NOT_ACCEPTED` | la bandera de consentimiento `acceptedTerms` falta o no es `true` (registro del familiar y canje del QR del adulto mayor; Ley 1581) |
 | `400` | `INVALID_EMAIL` | el correo no tiene formato válido (registro, reenvío de verificación, recuperación de contraseña o invitación de otro familiar, HU-011) |
-| `400` | `INVALID_BODY` | falta un campo del cuerpo, no es texto o no es del tipo esperado (en el alta de seniors, `details.field` marca el campo); en la creación de una actividad (HU-013) es el cuerpo que no es un objeto y el que trae un campo que la ruta no define —`repeat`, `description`, `status`, `createdBy` se rechazan así en vez de ignorarse—, porque los dos campos que esa ruta sí define tienen su propio código |
+| `400` | `INVALID_BODY` | falta un campo del cuerpo, no es texto o no es del tipo esperado (en el alta de seniors, `details.field` marca el campo); en la creación de una actividad (HU-013) es el cuerpo que no es un objeto y el que trae un campo que la ruta no define —`description`, `status`, `createdBy` se rechazan así en vez de ignorarse—, porque los campos que esa ruta sí define tienen su propio código (`title`, `localDateTime` y, desde HU-014, `repeat`) |
 | `400` | `INVALID_NAME` | el nombre del perfil senior falta, no es texto o queda con menos de 3 caracteres tras normalizar (máximo 120) |
 | `400` | `INVALID_TIMEZONE` | la zona horaria no es una zona IANA válida |
 | `400` | `INVALID_BLOOD_TYPE` | el grupo sanguíneo no está en la enumeración cerrada (`A+ A- B+ B- AB+ AB- O+ O-`); si el campo falta o no es texto, la respuesta es `INVALID_BODY` con `details.field` |
@@ -66,6 +66,7 @@ Cada request recibe un id antes de llegar a cualquier ruta:
 | `400` | `INVALID_EMERGENCY_CONTACT` | el contacto de emergencia necesita nombre de 3 a 120 caracteres y teléfono de 6 a 20 con `+`, dígitos, espacios o guiones |
 | `400` | `INVALID_TITLE` | el título de la actividad falta, no es texto, queda vacío después de normalizar o supera los 60 caracteres contados en puntos de código; `details.field` marca `title` (HU-013) |
 | `400` | `INVALID_SCHEDULED_AT` | la hora de la actividad falta, no es texto, no tiene la forma `YYYY-MM-DDTHH:mm`, la fecha no existe en el calendario o la hora de pared no existe en la zona del perfil (el hueco de un cambio de horario). Un `Z` o un offset explícito también son este error: la zona la pone el servidor con el `timezone` del perfil, no el cliente; `details.field` marca `localDateTime` (HU-013) |
+| `400` | `INVALID_REPEAT` | la regla de repetición de una actividad (HU-014) no es válida: un `repeat` que no es un objeto, un `type` que no es `ONCE`, `DAILY` o `WEEKLY`, `WEEKLY` sin `daysOfWeek` o con un arreglo vacío, un día repetido, fuera del rango `1..7` (ISO-8601, `1` = lunes … `7` = domingo) o que no es entero, `DAILY` o `WEEKLY` sin exactamente uno de `endsAt` o `maxOccurrences`, `endsAt` que no tiene la forma `YYYY-MM-DD` o es anterior a la fecha local de la primera ocurrencia, `maxOccurrences` fuera de `1..366`, o `daysOfWeek` / `endsAt` / `maxOccurrences` acompañando a `ONCE` (no se ignoran); `details.field` marca `repeat` |
 | `400` | `INVALID_TOKEN` | el enlace de verificación de correo o de restablecimiento de contraseña no sirve: vencido, ya usado, inexistente o malformado (respuesta idéntica en los cuatro casos, sin `details`) |
 | `500` | `INTERNAL_ERROR` | error inesperado, o error de Mongoose o del driver sin traducción |
 | `503` | `DATABASE_NOT_READY` | la base no acepta escrituras: replica set sin iniciar (las transacciones de Mongoose necesitan un replica set; `rs0` es solo el nombre que fija este compose) |
@@ -74,6 +75,18 @@ Cada request recibe un id antes de llegar a cualquier ruta:
 
 Un JSON inválido y un cuerpo demasiado grande se traducen a `400`/`413` antes de caer en el `500`
 enmascarado. Las fallas de Mongoose o del driver que no están en la tabla se responden como `500 INTERNAL_ERROR`.
+
+## Advertencias: no son errores
+
+Un `201` de las rutas de actividades puede traer `warnings`, un arreglo que habla del **pedido** y no
+del recurso. No es un status: una advertencia nunca cambia el `201` ni el estado del recurso, así que
+no vive en la tabla de arriba. `warnings` está **siempre** presente —nunca ausente, nunca `null`, `[]`
+cuando no hay nada que avisar— y el contrato de cada código está en `docs/activities-api.md`.
+
+| `code` | Cuándo | HU |
+| --- | --- | --- |
+| `SCHEDULED_IN_PAST` | el instante agendado es estrictamente anterior al reloj del servidor: la actividad se crea igual | HU-013 |
+| `OCCURRENCE_SKIPPED` | una ocurrencia de la serie cae en una hora de pared que **no existe** en el `timezone` del perfil (el hueco de un cambio de horario): esa ocurrencia se omite y el resto de la serie se crea igual. La primera ocurrencia no se omite nunca; si su hora no existe, es `INVALID_SCHEDULED_AT` | HU-014 |
 
 ## Lo que nunca llega al cliente
 
