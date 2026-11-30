@@ -65,8 +65,10 @@ su **primera** ocurrencia y no es error. Colombia es UTC-5 fijo, pero `timezone`
 **S9** — Título: obligatorio, se normaliza con `collapseSpaces`
 (`backend/src/shared/domain/text.ts`, la misma regla del nombre) y después se cuenta. Vacío tras
 normalizar, o más de **60** caracteres contados en puntos de código, es `400 INVALID_TITLE` con
-`details.field: "title"`. Un título que no es texto o falta es `400 INVALID_BODY` con
-`details.field`.
+`details.field: "title"`. Un título que falta o no es texto es el **mismo** `400 INVALID_TITLE`:
+el precedente es `INVALID_NAME` del alta de perfiles, que cubre el campo ausente, el que no es texto
+y el que no llega al mínimo con un solo código. `INVALID_BODY` queda para los otros campos (el que no
+es del tipo esperado y el que esta HU no define).
 
 **S10** — La fecha pasada **no** se rechaza: se crea igual y el sobre trae la advertencia. Si el
 instante resuelto es estrictamente anterior al reloj del servidor (una sola lectura por pedido,
@@ -195,3 +197,13 @@ desconocido.
   reglas» con una tabla de 10, y `.agents/skills/README.md` decía «10 reglas propias» y «nueve
   recuperadas… y dos desde cero», que sumaban 11 sobre 10 filas. Con `activities-hexagonal` son **11
   archivos: ocho recuperadas y tres nuevas**, y los dos documentos quedan coincidiendo con el disco.
+- **L9** — Revisión nativa del candidato T1-T2 (linaje `review-f44f64c649b8fbd5`, una sola lente
+  `readability`, tier **medio**, 6 archivos y 570 líneas): **aprobada**, autoridad quemada. Se revisó
+  `03e677d..HEAD` y **no** `origin/main..HEAD`: el default del proveedor era `2b9eb63`, o sea el diff
+  de 8465 líneas que vuelve a revisar HU-011 y HU-012 (L7). El primer START con el sha abreviado fue
+  rechazado con `native-start-base-ref-unresolvable` —no crea linaje ni escribe nada— y se reenvió con
+  el id de 40 caracteres. Un advisory **R2-001** (WARNING, informativo, sin corrección abierta y sin
+  reabrir el candidato): el contrato mandaba un título ausente o no textual a `INVALID_TITLE` mientras
+  S9 y la skill lo mandaban a `INVALID_BODY`, así que dos fuentes exigían códigos distintos sobre la
+  misma entrada. **Corregido**: gana `INVALID_TITLE` para los tres casos, que es el precedente de
+  `INVALID_NAME` en el alta de perfiles, y `INVALID_BODY` queda para los otros campos.

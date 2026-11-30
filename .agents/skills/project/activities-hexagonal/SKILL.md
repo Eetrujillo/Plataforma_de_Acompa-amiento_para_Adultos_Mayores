@@ -76,8 +76,10 @@ estas cinco reglas. El contrato HTTP completo está en `docs/activities-api.md` 
   el problema es el mismo campo.
 - Se cuenta en **puntos de código** (`Array.from(texto).length`), no en bytes ni en unidades UTF-16.
   Un emoji o un acento no son dos caracteres para la persona que escribe.
-- Un título que no es texto, o que falta, es `400 INVALID_BODY` con `details.field`: la forma la
-  decide el controlador, la regla la decide el caso de uso.
+- Un título que **falta o no es texto también es `400 INVALID_TITLE`**, con `details.field`: el
+  precedente es `INVALID_NAME` del alta de perfiles, que cubre el campo ausente, el que no es texto y
+  el que no llega al mínimo, los tres con un solo código. `INVALID_BODY` queda para los otros campos:
+  el que no es del tipo esperado y el que esta HU no define.
 - El título se guarda **ya normalizado** y la respuesta devuelve lo guardado. Guardar el original y
   normalizar al leer hace que el máximo dependa de quién lea.
 
