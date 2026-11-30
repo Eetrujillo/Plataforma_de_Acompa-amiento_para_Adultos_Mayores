@@ -46,5 +46,9 @@ test('rechaza la URL vacía y la que no parsea', () => {
   assert.equal(testDbSegment(''), null);
   assert.equal(guardAcceptsUrl(''), false);
   assert.equal(isolatedUrl('', '-auth'), null);
+  // R3-001 del round anterior: la URL malformada se pinea en los TRES caminos, no
+  // sólo en el que extrae el segmento.
   assert.equal(testDbSegment('no-es-una-url'), null);
+  assert.equal(guardAcceptsUrl('no-es-una-url'), false);
+  assert.equal(isolatedUrl('no-es-una-url', '-auth'), null);
 });
