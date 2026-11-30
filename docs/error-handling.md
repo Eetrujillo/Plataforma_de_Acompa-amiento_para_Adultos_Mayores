@@ -56,7 +56,7 @@ Cada request recibe un id antes de llegar a cualquier ruta:
 | `400` | `WEAK_PASSWORD` | la contraseña no cumple la regla (mínimo 8 caracteres, con al menos una letra y un dígito) |
 | `400` | `TERMS_NOT_ACCEPTED` | la bandera de consentimiento `acceptedTerms` falta o no es `true` (registro del familiar y canje del QR del adulto mayor; Ley 1581) |
 | `400` | `INVALID_EMAIL` | el correo no tiene formato válido (registro, reenvío de verificación, recuperación de contraseña o invitación de otro familiar, HU-011) |
-| `400` | `INVALID_BODY` | falta un campo del cuerpo, no es texto o no es del tipo esperado (en el alta de seniors, `details.field` marca el campo); en la creación de una actividad, además, el cuerpo trae un campo que la ruta no define (HU-013: `repeat`, `description` y el estado se rechazan así en vez de ignorarse) |
+| `400` | `INVALID_BODY` | falta un campo del cuerpo, no es texto o no es del tipo esperado (en el alta de seniors, `details.field` marca el campo); en la creación de una actividad (HU-013) es el cuerpo que no es un objeto y el que trae un campo que la ruta no define —`repeat`, `description`, `status`, `createdBy` se rechazan así en vez de ignorarse—, porque los dos campos que esa ruta sí define tienen su propio código |
 | `400` | `INVALID_NAME` | el nombre del perfil senior falta, no es texto o queda con menos de 3 caracteres tras normalizar (máximo 120) |
 | `400` | `INVALID_TIMEZONE` | la zona horaria no es una zona IANA válida |
 | `400` | `INVALID_BLOOD_TYPE` | el grupo sanguíneo no está en la enumeración cerrada (`A+ A- B+ B- AB+ AB- O+ O-`); si el campo falta o no es texto, la respuesta es `INVALID_BODY` con `details.field` |

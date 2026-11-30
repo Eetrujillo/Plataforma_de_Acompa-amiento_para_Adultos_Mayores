@@ -72,6 +72,10 @@ Dos bordes del calendario, con su respuesta:
   zona IANA libre y el contrato no puede depender de dónde vive la persona.
 - Una hora **ambigua** —la que se repite cuando el reloj atrasa— se resuelve en su **primera**
   ocurrencia y no es un error. Es determinista y está documentado para que nadie tenga que adivinar.
+- Una zona que el `runtime` **no conozca** —un documento editado a mano, una base IANA vieja— es
+  `400 INVALID_SCHEDULED_AT`, no una caída silenciosa a `America/Bogota` y no un `500`. La validación
+  del perfil ya rechaza una zona inventada al darlo de alta; esto cubre el documento que llegó por
+  otro camino.
 
 ## POST /api/seniors/:id/activities — HU-013
 
@@ -115,7 +119,7 @@ Errores:
 | --- | --- | --- |
 | `400` | `INVALID_TITLE` | el título falta, no es texto, queda vacío después de normalizar, o supera los 60 caracteres. `details.field: "title"` |
 | `400` | `INVALID_SCHEDULED_AT` | `localDateTime` falta, no es texto, no tiene la forma `YYYY-MM-DDTHH:mm`, la fecha no existe en el calendario (`2026-02-30`), o la hora de pared no existe en la zona del perfil. `details.field: "localDateTime"` |
-| `400` | `INVALID_BODY` | un campo no es del tipo esperado, o el cuerpo trae un campo que esta HU no define. `details.field` marca cuál |
+| `400` | `INVALID_BODY` | el cuerpo no es un objeto, o trae un campo que esta HU no define; `details.field` marca cuál (en el cuerpo no-objeto no hay campo que marcar). Los dos campos que la HU **sí** define tienen su propio código cualquiera sea su tipo: un `title` numérico es `INVALID_TITLE` y un `localDateTime` numérico es `INVALID_SCHEDULED_AT` |
 | `401` | `UNAUTHORIZED` | no hay sesión, o el token no sirve |
 | `403` | `FORBIDDEN` | la sesión no es de rol `CAREGIVER` |
 | `404` | `SENIOR_NOT_FOUND` | el perfil es ajeno, no existe, el id está mal formado o es el de un `CAREGIVER`: **mismo status, mismo código y mismo mensaje en los cuatro casos**, sin `details` |
@@ -123,6 +127,10 @@ Errores:
 Un perfil de **otro** familiar y un perfil inexistente devuelven el mismo cuerpo byte por byte.
 Distinguirlos confirmaría que un id existe: es la filtración que la regla de propiedad evita, y los
 pins lo comparan serializado completo, no por status.
+
+Un `:id` **vacío** (`POST /api/seniors//activities`) no llega a la ruta y responde el `404 NOT_FOUND`
+genérico de la app, igual que el resto del slice: el ruteo de Express no matchea un segmento vacío.
+No filtra nada y no es una excepción de esta HU.
 
 ## La advertencia de fecha pasada
 

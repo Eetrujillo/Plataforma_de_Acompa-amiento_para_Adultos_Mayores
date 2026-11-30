@@ -136,10 +136,14 @@ desconocido.
   corregida por el padre (L11).
 - **T5** · S1-S5 · pins de aceptación: zona horaria con dos perfiles de zona distinta, los dos
   extremos del título (vacío y 61), fecha pasada con y sin advertencia, paridad de cuerpo completo del
-  `404`, estado de nacimiento, campo desconocido rechazado.
+  `404`, estado de nacimiento, campo desconocido rechazado. **Hecho: `fd2c5a2`**, con las sondas de la
+  verificación independiente adoptadas como pins durables (offsets no enteros, `__proto__`, vínculo
+  `REVOKED`, ausencia de toda ruta de lectura, reloj que lanza si se lo lee dos veces).
 - **T6** · checks · `npm run typecheck`, `npm test` sin y con `MONGO_URL` (prefijo `chk-hu013-`),
   `npm run build`, verificación independiente si algún criterio toca riesgo alto, y revisión nativa
-  por commit.
+  por commit. **Hecho en parte:** `typecheck` limpio, **406/406** con replica set real, 337 pass + 69
+  skipped sin base, `build` verde, y la verificación independiente con PASS en las doce specs. Falta
+  la revisión nativa del tramo.
 - **T7** · estado · corregir la frase de `docs/estado-del-proyecto.md` que dice que no hay modelo de
   actividades, y anotar el Sprint 2 como iniciado. **Hecho en este commit**: la tabla del Sprint 2
   arranca con la fila de HU-013 en 🟡 y el detalle de lo que existe y lo que falta.
@@ -240,3 +244,16 @@ desconocido.
   dependencia `date-fns`/`date-fns-tz` (`Risk: item 5`) entra con T3 y sirve también a HU-014 y
   HU-015; y el arnés de tests sigue dejando `<base>` y `<base>-invite` sin dropear en cada corrida
   (deuda ajena a esta HU, L10).
+- **L13** — Verificación independiente (`gentle-ai-verify`) sobre `b3b889b`: **PASS en S6, S7, S8, S9,
+  S10, S11, S12, S13, S14, S15, S16 y S17, sin bloqueadores**, con sondas propias contra Mongo real
+  (cero escrituras en los cinco caminos denegados) y una sonda de reloj que **lanza en la segunda
+  lectura**, que es la forma de pinear S10 sin depender de dos lecturas del reloj. Tres observaciones,
+  ninguna FAIL, y las tres eran mías: (i) la fila de `INVALID_BODY` del contrato prometía cubrir «un
+  campo del tipo equivocado», pero los dos campos de la HU tienen su propio código (`title: 42` es
+  `INVALID_TITLE`), así que esa cláusula quedaba muerta; (ii) un `:id` **vacío** no matchea la ruta y
+  responde el `404` genérico de la app, cosa que el contrato no decía (es comportamiento preexistente
+  del ruteo); (iii) el contrato no declaraba qué pasa con un `timezone` de perfil que el runtime no
+  conozca —el código responde `400 INVALID_SCHEDULED_AT`, que es lo seguro, pero no estaba escrito—.
+  Las tres corregidas en `docs/activities-api.md` y `docs/error-handling.md`. Las sondas del
+  verificador se adoptaron como pins durables en `fd2c5a2`, con tres correcciones de tipos porque las
+  había escrito sin pasar `tsc`.
