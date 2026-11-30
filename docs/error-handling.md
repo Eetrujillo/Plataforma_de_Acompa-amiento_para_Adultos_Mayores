@@ -56,7 +56,7 @@ Cada request recibe un id antes de llegar a cualquier ruta:
 | `400` | `WEAK_PASSWORD` | la contraseña no cumple la regla (mínimo 8 caracteres, con al menos una letra y un dígito) |
 | `400` | `TERMS_NOT_ACCEPTED` | la bandera de consentimiento `acceptedTerms` falta o no es `true` (registro del familiar y canje del QR del adulto mayor; Ley 1581) |
 | `400` | `INVALID_EMAIL` | el correo no tiene formato válido (registro, reenvío de verificación, recuperación de contraseña o invitación de otro familiar, HU-011) |
-| `400` | `INVALID_BODY` | falta un campo del cuerpo, no es texto o no es del tipo esperado (en el alta de seniors, `details.field` marca el campo) |
+| `400` | `INVALID_BODY` | falta un campo del cuerpo, no es texto o no es del tipo esperado (en el alta de seniors, `details.field` marca el campo); en la creación de una actividad, además, el cuerpo trae un campo que la ruta no define (HU-013: `repeat`, `description` y el estado se rechazan así en vez de ignorarse) |
 | `400` | `INVALID_NAME` | el nombre del perfil senior falta, no es texto o queda con menos de 3 caracteres tras normalizar (máximo 120) |
 | `400` | `INVALID_TIMEZONE` | la zona horaria no es una zona IANA válida |
 | `400` | `INVALID_BLOOD_TYPE` | el grupo sanguíneo no está en la enumeración cerrada (`A+ A- B+ B- AB+ AB- O+ O-`); si el campo falta o no es texto, la respuesta es `INVALID_BODY` con `details.field` |
@@ -64,6 +64,8 @@ Cada request recibe un id antes de llegar a cualquier ruta:
 | `400` | `INVALID_CONDITIONS` | ídem para las condiciones |
 | `400` | `INVALID_MEDICATIONS` | ídem para la medicación |
 | `400` | `INVALID_EMERGENCY_CONTACT` | el contacto de emergencia necesita nombre de 3 a 120 caracteres y teléfono de 6 a 20 con `+`, dígitos, espacios o guiones |
+| `400` | `INVALID_TITLE` | el título de la actividad falta, no es texto, queda vacío después de normalizar o supera los 60 caracteres contados en puntos de código; `details.field` marca `title` (HU-013) |
+| `400` | `INVALID_SCHEDULED_AT` | la hora de la actividad falta, no es texto, no tiene la forma `YYYY-MM-DDTHH:mm`, la fecha no existe en el calendario o la hora de pared no existe en la zona del perfil (el hueco de un cambio de horario). Un `Z` o un offset explícito también son este error: la zona la pone el servidor con el `timezone` del perfil, no el cliente; `details.field` marca `localDateTime` (HU-013) |
 | `400` | `INVALID_TOKEN` | el enlace de verificación de correo o de restablecimiento de contraseña no sirve: vencido, ya usado, inexistente o malformado (respuesta idéntica en los cuatro casos, sin `details`) |
 | `500` | `INTERNAL_ERROR` | error inesperado, o error de Mongoose o del driver sin traducción |
 | `503` | `DATABASE_NOT_READY` | la base no acepta escrituras: replica set sin iniciar (las transacciones de Mongoose necesitan un replica set; `rs0` es solo el nombre que fija este compose) |
