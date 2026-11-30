@@ -8,7 +8,7 @@
  * ni de repetición; el índice { seniorId, scheduledAt } existe en la colección; y
  * el enum del modelo es exactamente `ACTIVITY_STATUSES`.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { connect, disconnect } from 'mongoose';
 
@@ -24,13 +24,28 @@ import { AppError } from '../src/shared/errors/AppError.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../src/modules/seniors/application/loadAccessibleSenior.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
-const URL_DB = MONGO_URL === ''
-  ? ''
-  : (() => {
-      const parsed = new URL(MONGO_URL);
-      parsed.pathname = '/chk-hu013-verify-zzprobe';
-      return parsed.toString();
-    })();
+
+/**
+ * R3-001 (advisory): la base de este archivo se deriva del nombre configurado, no
+ * de una constante. Con un nombre fijo, dos corridas en el mismo host —o dos
+ * shards de CI— compartían base y se borraban los datos entre sí.
+ */
+function isolatedUrl(url: string): string {
+  const parsed = new URL(url);
+  const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+  parsed.pathname = `/${dbName}-auth`;
+  return parsed.toString();
+}
+
+/** El mismo guard del resto del arnés: fuera de `chk-` no se toca nada. */
+function guardAcceptsUrl(url: string): boolean {
+  if (url === '') return false;
+  const dbName = decodeURIComponent(new URL(url).pathname.replace(/^\/+/, ''));
+  return dbName.startsWith('chk-');
+}
+
+const URL_DB = MONGO_URL === '' ? '' : isolatedUrl(MONGO_URL);
+const GUARD_ACCEPTS = guardAcceptsUrl(MONGO_URL);
 
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 
@@ -40,7 +55,7 @@ test('SONDA S6/S11/S12/S14: con Mongo real solo un vinculo ACTIVE escribe', asyn
     return;
   }
   const dbName = decodeURIComponent(new URL(MONGO_URL).pathname.replace(/^\/+/, ''));
-  if (!dbName.startsWith('chk-')) throw new Error('base no permitida: ' + dbName);
+  if (!GUARD_ACCEPTS) throw new Error('base no permitida: ' + dbName);
 
   const connection = await connect(URL_DB, { serverSelectionTimeoutMS: 10000 });
   try {
@@ -166,10 +181,22 @@ test('SONDA S6/S11/S12/S14: con Mongo real solo un vinculo ACTIVE escribe', asyn
   );
   assert.equal(await UserModel.countDocuments({ role: 'SENIOR', linkStatus: 'PENDING' }), 3);
 
-  await ActivityModel.deleteMany({});
-  await SeniorLinkModel.deleteMany({});
-  await UserModel.deleteMany({});
-  if (db !== undefined) await db.dropDatabase();
+  } finally {
+    await disconnect();
+  }
+});
+
+// R3-001 (advisory): la limpieza vive en un `after`, así corre también cuando una
+// aserción falla. Antes estaba dentro del `try` y después de los asserts, de modo
+// que un fallo dejaba la base sembrada en el host.
+after(async () => {
+  if (!GUARD_ACCEPTS) return;
+  const cleanup = await connect(URL_DB, { serverSelectionTimeoutMS: 10000 });
+  try {
+    await ActivityModel.deleteMany({});
+    await SeniorLinkModel.deleteMany({});
+    await UserModel.deleteMany({});
+    await cleanup.connection.db?.dropDatabase();
   } finally {
     await disconnect();
   }
