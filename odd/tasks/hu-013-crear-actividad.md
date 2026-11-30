@@ -1,0 +1,180 @@
+# HU-013 — Crear una actividad
+
+Rama: `hu-013-crear-actividad`, desde `main` (`03e677d`). `main` estaba en `2b9eb63`, 23 commits atrás
+y **ancestro estricto** de `prod`: se alineó por fast-forward, sin reescribir historia y sin push
+(L2-L3). Es la primera HU del Sprint 2, así que **abre** el modelo de actividades.
+
+Alcance de este round: **sólo backend**. La app React Native no existe en el repo
+(`docs/estado-del-proyecto.md` §14), así que la pantalla del familiar queda como contrato escrito.
+
+Código: `backend/src/modules/activities/` (slice nuevo: dominio, caso de uso, puerto, adaptador,
+controlador) y `backend/src/shared/models/Activity.ts`. La ruta se declara en el router del slice
+`seniors` (`backend/src/modules/seniors/infrastructure/seniorRoutes.ts`) porque
+`/api/seniors/:id/activities` es sub-recurso del path del perfil, y el caso de uso entra por la
+composición de ese slice (`backend/src/modules/seniors/index.ts` → `backend/src/app.ts:42`). El
+precedente del puerto cruzado es `backend/src/modules/pairing/application/SeniorDevicePort.ts`.
+Contrato en `docs/activities-api.md` (nuevo) y `docs/error-handling.md`.
+
+**Frontera de la unidad de entrega**: la rama nace de `main` ya alineado, así que el diff
+rama-vs-`main` **es** HU-013 completa y cada commit es un candidato de revisión nativa por separado.
+Los archivos compartidos con HUs cerradas son cuatro y el cambio en ellos es aditivo:
+`seniorRoutes.ts`, `seniors/index.ts`, `error-handling.md` y `estado-del-proyecto.md`.
+
+## Specs
+
+### Del backlog (HU-013, los cinco criterios literales de `docs/backlog.md:189-193`)
+
+**S1** — «Guarda la actividad ajustada a la zona horaria del adulto mayor.»
+
+**S2** — «Rechaza títulos vacíos o de más de 60 caracteres.»
+
+**S3** — «Avisa al familiar si la fecha u hora agendada ya pasó.»
+
+**S4** — «Asocia la actividad a un perfil del cual el familiar es dueño; un perfil ajeno responde
+404.»
+
+**S5** — «La actividad nace en estado "por aprobar" y no aparece en la rutina del adulto mayor hasta la
+aprobación de HU-017.»
+
+### Del contrato HTTP (lo que decide este round)
+
+**S6** — Crear una actividad: `POST /api/seniors/:id/activities`, con `requireSession` +
+`requireRole('CAREGIVER')` y además un vínculo `ACTIVE` con ese perfil. Sin vínculo responde el mismo
+`404 SENIOR_NOT_FOUND` del slice, sin `details`. Éxito: `201` con el sobre
+`{ "activity": {…}, "warnings": [] }`. No se emite header `Location`: apunta a una ruta de lectura que
+es de HU-018, y prometer una ruta que no existe es exactamente el error que HU-010 dejó anotado.
+
+**S7** — El cliente manda hora de pared **sin zona**: `localDateTime`, forma exacta `YYYY-MM-DDTHH:mm`
+(16 caracteres). Cualquier otra cosa —`Z`, offset, segundos, sólo fecha— es `400
+INVALID_SCHEDULED_AT`. El servidor resuelve esa hora de pared contra el `timezone` IANA del perfil y
+guarda **dos** cosas: el instante UTC (`scheduledAt`, tipo `Date`) y el snapshot de la zona
+(`timezone`, el valor del perfil al crear). Es la lectura literal de S1: si el cliente calculara el
+instante, el servidor no ajustaría nada. El snapshot importa porque el perfil puede cambiar de zona
+después y HU-014 necesita la hora local para repetir.
+
+**S8** — La zona horaria del pedido **no** se acepta: no hay campo para elegirla. La autoridad es el
+`timezone` del perfil. Una hora de pared que no existe en esa zona (el hueco de un cambio de horario)
+es `400 INVALID_SCHEDULED_AT`; una hora ambigua (la que se repite al atrasar el reloj) se resuelve en
+su **primera** ocurrencia y no es error. Colombia es UTC-5 fijo, pero `timezone` es IANA libre.
+
+**S9** — Título: obligatorio, se normaliza con `collapseSpaces`
+(`backend/src/shared/domain/text.ts`, la misma regla del nombre) y después se cuenta. Vacío tras
+normalizar, o más de **60** caracteres contados en puntos de código, es `400 INVALID_TITLE` con
+`details.field: "title"`. Un título que no es texto o falta es `400 INVALID_BODY` con
+`details.field`.
+
+**S10** — La fecha pasada **no** se rechaza: se crea igual y el sobre trae la advertencia. Si el
+instante resuelto es estrictamente anterior al reloj del servidor (una sola lectura por pedido,
+reloj inyectable, mismo mecanismo de los límites por ventana), `warnings` trae un elemento con
+`code: "SCHEDULED_IN_PAST"`; si no, trae `[]`. El verbo del criterio es «avisa», no «rechaza» —S2
+dice «rechaza» y S3 no—, y crear algo que ya ocurrió es legítimo: es histórico que HU-016 deberá
+conservar. La comparación es `<`, no `<=`: agendado exactamente ahora no es pasado.
+
+**S11** — Propiedad: cualquier familiar con vínculo **`ACTIVE`**, sin distinción de `role`. «Dueño»
+significa el vínculo, que es donde vive la propiedad (`profiles-hexagonal` §2), no el rol `OWNER`:
+HU-011 fijó permisos equivalentes y darle al principal la exclusividad de crear actividades reabriría
+esa decisión. Se resuelve con `loadAccessibleSenior`, el mismo camino canónico de HU-005, así que
+ajeno, inexistente, mal formado y el `id` de un `CAREGIVER` devuelven el **mismo** cuerpo `404`. El
+`caregiverId` sale de la sesión y nunca del cuerpo.
+
+**S12** — Crear **no** exige `linkStatus: 'LINKED'`. Un perfil `PENDING` puede tener actividades
+esperando: el criterio habla de dueño del perfil, no de dispositivo reclamado, y preparar la rutina
+antes de vincular el teléfono es el orden natural del panel. La regla de `profiles-hexagonal` §6
+—«un perfil `PENDING` no es elegible para recolección de datos»— habla de recolectar del adulto
+mayor, no de escribir para él. El slice `activities` **no** escribe `linkStatus` ni `seniorlinks`.
+
+**S13** — Estado: enumeración cerrada `PENDING_APPROVAL | APPROVED | REJECTED` (`ActivityStatus`,
+coherente con `PENDING|LINKED` y con `role`). HU-013 **sólo** escribe `PENDING_APPROVAL`, siempre,
+sin campo en el cuerpo que lo permita pedir. Las transiciones, `approvedBy`, `approvedAt`, el
+cuidador de confianza y el rechazo son de HU-017 y **no** se implementan acá.
+
+**S14** — Campos persistidos: `seniorId`, `title`, `scheduledAt` (UTC), `timezone` (snapshot IANA),
+`status`, `createdBy` (de la sesión), `createdAt`, `updatedAt`. Colección `activities`, modelo
+`backend/src/shared/models/Activity.ts`, índice `{ seniorId: 1, scheduledAt: 1 }` para la consulta por
+perfil que necesita la rutina de HU-018. **Fuera de HU-013**: repetición (HU-014), descripción,
+edición (HU-015), borrado (HU-016), aprobación (HU-017), listado y rutina (HU-018), recordatorios.
+
+**S15** — Un campo que esta HU no define se **rechaza** con `400 INVALID_BODY` y `details.field`, en
+vez de ignorarse. Silenciar `repeat` o `description` haría que el panel creyera que los guardó, y
+`repeat` es de HU-014: la frontera tiene que ser visible en la respuesta, no en la documentación.
+
+**S16** — El sobre de éxito `{ activity, warnings }` se desvía del cuerpo plano de `seniors-api.md` y
+esa desviación se declara en el contrato: la advertencia es del pedido, no del recurso, y meterla en
+el recurso ensuciaría cualquier pin de cuerpo completo. El slice `activities` la mantiene como forma
+propia (una lista futura será `{ activities: [] }`).
+
+**S17** — Criterio 5: hoy ninguna ruta enumera actividades, así que «no aparece en la rutina» se
+cumple por construcción y se pinea como (i) el estado escrito es siempre `PENDING_APPROVAL` y (ii) no
+existe ruta de lectura en esta HU. La rutina real es de HU-018 y tendrá que filtrar
+`status: 'APPROVED'`; queda escrito para que no se invente después.
+
+**S18** — Códigos de error nuevos en `docs/error-handling.md`: `INVALID_TITLE` e
+`INVALID_SCHEDULED_AT`, los dos `400`, con `details.field`. `INVALID_BODY` extiende su fila al campo
+desconocido.
+
+## Tasks
+
+- **T1** · S6-S18 · contrato: `docs/activities-api.md` (la ruta, el sobre, la zona horaria, el estado,
+  las advertencias y lo que la HU no expone) y `docs/error-handling.md` (las dos filas y la extensión
+  de `INVALID_BODY`). Sin código de producción; se revisa antes de implementar.
+- **T2** · S1-S18 · skill `activities-hexagonal` en `.agents/skills/project/`, clonada del molde
+  `profiles-hexagonal` (frontmatter + §1..§7), y su fila en la tabla de `AGENTS.md` y en el inventario
+  de `.agents/skills/README.md`. Es la skill que la HU nombra y que no existía.
+- **T3** · S7-S9, S13-S14 · dominio y persistencia: enumeración de estado, reglas de título y de hora
+  de pared, fábrica de la actividad, modelo Mongoose con su índice, puerto y adaptador.
+- **T4** · S6, S10-S12, S15-S17 · caso de uso `CreateActivity` con reloj inyectable, traducción de
+  errores, ruta y controlador, y el fake del arnés.
+- **T5** · S1-S5 · pins de aceptación: zona horaria con dos perfiles de zona distinta, los dos
+  extremos del título (vacío y 61), fecha pasada con y sin advertencia, paridad de cuerpo completo del
+  `404`, estado de nacimiento, campo desconocido rechazado.
+- **T6** · checks · `npm run typecheck`, `npm test` sin y con `MONGO_URL` (prefijo `chk-hu013-`),
+  `npm run build`, verificación independiente si algún criterio toca riesgo alto, y revisión nativa
+  por commit.
+- **T7** · estado · corregir la frase de `docs/estado-del-proyecto.md` que dice que no hay modelo de
+  actividades, y anotar el Sprint 2 como iniciado.
+
+## Log
+
+- **L1** — Pedido del humano, textual: «Quiero arrancar HU-013 (crear una actividad) del backlog de la
+  Plataforma de Acompañamiento para Adultos Mayores. Trabajá con ODD. … Sprint 1 backend cerrado:
+  HU-001 a HU-012 implementadas, verificadas y desplegadas. `prod` = `03e677d`, pusheada, con el
+  deploy de `prod.yml` disparado. 355/355 tests con replica set real, typecheck y build verdes. `main`
+  = `2b9eb63`, **28 commits atrás de `prod`**. … Ojo: `AGENTS.md` está desactualizado en dos cosas —
+  dice que el repo está «en reconstrucción desde cero» (falso: `backend/src` existe y compila) y que
+  existe `backend/prisma/schema.prisma` (falso: `backend/prisma/` ya no está). No lo tomes como
+  fuente de estado. … No hay app React Native. Todo lo que se entrega es backend; lo de pantalla queda
+  como contrato. … (a) alinear `main` a `prod` por fast-forward y ramificar HU-013 desde `main`; (b)
+  ramificar HU-013 desde `prod` (`03e677d`) y arrastrar la diferencia. … **HU-013 no tiene contrato
+  HTTP**: no existe `docs/activities-api.md`. Cruzad siempre `docs/*-api.md` contra lo que un
+  documento de estado diga que falta … Diseñá las rutas, los códigos y los cuerpos, y que yo los
+  apruebe antes de implementarlos, igual que en HU-011 y HU-012. … Test-first con rojo observado de
+  verdad: el rojo tiene que fallar por el defecto o por el módulo inexistente, nunca por un test mal
+  escrito. Los pins de «no se distingue» comparan el cuerpo serializado completo, no el status ni el
+  mensaje. … Los commits en unidades revisables … Nada de push ni merge sin que te lo pida. …»
+- **L2** — Grafo de git verificado antes de opinar, y **la premisa del humano sobre la distancia era
+  incorrecta**: `git merge-base main prod` = `2b9eb634…` = tip de `main`; `main..prod` = **23**
+  commits (no 28) y `prod..main` = 0, o sea que `main` es ancestro estricto y el fast-forward no
+  reescribe nada. `git branch --contains 03e677d` = `hu-012-reasignacion-desvinculacion`, `prod` y
+  `origin/prod`; `fff25cb` (HU-011) ya está en el log de `prod`, así que la historia de las dos ramas
+  locales está contenida y no queda nada colgado.
+- **L3** — Decisión de rama base: **opción (a)**, ratificada por el humano en L4. Razones: `main` es
+  ancestro estricto (`prod..main` vacío), `docs/flujo-de-trabajo.md:32` exige que toda tarea viva en
+  una rama creada desde `main`, y (b) deja `main` atrás sin comprar nada, porque el árbol resultante
+  es idéntico y cada HU futura reabriría la misma pregunta. Costo aceptado: `main` local queda por
+  delante de `origin/main` hasta que el humano decida pushear. Las ramas locales de HU-011 y HU-012 se
+  dejan como están.
+- **L4** — Aprobación del humano, textual: «ok apruebo incia con todo» — se ejecutan la opción (a) y
+  las recomendaciones P1-P10 de la propuesta: campos acotados a HU-013, hora de pared resuelta por el
+  servidor con snapshot de zona, `date-fns` + `date-fns-tz`, fecha pasada como advertencia `201`,
+  enumeración de tres estados escribiendo sólo `PENDING_APPROVAL`, vínculo `ACTIVE` y no `LINKED`, sin
+  distinción de rol, sobre `{ activity, warnings }`, `INVALID_TITLE`, y ninguna ruta de lectura.
+- **L5** — Contrato escrito antes de tocar código (T1), siguiendo el orden de HU-011 y HU-012. Se
+  verificó contra `docs/` que **no existía** ningún contrato de actividades: `docs/` sólo tiene
+  `auth-api.md`, `pairing-api.md` y `seniors-api.md`; `docs/estado-del-proyecto.md:497-500` dice que
+  no hay modelo de actividades, que en este caso es cierto. La única mención previa a actividades es
+  `docs/error-handling.md` (fila de HU-012: revocar «no toca actividades ni bitácora»), que es una
+  promesa de no-efecto, no una ruta.
+- **L6** — Dos decisiones de contrato que la propuesta no cubría y se agregaron en T1, marcadas para
+  el humano: (i) **campo desconocido rechazado** con `400 INVALID_BODY` en vez de ignorado, para que
+  `repeat` (HU-014) no parezca guardado (S15); (ii) **sin header `Location`**, porque apuntaría a la
+  ruta de lectura de HU-018, que no existe.
