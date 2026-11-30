@@ -7,6 +7,7 @@
  * comprobaban a mano; acá quedan pineados.
  */
 import { test } from 'node:test';
+import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 import { guardAcceptsUrl, isolatedUrl, mayDropTestDb, testDbSegment } from './support/mongoTestDb.ts';
@@ -82,4 +83,21 @@ test('mayDropTestDb hereda el guard: ni la configurada ni el target fuera de chk
   assert.equal(mayDropTestDb('', ''), false);
   assert.equal(mayDropTestDb(`${AT}chk-x`, `${AT}chk-x/prod`), false);
   assert.equal(mayDropTestDb(`${AT}chk-x/prod`, `${AT}chk-x`), false);
+});
+
+// ---
+// S5 a futuro: el arnés no puede depender de que el próximo autor se acuerde. Este
+// pin no necesita Mongo: mira los archivos y falla si uno escribe sin cerrar con el
+// teardown compartido, que es la única forma en que la basura vuelve.
+
+test('todo pin .mongo.test.ts cierra con teardownTestDb', () => {
+  const dir = new URL('.', import.meta.url);
+  const pins = readdirSync(dir).filter((name) => name.endsWith('.mongo.test.ts'));
+  assert.ok(pins.length > 0, 'no se encontró ningún pin .mongo.test.ts: la ruta cambió');
+  const missing = pins.filter((name) => !readFileSync(new URL(name, dir), 'utf8').includes('teardownTestDb('));
+  assert.deepEqual(
+    missing,
+    [],
+    `estos pines no cierran con teardownTestDb y van a dejar la base sembrada: ${missing.join(', ')}`,
+  );
 });

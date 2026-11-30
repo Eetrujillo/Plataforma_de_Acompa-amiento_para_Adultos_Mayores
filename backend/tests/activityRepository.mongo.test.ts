@@ -20,7 +20,7 @@ import {
 } from '../src/modules/activities/domain/activity.ts';
 import type { ActivityCreateInput } from '../src/modules/activities/domain/activity.ts';
 import { ActivityModel } from '../src/shared/models/Activity.ts';
-import { guardAcceptsUrl, isolatedUrl, teardownTestDb } from './support/mongoTestDb.ts';
+import { guardAcceptsUrl, isolatedUrl, teardownTestDb, testDbSegment } from './support/mongoTestDb.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
 const TITLE_PREFIX = 'chk-hu013-';
@@ -28,16 +28,6 @@ const NOW = new Date('2026-11-05T20:41:00.000Z');
 const SENIOR_ID = '507f1f77bcf86cd799439011';
 const OTHER_SENIOR_ID = '507f1f77bcf86cd799439013';
 const CAREGIVER_ID = '507f1f77bcf86cd799439012';
-
-function extractDbName(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-    return dbName === '' ? null : dbName;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Cada archivo de pines corre en su propio proceso y `node --test` los lanza en
@@ -61,7 +51,7 @@ function mongoTest(name: string, body: () => Promise<void>): void {
     }
     if (!GUARD_ACCEPTS) {
       throw new Error(
-        `El arnés se niega a correr contra la base "${extractDbName(MONGO_URL) ?? 'desconocida'}" de ` +
+        `El arnés se niega a correr contra la base "${testDbSegment(MONGO_URL) ?? 'desconocida'}" de ` +
           'MONGO_URL: sólo bases de prueba cuyo nombre empiece con chk- (mearn_db está fuera de límites)',
       );
     }
