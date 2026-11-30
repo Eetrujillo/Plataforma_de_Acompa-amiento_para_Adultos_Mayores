@@ -121,10 +121,11 @@ desconocido.
 
 - **T1** · S6-S18 · contrato: `docs/activities-api.md` (la ruta, el sobre, la zona horaria, el estado,
   las advertencias y lo que la HU no expone) y `docs/error-handling.md` (las dos filas y la extensión
-  de `INVALID_BODY`). Sin código de producción; se revisa antes de implementar.
+  de `INVALID_BODY`). Sin código de producción; se revisa antes de implementar. **Hecho: `625df5d`**,
+  con el documento de feature en `0899894` y la frontera de entrega en `73aaac3`.
 - **T2** · S1-S18 · skill `activities-hexagonal` en `.agents/skills/project/`, clonada del molde
   `profiles-hexagonal` (frontmatter + §1..§7), y su fila en la tabla de `AGENTS.md` y en el inventario
-  de `.agents/skills/README.md`. Es la skill que la HU nombra y que no existía.
+  de `.agents/skills/README.md`. Es la skill que la HU nombra y que no existía. **Hecho: `e33f539`.**
 - **T3** · S7-S9, S13-S14 · dominio y persistencia: enumeración de estado, reglas de título y de hora
   de pared, fábrica de la actividad, modelo Mongoose con su índice, puerto y adaptador.
 - **T4** · S6, S10-S12, S15-S17 · caso de uso `CreateActivity` con reloj inyectable, traducción de
@@ -189,3 +190,8 @@ desconocido.
   387 líneas** sobre `03e677d` (el documento de feature y el contrato). El corte de entrega es
   `03e677d`, no `origin/main`: revisar el diff contra `origin/main` sería volver a revisar dos HUs ya
   aprobadas y quemadas, y con 8283 líneas ni siquiera entra en el presupuesto de lente.
+- **L8** — Skill `activities-hexagonal` escrita (`e33f539`) antes del código, para que el código nazca
+  con la regla delante. Al registrarla se corrigió el conteo del inventario: `AGENTS.md` decía «11
+  reglas» con una tabla de 10, y `.agents/skills/README.md` decía «10 reglas propias» y «nueve
+  recuperadas… y dos desde cero», que sumaban 11 sobre 10 filas. Con `activities-hexagonal` son **11
+  archivos: ocho recuperadas y tres nuevas**, y los dos documentos quedan coincidiendo con el disco.
