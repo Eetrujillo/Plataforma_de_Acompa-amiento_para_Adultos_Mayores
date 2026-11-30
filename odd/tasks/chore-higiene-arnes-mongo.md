@@ -287,3 +287,13 @@ que el contenido desmiente.
 Ejecución con `backend/scripts/drop-chk-dbs.mjs --apply --only='^chk-'`: 23 bases borradas, y la
 consulta posterior al host devuelve **cero** bases `chk-*`. El script sólo dropea lo que empieza con
 `chk-` y se niega a correr sin `--only` explícito, así que no hubo margen para tocar otra cosa.
+
+## Frontera de entrega
+
+La rama nace de `964e8e7` (punta de `hu-013-crear-actividad`), y **ese es el corte**: `git diff
+964e8e7..HEAD` es la unidad completa. Medición final: **9 commits, 685 líneas insertadas, 18
+archivos**.
+
+Cuidado con la medición por `origin/main`: el runtime reporta «12339 líneas en 53 commits» porque
+`origin/main` sigue en `2b9eb63`, 23 commits atrás de `main`. Ese número arrastra HU-011, HU-012 y
+HU-013 enteras; no es esta unidad y no se usa para revisar.
