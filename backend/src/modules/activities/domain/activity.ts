@@ -16,13 +16,24 @@ import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 
 import { collapseSpaces } from '../../../shared/domain/text.ts';
 
-/**
- * S13: enumeración cerrada, con la convención del repo (`PENDING|LINKED`,
+/** S13: enumeración cerrada, con la convención del repo (`PENDING|LINKED`,
  * `ACTIVE|REVOKED`). HU-013 sólo escribe el primero; los otros dos existen
  * porque HU-017 los va a transitar sin cambiar el modelo.
  */
 export const ACTIVITY_STATUSES = ['PENDING_APPROVAL', 'APPROVED', 'REJECTED'] as const;
 export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
+
+/**
+ * S10: la única advertencia de HU-013. Una advertencia informa sobre el PEDIDO
+ * (por eso vive en el sobre `{ activity, warnings }` y no en la actividad): la
+ * fecha agendada es anterior al reloj del servidor.
+ */
+export const SCHEDULED_IN_PAST = 'SCHEDULED_IN_PAST' as const;
+
+export interface ActivityWarning {
+  readonly code: typeof SCHEDULED_IN_PAST;
+  readonly message: string;
+}
 
 /** S9: de 1 a 60 caracteres contados en puntos de código, ya normalizado. */
 export const MAX_TITLE_LENGTH = 60;
