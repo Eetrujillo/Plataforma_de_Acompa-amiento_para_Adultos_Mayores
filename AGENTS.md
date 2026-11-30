@@ -104,9 +104,12 @@ Lo mínimo que no se negocia:
 
 ## Base de datos
 
-La base de los contenedores es la del VPS y es la fuente de verdad. Cualquier prueba que escriba
-datos usa prefijo identificable (`chk-`, `e2e-`, `smoke-`) y limpia al terminar. Prohibido contra la
-base desplegada: borrados masivos, `db drop`, `prisma db push` sobre colecciones existentes.
+La base de trabajo del compose corre **local**: servicio `mongo` en `127.0.0.1:4301`, replica set
+`rs0`. No es la base desplegada. Cualquier prueba que escriba datos usa prefijo identificable
+(`chk-`, `e2e-`, `smoke-`) y limpia al terminar; las bases `chk-*` que sobrevivan a una corrida se
+listan y se borran con `backend/scripts/drop-chk-dbs.mjs` (por defecto sólo lista el plan;
+`--apply --only=<regex>` ejecuta). Prohibido contra la base desplegada: borrados masivos, `db drop`
+sobre colecciones existentes.
 
 ## Reglas duras
 

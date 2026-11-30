@@ -28,9 +28,9 @@ integrar. El diff del chore se mide igual `964e8e7..HEAD`.
 - **S5** — Después de una corrida completa de `npm test` con `MONGO_URL`, ninguna base `chk-*` creada
   por el arnés sobrevive en el host: ni la derivada, ni la del padre.
 - **S6** — Sin `MONGO_URL`, los pines `.mongo.test.ts` se saltean con motivo y `npm test` sigue
-  verde: 344 pass + 69 skipped.
-- **S7** — El comportamiento observable de los pines no cambia: mismos asserts, mismos 413/413 con
-  replica set.
+  verde: **348 pass + 70 skipped** (los 344+69 de la rama más los cinco pins que agrega esta unidad).
+- **S7** — El comportamiento observable de los pines no cambia: mismos asserts, **418/418** con
+  replica set (los 413 de la rama más los cinco pins de esta unidad).
 
 ## Tasks
 
@@ -214,12 +214,9 @@ Experimento propio, `backend/tests/*.test.ts` completo, dos corridas con bases d
 | full #2 | 413/413 pass, 24,5 s | `chk-chore-full2`, `chk-chore-full2-invite` |
 | aislamiento | 1/1 pass | ninguna |
 
-**Ninguna `-auth` sobrevivió en 2 de 2 corridas completas.** Veredicto: no reproduce en la cabeza
-actual de la rama. La explicación más probable es que la observación de L18 sea anterior a la
-corrección de `R3-001`, que sacó la limpieza del `try` y la puso en un `after`: con la limpieza
-dentro del `try` y después de los asserts, un pin que fallaba dejaba la base sembrada, y en una
-corrida paralela cargada eso pasa más seguido. No se afirma como causa cerrada: es la hipótesis que
-encaja y el experimento no la refuta.
+**Ninguna `-auth` sobrevivió en 2 de 2 corridas completas.** Pero eso NO era «no existe»: era una
+carrera que en estas dos corridas no cayó del lado malo. Ver L6, donde la causa quedó identificada
+con evidencia de código y reproducida.
 
 Causa estructural de la mitad restante del desorden, ahora medida y no supuesta:
 
@@ -240,3 +237,41 @@ colecciones, 0 documentos); las padres tienen 1 `users` + 1 `password_reset_toke
 exactamente la firma de `passwordResetRepository` escribiendo en la base padre.
 
 La ejecución del borrado queda pendiente de autorización explícita, con `--only` sobre la lista.
+
+### L6 — la causa real del `-auth`, y por qué mi «no reproduce» era una carrera
+
+El worker de T4 la encontró al chocar con el requisito de lista vacía: su primera corrida dejó
+`chk-worker-t4a-auth` con `users` y `seniorlinks`, sólo el índice `_id_` y 0 documentos, y la
+reprodujo fuera del repo con un probe contra `chk-worker-t4a-t4probe2`. Mecanismo, con referencias:
+
+- `Connection.close()` limpia el `$init` de cada modelo (`mongoose/lib/connection.js:1223-1226`).
+- `openUri` vuelve a lanzar `model.init()` en cada conexión (`mongoose/lib/connection.js:1085-1088`).
+- El `connect()` **del propio teardown** re-crea colecciones e índices EN PARALELO al `dropDatabase`.
+  Esas escrituras llegan después del borrado y la base reaparece vacía.
+- Los archivos cuyo `after` corre con la conexión del archivo todavía abierta no lo sufrían, porque
+  `init()` devuelve el `$init` cacheado.
+
+Esto cierra L18 y corrige L4: la causa estructural de los dos archivos sin limpieza era cierta, pero
+el `-auth` era esto, no una hipótesis sobre `R3-001`. Arreglo en el helper: el teardown espera el
+`init()` de todos los modelos registrados antes de dropear.
+
+### L7 — T4: los 11 archivos a un solo régimen
+
+Un solo guard, una sola derivación, un solo punto que borra. Sufijos conservados: `-assign`,
+`-invite`, `-redeem`, `-pairing`, `-device`, `-pairing-reader`, `-race`, `-seniors`, `-activities`,
+`-auth`; y uno nuevo, `-reset`, para `passwordResetRepository`, que era el que escribía en la base
+padre. Los `deleteMany` previos al drop se fueron: eran redundantes.
+
+Conteos: 418 tests (413 de la rama + 4 pins del predicado + 1 pin del teardown), sin base 348 pass +
+70 skipped, con replica set 418/418, y **lista de supervivientes vacía** en dos corridas completas
+con bases distintas.
+
+Nota de proceso: el commit `25e931d` se armó con `git add AGENTS.md` en el mismo turno que la
+edición del archivo, así que la edición llegó después del `add` y `AGENTS.md` quedó fuera de ese
+commit. Entró en `bc2bc02`, al cerrar T4.
+
+Deuda aceptada a propósito, para que no quede invisible: el `after()` de
+`passwordResetRepository.mongo.test.ts` ya no tiene el `if (connecting === null) return;` que tenía
+antes de este cambio, así que con Mongo caído paga un `connect` de 10 s en una corrida que ya está
+en rojo. `activitiesAuth` sí lo conserva (`connectedOnce`). En una suite sana el comportamiento es
+idéntico y ningún test debería fijar esa diferencia, así que no se cambia sin verificación propia.
