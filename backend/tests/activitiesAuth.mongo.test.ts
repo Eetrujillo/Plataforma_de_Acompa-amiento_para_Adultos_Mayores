@@ -22,30 +22,19 @@ import { SeniorLinkModel } from '../src/shared/models/SeniorLink.ts';
 import { UserModel } from '../src/shared/models/User.ts';
 import { AppError } from '../src/shared/errors/AppError.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../src/modules/seniors/application/loadAccessibleSenior.ts';
+import { guardAcceptsUrl, isolatedUrl } from './support/mongoTestDb.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
 
-/**
- * R3-001 (advisory): la base de este archivo se deriva del nombre configurado, no
- * de una constante. Con un nombre fijo, dos corridas en el mismo host —o dos
- * shards de CI— compartían base y se borraban los datos entre sí.
- */
-function isolatedUrl(url: string): string {
-  const parsed = new URL(url);
-  const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-  parsed.pathname = `/${dbName}-auth`;
-  return parsed.toString();
-}
-
-/** El mismo guard del resto del arnés: fuera de `chk-` no se toca nada. */
-function guardAcceptsUrl(url: string): boolean {
-  if (url === '') return false;
-  const dbName = decodeURIComponent(new URL(url).pathname.replace(/^\/+/, ''));
-  return dbName.startsWith('chk-');
-}
-
-const URL_DB = MONGO_URL === '' ? '' : isolatedUrl(MONGO_URL);
+// La base de este archivo se deriva del nombre configurado, no de una constante: con
+// un nombre fijo, dos corridas en el mismo host —o dos shards de CI— compartían base
+// y se borraban los datos entre sí. La derivación y el guard viven en
+// `support/mongoTestDb.ts`, que exige UN segmento que empiece con `chk-`.
+const URL_DB = isolatedUrl(MONGO_URL, '-auth') ?? '';
 const GUARD_ACCEPTS = guardAcceptsUrl(MONGO_URL);
+
+/** R3-002: la limpieza sólo tiene sentido si este archivo llegó a conectar. */
+let connectedOnce = false;
 
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 
@@ -58,6 +47,7 @@ test('SONDA S6/S11/S12/S14: con Mongo real solo un vinculo ACTIVE escribe', asyn
   if (!GUARD_ACCEPTS) throw new Error('base no permitida: ' + dbName);
 
   const connection = await connect(URL_DB, { serverSelectionTimeoutMS: 10000 });
+  connectedOnce = true;
   try {
   await UserModel.init();
   await SeniorLinkModel.init();
@@ -190,7 +180,9 @@ test('SONDA S6/S11/S12/S14: con Mongo real solo un vinculo ACTIVE escribe', asyn
 // aserción falla. Antes estaba dentro del `try` y después de los asserts, de modo
 // que un fallo dejaba la base sembrada en el host.
 after(async () => {
-  if (!GUARD_ACCEPTS) return;
+  // R3-002: si el setup nunca conectó (base caída, credenciales malas), no hay
+  // nada que limpiar y no corresponde pagar un segundo timeout de conexión.
+  if (!GUARD_ACCEPTS || !connectedOnce) return;
   const cleanup = await connect(URL_DB, { serverSelectionTimeoutMS: 10000 });
   try {
     await ActivityModel.deleteMany({});

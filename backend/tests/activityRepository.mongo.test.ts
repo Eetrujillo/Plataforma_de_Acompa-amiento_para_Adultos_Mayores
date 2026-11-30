@@ -20,6 +20,7 @@ import {
 } from '../src/modules/activities/domain/activity.ts';
 import type { ActivityCreateInput } from '../src/modules/activities/domain/activity.ts';
 import { ActivityModel } from '../src/shared/models/Activity.ts';
+import { guardAcceptsUrl, isolatedUrl } from './support/mongoTestDb.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
 const TITLE_PREFIX = 'chk-hu013-';
@@ -42,30 +43,15 @@ function extractDbName(url: string): string | null {
  * Cada archivo de pines corre en su propio proceso y `node --test` los lanza en
  * paralelo: compartir la base con otro archivo la deja sin índices a mitad de
  * carrera. La base de este archivo se deriva del nombre configurado y sigue
- * empezando con `chk-`.
+ * empezando con `chk-`; la derivación y el guard viven en `support/mongoTestDb.ts`
+ * para que no haya dos reglas distintas en el mismo arnés.
  */
-function isolatedUrl(url: string): string {
-  const parsed = new URL(url);
-  const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-  parsed.pathname = `/${dbName}-activities`;
-  return parsed.toString();
-}
-
-const ACTIVITIES_MONGO_URL = MONGO_URL === '' ? '' : isolatedUrl(MONGO_URL);
-
-/**
- * R3-001: el guard del arnés vive en UN solo lugar y lo consultan los dos
- * caminos: el pin, antes de correr, y la limpieza, antes de borrar. Si el guard
- * rechaza el `MONGO_URL` configurado, la limpieza no puede conectarse ni
- * dropear la base derivada: era la forma de esquivar el propio guard.
- */
-export function guardAcceptsUrl(url: string): boolean {
-  if (url === '') return false;
-  const dbName = extractDbName(url);
-  return dbName !== null && dbName.startsWith('chk-');
-}
+const ACTIVITIES_MONGO_URL = isolatedUrl(MONGO_URL, '-activities') ?? '';
 
 const GUARD_ACCEPTS = guardAcceptsUrl(MONGO_URL);
+
+/** R3-002: la limpieza sólo tiene sentido si este archivo llegó a conectar. */
+let connectedOnce = false;
 
 function mongoTest(name: string, body: () => Promise<void>): void {
   test(name, async (t) => {
@@ -89,6 +75,7 @@ function db(): Promise<Mongoose> {
   if (connecting === null) {
     connecting = (async () => {
       const connection = await connect(ACTIVITIES_MONGO_URL);
+      connectedOnce = true;
       // El índice compuesto es sujeto de un pin: hay que construirlo.
       await ActivityModel.init();
       return connection;
@@ -135,10 +122,9 @@ interface PersistedActivity {
 }
 
 after(async () => {
-  // R3-001: la limpieza consulta el MISMO guard que los pines. Antes miraba sólo
-  // `MONGO_URL === ''`, así que un `MONGO_URL` mal apuntado hacía fallar cada pin
-  // cerrado y aun así conectaba y dropeaba la base derivada.
-  if (!GUARD_ACCEPTS) return;
+  // R3-001/R3-002: la limpieza consulta el mismo guard que los pines y no corre
+  // si este archivo nunca llegó a conectar (una base caída ya falló una vez).
+  if (!GUARD_ACCEPTS || !connectedOnce) return;
   await clean();
   const connection = await db();
   await connection.connection.db?.dropDatabase();
