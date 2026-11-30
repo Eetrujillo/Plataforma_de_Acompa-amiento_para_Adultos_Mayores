@@ -66,7 +66,7 @@ trabajo hasta la raíz del repo).
 ```
 .agents/skills/
 ├── vendor/    60 skills de terceros, copiadas y pineadas (ver README con repo + commit)
-└── project/   11 reglas nuestras, derivadas de las HU y de docs/
+└── project/   12 reglas nuestras, derivadas de las HU y de docs/
 ```
 
 Regla de uso: **se lee la skill antes de tocar el código que gobierna**, no después. El inventario
@@ -87,6 +87,7 @@ Las skills de `project/` son obligatorias, no sugerencias:
 | `pairing-link` | canje en el teléfono (sin PIN) |
 | `senior-ui-wcag` | accesibilidad de la app del adulto mayor |
 | `activities-hexagonal` | crear una actividad: propiedad, zona horaria, título y estado |
+| `activities-scheduler` | repetir una actividad: regla, hora de pared, tope y ocurrencias |
 
 ## Flujo de trabajo
 
