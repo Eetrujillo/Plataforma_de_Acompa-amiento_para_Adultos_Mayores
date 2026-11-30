@@ -129,7 +129,8 @@ desconocido.
   `profiles-hexagonal` (frontmatter + §1..§7), y su fila en la tabla de `AGENTS.md` y en el inventario
   de `.agents/skills/README.md`. Es la skill que la HU nombra y que no existía. **Hecho: `e33f539`.**
 - **T3** · S7-S9, S13-S14 · dominio y persistencia: enumeración de estado, reglas de título y de hora
-  de pared, fábrica de la actividad, modelo Mongoose con su índice, puerto y adaptador.
+  de pared, fábrica de la actividad, modelo Mongoose con su índice, puerto y adaptador. **Hecho:
+  `d1b4250`**, con las dos dependencias de fecha (`date-fns`, `date-fns-tz`).
 - **T4** · S6, S10-S12, S15-S17 · caso de uso `CreateActivity` con reloj inyectable, traducción de
   errores, ruta y controlador, y el fake del arnés.
 - **T5** · S1-S5 · pins de aceptación: zona horaria con dos perfiles de zona distinta, los dos
@@ -207,3 +208,16 @@ desconocido.
   S9 y la skill lo mandaban a `INVALID_BODY`, así que dos fuentes exigían códigos distintos sobre la
   misma entrada. **Corregido**: gana `INVALID_TITLE` para los tres casos, que es el precedente de
   `INVALID_NAME` en el alta de perfiles, y `INVALID_BODY` queda para los otros campos.
+- **L10** — T3 en `d1b4250`, delegado a `gentle-ai-worker` (el backstop de contexto del padre). Siete
+  archivos nuevos y las dos dependencias. **Rojo observado de verdad**: la suite falló por
+  `ERR_MODULE_NOT_FOUND` de `domain/activity.ts` y de `MongooseActivityRepository.ts`, no por un test
+  mal escrito. **Verde verificado por el padre, no tomado del reporte del worker**: `typecheck`
+  limpio, **372/372** con replica set real y 304 pass + 68 skipped sin base, las dos corridas iguales
+  al reporte. Decisiones donde el contrato callaba: `resolveScheduledAt` devuelve `Date | null` en vez
+  de lanzar, porque el `400` lo arma T4; el hueco de un cambio de horario se detecta por round-trip
+  con `formatInTimeZone`; el enum del estado se repite literal en el modelo (shared/models no importa
+  slices) con un pin que compara las dos listas. **Hallazgo al cerrar**: el arnés de tests deja basura
+  `chk-*` —cada corrida deja `<base>` y `<base>-invite` sin dropear— y había **27** bases acumuladas,
+  20 de HU-011/HU-012 más `chk-prod-sync`; el archivo nuevo de HU-013 sí dropea la suya. Se limpiaron
+  sólo las cuatro que creó esta sesión. Es deuda del arnés, no de T3, y queda anotada para que el
+  humano decida.
