@@ -79,6 +79,12 @@ Hay dos bases y no son intercambiables:
 | **VPS** (producción) | usuarios reales, fuente de verdad del negocio | solo lectura por defecto |
 
 - **Los tests corren contra la base local.** No hay excepción: `npm test` nunca apunta al VPS.
+- **La base de un pin `.mongo.test.ts` se deriva, se valida y se borra en UN solo lugar**:
+  `backend/tests/support/mongoTestDb.ts` (`isolatedUrl`, `guardAcceptsUrl`, `teardownTestDb`). Ningún
+  archivo de test deriva su propia base ni llama a `dropDatabase()`; su `after()` cierra con
+  `teardownTestDb(MONGO_URL, <derivada>)`. Un archivo nuevo que se olvide de eso deja la base sembrada
+  y hay un pin (`mongoTestDb.test.ts`) que lo detecta sin necesidad de Mongo. Las `chk-*` que igual
+  sobrevivan se listan y se borran con `backend/scripts/drop-chk-dbs.mjs` (dry-run por defecto).
 - Contra el VPS solo se permiten **pruebas de humo explícitas**, autorizadas por el humano, con datos
   prefijados (`chk-`, `e2e-`, `smoke-`) que se borran al terminar y dejando constancia de qué se creó.
 - **Prohibido contra el VPS, sin excepción**: `db.dropDatabase()`, `deleteMany({})` o cualquier

@@ -20,7 +20,9 @@ import {
 import type { PairingQrEncoderPort } from '../../src/modules/pairing/application/PairingQrEncoderPort.ts';
 import { createPairingQrEncoder, PAIRING_TOKEN_TTL_MINUTES } from '../../src/modules/pairing/index.ts';
 import { INVITATION_TOKEN_TTL_MINUTES } from '../../src/modules/seniors/domain/caregiverInvitation.ts';
+import { createAccessibleSeniorAdapter } from '../../src/modules/seniors/index.ts';
 import { InMemoryCaregiverInvitationRepository } from './caregiverInvitationFakes.ts';
+import { InMemoryActivityRepository } from './activityFakes.ts';
 import type {
   ConsentEvidence,
   UserEntity,
@@ -443,6 +445,8 @@ export interface Harness {
   qrEncoder: PairingQrEncoderPort;
   /** HU-011: doble del puerto de invitaciones, compartido con la app. */
   invitationRepo: InMemoryCaregiverInvitationRepository;
+  /** HU-013: doble del repositorio de actividades, compartido con la app. */
+  activityRepo: InMemoryActivityRepository;
   hasher: PasswordHasherPort;
   sender: FakeEmailSender;
   logger: CapturingLogger;
@@ -468,6 +472,8 @@ export interface HarnessOptions {
   redeemSeniorWriter?: InMemoryRedeemSeniorWriter;
   /** HU-011: almacén de invitaciones compartido con la app (sembrar pendientes). */
   caregiverInvitationRepository?: InMemoryCaregiverInvitationRepository;
+  /** HU-013: repositorio de actividades compartido con la app (contar altas). */
+  activityRepository?: InMemoryActivityRepository;
   /** HU-011: INVITE_TOKEN_TTL_MINUTES (S2, default = la constante del dominio). */
   inviteTokenTtlMinutes?: number;
   /** HU-011: límite por cuidador invitador (S24). */
@@ -531,6 +537,7 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
   const qrEncoder = options.qrEncoder ?? createPairingQrEncoder();
   const invitationRepository =
     options.caregiverInvitationRepository ?? new InMemoryCaregiverInvitationRepository();
+  const activityRepository = options.activityRepository ?? new InMemoryActivityRepository();
   const app = buildApp(
     {
       userRepository: repo,
@@ -590,6 +597,13 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       inviteThrottleWindowMinutes: options.inviteThrottleWindowMinutes ?? 60,
       inviteIpMaxAttempts: options.inviteIpMaxAttempts ?? 20,
       inviteIpWindowMinutes: options.inviteIpWindowMinutes ?? 15,
+      // HU-013: las actividades viven en su propia colección; su adaptador es
+      // el del slice activities, acá un doble en memoria. La autorización usa
+      // el adaptador REAL sobre el repositorio falso: así los pines de HTTP
+      // ejercitan el camino canónico de propiedad, no un doble que devuelve lo
+      // que el test quiera.
+      activityRepository,
+      accessibleSenior: createAccessibleSeniorAdapter(seniorRepository),
     },
     options.app,
   );
@@ -603,6 +617,7 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     redeemWriter: redeemSeniorWriter,
     qrEncoder,
     invitationRepo: invitationRepository,
+    activityRepo: activityRepository,
     hasher,
     sender,
     logger,

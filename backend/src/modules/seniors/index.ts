@@ -13,6 +13,11 @@ import { RevokeCaregiverInvitation } from './application/RevokeCaregiverInvitati
 import { RevokeCaregiverLink } from './application/RevokeCaregiverLink.ts';
 import { UnlinkSeniorDevice } from './application/UnlinkSeniorDevice.ts';
 import type { SeniorRepositoryPort } from './application/SeniorRepositoryPort.ts';
+import {
+  buildActivitiesUseCases,
+  createActivityController,
+} from '../activities/index.ts';
+import type { AccessibleSeniorPort, ActivityRepositoryPort } from '../activities/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
 import type { LoginIpLimitPort } from '../auth/application/Login.ts';
@@ -35,6 +40,7 @@ export type {
 export type { SeniorMedicalRecord } from './domain/seniorProfile.ts';
 export { createMongooseSeniorRepository };
 export { createMongooseCaregiverInvitationRepository };
+export { createAccessibleSeniorAdapter } from './infrastructure/AccessibleSeniorAdapter.ts';
 export { requireRole } from '../../shared/middlewares/requireRole.ts';
 
 /** Dependencias del slice seniors, como el resto de los módulos (D6). */
@@ -75,6 +81,25 @@ export interface SeniorsDependencies {
   inviteThrottle?: ResendThrottle;
   /** Límite por IP del pedido de invitación (S24), instancia propia. */
   inviteIpThrottle?: LoginIpLimitPort;
+
+  // ─── HU-013: actividades del perfil ───────────────────────────────────────
+
+  /**
+   * HU-013: colección `activities` del slice activities. **Obligatorio**, por el
+   * mismo motivo que `seniorDevicePort`: el adaptador se instancia en el
+   * composition root (`server.ts`) y no acá. Una composición a la que se le
+   * olvide pasarlo no puede crear actividades, y ese olvido tiene que romper el
+   * arranque, no aparecer como un `500` en el primer pedido.
+   */
+  activityRepository: ActivityRepositoryPort;
+  /**
+   * HU-013: autorización por vínculo para crear una actividad. **Obligatorio**:
+   * en producción es `createAccessibleSeniorAdapter(seniorRepository)`, el único
+   * camino canónico de propiedad (HU-005); los tests inyectan el doble o el
+   * adaptador real sobre el repositorio falso. `activities` nunca lee
+   * `seniorlinks` por su cuenta.
+   */
+  accessibleSenior: AccessibleSeniorPort;
 }
 
 /**
@@ -150,10 +175,19 @@ function composeSeniorsUseCases(deps: SeniorsDependencies): SeniorsUseCases {
 export function buildSeniorsRouter(
   deps: SeniorsDependencies & { requireSession: RequestHandler },
 ): Router {
+  // HU-013: el caso de uso de actividades entra por acá, no por un router
+  // propio: `POST /api/seniors/:id/activities` es sub-recurso del perfil y se
+  // declara en `seniorRoutes.ts` con los mismos dos guards.
+  const activityUseCases = buildActivitiesUseCases({
+    activities: deps.activityRepository,
+    accessibleSeniors: deps.accessibleSenior,
+    clock: { now: deps.clock },
+  });
   return createSeniorRoutes(
     composeSeniorsUseCases(deps),
     deps.requireSession,
     requireRole('CAREGIVER'),
+    createActivityController(activityUseCases),
   );
 }
 

@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { Router } from 'express';
+import type { ActivitiesController } from '../../activities/infrastructure/ActivityController.ts';
 import { createSeniorController } from './SeniorController.ts';
 import type { SeniorsUseCases } from './SeniorController.ts';
 
@@ -12,6 +13,7 @@ export function createSeniorRoutes(
   useCases: SeniorsUseCases,
   requireSession: RequestHandler,
   requireCaregiver: RequestHandler,
+  activityController: ActivitiesController,
 ): Router {
   const controller = createSeniorController(useCases);
   const router = Router();
@@ -51,5 +53,10 @@ export function createSeniorRoutes(
   // Los mismos dos guards y el mismo 404 del slice; el efecto lo escribe el
   // slice pairing en una sola escritura condicional.
   router.delete('/:id/device', requireSession, requireCaregiver, controller.unlinkDevice);
+  // HU-013: la actividad es un sub-recurso del PERFIL (`docs/activities-api.md`),
+  // así que se declara acá y no con un `app.use` propio. Los mismos dos guards,
+  // más el vínculo `ACTIVE` que exige el caso de uso (S6). El listado es de
+  // HU-018: hoy no hay ruta de lectura y no se promete ninguna.
+  router.post('/:id/activities', requireSession, requireCaregiver, activityController.create);
   return router;
 }

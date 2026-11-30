@@ -1,0 +1,50 @@
+import { Schema, model } from 'mongoose';
+
+/**
+ * HU-013 — modelo de la colección `activities` (S13/S14).
+ *
+ * La actividad cuelga del perfil (`seniorId`), no del familiar: `createdBy` es
+ * historia de quién la cargó y no una fuente de propiedad. Una actividad
+ * cualquiera sobrevive a que su autor se desvincule (HU-012) y la siguen viendo
+ * los demás vinculados.
+ *
+ * `scheduledAt` es el instante UTC ya resuelto y `timezone` el snapshot de la
+ * zona del perfil con el que se resolvió: nunca se guarda el texto de la hora de
+ * pared, porque obligaría a resolver la zona en cada lectura.
+ *
+ * `seniorId` y `createdBy` apuntan a la colección `users` (los perfiles son
+ * documentos con `role: 'SENIOR'`). No llevan `ref`: ningún modelo del repo lo
+ * usa porque no hay `populate` en el backend.
+ */
+const activitySchema = new Schema(
+  {
+    /** El perfil al que pertenece la actividad. */
+    seniorId: { type: Schema.Types.ObjectId, required: true },
+    /** S9: ya normalizado por `createActivity`. */
+    title: { type: String, required: true },
+    /** S7: instante UTC, tipo `Date`, nunca texto. */
+    scheduledAt: { type: Date, required: true },
+    /** S7: snapshot IANA del perfil al crear; no se recalcula. */
+    timezone: { type: String, required: true },
+    /**
+     * S13: enumeración cerrada, la misma del dominio (`ACTIVITY_STATUSES`).
+     * Se repite literal porque `shared/models` no importa slices; el pin de
+     * persistencia compara las dos listas para que no se separen.
+     */
+    status: {
+      type: String,
+      required: true,
+      enum: ['PENDING_APPROVAL', 'APPROVED', 'REJECTED'],
+      default: 'PENDING_APPROVAL',
+    },
+    /** S14: familiar de la sesión que la cargó. */
+    createdBy: { type: Schema.Types.ObjectId, required: true },
+  },
+  { timestamps: true, collection: 'activities' },
+);
+
+// S14: la consulta de la rutina de HU-018 — las actividades de un perfil
+// ordenadas por hora. Sin este índice, cada rutina escanearía la colección.
+activitySchema.index({ seniorId: 1, scheduledAt: 1 });
+
+export const ActivityModel = model('Activity', activitySchema);

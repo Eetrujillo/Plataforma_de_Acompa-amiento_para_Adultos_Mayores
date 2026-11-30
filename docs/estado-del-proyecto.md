@@ -496,8 +496,12 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ no iniciado
 
 ### Sprint 2 — Actividades, bitácora, sin conexión (HU-013 a HU-022, HU-029, HU-030)
 
-❌ **Ninguna iniciada.** No hay modelo de actividades, ni bitácora, ni alerta de omisión, ni cola
-local offline.
+| HU | Título | Estado | Detalle |
+| --- | --- | --- | --- |
+| HU-013 | Crear una actividad | 🟡 | Backend en curso en la rama `hu-013-crear-actividad`: `POST /api/seniors/:id/activities` sobre la colección `activities`, con la hora de pared resuelta por el servidor contra el `timezone` del perfil (el hueco de un cambio de horario se rechaza), título de 1 a 60 puntos de código, fecha pasada como advertencia `201` y no como rechazo, y nacimiento en `PENDING_APPROVAL`. Falta la firma de aceptación criterio por criterio y la revisión nativa. Nada pusheado |
+
+Las otras doce HUs del sprint no están iniciadas: no hay repetición (HU-014), bitácora, alerta de
+omisión ni cola local offline.
 
 ### Sprint 3 — Comunicación, emergencias, ubicación (HU-023 a HU-028)
 

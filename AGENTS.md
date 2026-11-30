@@ -5,15 +5,19 @@ App de acompañamiento para adultos mayores: panel web del **cuidador** + app m�
 
 ## Estado actual del repositorio
 
-El repo está en **reconstrucción desde cero**. El commit `b3a6b0a` redujo el árbol de 241 a 12
-archivos: sobrevive el despliegue y el modelo de datos, y se borró todo el código fuente.
+Este archivo **no es fuente de estado**. El estado técnico con fecha de corte vive en
+`docs/estado-del-proyecto.md`, el avance por HU en `docs/backlog.md`, y lo que cada round se propuso
+en `odd/tasks/`.
+
+El backend existe y compila: `backend/src/` está en construcción por slices verticales sobre
+hexagonal y escribe con **Mongoose** sobre MongoDB. Prisma no está en el proyecto y
+`backend/prisma/` no existe.
 
 - **Existe:** `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile` + `nginx.conf`
-  (estos dos últimos quedaron fuera de alcance), workflow de deploy, `backend/prisma/schema.prisma`
-  (6 modelos, referencia de datos a traducir a Mongoose), plantillas de entorno, `docs/` (contratos
-  HTTP), `.agents/skills/`.
-- **No existe todavía:** `backend/package.json`, `backend/src/`, ni el proyecto React Native.
-  **La aplicación no compila.**
+  (estos dos últimos quedaron fuera de alcance), workflow de deploy, `backend/package.json`,
+  `backend/src/`, `backend/tests/`, plantillas de entorno, `docs/` (contratos HTTP y estado),
+  `.agents/skills/` y `odd/tasks/`.
+- **No existe todavía:** el proyecto React Native; los dos APK son la entrega pendiente.
 - **Punto de recuperación:** el código anterior vive en la historia, en `25672da` y anteriores
   (`git show 25672da:backend/src/...`). Es consulta, no base: el rewrite no hereda esa estructura.
 
@@ -82,6 +86,7 @@ Las skills de `project/` son obligatorias, no sugerencias:
 | `qr-adapter` | payload y presentación del QR |
 | `pairing-link` | canje en el teléfono (sin PIN) |
 | `senior-ui-wcag` | accesibilidad de la app del adulto mayor |
+| `activities-hexagonal` | crear una actividad: propiedad, zona horaria, título y estado |
 
 ## Flujo de trabajo
 
@@ -99,9 +104,12 @@ Lo mínimo que no se negocia:
 
 ## Base de datos
 
-La base de los contenedores es la del VPS y es la fuente de verdad. Cualquier prueba que escriba
-datos usa prefijo identificable (`chk-`, `e2e-`, `smoke-`) y limpia al terminar. Prohibido contra la
-base desplegada: borrados masivos, `db drop`, `prisma db push` sobre colecciones existentes.
+La base de trabajo del compose corre **local**: servicio `mongo` en `127.0.0.1:4301`, replica set
+`rs0`. No es la base desplegada. Cualquier prueba que escriba datos usa prefijo identificable
+(`chk-`, `e2e-`, `smoke-`) y limpia al terminar; las bases `chk-*` que sobrevivan a una corrida se
+listan y se borran con `backend/scripts/drop-chk-dbs.mjs` (por defecto sólo lista el plan;
+`--apply --only=<regex>` ejecuta). Prohibido contra la base desplegada: borrados masivos, `db drop`
+sobre colecciones existentes.
 
 ## Reglas duras
 

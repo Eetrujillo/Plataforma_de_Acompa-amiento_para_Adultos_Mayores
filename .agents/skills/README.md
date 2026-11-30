@@ -45,11 +45,11 @@ abajo son el HEAD del repo de origen al momento de copiar.
 | Empaquetar y desplegar | `infra-ci-cd-docker` | deploy |
 | Formato de skills nuevas | `skill-creator` | proyecto |
 
-## project/ — 10 reglas propias
+## project/ — 11 reglas propias
 
-Salen de las HU y de `docs/`; ninguna skill genérica las cubre. Nueve son recuperadas de
-`25672da:skills/` — el código se borró en el reset, las decisiones no — y dos se escribieron desde
-cero porque nunca existieron: `pairing-link` y `senior-ui-wcag`.
+Salen de las HU y de `docs/`; ninguna skill genérica las cubre. Ocho son recuperadas de
+`25672da:skills/` — el código se borró en el reset, las decisiones no — y tres se escribieron desde
+cero porque nunca existieron: `pairing-link`, `senior-ui-wcag` y `activities-hexagonal`.
 
 | Skill | Origen | Estado |
 | --- | --- | --- |
@@ -63,6 +63,7 @@ cero porque nunca existieron: `pairing-link` y `senior-ui-wcag`.
 | `qr-adapter` | recuperada | decidida |
 | `pairing-link` | nueva | canje en el teléfono, sin PIN |
 | `senior-ui-wcag` | nueva | 20pt, 48x48, WCAG 2.2 AA |
+| `activities-hexagonal` | nueva | creación de actividades: vínculo `ACTIVE`, zona horaria resuelta por el servidor, estado por aprobar |
 
 > `bcrypt-pin` se retiró: el anteproyecto prohíbe credenciales para el adulto mayor (decisión L3 de
 > `docs/backlog.md`). No la reintroduzcas sin reabrir esa decisión.

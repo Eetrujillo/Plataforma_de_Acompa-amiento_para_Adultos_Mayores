@@ -24,7 +24,7 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { connect, disconnect, type Mongoose } from 'mongoose';
+import { connect, type Mongoose } from 'mongoose';
 
 import { createMongooseSeniorRepository } from '../src/modules/seniors/infrastructure/MongooseSeniorRepository.ts';
 import {
@@ -34,6 +34,7 @@ import {
 import { createFamilyLink } from '../src/modules/seniors/domain/seniorLink.ts';
 import { SeniorLinkModel } from '../src/shared/models/SeniorLink.ts';
 import { UserModel } from '../src/shared/models/User.ts';
+import { guardAcceptsUrl, isolatedUrl, teardownTestDb } from './support/mongoTestDb.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
 const EMAIL_PREFIX = 'chk-hu012-swap-';
@@ -45,25 +46,8 @@ const OTHER_FAMILY_ID = '507f1f77bcf86cd7994390c3';
 /** Rondas de la carrera: cada una dispara dos reasignaciones a la vez. */
 const ROUNDS = 8;
 
-function extractDbName(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-    return dbName === '' ? null : dbName;
-  } catch {
-    return null;
-  }
-}
-
 /** Base propia del archivo: la del `MONGO_URL` más un sufijo, sin perder el `chk-`. */
-function isolatedUrl(url: string): string {
-  const parsed = new URL(url);
-  const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-  parsed.pathname = `/${dbName}-assign`;
-  return parsed.toString();
-}
-
-const SWAP_MONGO_URL = MONGO_URL === '' ? '' : isolatedUrl(MONGO_URL);
+const SWAP_MONGO_URL = isolatedUrl(MONGO_URL, '-assign') ?? '';
 
 function mongoTest(name: string, body: () => Promise<void>): void {
   test(name, async (t) => {
@@ -71,10 +55,9 @@ function mongoTest(name: string, body: () => Promise<void>): void {
       t.skip('MONGO_URL no está definida: este pin exige Mongo real');
       return;
     }
-    const dbName = extractDbName(MONGO_URL);
-    if (dbName === null || !dbName.startsWith('chk-')) {
+    if (!guardAcceptsUrl(MONGO_URL)) {
       throw new Error(
-        `El arnés se niega a correr contra la base "${dbName ?? 'desconocida'}" de MONGO_URL: ` +
+        'El arnés se niega a correr contra la base de MONGO_URL: ' +
           'sólo bases de prueba cuyo nombre empiece con chk- (mearn_db está fuera de límites)',
       );
     }
@@ -165,11 +148,8 @@ function activeLinks(links: readonly LinkShape[]): LinkShape[] {
 }
 
 after(async () => {
-  if (MONGO_URL === '') return;
-  await clean();
-  const connection = await db();
-  await connection.connection.db?.dropDatabase();
-  await disconnect();
+  if (MONGO_URL === '' || !guardAcceptsUrl(MONGO_URL)) return;
+  await teardownTestDb(MONGO_URL, SWAP_MONGO_URL);
 });
 
 // HU-012/S9 — dos reasignaciones simultáneas a objetivos distintos convergen:

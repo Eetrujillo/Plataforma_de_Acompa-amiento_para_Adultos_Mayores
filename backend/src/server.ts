@@ -11,6 +11,8 @@ import {
 import type { AuthLogger } from './modules/auth/index.ts';
 import { createMongooseSeniorRepository } from './modules/seniors/index.ts';
 import { createMongooseCaregiverInvitationRepository } from './modules/seniors/index.ts';
+import { createAccessibleSeniorAdapter } from './modules/seniors/index.ts';
+import { createMongooseActivityRepository } from './modules/activities/index.ts';
 import {
   createMongoosePairingSeniorReader,
   createMongoosePairingTokenRepository,
@@ -58,6 +60,11 @@ async function main(): Promise<void> {
   // HU-005/HU-007: el slice seniors tiene su propio adaptador (D6): perfiles
   // en `users` con la ficha médica y vínculos en `seniorlinks`.
   const seniorRepository = createMongooseSeniorRepository();
+  // HU-013: la actividad cuelga del perfil y vive en su propia colección; la
+  // autorización reusa el camino canónico de propiedad del slice seniors
+  // (`loadAccessibleSenior`), nunca una consulta propia sobre `seniorlinks`.
+  const activityRepository = createMongooseActivityRepository();
+  const accessibleSenior = createAccessibleSeniorAdapter(seniorRepository);
   // HU-011: las invitaciones de otro familiar viven en su propia colección (S2).
   const caregiverInvitationRepository = createMongooseCaregiverInvitationRepository();
   // HU-008: credenciales de vinculación en su colección propia (D6) y el QR
@@ -101,6 +108,11 @@ async function main(): Promise<void> {
       // HU-005/HU-007: los perfiles y sus vínculos comparten el reloj del
       // servidor; la persistencia es el adaptador mongoose del slice.
       seniorRepository,
+      // HU-013: crear una actividad. Los dos puertos son OBLIGATORIOS: los
+      // adaptadores se instancian acá y el router no arma ninguno por su
+      // cuenta, así que un olvido rompe el arranque y no el primer pedido.
+      activityRepository,
+      accessibleSenior,
       // HU-012/T3: desvincular el dispositivo. Es el MISMO objeto que el
       // escritor del canje (`redeemSeniorWriter`): la plataforma tiene un solo
       // adaptador que escribe `linkStatus` (y el único que sube el
