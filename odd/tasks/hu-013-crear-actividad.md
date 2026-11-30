@@ -257,3 +257,24 @@ desconocido.
   Las tres corregidas en `docs/activities-api.md` y `docs/error-handling.md`. Las sondas del
   verificador se adoptaron como pins durables en `fd2c5a2`, con tres correcciones de tipos porque las
   había escrito sin pasar `tsc`.
+- **L14** — Revisión nativa del tramo de código, y el round que no cerró. El primer intento cubrió
+  `6c32f78..HEAD` (3009 líneas, lentes `risk` + `reliability`) en el linaje
+  **`review-60816dc04453403f`**: el revisor `risk` excedió el tope de 120 s de stream-idle del
+  proveedor y murió a los 196 s sin devolver nada, el de `reliability` no llegó a correr y el linaje
+  quedó en `reviewing`. Nada se quemó. El humano eligió **revisar por commit**: T3 solo, en un
+  worktree efímero en `961e9c4`, linaje **`review-c7b2750e8cbdd7ba`** (841 líneas). Ahí los dos
+  revisores terminaron y el proveedor exigió refutador, que **corroboró un BLOCKER real: R3-001** —
+  el `after` de `activityRepository.mongo.test.ts` dropeaba la base derivada mirando solo
+  `MONGO_URL === ''`, así que apuntar `MONGO_URL` a una base real hacía fallar cada pin cerrado y aun
+  así conectaba y borraba: la limpieza esquivaba el guard del propio arnés. **Corregido** (`13d43b9`
+  en el worktree, traído a la rama como `84e8ecc`, 36 líneas de diff): los pines y la limpieza
+  comparten una sola predica, con un pin propio. Prueba real, no lectura: un canario en
+  `mearn_db-activities` **sobrevive** a una corrida con `MONGO_URL` hostil, que es exactamente lo que
+  el código viejo borraba. **La revisión no pudo cerrarse**: la ruta de plan de corrección rechaza
+  cuatro veces con `capture-binding-rejected` el binding que el propio STATUS emite (string y objeto,
+  con el schema y los hashes vigentes), así que el linaje queda en `correction_required` y la
+  corrección se reporta como aplicada y probada **sin** validación del proveedor. Es un defecto de la
+  herramienta, no del candidato. El worktree `/tmp/hu013-w1` se borró; quedan **cuatro linajes
+  abiertos** —`review-74e80bcf588a91d9` y `review-b4a1f8f1e9ce85b5` de HUs anteriores, más
+  `review-60816dc04453403f` y `review-c7b2750e8cbdd7ba` de este round—, y abandonarlos o resetearlos
+  pide autorización explícita del humano.
