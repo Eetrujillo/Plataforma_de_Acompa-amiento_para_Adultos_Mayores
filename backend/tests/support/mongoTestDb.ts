@@ -12,6 +12,8 @@
  * correr, y la limpieza, antes de borrar.
  */
 
+import mongoose, { connect, disconnect } from 'mongoose';
+
 /**
  * El nombre de base de una URL de Mongo, normalizado a UN segmento, o `null` si
  * la URL está vacía, no parsea, el `%`-encoding no decodifica, o el path tiene
@@ -55,4 +57,58 @@ export function isolatedUrl(url: string, suffix: string): string | null {
   const parsed = new URL(url);
   parsed.pathname = `/${segment}${suffix}`;
   return parsed.toString();
+}
+
+/**
+ * S3: el predicado de propiedad del teardown, y la última barrera antes de un
+ * `dropDatabase`.
+ *
+ * Un archivo puede borrar UNA base: la que él mismo derivó. La configurada en
+ * `MONGO_URL` es el punto de entrada del humano —compartida entre corridas y
+ * entre shards—, así que se puede leer pero nunca borrar. La regla hereda el
+ * guard, de modo que una configurada fuera de `chk-` no habilita ningún borrado.
+ */
+export function mayDropTestDb(configuredUrl: string, targetUrl: string): boolean {
+  if (!guardAcceptsUrl(configuredUrl) || !guardAcceptsUrl(targetUrl)) return false;
+  const configured = testDbSegment(configuredUrl);
+  const target = testDbSegment(targetUrl);
+  if (configured === null || target === null) return false;
+  const prefix = `${configured}-`;
+  // El sufijo tiene que existir: `chk-x-` es la configurada con un guion, no una
+  // base derivada.
+  return target.startsWith(prefix) && target.length > prefix.length;
+}
+
+/**
+ * S3: el ÚNICO punto del arnés que borra una base de prueba.
+ *
+ * Conecta, confirma contra la conexión viva que la base abierta es exactamente
+ * la derivada que el predicado autorizó, borra y cierra. Si la conexión quedó
+ * apuntando a otra base —una `after` anterior que no cerró— **no borra**: informa
+ * `false` en vez de dropear la base equivocada. Un teardown que falla cerrado deja
+ * basura; uno que falla abierto borra datos ajenos.
+ *
+ * La conexión viva se mira ANTES de `connect`: en mongoose v8, abrir otra cadena
+ * sobre una conexión activa lanza `Can't call openUri() on an active connection
+ * with different connection strings`, y un teardown que lanza deja el proceso
+ * colgado y la base sembrada.
+ */
+export async function teardownTestDb(
+  configuredUrl: string,
+  targetUrl: string,
+): Promise<boolean> {
+  if (!mayDropTestDb(configuredUrl, targetUrl)) return false;
+  const target = testDbSegment(targetUrl);
+  if (target === null) return false;
+  if (mongoose.connection.readyState === 1 && mongoose.connection.db?.databaseName !== target) {
+    return false;
+  }
+  const connection = await connect(targetUrl, { serverSelectionTimeoutMS: 10_000 });
+  try {
+    if (connection.connection.db?.databaseName !== target) return false;
+    await connection.connection.db.dropDatabase();
+    return true;
+  } finally {
+    await disconnect();
+  }
 }

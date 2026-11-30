@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { guardAcceptsUrl, isolatedUrl, testDbSegment } from './support/mongoTestDb.ts';
+import { guardAcceptsUrl, isolatedUrl, mayDropTestDb, testDbSegment } from './support/mongoTestDb.ts';
 
 const AT = 'mongodb://127.0.0.1:4301/';
 
@@ -51,4 +51,35 @@ test('rechaza la URL vacía y la que no parsea', () => {
   assert.equal(testDbSegment('no-es-una-url'), null);
   assert.equal(guardAcceptsUrl('no-es-una-url'), false);
   assert.equal(isolatedUrl('no-es-una-url', '-auth'), null);
+});
+
+// ---
+// S3 de la unidad de higiene: el teardown borra UNA base, la derivada de este
+// archivo. El predicado se pinea acá, sin Mongo, porque es la última barrera
+// antes de un `dropDatabase` y no puede depender de que la base exista.
+
+test('mayDropTestDb acepta sólo la derivada de la base configurada', () => {
+  assert.equal(mayDropTestDb(`${AT}chk-x`, `${AT}chk-x-auth`), true);
+  assert.equal(mayDropTestDb(`${AT}chk-x`, `${AT}chk-x-invite`), true);
+});
+
+test('mayDropTestDb nunca acepta la base configurada misma', () => {
+  // La base de `MONGO_URL` es el punto de entrada del humano: vaciarla no es
+  // tarea del arnés, y borrarla menos.
+  assert.equal(mayDropTestDb(`${AT}chk-x`, `${AT}chk-x`), false);
+});
+
+test('mayDropTestDb rechaza la derivada de otra base', () => {
+  assert.equal(mayDropTestDb(`${AT}chk-x`, `${AT}chk-y-auth`), false);
+  // El prefijo engañoso tampoco pasa: el separador es parte de la regla.
+  assert.equal(mayDropTestDb(`${AT}chk-x`, `${AT}chk-xy-auth`), false);
+  assert.equal(mayDropTestDb(`${AT}chk-x`, `${AT}chk-x-`), false);
+});
+
+test('mayDropTestDb hereda el guard: ni la configurada ni el target fuera de chk-', () => {
+  assert.equal(mayDropTestDb(`${AT}prod`, `${AT}prod-auth`), false);
+  assert.equal(mayDropTestDb(`${AT}chk-x`, `${AT}prod-auth`), false);
+  assert.equal(mayDropTestDb('', ''), false);
+  assert.equal(mayDropTestDb(`${AT}chk-x`, `${AT}chk-x/prod`), false);
+  assert.equal(mayDropTestDb(`${AT}chk-x/prod`, `${AT}chk-x`), false);
 });
