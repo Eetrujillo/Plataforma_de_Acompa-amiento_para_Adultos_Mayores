@@ -207,3 +207,19 @@ extra. La evidencia de consentimiento de la Ley 1581 que escribe el canje queda 
   de citar `revokeLink`, que ya no existe, y el contrato de `PUT /primary-caregiver` deja de afirmar
   «una sola escritura atómica». Checks: `typecheck` limpio, **355/355** con replica set real, `build`
   verde.
+- **L14** — La revisión nativa del commit de hardening (`e0a3d32`) quedó **escalada**, no aprobada,
+  en el linaje `review-811f3ee1bea41a3c`: `action: stop`, `reason_code: native_stop_required`,
+  `cause: unknown_causality`. El refutador **corroboró R3-001** citando el pin de concurrencia
+  (`assignPrimaryCaregiverConcurrency.mongo.test.ts:58-66`, `:74-80`, `:167-173`) y dejó **R4-001 con
+  causalidad desconocida**, que es lo que impidió abrir una corrección; el proveedor no entregó el
+  texto de ninguno de los dos, sólo los identificadores y sus referencias de prueba. Antes de eso el
+  candidato completo (`fff25cb..e0a3d32`) fue rechazado con `lens_context_budget_exceeded` —3339
+  líneas ya no entran— y el primer intento del tramo murió con `ECONNRESET` en `review-risk`, que se
+  resolvió con STATUS fresco y los bindings reofrecidos, sin replicar nada por transcripción.
+- **L15** — Disposición del humano, textual: «dale con la a» — **se acepta la escalación** y el
+  hardening queda en la rama como decisión del mantenedor, con la escalación anotada acá. No se
+  revierte a `94ce445` (que sí está aprobado y quemado) y no se rehace el swap por tercera vez:
+  cambiar código contra un hallazgo cuya causalidad el refutador no pudo determinar sería a ciegas.
+  Queda como deuda el advisory L12: dos `PUT /primary-caregiver` simultáneos a destinos distintos
+  pueden seguir dejando el perfil sin `OWNER`, y cerrarlo pide serialización por perfil. La entrega
+  (commit, push, PR, merge) sigue siendo decisión del humano: nada se pusheó ni se mergeó.
