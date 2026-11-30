@@ -275,3 +275,15 @@ Deuda aceptada a propósito, para que no quede invisible: el `after()` de
 antes de este cambio, así que con Mongo caído paga un `connect` de 10 s en una corrida que ya está
 en rojo. `activitiesAuth` sí lo conserva (`connectedOnce`). En una suite sana el comportamiento es
 idéntico y ningún test debería fijar esa diferencia, así que no se cambia sin verificación propia.
+
+### L8 — T5 ejecutado: 23 bases borradas, 0 sobrevivientes
+
+El humano delegó la decisión («te la dejo a tu criterio y continuas»). Criterio aplicado: **A**, borrar
+todo `chk-*`. La razón por la que `chk-prod-sync` entra y no se salva: el dry-run mostró su firma
+completa — 2 colecciones, 1 `users` + 1 `password_reset_tokens`, 2 documentos —, que es exactamente la
+misma firma de las demás bases padres y de ningún modo un espejo de producción. El nombre sugiere algo
+que el contenido desmiente.
+
+Ejecución con `backend/scripts/drop-chk-dbs.mjs --apply --only='^chk-'`: 23 bases borradas, y la
+consulta posterior al host devuelve **cero** bases `chk-*`. El script sólo dropea lo que empieza con
+`chk-` y se niega a correr sin `--only` explícito, así que no hubo margen para tocar otra cosa.
