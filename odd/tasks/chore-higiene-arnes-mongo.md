@@ -201,3 +201,42 @@ Causa estructural ya localizada por lectura (no por experimento): la familia `-i
 sobrevive porque `passwordResetRepository.mongo.test.ts` conecta a `MONGO_URL` directo y tampoco
 dropea. El caso `-auth` es distinto: ese archivo **sí** dropea, así que su supervivencia no está
 explicada por esta causa (T2).
+
+### L4 — T2: el `-auth` no reproduce, y el mapa causal queda cerrado
+
+Experimento propio, `backend/tests/*.test.ts` completo, dos corridas con bases distintas
+(`chk-chore-full1`, `chk-chore-full2`) y `activitiesAuth.mongo.test.ts` en aislamiento
+(`chk-chore-iso`):
+
+| Corrida | Resultado | Supervivientes |
+| --- | --- | --- |
+| full #1 | 413/413 pass, 24,5 s | `chk-chore-full1`, `chk-chore-full1-invite` |
+| full #2 | 413/413 pass, 24,5 s | `chk-chore-full2`, `chk-chore-full2-invite` |
+| aislamiento | 1/1 pass | ninguna |
+
+**Ninguna `-auth` sobrevivió en 2 de 2 corridas completas.** Veredicto: no reproduce en la cabeza
+actual de la rama. La explicación más probable es que la observación de L18 sea anterior a la
+corrección de `R3-001`, que sacó la limpieza del `try` y la puso en un `after`: con la limpieza
+dentro del `try` y después de los asserts, un pin que fallaba dejaba la base sembrada, y en una
+corrida paralela cargada eso pasa más seguido. No se afirma como causa cerrada: es la hipótesis que
+encaja y el experimento no la refuta.
+
+Causa estructural de la mitad restante del desorden, ahora medida y no supuesta:
+
+- la base **padre** sobrevive porque `passwordResetRepository.mongo.test.ts` conecta a `MONGO_URL`
+  pelado y su `after()` no dropea;
+- la familia **`-invite`** sobrevive porque `caregiverInvitation.mongo.test.ts` deriva `-invite` y su
+  `after()` hace `clean()` + `disconnect()` sin `dropDatabase`.
+
+Los archivos que sí dropeaban no dejaron nada. Eso cierra el mapa: el litter no era un misterio de
+concurrencia, era limpieza ausente en dos archivos y en el padre.
+
+### L5 — T5: inventario real antes de tocar nada
+
+`backend/scripts/drop-chk-dbs.mjs` (nuevo, dry-run por defecto) sobre el compose local, con la
+suite quieta: **23 bases `chk-*`** — `chk-hu011-suite`, ocho `chk-hu012-*`, `chk-prod-sync`, cada una
+con su gemela `-invite`, más las que dejó el experimento de L4. Las `-invite` están vacías (3
+colecciones, 0 documentos); las padres tienen 1 `users` + 1 `password_reset_tokens`, que es
+exactamente la firma de `passwordResetRepository` escribiendo en la base padre.
+
+La ejecución del borrado queda pendiente de autorización explícita, con `--only` sobre la lista.
