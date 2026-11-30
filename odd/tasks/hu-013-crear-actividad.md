@@ -132,7 +132,8 @@ desconocido.
   de pared, fábrica de la actividad, modelo Mongoose con su índice, puerto y adaptador. **Hecho:
   `d1b4250`**, con las dos dependencias de fecha (`date-fns`, `date-fns-tz`).
 - **T4** · S6, S10-S12, S15-S17 · caso de uso `CreateActivity` con reloj inyectable, traducción de
-  errores, ruta y controlador, y el fake del arnés.
+  errores, ruta y controlador, y el fake del arnés. **Hecho: `d94d5a4`**, con la composición
+  corregida por el padre (L11).
 - **T5** · S1-S5 · pins de aceptación: zona horaria con dos perfiles de zona distinta, los dos
   extremos del título (vacío y 61), fecha pasada con y sin advertencia, paridad de cuerpo completo del
   `404`, estado de nacimiento, campo desconocido rechazado.
@@ -140,7 +141,8 @@ desconocido.
   `npm run build`, verificación independiente si algún criterio toca riesgo alto, y revisión nativa
   por commit.
 - **T7** · estado · corregir la frase de `docs/estado-del-proyecto.md` que dice que no hay modelo de
-  actividades, y anotar el Sprint 2 como iniciado.
+  actividades, y anotar el Sprint 2 como iniciado. **Hecho en este commit**: la tabla del Sprint 2
+  arranca con la fila de HU-013 en 🟡 y el detalle de lo que existe y lo que falta.
 
 ## Log
 
@@ -221,3 +223,20 @@ desconocido.
   20 de HU-011/HU-012 más `chk-prod-sync`; el archivo nuevo de HU-013 sí dropea la suya. Se limpiaron
   sólo las cuatro que creó esta sesión. Es deuda del arnés, no de T3, y queda anotada para que el
   humano decida.
+- **L11** — T4 en `d94d5a4`, delegado al worker. Rojo observado por las diez rutas que respondían
+  `404 NOT_FOUND` y por `ERR_MODULE_NOT_FOUND` de `CreateActivity.ts`. El worker declaró un desvío que
+  **el padre rechazó**: como `server.ts` quedaba fuera de sus superficies, dejó las dos deps nuevas de
+  `SeniorsDependencies` como opcionales y la composición armaba el adaptador Mongoose y el de
+  propiedad **dentro del router**. Eso pone la instanciación de un adaptador fuera del composition
+  root, que es lo que la skill `hexagonal` prohíbe, y hace que un olvido de cableado en producción
+  caiga silencioso en Mongo. Corregido: las dos deps son obligatorias, `server.ts` las instancia y el
+  arnés pasa el adaptador **real** sobre el repositorio falso, así los pines de HTTP ejercitan el
+  camino canónico de propiedad en vez de un doble que devuelve lo que el test quiera. Checks después
+  del cambio: `typecheck` limpio, 22/22 en los dos archivos nuevos, **394/394** con replica set real,
+  326 pass + 68 skipped sin base, `build` verde. También se borraron las cuatro bases `chk-hu013-*`
+  que dejaron las corridas y el scratch del worker en `/tmp`.
+- **L12** — Lo que HU-013 deja escrito y no implementado: la rutina de HU-018 tiene que filtrar
+  `status: 'APPROVED'`; `approvedBy`/`approvedAt` y el cuidador de confianza son de HU-017; la
+  dependencia `date-fns`/`date-fns-tz` (`Risk: item 5`) entra con T3 y sirve también a HU-014 y
+  HU-015; y el arnés de tests sigue dejando `<base>` y `<base>-invite` sin dropear en cada corrida
+  (deuda ajena a esta HU, L10).
