@@ -82,6 +82,7 @@ Las skills de `project/` son obligatorias, no sugerencias:
 | `qr-adapter` | payload y presentación del QR |
 | `pairing-link` | canje en el teléfono (sin PIN) |
 | `senior-ui-wcag` | accesibilidad de la app del adulto mayor |
+| `activities-hexagonal` | crear una actividad: propiedad, zona horaria, título y estado |
 
 ## Flujo de trabajo
 
