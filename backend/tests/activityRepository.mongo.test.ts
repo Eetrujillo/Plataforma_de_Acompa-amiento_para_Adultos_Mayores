@@ -53,17 +53,30 @@ function isolatedUrl(url: string): string {
 
 const ACTIVITIES_MONGO_URL = MONGO_URL === '' ? '' : isolatedUrl(MONGO_URL);
 
+/**
+ * R3-001: el guard del arnés vive en UN solo lugar y lo consultan los dos
+ * caminos: el pin, antes de correr, y la limpieza, antes de borrar. Si el guard
+ * rechaza el `MONGO_URL` configurado, la limpieza no puede conectarse ni
+ * dropear la base derivada: era la forma de esquivar el propio guard.
+ */
+export function guardAcceptsUrl(url: string): boolean {
+  if (url === '') return false;
+  const dbName = extractDbName(url);
+  return dbName !== null && dbName.startsWith('chk-');
+}
+
+const GUARD_ACCEPTS = guardAcceptsUrl(MONGO_URL);
+
 function mongoTest(name: string, body: () => Promise<void>): void {
   test(name, async (t) => {
     if (MONGO_URL === '') {
       t.skip('MONGO_URL no está definida: este pin exige Mongo real');
       return;
     }
-    const dbName = extractDbName(MONGO_URL);
-    if (dbName === null || !dbName.startsWith('chk-')) {
+    if (!GUARD_ACCEPTS) {
       throw new Error(
-        `El arnés se niega a correr contra la base "${dbName ?? 'desconocida'}" de MONGO_URL: ` +
-          'sólo bases de prueba cuyo nombre empiece con chk- (mearn_db está fuera de límites)',
+        `El arnés se niega a correr contra la base "${extractDbName(MONGO_URL) ?? 'desconocida'}" de ` +
+          'MONGO_URL: sólo bases de prueba cuyo nombre empiece con chk- (mearn_db está fuera de límites)',
       );
     }
     await body();
@@ -122,11 +135,24 @@ interface PersistedActivity {
 }
 
 after(async () => {
-  if (MONGO_URL === '') return;
+  // R3-001: la limpieza consulta el MISMO guard que los pines. Antes miraba sólo
+  // `MONGO_URL === ''`, así que un `MONGO_URL` mal apuntado hacía fallar cada pin
+  // cerrado y aun así conectaba y dropeaba la base derivada.
+  if (!GUARD_ACCEPTS) return;
   await clean();
   const connection = await db();
   await connection.connection.db?.dropDatabase();
   await disconnect();
+});
+
+// R3-001: la regresión era la divergencia entre los dos caminos —los pines
+// preguntaban y la limpieza no—, así que se pinea la predica que ahora
+// comparten, con la base real fuera de límites entre los casos.
+test('R3-001: la limpieza sólo acepta la base que el guard acepta', () => {
+  assert.equal(guardAcceptsUrl('mongodb://127.0.0.1:4301/chk-hu013-activities'), true);
+  assert.equal(guardAcceptsUrl('mongodb://127.0.0.1:4301/mearn_db'), false);
+  assert.equal(guardAcceptsUrl('mongodb://127.0.0.1:4301/prod'), false);
+  assert.equal(guardAcceptsUrl(''), false);
 });
 
 // S7/S14 — el instante UTC y el snapshot de la zona se guardan juntos.
