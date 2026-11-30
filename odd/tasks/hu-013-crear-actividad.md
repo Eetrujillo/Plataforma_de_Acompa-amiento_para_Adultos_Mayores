@@ -309,4 +309,14 @@ desconocido.
   guard rechaza, y la limpieza sólo corre si el archivo llegó a conectar. Probado caso por caso —
   barra final normaliza, segundo segmento y `%2F` rechazan, `prod` rechaza, `chk-x` aísla— y la suite
   entera sigue en **407/407** con replica set real.
+- **L18** — Revisión nativa del helper, linaje **`review-25b69ad9bd8015b8`** (140 líneas, `risk` +
+  `reliability`): **aprobada y quemada**, con un advisory `R3-001` que era cierto —el guard no tenía
+  **pin propio**; sus rechazos se habían comprobado con una sonda de una línea que no queda—.
+  Cerrado en **`96d83bb`** con `backend/tests/mongoTestDb.test.ts`: seis casos sin Mongo (un segmento
+  `chk-` aceptado, barra final normalizada, segundo segmento rechazado, `%2F` rechazado, `prod`
+  rechazado, URL vacía o que no parsea). Suite: **413/413** con replica set, 344 pass + 69 skipped sin
+  base. Observación honesta al cerrar: en la corrida completa en paralelo quedó atrás la base derivada
+  `-auth`, que en aislamiento sí se dropea; la limpieza del arnés no es del todo confiable bajo
+  `node --test` y necesita UN teardown compartido. Es la misma deuda que L10, ajena a HU-013, y queda
+  anotada para no confundirla con un defecto del slice.
 
