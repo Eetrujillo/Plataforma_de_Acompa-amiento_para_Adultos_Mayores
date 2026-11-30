@@ -15,7 +15,32 @@ import { Schema, model } from 'mongoose';
  * `seniorId` y `createdBy` apuntan a la colección `users` (los perfiles son
  * documentos con `role: 'SENIOR'`). No llevan `ref`: ningún modelo del repo lo
  * usa porque no hay `populate` en el backend.
+ *
+ * HU-014/S17 — la repetición suma dos campos OPCIONALES: `seriesId`, compartido
+ * por todas las ocurrencias que nacieron juntas, y `repeat`, la regla normalizada
+ * (la misma unión discriminada del dominio). Un documento de HU-013 no los tiene
+ * y se lee como `ONCE`: no hay migración ni backfill, y por eso ninguno de los
+ * dos es `required` ni trae `default`.
  */
+
+/**
+ * S17: la regla de la serie tal como se guarda. `_id: false` porque la regla es
+ * un valor de la ocurrencia, no una entidad con identidad propia.
+ */
+const repeatSchema = new Schema(
+  {
+    /** S5: la misma enumeración cerrada del dominio (`ACTIVITY_REPEAT_TYPES`). */
+    type: { type: String, required: true, enum: ['ONCE', 'DAILY', 'WEEKLY'] },
+    /** S6: sólo en `WEEKLY`; `default: undefined` para que `DAILY` no gane `[]`. */
+    daysOfWeek: { type: [Number], default: undefined },
+    /** S8: fecha local inclusiva `YYYY-MM-DD`; la valida el dominio. */
+    endsAt: { type: String },
+    /** S8: entero 1..366; el techo defensivo vive también acá. */
+    maxOccurrences: { type: Number, min: 1, max: 366 },
+  },
+  { _id: false },
+);
+
 const activitySchema = new Schema(
   {
     /** El perfil al que pertenece la actividad. */
@@ -39,6 +64,10 @@ const activitySchema = new Schema(
     },
     /** S14: familiar de la sesión que la cargó. */
     createdBy: { type: Schema.Types.ObjectId, required: true },
+    /** S17: la serie a la que pertenece la ocurrencia; opcional, sin default. */
+    seriesId: { type: Schema.Types.ObjectId },
+    /** S17: la regla normalizada de la serie; opcional, sin default. */
+    repeat: { type: repeatSchema },
   },
   { timestamps: true, collection: 'activities' },
 );
@@ -46,5 +75,9 @@ const activitySchema = new Schema(
 // S14: la consulta de la rutina de HU-018 — las actividades de un perfil
 // ordenadas por hora. Sin este índice, cada rutina escanearía la colección.
 activitySchema.index({ seniorId: 1, scheduledAt: 1 });
+
+// S17: «todas las ocurrencias de esta serie, en orden» — lo que HU-015 y HU-016
+// van a pedir. El índice por perfil sigue sirviendo la agenda del día.
+activitySchema.index({ seriesId: 1, scheduledAt: 1 });
 
 export const ActivityModel = model('Activity', activitySchema);
