@@ -12,13 +12,14 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { connect, disconnect, type Mongoose } from 'mongoose';
+import { connect, type Mongoose } from 'mongoose';
 
 import { createMongooseCaregiverInvitationRepository } from '../src/modules/seniors/infrastructure/MongooseCaregiverInvitationRepository.ts';
 import { createMongooseSeniorRepository } from '../src/modules/seniors/infrastructure/MongooseSeniorRepository.ts';
 import { canCaregiverAccessSenior } from '../src/modules/seniors/domain/seniorLink.ts';
 import { CaregiverInvitationModel } from '../src/shared/models/CaregiverInvitation.ts';
 import { SeniorLinkModel } from '../src/shared/models/SeniorLink.ts';
+import { guardAcceptsUrl, isolatedUrl, teardownTestDb } from './support/mongoTestDb.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
 const NOW = new Date('2026-01-01T00:00:00.000Z');
@@ -33,25 +34,8 @@ const BETO_ID = '507f1f77bcf86cd7994390cc';
 const ANA_EMAIL = 'ana@example.com';
 const BETO_EMAIL = 'beto@example.com';
 
-function extractDbName(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-    return dbName === '' ? null : dbName;
-  } catch {
-    return null;
-  }
-}
-
 /** Base propia del archivo: comparte host pero no base con los demás pines. */
-function isolatedUrl(url: string, suffix: string): string {
-  const parsed = new URL(url);
-  const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-  parsed.pathname = `/${dbName}-${suffix}`;
-  return parsed.toString();
-}
-
-const INVITATION_MONGO_URL = MONGO_URL === '' ? '' : isolatedUrl(MONGO_URL, 'invite');
+const INVITATION_MONGO_URL = isolatedUrl(MONGO_URL, '-invite') ?? '';
 
 let connecting: Promise<Mongoose> | null = null;
 
@@ -80,10 +64,9 @@ function mongoTest(name: string, body: () => Promise<void>): void {
       t.skip('MONGO_URL no está definida: este pin exige Mongo real');
       return;
     }
-    const dbName = extractDbName(MONGO_URL);
-    if (dbName === null || !dbName.startsWith('chk-')) {
+    if (!guardAcceptsUrl(MONGO_URL)) {
       throw new Error(
-        `El arnés se niega a correr contra la base "${dbName ?? 'desconocida'}" de MONGO_URL: ` +
+        'El arnés se niega a correr contra la base de MONGO_URL: ' +
           'sólo bases de prueba cuyo nombre empiece con chk- (mearn_db está fuera de límites)',
       );
     }
@@ -94,10 +77,8 @@ function mongoTest(name: string, body: () => Promise<void>): void {
 }
 
 after(async () => {
-  if (MONGO_URL !== '' && connecting !== null) {
-    await clean();
-    await disconnect();
-  }
+  if (MONGO_URL === '' || !guardAcceptsUrl(MONGO_URL)) return;
+  await teardownTestDb(MONGO_URL, INVITATION_MONGO_URL);
 });
 
 /** Emisión con el hash ya calculado: el adaptador no conoce tokens en claro. */

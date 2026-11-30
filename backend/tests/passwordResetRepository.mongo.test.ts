@@ -9,6 +9,8 @@
  * - Se NIEGA a correr contra una base cuyo nombre no empiece con `chk-`
  *   (regla de la casa: toda prueba que escribe datos usa prefijo
  *   identificable y limpia al terminar; `mearn_db` está fuera de límites).
+ * - Corre en su propia base derivada, la configurada con el sufijo `-reset`: la
+ *   derivación, el guard y el teardown viven en `support/mongoTestDb.ts`.
  * - Nada se mangnea por fuera de los puertos, salvo la SIEMBRA de cuentas
  *   (`UserModel.create`) y la lectura de la base para pinear lo guardado:
  *   el sujeto de la prueba es la persistencia.
@@ -16,12 +18,13 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { connect, disconnect, type Mongoose } from 'mongoose';
+import { connect, type Mongoose } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
 import { createMongooseUserRepository } from '../src/modules/auth/infrastructure/MongooseUserRepository.ts';
 import { PasswordResetTokenModel } from '../src/shared/models/PasswordResetToken.ts';
 import { UserModel } from '../src/shared/models/User.ts';
+import { guardAcceptsUrl, isolatedUrl, teardownTestDb } from './support/mongoTestDb.ts';
 
 const MINUTE_MS = 60_000;
 const NOW = new Date('2026-01-01T00:00:00.000Z');
@@ -29,16 +32,11 @@ const NOW = new Date('2026-01-01T00:00:00.000Z');
 const EMAIL_PIRROR = 'chk-hu004-';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
-
-function extractDbName(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-    return dbName === '' ? null : dbName;
-  } catch {
-    return null;
-  }
-}
+/**
+ * Base propia del archivo: la del `MONGO_URL` más el sufijo `-reset`. Sin ella
+ * este pin escribía sobre la base configurada —la padre— y la dejaba sembrada.
+ */
+const RESET_MONGO_URL = isolatedUrl(MONGO_URL, '-reset') ?? '';
 
 function sha256(raw: string): string {
   return createHash('sha256').update(raw, 'utf8').digest('hex');
@@ -72,10 +70,9 @@ function mongoTest(name: string, body: () => Promise<void>): void {
       t.skip('MONGO_URL no está definida: este pin exige Mongo real (C3)');
       return;
     }
-    const dbName = extractDbName(MONGO_URL);
-    if (dbName === null || !dbName.startsWith('chk-')) {
+    if (!guardAcceptsUrl(MONGO_URL)) {
       throw new Error(
-        `El arnés se niega a correr contra la base "${dbName ?? 'desconocida'}" de MONGO_URL: ` +
+        'El arnés se niega a correr contra la base de MONGO_URL: ' +
           'sólo bases de prueba cuyo nombre empiece con chk- (mearn_db está fuera de límites)',
       );
     }
@@ -88,7 +85,7 @@ let connecting: Promise<Mongoose> | null = null;
 /** Conexión memoizada; garantiza que los índices únicos ya estén construidos. */
 function db(): Promise<Mongoose> {
   if (connecting === null) {
-    connecting = connect(MONGO_URL, { serverSelectionTimeoutMS: 5_000 }).then(async (mongoose) => {
+    connecting = connect(RESET_MONGO_URL, { serverSelectionTimeoutMS: 5_000 }).then(async (mongoose) => {
       await Promise.all([UserModel.init(), PasswordResetTokenModel.init()]);
       return mongoose;
     });
@@ -97,7 +94,8 @@ function db(): Promise<Mongoose> {
 }
 
 after(async () => {
-  if (connecting !== null) await disconnect();
+  if (MONGO_URL === '' || !guardAcceptsUrl(MONGO_URL)) return;
+  await teardownTestDb(MONGO_URL, RESET_MONGO_URL);
 });
 
 /** Limpieza con el prefijo identificado: la prueba deja la base como la encontró. */

@@ -12,7 +12,7 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { connect, disconnect, Types, type Mongoose } from 'mongoose';
+import { connect, Types, type Mongoose } from 'mongoose';
 
 import { createMongoosePairingTokenRepository } from '../src/modules/pairing/infrastructure/MongoosePairingTokenRepository.ts';
 import { createMongoosePairingSeniorReader } from '../src/modules/pairing/infrastructure/MongoosePairingSeniorReader.ts';
@@ -29,6 +29,7 @@ import jwt from 'jsonwebtoken';
 import { PairingTokenModel } from '../src/shared/models/PairingToken.ts';
 import { UserModel } from '../src/shared/models/User.ts';
 import { SeniorLinkModel } from '../src/shared/models/SeniorLink.ts';
+import { guardAcceptsUrl, isolatedUrl, teardownTestDb } from './support/mongoTestDb.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
 const NOW = new Date('2026-01-01T00:00:00.000Z');
@@ -40,25 +41,8 @@ const HASH_A = 'a'.repeat(64);
 const HASH_B = 'b'.repeat(64);
 const HASH_UNKNOWN = 'c'.repeat(64);
 
-function extractDbName(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-    return dbName === '' ? null : dbName;
-  } catch {
-    return null;
-  }
-}
-
 /** Base propia del archivo: comparte host pero no base con los demás pines. */
-function isolatedUrl(url: string, suffix: string): string {
-  const parsed = new URL(url);
-  const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-  parsed.pathname = `/${dbName}-${suffix}`;
-  return parsed.toString();
-}
-
-const REDEEM_MONGO_URL = MONGO_URL === '' ? '' : isolatedUrl(MONGO_URL, 'redeem');
+const REDEEM_MONGO_URL = isolatedUrl(MONGO_URL, '-redeem') ?? '';
 
 function mongoTest(name: string, body: () => Promise<void>): void {
   test(name, async (t) => {
@@ -66,10 +50,9 @@ function mongoTest(name: string, body: () => Promise<void>): void {
       t.skip('MONGO_URL no está definida: este pin exige Mongo real');
       return;
     }
-    const dbName = extractDbName(MONGO_URL);
-    if (dbName === null || !dbName.startsWith('chk-')) {
+    if (!guardAcceptsUrl(MONGO_URL)) {
       throw new Error(
-        `El arnés se niega a correr contra la base "${dbName ?? 'desconocida'}" de MONGO_URL: ` +
+        'El arnés se niega a correr contra la base de MONGO_URL: ' +
           'sólo bases de prueba cuyo nombre empiece con chk- (mearn_db está fuera de límites)',
       );
     }
@@ -153,11 +136,8 @@ async function seedSenior(input: {
 }
 
 after(async () => {
-  if (MONGO_URL === '') return;
-  await clean();
-  const connection = await db();
-  await connection.connection.db?.dropDatabase();
-  await disconnect();
+  if (MONGO_URL === '' || !guardAcceptsUrl(MONGO_URL)) return;
+  await teardownTestDb(MONGO_URL, REDEEM_MONGO_URL);
 });
 
 // ─── T2: el reclamo atómico del token (S8/S16) ──────────────────────────────

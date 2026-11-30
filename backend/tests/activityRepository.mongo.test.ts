@@ -10,7 +10,7 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { connect, disconnect, type Mongoose } from 'mongoose';
+import { connect, type Mongoose } from 'mongoose';
 
 import { createMongooseActivityRepository } from '../src/modules/activities/infrastructure/MongooseActivityRepository.ts';
 import {
@@ -20,7 +20,7 @@ import {
 } from '../src/modules/activities/domain/activity.ts';
 import type { ActivityCreateInput } from '../src/modules/activities/domain/activity.ts';
 import { ActivityModel } from '../src/shared/models/Activity.ts';
-import { guardAcceptsUrl, isolatedUrl } from './support/mongoTestDb.ts';
+import { guardAcceptsUrl, isolatedUrl, teardownTestDb } from './support/mongoTestDb.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
 const TITLE_PREFIX = 'chk-hu013-';
@@ -122,13 +122,11 @@ interface PersistedActivity {
 }
 
 after(async () => {
-  // R3-001/R3-002: la limpieza consulta el mismo guard que los pines y no corre
+  // R3-001/R3-002: el teardown consulta el mismo guard que los pines y no corre
   // si este archivo nunca llegó a conectar (una base caída ya falló una vez).
-  if (!GUARD_ACCEPTS || !connectedOnce) return;
-  await clean();
-  const connection = await db();
-  await connection.connection.db?.dropDatabase();
-  await disconnect();
+  if (MONGO_URL === '' || !guardAcceptsUrl(MONGO_URL)) return;
+  if (!connectedOnce) return;
+  await teardownTestDb(MONGO_URL, ACTIVITIES_MONGO_URL);
 });
 
 // R3-001: la regresión era la divergencia entre los dos caminos —los pines

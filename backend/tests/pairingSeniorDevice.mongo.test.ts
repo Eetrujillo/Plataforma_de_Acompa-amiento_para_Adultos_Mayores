@@ -22,33 +22,18 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { connect, disconnect, Types, type Mongoose } from 'mongoose';
+import { connect, Types, type Mongoose } from 'mongoose';
 
 import { createMongooseRedeemSeniorWriter } from '../src/modules/pairing/index.ts';
 import { UserModel } from '../src/shared/models/User.ts';
+import { guardAcceptsUrl, isolatedUrl, teardownTestDb } from './support/mongoTestDb.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 const TERMS_VERSION = '9.9-hu012';
 
-function extractDbName(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-    return dbName === '' ? null : dbName;
-  } catch {
-    return null;
-  }
-}
-
-function isolatedUrl(url: string): string {
-  const parsed = new URL(url);
-  const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-  parsed.pathname = `/${dbName}-device`;
-  return parsed.toString();
-}
-
-const DEVICE_MONGO_URL = MONGO_URL === '' ? '' : isolatedUrl(MONGO_URL);
+/** Base propia del archivo: comparte host pero no base con los demás pines. */
+const DEVICE_MONGO_URL = isolatedUrl(MONGO_URL, '-device') ?? '';
 
 function mongoTest(name: string, body: () => Promise<void>): void {
   test(name, async (t) => {
@@ -56,10 +41,9 @@ function mongoTest(name: string, body: () => Promise<void>): void {
       t.skip('MONGO_URL no está definida: este pin exige Mongo real');
       return;
     }
-    const dbName = extractDbName(MONGO_URL);
-    if (dbName === null || !dbName.startsWith('chk-')) {
+    if (!guardAcceptsUrl(MONGO_URL)) {
       throw new Error(
-        `El arnés se niega a correr contra la base "${dbName ?? 'desconocida'}" de MONGO_URL: ` +
+        'El arnés se niega a correr contra la base de MONGO_URL: ' +
           'sólo bases de prueba cuyo nombre empiece con chk- (mearn_db está fuera de límites)',
       );
     }
@@ -139,11 +123,8 @@ function adapter(): ReturnType<typeof createMongooseRedeemSeniorWriter> {
 }
 
 after(async () => {
-  if (MONGO_URL === '') return;
-  await clean();
-  const connection = await db();
-  await connection.connection.db?.dropDatabase();
-  await disconnect();
+  if (MONGO_URL === '' || !guardAcceptsUrl(MONGO_URL)) return;
+  await teardownTestDb(MONGO_URL, DEVICE_MONGO_URL);
 });
 
 // S2/S12/S13 — los dos efectos en la MISMA escritura, y nada más se mueve.

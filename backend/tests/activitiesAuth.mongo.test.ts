@@ -22,7 +22,7 @@ import { SeniorLinkModel } from '../src/shared/models/SeniorLink.ts';
 import { UserModel } from '../src/shared/models/User.ts';
 import { AppError } from '../src/shared/errors/AppError.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../src/modules/seniors/application/loadAccessibleSenior.ts';
-import { guardAcceptsUrl, isolatedUrl } from './support/mongoTestDb.ts';
+import { guardAcceptsUrl, isolatedUrl, teardownTestDb } from './support/mongoTestDb.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
 
@@ -178,18 +178,12 @@ test('SONDA S6/S11/S12/S14: con Mongo real solo un vinculo ACTIVE escribe', asyn
 
 // R3-001 (advisory): la limpieza vive en un `after`, así corre también cuando una
 // aserción falla. Antes estaba dentro del `try` y después de los asserts, de modo
-// que un fallo dejaba la base sembrada en el host.
+// que un fallo dejaba la base sembrada en el host. El teardown es el único del
+// arnés: borra esta base derivada y nunca la configurada en `MONGO_URL`.
 after(async () => {
-  // R3-002: si el setup nunca conectó (base caída, credenciales malas), no hay
-  // nada que limpiar y no corresponde pagar un segundo timeout de conexión.
-  if (!GUARD_ACCEPTS || !connectedOnce) return;
-  const cleanup = await connect(URL_DB, { serverSelectionTimeoutMS: 10000 });
-  try {
-    await ActivityModel.deleteMany({});
-    await SeniorLinkModel.deleteMany({});
-    await UserModel.deleteMany({});
-    await cleanup.connection.db?.dropDatabase();
-  } finally {
-    await disconnect();
-  }
+  if (MONGO_URL === '' || !guardAcceptsUrl(MONGO_URL)) return;
+  // R3-002: si el setup nunca conectó (base caída, credenciales malas), este
+  // archivo no llegó a conectar ni a sembrar, así que no hay nada que borrar.
+  if (!connectedOnce) return;
+  await teardownTestDb(MONGO_URL, URL_DB);
 });

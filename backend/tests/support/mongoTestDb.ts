@@ -92,6 +92,13 @@ export function mayDropTestDb(configuredUrl: string, targetUrl: string): boolean
  * sobre una conexión activa lanza `Can't call openUri() on an active connection
  * with different connection strings`, y un teardown que lanza deja el proceso
  * colgado y la base sembrada.
+ *
+ * Y se espera el `init()` de cada modelo antes de borrar. `openUri` dispara ese
+ * `init()` en cada conexión, y `close()` borra el `$init` de cada modelo, así que
+ * al reconectar mongoose vuelve a lanzar `createCollection()` y `ensureIndexes()`.
+ * Esas escrituras viajan EN PARALELO al `dropDatabase` y pueden llegar después:
+ * el borrado se completa y la base reaparece vacía, con dos colecciones y sin
+ * índices. Esperarlas es lo único que garantiza que no quede nada en vuelo.
  */
 export async function teardownTestDb(
   configuredUrl: string,
@@ -106,6 +113,11 @@ export async function teardownTestDb(
   const connection = await connect(targetUrl, { serverSelectionTimeoutMS: 10_000 });
   try {
     if (connection.connection.db?.databaseName !== target) return false;
+    // Los errores de índices no bloquean el borrado: lo que importa es que no
+    // quede ninguna escritura en vuelo cuando se dropea.
+    await Promise.all(
+      Object.values(connection.models).map((model) => model.init().catch(() => undefined)),
+    );
     await connection.connection.db.dropDatabase();
     return true;
   } finally {

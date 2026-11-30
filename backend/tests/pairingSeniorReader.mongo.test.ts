@@ -13,7 +13,7 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { connect, disconnect, Types, type Mongoose } from 'mongoose';
+import { connect, Types, type Mongoose } from 'mongoose';
 
 import { createMongooseSeniorRepository } from '../src/modules/seniors/index.ts';
 import { createMongoosePairingSeniorReader } from '../src/modules/pairing/index.ts';
@@ -25,30 +25,15 @@ import {
   InMemoryRedeemSeniorWriter,
   RecordingQrEncoder,
 } from './support/pairingFakes.ts';
+import { guardAcceptsUrl, isolatedUrl, teardownTestDb } from './support/mongoTestDb.ts';
 
 const MONGO_URL = process.env.MONGO_URL ?? '';
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 const TTL_MINUTES = 1440;
 const CAREGIVER_ID = '507f1f77bcf86cd7994390aa';
 
-function extractDbName(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-    return dbName === '' ? null : dbName;
-  } catch {
-    return null;
-  }
-}
-
-function isolatedUrl(url: string): string {
-  const parsed = new URL(url);
-  const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-  parsed.pathname = `/${dbName}-pairing-reader`;
-  return parsed.toString();
-}
-
-const READER_MONGO_URL = MONGO_URL === '' ? '' : isolatedUrl(MONGO_URL);
+/** Base propia del archivo: comparte host pero no base con los demás pines. */
+const READER_MONGO_URL = isolatedUrl(MONGO_URL, '-pairing-reader') ?? '';
 
 function mongoTest(name: string, body: () => Promise<void>): void {
   test(name, async (t) => {
@@ -56,10 +41,9 @@ function mongoTest(name: string, body: () => Promise<void>): void {
       t.skip('MONGO_URL no está definida: este pin exige Mongo real');
       return;
     }
-    const dbName = extractDbName(MONGO_URL);
-    if (dbName === null || !dbName.startsWith('chk-')) {
+    if (!guardAcceptsUrl(MONGO_URL)) {
       throw new Error(
-        `El arnés se niega a correr contra la base "${dbName ?? 'desconocida'}" de MONGO_URL: ` +
+        'El arnés se niega a correr contra la base de MONGO_URL: ' +
           'sólo bases de prueba cuyo nombre empiece con chk- (mearn_db está fuera de límites)',
       );
     }
@@ -138,11 +122,8 @@ function emission(reader: ReturnType<typeof createMongoosePairingSeniorReader>) 
 }
 
 after(async () => {
-  if (MONGO_URL === '') return;
-  await clean();
-  const connection = await db();
-  await connection.connection.db?.dropDatabase();
-  await disconnect();
+  if (MONGO_URL === '' || !guardAcceptsUrl(MONGO_URL)) return;
+  await teardownTestDb(MONGO_URL, READER_MONGO_URL);
 });
 
 // S18/D12 — sin el campo guardado, el perfil cuenta como ya vinculado: 409.
