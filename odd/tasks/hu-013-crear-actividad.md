@@ -278,3 +278,23 @@ desconocido.
   abiertos** —`review-74e80bcf588a91d9` y `review-b4a1f8f1e9ce85b5` de HUs anteriores, más
   `review-60816dc04453403f` y `review-c7b2750e8cbdd7ba` de este round—, y abandonarlos o resetearlos
   pide autorización explícita del humano.
+- **L15** — Revisión nativa de T4+T5 en un segundo worktree efímero (`/tmp/hu013-w2`), linaje
+  **`review-eac73ab37dd1044c`** (2229 líneas, lentes `risk` + `reliability`): los dos revisores
+  terminaron (96 s y 172 s) y el candidato quedó **aprobado y quemado**, con un advisory `R3-001`
+  (WARNING, informativo) en `activitiesAuth.mongo.test.ts`: la base era un nombre **fijo** —dos
+  corridas en el mismo host, o dos shards de CI, se pisaban los datos— y la limpieza vivía dentro del
+  `try` después de los asserts, así que un fallo dejaba la base sembrada. **Corregido en `b4d8238`**:
+  la base se deriva de `MONGO_URL` (`<base>-auth`), el guard es el mismo del arnés y la limpieza corre
+  en un `after`. Verificado: con base derivada no queda residuo y con un `MONGO_URL` hostil el guard
+  cierra la corrida. Era la misma clase de defecto que el BLOCKER `R3-001` de T3, y ahora está cerrada
+  en los dos archivos.
+- **L16** — Estado de la revisión nativa al cerrar el round, sin adornos: `review-f44f64c649b8fbd5`
+  (T1/T2), `review-59cfe87f28c1c8a2` (fix del código de título) y `review-eac73ab37dd1044c` (T4/T5)
+  están **aprobados y quemados**. `review-60816dc04453403f` quedó en `reviewing` por el cuelgue del
+  revisor y no se usa: el humano eligió revisar por unidad y esa unidad ya está cubierta por las
+  otras. **Lo único sin validación del proveedor es la corrección de T3** (`review-c7b2750e8cbdd7ba`,
+  `correction_required`): el fix está en la rama (`84e8ecc`) y probado con canario, pero la ruta de
+  plan de corrección rechazó cuatro veces el binding que emite su propio STATUS. Sospecha de causa,
+  anotada para no repetir el gasto: el plan se declaró **después** de commitear la corrección, y el
+  proveedor podría estar tratándolo como candidato ya cambiado. La próxima vez: declarar el plan
+  antes de tocar el archivo.
