@@ -20,6 +20,11 @@ rama-vs-`main` **es** HU-013 completa y cada commit es un candidato de revisión
 Los archivos compartidos con HUs cerradas son cuatro y el cambio en ellos es aditivo:
 `seniorRoutes.ts`, `seniors/index.ts`, `error-handling.md` y `estado-del-proyecto.md`.
 
+Cuidado con la medición: `origin/main` sigue en `2b9eb63` hasta que el humano pushee `main`, así que
+`git diff origin/main..HEAD` mide **8283 líneas y 25 commits** y **no** es esta HU — arrastra HU-011 y
+HU-012, que ya están revisadas y quemadas. El corte real es `03e677d..HEAD`, y el candidato de
+revisión nativa es cada commit de HU-013 por separado, nunca el diff contra `origin/main` (L7).
+
 ## Specs
 
 ### Del backlog (HU-013, los cinco criterios literales de `docs/backlog.md:189-193`)
@@ -178,3 +183,9 @@ desconocido.
   el humano: (i) **campo desconocido rechazado** con `400 INVALID_BODY` en vez de ignorado, para que
   `repeat` (HU-014) no parezca guardado (S15); (ii) **sin header `Location`**, porque apuntaría a la
   ruta de lectura de HU-018, que no existe.
+- **L7** — Medición del tamaño de la rama y su corrección: el aviso del arnés reporta **8283 líneas en
+  25 commits** desde `origin/main`, porque `origin/main` quedó en `2b9eb63` y el fast-forward de
+  `main` a `03e677d` trajo los 23 commits de HU-011/HU-012 sin autoría nueva. HU-013 son **2 commits y
+  387 líneas** sobre `03e677d` (el documento de feature y el contrato). El corte de entrega es
+  `03e677d`, no `origin/main`: revisar el diff contra `origin/main` sería volver a revisar dos HUs ya
+  aprobadas y quemadas, y con 8283 líneas ni siquiera entra en el presupuesto de lente.
