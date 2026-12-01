@@ -66,14 +66,27 @@ test('S5: ONCE devuelve sólo el primer instante, idéntico y sin omisiones', ()
 });
 
 test('S11: la primera ocurrencia de una serie es el instante recibido, verbatim', () => {
-  const base = first('2026-03-14T08:30', BOGOTA);
+  const base = first('2026-03-14T08:30', BOGOTA); // sábado = 6
   for (const rule of [
     repeat({ type: 'DAILY', maxOccurrences: 3 }),
-    repeat({ type: 'WEEKLY', daysOfWeek: [3], maxOccurrences: 3 }),
+    repeat({ type: 'WEEKLY', daysOfWeek: [3, 6], maxOccurrences: 3 }),
   ]) {
     const { occurrences } = expandOccurrences(base, rule);
     assert.equal(occurrences[0], base.scheduledAt);
   }
+});
+
+// R3-001 — el pedido aporta la fecha de arranque y la hora de pared; en WEEKLY la
+// primera ocurrencia es el primer día ELEGIDO, no el día del pedido.
+test('S11: WEEKLY que no incluye el día del pedido arranca en el primer día elegido', () => {
+  const base = first('2026-03-16T08:00', BOGOTA); // lunes = 1
+  const { occurrences, skipped } = expandOccurrences(
+    base,
+    repeat({ type: 'WEEKLY', daysOfWeek: [3, 5], maxOccurrences: 1 }),
+  );
+
+  assert.deepEqual(wallClocks(base, occurrences), ['2026-03-18T08:00'], 'miércoles, no el lunes');
+  assert.equal(skipped, 0, 'un día no elegido no es una omisión');
 });
 
 // S10/S11 — DAILY sin daysOfWeek genera todos los días, a la misma hora de pared.
@@ -119,8 +132,7 @@ test('S10: DAILY cruza el atraso de Nueva York y conserva la hora de pared', () 
   assert.deepEqual(wallClocks(base, occurrences), ['2026-10-31T08:30', '2026-11-01T08:30']);
 });
 
-// S11 — WEEKLY genera sólo los días elegidos, y el de la primera ocurrencia
-// siempre entra.
+// S11 — WEEKLY genera sólo los días elegidos.
 test('S11: WEEKLY genera sólo los días elegidos', () => {
   const base = first('2026-03-16T08:00', BOGOTA); // lunes
   const { occurrences } = expandOccurrences(
@@ -129,10 +141,10 @@ test('S11: WEEKLY genera sólo los días elegidos', () => {
   );
 
   assert.deepEqual(wallClocks(base, occurrences), [
-    '2026-03-16T08:00', // la primera, lunes: no está en [3, 5] y entra igual
-    '2026-03-18T08:00', // miércoles
+    '2026-03-18T08:00', // miércoles: el lunes no está en [3, 5]
     '2026-03-20T08:00', // viernes
     '2026-03-25T08:00', // miércoles
+    '2026-03-27T08:00', // viernes
   ]);
 });
 
@@ -198,9 +210,8 @@ test('S8: WEEKLY con endsAt incluye el día de fin si está entre los elegidos',
   );
 
   assert.deepEqual(wallClocks(base, occurrences), [
-    '2026-03-16T08:00',
-    '2026-03-18T08:00',
-    '2026-03-25T08:00',
+    '2026-03-18T08:00', // miércoles: el lunes del pedido no está elegido
+    '2026-03-25T08:00', // miércoles
   ]);
 });
 
@@ -212,9 +223,9 @@ test('S8: maxOccurrences cuenta ocurrencias generadas, no días candidatos', () 
   );
 
   assert.deepEqual(wallClocks(base, occurrences), [
-    '2026-03-16T08:00',
-    '2026-03-20T08:00',
-    '2026-03-27T08:00',
+    '2026-03-20T08:00', // viernes
+    '2026-03-27T08:00', // viernes
+    '2026-04-03T08:00', // viernes
   ]);
 });
 
@@ -245,15 +256,30 @@ test('S15: una omisión no impide crear la serie ni cambia las demás ocurrencia
   const base = first('2026-03-07T02:30', NEW_YORK); // sábado
   const { occurrences, skipped } = expandOccurrences(
     base,
-    repeat({ type: 'WEEKLY', daysOfWeek: [7], endsAt: '2026-03-08' }),
+    repeat({ type: 'WEEKLY', daysOfWeek: [6, 7], endsAt: '2026-03-08' }),
   );
 
-  // El domingo 2026-03-08 a las 02:30 no existe: la serie queda con la primera.
+  // El domingo 2026-03-08 a las 02:30 no existe: queda sólo el sábado, y el
+  // domingo se cuenta como omitido.
   assert.deepEqual(wallClocks(base, occurrences), ['2026-03-07T02:30']);
   assert.equal(skipped, 1);
 });
 
-// S15 — el tope duro interno de días candidatos, para no iterar sin fin.
+// S15 — el caso borde que la corrección introduce: TODOS los días elegidos caen
+// en el hueco, así que la serie queda sin ocurrencias y el caso de uso la rechaza.
+test('S15: una serie cuyos días elegidos caen todos en el hueco no genera ocurrencias', () => {
+  const base = first('2026-03-06T02:30', NEW_YORK); // viernes
+  const { occurrences, skipped } = expandOccurrences(
+    base,
+    repeat({ type: 'WEEKLY', daysOfWeek: [7], endsAt: '2026-03-08' }),
+  );
+
+  assert.equal(occurrences.length, 0, 'ningún día elegido tiene esa hora de pared');
+  assert.equal(skipped, 1);
+});
+
+// S15 — el tope del bucle sigue siendo un invariante para reglas que la
+// validación rechaza (sin fin y sin cupo).
 test('S15: la expansión se detiene a los 3660 días candidatos', () => {
   const base = first('2026-01-01T08:00', BOGOTA);
   const { occurrences, skipped } = expandOccurrences(

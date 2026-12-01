@@ -443,3 +443,34 @@ test('HU-014/S15: la ocurrencia que no existe se omite, se avisa y no consume el
     ['2026-03-07T07:30:00.000Z', '2026-03-09T06:30:00.000Z', '2026-03-10T06:30:00.000Z'],
   );
 });
+
+// R1-001/R3-002/R4-001: el tope de la serie es una regla validada, no un corte.
+test('S8: una serie que abarca más de 3660 días de calendario es INVALID_REPEAT', async () => {
+  const deps = seeded();
+  const error = await captureError(() =>
+    run(deps, validBody({ repeat: { type: 'DAILY', endsAt: '2040-12-31' } })),
+  );
+
+  assert.equal(error.statusCode, 400);
+  assert.equal(error.code, 'INVALID_REPEAT');
+  assert.deepEqual(error.details, { field: 'repeat' });
+  assert.equal(deps.activities.createCalls, 0);
+});
+
+// S15: si el hueco se comió TODOS los días elegidos, la regla no genera nada.
+test('S15: una serie cuyos días elegidos caen todos en el hueco es INVALID_REPEAT', async () => {
+  const deps = seeded('America/New_York');
+  const error = await captureError(() =>
+    run(
+      deps,
+      validBody({
+        localDateTime: '2026-03-06T02:30',
+        repeat: { type: 'WEEKLY', daysOfWeek: [7], endsAt: '2026-03-08' },
+      }),
+    ),
+  );
+
+  assert.equal(error.statusCode, 400);
+  assert.equal(error.code, 'INVALID_REPEAT');
+  assert.equal(deps.activities.createCalls, 0);
+});

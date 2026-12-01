@@ -53,6 +53,9 @@ existen cuando una actividad se repite. Si algo de acá contradice `activities-h
 - El fin se lee **inclusivo**: un `endsAt` igual al día de la primera ocurrencia es válido y genera
   ese día. Excluirlo dejaría esa serie en cero ocurrencias, que es lo contrario de lo que el familiar
   pidió.
+- R1-001: el tope de una serie son **3 660 días de calendario**. Un `endsAt` más lejos es
+  `400 INVALID_REPEAT`, no un `201` con la serie cortada: el caso de uso lo valida antes de expandir y
+  el bucle del dominio sólo mantiene el tope como invariante.
 - Un solo criterio decide el fin: llegar a `maxOccurrences` o pasar el día de `endsAt`, lo que ocurra
   primero. Los dos campos no se combinan porque no pueden venir juntos.
 
@@ -69,11 +72,10 @@ existen cuando una actividad se repite. Si algo de acá contradice `activities-h
   biblioteca con la que `resolveScheduledAt` resuelve una ocurrencia sola. La aritmética de zonas a
   mano es donde viven los errores de un día.
 - `DAILY` **sin** `daysOfWeek` genera **todos** los días desde la primera ocurrencia; `WEEKLY` genera
-  **sólo** los días elegidos. El día de `localDateTime` siempre entra, porque hoy es el día de la
-  primera ocurrencia.
-- En `WEEKLY`, si el día de `localDateTime` está entre los elegidos, es una ocurrencia más de la
-  serie —mismo `seriesId`, mismo estado— y **no** se genera dos veces: la primera ocurrencia no es una
-  cabecera aparte.
+  **sólo** los días elegidos. El día de `localDateTime` es la fecha de arranque y aporta la hora de
+  pared: si en `WEEKLY` no está entre los elegidos, **no** genera, y la serie empieza en el primero
+  que sí (R3-001). `occurrences[0]` es ese día, no el del pedido.
+- Un día no elegido **no** es una omisión: no suma a `skipped`.
 - La zona que gobierna la expansión es el **snapshot** guardado en las ocurrencias, no el `timezone`
   actual del perfil. Si el perfil se muda a mitad de la serie, la serie no se reinterpreta.
 - La hora **ambigua** —la que se repite al atrasar el reloj— se resuelve en su primera vuelta, igual

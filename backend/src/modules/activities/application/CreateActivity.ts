@@ -46,6 +46,7 @@ import {
   isValidWallClockDateTime,
   normalizeRepeat,
   resolveScheduledAt,
+  seriesExceedsLimit,
 } from '../domain/activity.ts';
 import type { ActivityRecord, ActivityWarning } from '../domain/activity.ts';
 import type { AccessibleSeniorPort } from './AccessibleSeniorPort.ts';
@@ -186,6 +187,13 @@ export class CreateActivity {
       throw new AppError(400, 'INVALID_REPEAT', INVALID_REPEAT_MESSAGE, { field: 'repeat' });
     }
 
+    // R1-001/R3-002/R4-001: el tope de la serie es una regla del CONTRATO, no un
+    // corte silencioso del bucle. Una serie que no entra en el tope es el mismo
+    // 400 de la regla, en vez de un 201 con la serie truncada.
+    if (repeat.type !== 'ONCE' && seriesExceedsLimit(localDateTime, repeat)) {
+      throw new AppError(400, 'INVALID_REPEAT', INVALID_REPEAT_MESSAGE, { field: 'repeat' });
+    }
+
     // S10: UNA sola lectura del reloj por pedido. Se fija acá y la fábrica la
     // recibe envuelta, así todas las ocurrencias y la advertencia comparten el
     // mismo instante.
@@ -193,10 +201,10 @@ export class CreateActivity {
     const fixedClock = { now: () => now };
 
     // S14: la comparación es `<`, no `<=`: agendado exactamente ahora no es
-    // pasado. Se evalúa SÓLO sobre la primera ocurrencia: las siguientes no se
-    // comparan contra el reloj.
-    const warnings: ActivityWarning[] =
-      scheduledAt.getTime() < now.getTime()
+    // pasado. Se evalúa sobre la PRIMERA ocurrencia generada —en `WEEKLY` puede
+    // no ser el día del pedido—, nunca una por una.
+    const pastWarnings = (instant: Date): ActivityWarning[] =>
+      instant.getTime() < now.getTime()
         ? [{ code: SCHEDULED_IN_PAST, message: SCHEDULED_IN_PAST_MESSAGE }]
         : [];
 
@@ -213,7 +221,7 @@ export class CreateActivity {
     // `occurrences` en la respuesta, ni una clave de más con `undefined`.
     if (repeat.type === 'ONCE') {
       const activity = createActivity({ ...base, scheduledAt });
-      return { activity: await this.activities.create(activity), warnings };
+      return { activity: await this.activities.create(activity), warnings: pastWarnings(scheduledAt) };
     }
 
     // S12: UN `seriesId` para toda la serie, aunque termine en una sola
@@ -223,15 +231,22 @@ export class CreateActivity {
       { localDateTime, timezone: senior.timezone, scheduledAt },
       repeat,
     );
+
+    // S15: si el hueco se comió todos los días elegidos no hay nada que crear.
+    if (expansion.occurrences.length === 0) {
+      throw new AppError(400, 'INVALID_REPEAT', INVALID_REPEAT_MESSAGE, { field: 'repeat' });
+    }
     const documents = expansion.occurrences.map((instant) =>
       createActivity({ ...base, scheduledAt: instant, seriesId, repeat }),
     );
     const occurrences = await this.activities.createMany(documents);
     const first = occurrences[0];
     if (first === undefined) {
-      // Invariante: la expansión siempre devuelve la primera ocurrencia.
+      // Invariante: la expansión siempre devuelve al menos una ocurrencia.
       throw new Error('createMany no devolvió ninguna ocurrencia de la serie');
     }
+
+    const warnings = pastWarnings(first.scheduledAt);
 
     // S15: una ocurrencia omitida se avisa y no consume cupo; no es un `400`.
     if (expansion.skipped > 0) {

@@ -257,6 +257,11 @@ La respuesta de una serie agrega `occurrences` al sobre de HU-013:
 - Sin `repeat`, y también con `"ONCE"` explícito, el sobre **no** cambia: `201` con
   `{ activity, warnings }` y sin `occurrences`. Es el cuerpo de HU-013 byte a byte, y su pin sigue
   comparándolo entero.
+- En `WEEKLY` la serie arranca en el **primer día elegido** a partir de `localDateTime`: si ese día no
+  está en `daysOfWeek`, no se crea. `localDateTime` aporta la fecha de arranque y la hora de pared, no
+  una ocurrencia extra.
+- Una serie abarca como mucho **3 660 días de calendario**. Un `endsAt` más lejano es
+  `400 INVALID_REPEAT`: el contrato no trunca series en silencio.
 
 ### Las advertencias de una serie
 
@@ -286,7 +291,7 @@ cambian con una serie, porque la autorización no mira el cuerpo del pedido.
 
 | Status | `error.code` | Cuándo |
 | --- | --- | --- |
-| `400` | `INVALID_REPEAT` | la regla no es válida: un `repeat` que no es un objeto, un `type` que no es `ONCE`, `DAILY` o `WEEKLY`, `WEEKLY` sin `daysOfWeek` o con un arreglo vacío, un día repetido, fuera de `1..7` o que no es entero, `DAILY` o `WEEKLY` sin exactamente uno de `endsAt` / `maxOccurrences`, `endsAt` malformado o anterior a la primera ocurrencia, `maxOccurrences` fuera de `1..366`, o `daysOfWeek` / `endsAt` / `maxOccurrences` junto a `ONCE`. `details.field: "repeat"` |
+| `400` | `INVALID_REPEAT` | la regla no es válida: un `repeat` que no es un objeto, un `type` que no es `ONCE`, `DAILY` o `WEEKLY`, `WEEKLY` sin `daysOfWeek` o con un arreglo vacío, un día repetido, fuera de `1..7` o que no es entero, `DAILY` o `WEEKLY` sin exactamente uno de `endsAt` / `maxOccurrences`, `endsAt` malformado, anterior a la primera ocurrencia o a más de 3 660 días de calendario de ella, `maxOccurrences` fuera de `1..366`, `daysOfWeek` / `endsAt` / `maxOccurrences` junto a `ONCE`, o una regla que no genera ninguna ocurrencia porque todos sus días elegidos caen en el hueco de un cambio de horario. `details.field: "repeat"` |
 
 ## El estado de la actividad
 

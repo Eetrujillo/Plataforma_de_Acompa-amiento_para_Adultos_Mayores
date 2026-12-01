@@ -286,7 +286,8 @@ export const MAX_OCCURRENCES = 366;
  * Diez años de días: con 366 ocurrencias de cupo y huecos de calendario de por
  * medio, ninguna regla válida se acerca, y una regla rara no cuelga el proceso.
  */
-const MAX_CANDIDATE_DAYS = 3660;
+/** El techo de una serie, en días de calendario: lo valida `seriesExceedsLimit`. */
+export const MAX_SERIES_DAYS = 3660;
 
 const ISO_DATE_LENGTH = 10;
 const ISO_DATE_FORMAT = 'yyyy-MM-dd';
@@ -527,30 +528,34 @@ export interface OccurrenceSeed {
   readonly scheduledAt: Date;
 }
 
-/**
- * S15: lo que sale de expandir. `occurrences[0]` es siempre `first.scheduledAt`;
- * `skipped` cuenta los días candidatos cuya hora de pared no existe en la zona.
- */
+/** S8: días de calendario entre dos fechas `YYYY-MM-DD`, con el primero y el último. */
+function daysBetween(fromIso: string, toIso: string): number {
+  const parse = (iso: string): number => {
+    const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.round((parse(toIso) - parse(fromIso)) / 86_400_000) + 1;
+}
+
+/** S8/R1-001: el tope de la serie es una regla validada, no un corte silencioso. */
+export function seriesExceedsLimit(localDateTime: string, repeat: ActivityRepeat): boolean {
+  if (repeat.type === 'ONCE' || repeat.endsAt === undefined) return false;
+  const firstDay = localDateTime.slice(0, ISO_DATE_LENGTH);
+  return daysBetween(firstDay, repeat.endsAt) > MAX_SERIES_DAYS;
+}
+
+/** S15: lo que sale de expandir, en orden; en `WEEKLY` el primero puede no ser el día del pedido. */
 export interface OccurrenceExpansion {
   readonly occurrences: readonly Date[];
   readonly skipped: number;
 }
 
 /**
- * S10/S11/S15: la regla normalizada → los instantes UTC de la serie.
- *
- * - La primera ocurrencia es el instante que entró, verbatim: no se re-resuelve y
- *   no se omite nunca (si su hora no existe, el caso de uso ya respondió
- *   `INVALID_SCHEDULED_AT`).
- * - Cada día siguiente conserva la hora de pared de `localDateTime` y resuelve su
- *   instante con `resolveScheduledAt` contra el `timezone` del snapshot: es lo
- *   que hace que un `DAILY` que cruza un cambio de horario mueva el instante UTC
- *   y deje el reloj igual.
- * - Un día cuya hora de pared no existe se omite y suma a `skipped`: no es un
- *   error de la serie y NO consume el cupo de `maxOccurrences`.
- * - `endsAt` es inclusivo y se lee como fecha local en la zona.
- * - El bucle mira como mucho `MAX_CANDIDATE_DAYS` días candidatos, pase lo que
- *   pase: ninguna regla puede hacerlo iterar sin fin.
+ * S10/S11/S15: la regla normalizada → los instantes UTC de la serie. El día del
+ * pedido usa el instante recibido, verbatim; en `WEEKLY` el que no está elegido
+ * no genera y la serie arranca en el primero que sí (R3-001). Cada día conserva
+ * la hora de pared contra el snapshot de zona, un hueco omite y suma a `skipped`,
+ * y `endsAt` es inclusivo.
  */
 export function expandOccurrences(
   first: OccurrenceSeed,
@@ -566,21 +571,24 @@ export function expandOccurrences(
   const endsAt = repeat.endsAt;
   const limit = repeat.maxOccurrences;
 
-  // S11: el día de `localDateTime` siempre entra, porque es la primera
-  // ocurrencia; en `WEEKLY` no se genera dos veces aunque esté entre los elegidos.
-  const occurrences: Date[] = [first.scheduledAt];
+  const occurrences: Date[] = [];
   let skipped = 0;
 
-  for (let offset = 1; offset < MAX_CANDIDATE_DAYS; offset += 1) {
+  for (let offset = 0; offset < MAX_SERIES_DAYS; offset += 1) {
     if (limit !== undefined && occurrences.length >= limit) break;
     const day = shiftIsoDay(firstDay, offset);
     // S8: fin inclusivo, leído como fecha local: el día de `endsAt` sí se genera.
     if (endsAt !== undefined && day > endsAt) break;
+    // S11/R3-001: en WEEKLY el día tiene que ser uno de los elegidos.
     if (repeat.type === 'WEEKLY' && !repeat.daysOfWeek.includes(isoWeekday(day))) continue;
 
-    // S10/S15: día por día, contra la zona. `null` es «este día no tiene ese
+    // S10/S15: el día del pedido se toma verbatim (ya lo validó el caso de uso);
+    // los demás, día por día contra la zona. `null` es «este día no tiene ese
     // instante» —el hueco de un cambio de horario—, no un error.
-    const instant = resolveScheduledAt(`${day}T${timeOfDay}`, first.timezone);
+    const instant =
+      offset === 0
+        ? first.scheduledAt
+        : resolveScheduledAt(`${day}T${timeOfDay}`, first.timezone);
     if (instant === null) {
       skipped += 1;
       continue;
