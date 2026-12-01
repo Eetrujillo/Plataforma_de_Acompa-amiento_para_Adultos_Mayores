@@ -47,6 +47,18 @@ del rewrite.
   dispositivo" y emitirlo invalida el anterior.
 - **L12.** La ubicación de seguimiento se conserva **30 días** y se purga por job; la de un SOS vive
   mientras exista la alerta. El consentimiento informa ese plazo y se testea que coincida.
+- **L14.** HU-017: el **cuidador de confianza** es el cuidador principal de HU-011 —el vínculo
+  `role: 'OWNER'` de `seniorlinks`, del que sólo hay uno activo—, sin campo nuevo ni etiqueta
+  paralela. `role` deja de ser informativo para **exactamente un** acto, decidir actividades, y sigue
+  sin cambiar nada más: los N familiares conservan permisos equivalentes sobre todo lo demás (L4
+  sigue vigente). Tres decisiones del humano en el cuestionario de la HU: (1) el de confianza es el
+  `role: 'OWNER'` de HU-011, no una designación nueva; (2) la reapertura alcanza a **todo lo decidido
+  de hoy en adelante**, sin mirar quién aprobó —también lo que aprobó el adulto mayor—, y no toca los
+  días pasados, que son historial; (3) la ruta de lectura de la rutina del día entra en HU-017 y no
+  espera a HU-018, porque sin ella la aprobación no tiene efecto observable; la pantalla y los
+  recordatorios siguen siendo de HU-018. La consecuencia que las tres asumen: el estado es **por
+  ocurrencia**, así que una serie diaria se decide ocurrencia por ocurrencia, y una decisión no se
+  reescribe. Detalle y trazabilidad: `odd/tasks/hu-017-aprobar-actividad.md`.
 
 ---
 
@@ -214,11 +226,11 @@ Un adulto mayor puede estar vinculado a más de un familiar, y cualquiera de ell
 ### HU-017 · Aprobar la actividad y cuidador de confianza · `nueva`
 El anteproyecto introduce la aprobación por parte del adulto mayor o de un cuidador de confianza.
 **Skills:** `activities-hexagonal`, `profiles-hexagonal`
-- [ ] Una actividad creada por un familiar queda en estado "por aprobar" hasta que el adulto mayor o el cuidador de confianza la acepte.
-- [ ] El cuidador de confianza es un familiar designado y no puede ser cualquier vinculado.
-- [ ] Una actividad rechazada no aparece en la rutina del adulto mayor.
-- [ ] La aprobación queda registrada con quién la dio y cuándo.
-- [ ] Reasignar o desvincular al cuidador de confianza deja las actividades en "por aprobar", no las borra.
+- [x] Una actividad creada por un familiar queda en estado "por aprobar" hasta que el adulto mayor o el cuidador de confianza la acepte.
+- [x] El cuidador de confianza es un familiar designado y no puede ser cualquier vinculado.
+- [x] Una actividad rechazada no aparece en la rutina del adulto mayor.
+- [x] La aprobación queda registrada con quién la dio y cuándo.
+- [x] Reasignar o desvincular al cuidador de confianza deja las actividades en "por aprobar", no las borra.
 
 ### HU-018 · Ver la agenda del día y recibir recordatorios locales · `repo 017 + repo 016`
 **Skills:** `senior-ui-wcag`, `mobile-notifications-push`

@@ -160,3 +160,68 @@ y no por recálculo (S15); ningún disparador de reset en la revocación, porque
 (S16).
 
 **L4** — Evidencia de las corridas y `Risk:` al cierre (T5).
+
+**L5** — Evidencia de cada unidad de trabajo, con su commit:
+
+| Unidad | Commit | Diff | Qué entrega |
+| --- | --- | --- | --- |
+| T1 | `127dfa9` *feat(activities): let the senior or the trusted caregiver decide an activity* | 23 archivos, +1 397 / −7 | `SeniorActorPort`, `domain/approval.ts`, `DecideActivity`, `PUT …/approval`, `approvedBy`/`approvedAt` en el modelo y en el `ActivityRecord`, `requireAnyRole` en el guard compartido, `activityApprovalApi.test.ts` |
+| T2 | `882e1b0` *feat(activities): reopen approvals when the trusted caregiver changes* | 19 archivos, +1 903 / −2 | `domain/approvalReset.ts`, `ActivityApprovalResetPort` (declarado en `seniors`, implementado en `activities`), `ActivityApprovalResetAdapter`, el disparo desde `AssignPrimaryCaregiver`, `activityApprovalReset.test.ts` + `.mongo.test.ts` + `-Api.test.ts` |
+| T3 | `90f5c76` *feat(activities): serve the approved routine of a local day* | 14 archivos, +1 246 / −29 | `domain/routine.ts`, `ListRoutine`, `GET …/activities?date=`, el método `listRoutine` del puerto con su índice `{ seniorId, status, scheduledAt }`, `activityRoutineApi.test.ts` + `.mongo.test.ts` |
+
+**Nota de tamaño.** Las tres unidades superaron el objetivo de ~400 líneas por unidad (1 397, 1 903 y
+1 246 líneas agregadas), y el motivo es identificable en cada diff: el pin de comportamiento domina el
+commit —`activityApprovalApi.test.ts` son 573 de las 1 397 líneas de T1 (41 %); los tres archivos del
+reset suman 918 de las 1 903 de T2 (48 %); y los dos de la rutina, 840 de las 1 246 de T3 (67 %)— y el
+resto es el docstring de contrato que el slice usa en cada archivo nuevo (los casos de uso y los módulos
+de dominio abren con 20-40 líneas que citan su `S#` y su porqué). Se registra el límite tal como quedó:
+**la rebanada es la HU, no un número de líneas**, y no se hicieron cortes artificiales para llegar al
+objetivo. La entrega es **una sola PR de la rama** `hu-017-aprobar-actividad`, con las tres unidades como
+commits revisables en orden y la revisión nativa sobre la candidata completa; partir T2 o T3 habría
+dejado estados intermedios donde el reset escribe sobre un puerto sin su test, o la rutina lee un índice
+que todavía no existe.
+
+**L6** — Dos conflictos de contrato encontrados al integrar, y cómo se resolvieron:
+
+1. **`backend/tests/activitiesApi.test.ts:279`** (era `:278` en `main`) — el pin de «Criterio 5/S17»
+   afirmaba que `GET /api/seniors/:id/activities` respondía `404 NOT_FOUND` «porque el listado es de
+   HU-018». La decisión **S14** volvió ese pin obsoleto: la ruta existe desde T3. Se cambió la
+   expectativa a `200` con el cuerpo comparado entero —`{ date: '2025-12-31', activities: [] }`, el hoy
+   del perfil con el reloj fijo del arnés— y el comentario del archivo dice ahora qué se pinea. **No es
+   un test debilitado**: la aserción pasó de mirar «no hay sobre de actividades» a comparar el sobre
+   completo con `deepEqual`, y el criterio que estaba en juego —«no aparece en la rutina hasta la
+   aprobación»— ahora se verifica por el mecanismo que de verdad lo implementa (el filtro
+   `status: 'APPROVED'`), no por la ausencia de ruta. El camino de que una aprobada **sí** aparece está
+   pineado en `activityRoutineApi.test.ts:202`, y la rechazada que no aparece en el mismo archivo
+   (`:236`).
+2. **`backend/tests/activityTimezones.test.ts` y `backend/tests/caregiverInvitationFlow.test.ts`** — los
+   fixtures rompían con las dependencias nuevas: el `ActivityRepositoryPort` ganó `listRoutine`,
+   `decide`, `listDecided` y `resetApproval`, y `AssignPrimaryCaregiver` ganó `activityApprovals` y
+   `clock` **obligatorios**. Se agregaron los cuatro métodos al `Repo` de `activityTimezones.test.ts`
+   (`:60-78`) devolviendo vacío, y en `caregiverInvitationFlow.test.ts` (`:177`) la composición arma el
+   adaptador **real** del reset sobre `InMemoryActivityRepository` en vez de dejar la dependencia
+   opcional. **Tampoco es un debilitamiento**: los métodos agregados son stubs inertes en archivos que
+   pinean otra cosa (la resolución de zonas y el flujo de invitaciones), y ninguno de los dos diffs quita
+   una aserción. Al revés: la dependencia es obligatoria justamente para que una composición que olvide
+   el reset **rompa el arranque** en vez de saltearlo en silencio, y el comportamiento del reset se pinea
+   en sus tres archivos propios.
+
+**L7** — Incidente de worktree, registrado porque explica el estado del árbol y no porque haya cambiado
+el alcance. A las **13:44:31** un `checkout` externo llevó el árbol de `hu-017-aprobar-actividad` a
+`chore/diseno-front-adulto-mayor` mientras esta sesión escribía `design/`. El `git reflog` lo deja
+trazado: `74a0cae` (12:50:49, corte de la rama) → `127dfa9` (13:19:11) → `882e1b0` (13:42:45) →
+`checkout` a `chore/diseno-front-adulto-mayor` (13:44:31) → commit `869145c` de esa otra rama (13:48:27) →
+`checkout` de vuelta a `hu-017-aprobar-actividad` (13:55:59) → `90f5c76` (14:01:59).
+
+- Los commits **1 y 2** (`127dfa9`, `882e1b0`) quedaron intactos: los dos se habían creado antes del
+  `checkout`, y volver a la rama los trajo tal como estaban. T3 se commiteó sobre ellos después del
+  regreso, así que la historia de `hu-017-aprobar-actividad` es lineal y no hereda ningún commit de la
+  otra rama (el material de diseño que quedó dentro del commit 2 es otra cosa: ver el último punto).
+- El humano confirmó que el **diseño corre en paralelo** en `chore/diseno-front-adulto-mayor` y que esta
+  sesión trabaja **sólo el backend**. El árbol volvió a `hu-017-aprobar-actividad` **sin perder los
+  archivos sin seguimiento** (`design/` y `.worktrees/` siguen ahí, sin seguimiento, y no se tocaron).
+- Consecuencia que queda a la vista: dentro del commit 2 entraron dos documentos del trabajo de diseño —
+  `docs/backlog-front.md` (198 líneas) y `docs/pantallas-front.md` (439)—, que no son superficie de
+  HU-017 ni se editaron después. Se dejan como están para no reescribir un commit ya revisado ni pisar
+  trabajo de la otra rama; queda anotado por si el diseño los quiere reubicar en su propia rama.
+

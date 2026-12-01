@@ -1,6 +1,6 @@
 ---
 name: profiles-hexagonal
-description: Reglas del slice seniors: createSenior como única fábrica, propiedad resuelta por la colección de vínculos seniorlinks (sin caregiverId en el perfil), ficha médica en su ruta propia, guard requireRole. Usar en HU-005, HU-007, HU-011 y HU-012.
+description: Reglas del slice seniors: createSenior como única fábrica, propiedad resuelta por la colección de vínculos seniorlinks (sin caregiverId en el perfil), ficha médica en su ruta propia, guard requireRole, y la etiqueta OWNER que autoriza decidir actividades desde HU-017. Usar en HU-005, HU-007, HU-011, HU-012 y HU-017.
 ---
 
 # Reglas del slice de perfiles (seniors) — HU-005/HU-007
@@ -32,7 +32,11 @@ código tal como está escrito (código `backend/src/modules/seniors/`, `backend
   no le pertenece a nadie.
 - Un adulto mayor admite **N familiares `ACTIVE` simultáneos**, con permisos equivalentes: ningún
   `OWNER` manda más que un `FAMILY`, y nadie queda en solo lectura (S1/S2). El `role`
-  (`OWNER`/`FAMILY`) es informativo, no cambia comportamiento.
+  (`OWNER`/`FAMILY`) es informativo y no cambia comportamiento, con **una** excepción acotada desde
+  HU-017: el `OWNER` autoriza exactamente un acto, **decidir** (aprobar o rechazar) las actividades
+  del perfil. Crear, editar, retirar, leer la rutina, ver la ficha médica, invitar y desvincular
+  siguen siendo iguales para los N vinculados; la regla de esta sección no se reabre. El detalle y
+  el porqué del `403` que separa al `OWNER` del resto están en `activities-hexagonal` §8.
 - Agregar un familiar es idempotente y no toca los vínculos existentes (S3): entra como `FAMILY`
   y el índice único impide duplicar a la misma persona.
 - Revocar es **desactivar, nunca borrar**: el `status` pasa a `REVOKED` y el registro queda. La
@@ -119,7 +123,14 @@ backend/src/modules/seniors/
   │                                     autorizando, addCaregiverLink, listCaregiversOfSenior
   infrastructure/MongooseSeniorRepository.ts   adaptador sobre `users` y `seniorlinks`
   infrastructure/SeniorController.ts          HTTP: forma del cuerpo, status y traducción de req
-  infrastructure/seniorRoutes.ts              requireSession + requireRole('CAREGIVER') en las 5 rutas
+  infrastructure/SeniorActorAdapter.ts         HU-017: adapta el vínculo a la RELACIÓN del actor
+  │                                          (SENIOR_SELF | TRUSTED_CAREGIVER | CAREGIVER) para
+  │                                          el slice activities
+  infrastructure/seniorRoutes.ts              requireSession + requireRole('CAREGIVER') en las rutas
+  │                                          de siempre; las dos de actividades de HU-017 admiten
+  │                                          también SENIOR (activities-hexagonal §7)
+  application/ActivityApprovalResetPort.ts     HU-017: puerto que declara este slice e implementa
+  │                                          `activities` para reabrir decisiones al reasignar
   index.ts                         composición del módulo; monta el router en /api/seniors
 ```
 
@@ -142,10 +153,16 @@ backend/src/modules/seniors/
 - El **cuidador principal** (HU-011) es la etiqueta `role: 'OWNER'` del vínculo: se reasigna con
   DOS escrituras del adaptador —promueve al objetivo con una escritura condicionada a su vínculo
   `ACTIVE` y después degrada a `FAMILY` a UN solo principal ajeno, el de `createdAt` más antiguo—,
-  nunca con un `updateMany` sobre todos los demás, y **no** cambia ninguna autorización. El objetivo
-  no se degrada en su propia petición y una interrupción entre las dos escrituras deja un principal
-  de más: es un estado seguro (los dos autorizan y los dos están protegidos de la revocación) que
-  nunca deja el perfil sin principal. Quien le dé privilegios reabre HU-005 (S1/S2) y esta sección.
+  nunca con un `updateMany` sobre todos los demás. Desde HU-017 esa etiqueta **sí** cambia una cosa:
+  es la que autoriza decidir las actividades del perfil (`activities-hexagonal` §8). Fuera de ese
+  acto no cambia ninguna otra autorización. El objetivo no se degrada en su propia petición y una
+  interrupción entre las dos escrituras deja un principal de más: es un estado seguro (los dos
+  autorizan y los dos están protegidos de la revocación) que nunca deja el perfil sin principal. Y
+  un efecto que tampoco es autorización: la reasignación **reabre** las decisiones de actividades de
+  hoy en adelante (`activities-hexagonal` §8), en una tercera escritura que vive en el slice
+  `activities` y que este caso de uso dispara por un puerto angosto
+  (`ActivityApprovalResetPort`, en `modules/seniors/application/`). Quien le dé privilegios más allá
+  de decidir reabre HU-005 (S1/S2) y esta sección.
 - Revocar un vínculo `ACTIVE` y reasignar el perfil son de HU-012: aceptar una invitación nunca
   reactiva un vínculo `REVOKED` de otro par. La excepción es el MISMO par `(seniorId, caregiverId)`
   que acepta: ahí la aceptación sí lo reactiva (S11 de HU-012, `reactivateLink` en el dominio y una
