@@ -38,15 +38,13 @@ export interface ActivityRepositoryPort {
   findById(seniorId: string, activityId: string): Promise<ActivityRecord | null>;
 
   /**
-   * HU-015/S9: todas las ocurrencias EDITABLES de una serie del perfil, en orden
+   * HU-015/S9: todas las ocurrencias de una serie del perfil, en orden
    * cronológico. Es la consulta que el índice `{ seriesId, scheduledAt }` ya
    * sirve.
    *
-   * HU-016/S10: **excluye** las ocurrencias retiradas. Lo que se retiró no vuelve
-   * por una edición: la reconciliación de HU-015 no las ve, así que nunca las
-   * empareja ni las reescribe. Consecuencia útil para el retiro: sobre una serie
-   * con ocurrencias retiradas, la lista puede no traer la pedida, y el caso de
-   * uso la agrega a mano para no perder de vista su objetivo.
+   * HU-016/S10: **devuelve también las retiradas**. Mirar o no las retiradas es
+   * decisión del caso de uso: el plan de la edición las necesita para negarse con
+   * `404`, y la rutina del día (HU-018) es la que filtra `deletedAt: null`.
    */
   listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]>;
 

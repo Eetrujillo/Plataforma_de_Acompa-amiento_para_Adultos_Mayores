@@ -44,12 +44,13 @@ es la unidad en que el adulto mayor vive la rutina.
 `404 ACTIVITY_NOT_FOUND` serializado de HU-015. El perfil ajeno sigue siendo el
 `404 SENIOR_NOT_FOUND` del slice, byte a byte igual al de la creación.
 
-**S9** — Una actividad retirada **ya no se puede editar**: `PATCH` sobre ella responde el mismo
-`404 ACTIVITY_NOT_FOUND`, porque para la API la actividad no existe. Es la única línea de HU-015 que
-esta HU cambia, y queda escrita como criterio propio.
+**S9** — Una actividad retirada **ya no se puede editar**, y una serie con ocurrencias retiradas
+**tampoco**: `PATCH` sobre cualquiera de ellas responde el mismo `404 ACTIVITY_NOT_FOUND`, sin escribir
+nada. Es la línea de HU-015 que esta HU cambia, y queda escrita como criterio propio.
 
-**S10** — La lectura de la serie para editar **excluye las ocurrencias retiradas** (HU-015 S9), así que
-un `PATCH` nunca resucita una ocurrencia que se retiró. Lo que se retiró no vuelve por una edición.
+**S10** — La lectura de la serie para editar **incluye las ocurrencias retiradas**: sus marcas son la
+señal de que la serie se retiró, y el caso de uso la rechaza en bloque (S9). Filtrarlas es de quien
+arma la rutina del día (HU-018). Lo que se retiró no vuelve por una edición.
 
 **S11** — `docs/activities-api.md` documenta la ruta, la frontera del día, el `204` idempotente, el
 efecto de auditoría y qué NO se toca; `docs/error-handling.md` anota que el `DELETE` reusa
@@ -147,3 +148,12 @@ que otros consuman roto y los once pines muerden cuando se muta el código. En H
 
 **L9** — La rama queda lista para integrar (`hu-016-eliminar-actividad`, 4 commits sobre `main`
 `1c4207a`). El push, el PR y el merge son decisiones del humano, igual que la promoción a `prod`.
+
+**L10** — La revisión nativa encontró dos veces el mismo defecto (R1-001 riesgo, R3-001
+confiabilidad): **resurrección del retiro por `PATCH`**. La guarda sólo miraba la ocurrencia objetivo,
+así que un `PATCH` a una ocurrencia **pasada y viva** de una serie ya retirada pasaba, y como
+`listSeries` ocultaba las retiradas el plan no las veía e **insertaba** ocurrencias nuevas: la
+actividad reaparecía editando el pasado. Decisión: la serie retirada **no se edita en bloque** (si
+alguna ocurrencia tiene `deletedAt`, `404` sin escribir) y la **lectura de la serie no filtra**, porque
+el plan necesita saber que se retiró y filtrar es de la rutina (HU-018). Es más fuerte que S10: ocultar
+no impedía escribir, sólo escondía el síntoma. Corregido en este commit, con los tres pines reescritos.

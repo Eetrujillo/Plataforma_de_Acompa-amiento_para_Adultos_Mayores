@@ -518,8 +518,12 @@ estado ya es el que pidió.
 - Una actividad retirada **ya no se edita**: `PATCH` sobre ella responde el mismo
   `404 ACTIVITY_NOT_FOUND` de la tabla de abajo, porque para la API no existe. Es la única línea de
   HU-015 que esta HU cambia.
-- La lectura de la serie para editar **excluye las ocurrencias retiradas**, así que un `PATCH` nunca
-  las empareja ni las resucita.
+- La **lectura de la serie no filtra** las ocurrencias retiradas, y es a propósito: el plan de la
+  edición tiene que ver que la serie se retiró para negarse, y quien filtra es quien arma la rutina
+  del día (HU-018).
+- Una serie con ocurrencias retiradas **no se edita**: `404 ACTIVITY_NOT_FOUND`, venga el `PATCH` de
+  la ocurrencia que venga. Si no, editar una ocurrencia pasada que el retiro dejó viva re-expandiría
+  la serie e insertaría ocurrencias nuevas: la actividad retirada reaparecería.
 
 ### La confirmación es del panel
 

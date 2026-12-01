@@ -83,17 +83,14 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
 
   /**
    * HU-015/S9: la serie del perfil en orden cronológico, sobre una copia.
-   * HU-016/S10: excluye las ocurrencias retiradas —lo mismo que el adaptador
-   * Mongoose—, así que una edición nunca las ve ni las resucita.
+   * HU-016/S10: incluye las retiradas, igual que el adaptador Mongoose: filtrarlas
+   * es de la rutina (HU-018) y de la edición, que se niega con `404`.
    */
   async listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]> {
     this.listSeriesCalls += 1;
     return this.activities
       .filter(
-        (activity) =>
-          activity.seniorId === seniorId &&
-          activity.seriesId === seriesId &&
-          activity.deletedAt === undefined,
+        (activity) => activity.seniorId === seniorId && activity.seriesId === seriesId,
       )
       .sort((left, right) => left.scheduledAt.getTime() - right.scheduledAt.getTime());
   }

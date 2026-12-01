@@ -181,12 +181,6 @@ export class UpdateActivity {
     if (target === null) {
       throw new AppError(404, 'ACTIVITY_NOT_FOUND', ACTIVITY_NOT_FOUND_MESSAGE);
     }
-    // HU-016/S9: una actividad retirada ya no existe para la API y NO se resucita
-    // editándola. El puerto la devuelve justamente para que esta decisión se tome
-    // acá; el mismo `404` que una inexistente, sin distinguir cuál de las dos es.
-    if (target.deletedAt !== undefined) {
-      throw new AppError(404, 'ACTIVITY_NOT_FOUND', ACTIVITY_NOT_FOUND_MESSAGE);
-    }
 
     // S9: la unidad que se edita es la serie. Una actividad suelta es su propia
     // serie de una, así que la lectura y el plan son los mismos.
@@ -194,6 +188,15 @@ export class UpdateActivity {
       target.seriesId === undefined
         ? [target]
         : await this.activities.listSeries(senior.id, target.seriesId);
+
+    // HU-016/S9-S10: si ALGUNA ocurrencia de `current` está retirada, la serie se
+    // retiró y no se edita. La guarda es una sola y va después de armar `current`,
+    // que ya incluye al objetivo cuando no hay serie: editar una ocurrencia pasada
+    // que quedó viva re-expandiría la serie e insertaría ocurrencias nuevas en las
+    // fechas retiradas, que es exactamente lo que el retiro prohíbe.
+    if (current.some((occurrence) => occurrence.deletedAt !== undefined)) {
+      throw new AppError(404, 'ACTIVITY_NOT_FOUND', ACTIVITY_NOT_FOUND_MESSAGE);
+    }
 
     // S18: la zona manda desde el snapshot guardado en la ocurrencia.
     const timezone = target.timezone;

@@ -18,9 +18,9 @@
  * (S5/S6: hoy y futuro, con el reloj del servidor leído una sola vez y la sesión
  * como autor), el `204` sin cuerpo y su reintento idempotente (S7), el `404`
  * uniforme de la actividad y la paridad del 404 del perfil (S8), la actividad
- * retirada que ya no se edita (S9) y la ocurrencia retirada que una edición no
- * resucita porque `listSeries` la excluye (S10). Los dos guards de la ruta van
- * en el último test.
+ * retirada que ya no se edita (S9) y la serie retirada que no se edita ni por su
+ * ocurrencia pasada que quedó viva (S10). Los dos guards de la ruta van en el
+ * último test.
  *
  * El caso de uso con dobles vive en `retireActivity.test.ts` —NO se duplica
  * acá— y la persistencia real, en `activityRetirement.mongo.test.ts`.
@@ -507,7 +507,7 @@ test('S9: el PATCH de una actividad retirada responde 404 y no cambia nada', asy
 
 // ─── S10: lo retirado no vuelve por una edición ──────────────────────────
 
-test('S10: listSeries no devuelve la serie retirada y el PATCH no la resucita', async () => {
+test('S10: la serie retirada no se edita ni por su ocurrencia pasada y viva', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
     const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
@@ -533,24 +533,21 @@ test('S10: listSeries no devuelve la serie retirada y el PATCH no la resucita', 
     const seriesId = harness.activityRepo.activities[0]?.seriesId;
     assert.ok(seriesId !== undefined, 'la serie sembrada por HTTP comparte seriesId');
 
-    // Se retira UNA ocurrencia por API y la serie entera sale de la rutina.
-    harness.clock.now = RETIRE_NOW;
+    // El reloj del 15 deja el 14 en el pasado y vivo: es la ocurrencia por la que
+    // la serie reaparecía (R1-001/R3-001). Se retira por la del 15, ya de hoy.
+    harness.clock.now = new Date(`${FUTURE_DAYS[1]}T12:00:00.000Z`);
     const retired = await del(base, activityPath(seniorId, primera.id), auth(dueña.token));
     assert.equal(retired.status, 204, `cuerpo: ${retired.text}`);
     assert.deepEqual(
       harness.activityRepo.activities.map((activity) => activity.deletedAt?.toISOString() ?? null),
-      [RETIRE_NOW.toISOString(), RETIRE_NOW.toISOString()],
-      'retirar una ocurrencia retira la serie',
+      [null, harness.clock.now.toISOString()],
+      'retirar una ocurrencia retira la serie de hoy en adelante',
     );
 
-    // S10: la lectura que la edición reconcilia ya no devuelve la serie, así que
-    // no hay forma de que un `PATCH` posterior la empareje y la resucite.
-    assert.deepEqual(await harness.activityRepo.listSeries(seniorId, seriesId), []);
-
-    // Y el `PATCH` posterior tampoco puede incluirla: responde 404 sin sobre.
+    // Y el `PATCH` sobre la ocurrencia PASADA y viva responde 404 sin sobre.
     const edited = await patch(
       base,
-      activityPath(seniorId, segunda.id),
+      activityPath(seniorId, primera.id),
       { title: 'Caminata con bastón' },
       auth(dueña.token),
     );
@@ -560,8 +557,8 @@ test('S10: listSeries no devuelve la serie retirada y el PATCH no la resucita', 
     assert.equal(envelope.message, ACTIVITY_NOT_FOUND_MESSAGE);
     assert.ok(!('occurrences' in (edited.json as Record<string, unknown>)));
 
-    // La edición no escribió nada y los dos documentos siguen ahí, retirados y
-    // con el título original: lo retirado no vuelve.
+    // La edición no escribió nada y los dos documentos siguen ahí, con el título
+    // original: lo retirado no vuelve.
     assert.equal(harness.activityRepo.applyEditCalls, 0);
     assert.equal(harness.activityRepo.activities.length, 2);
     assert.deepEqual(
@@ -570,7 +567,7 @@ test('S10: listSeries no devuelve la serie retirada y el PATCH no la resucita', 
     );
     assert.deepEqual(
       harness.activityRepo.activities.map((activity) => activity.deletedAt?.toISOString() ?? null),
-      [RETIRE_NOW.toISOString(), RETIRE_NOW.toISOString()],
+      [null, harness.clock.now.toISOString()],
     );
   });
 });

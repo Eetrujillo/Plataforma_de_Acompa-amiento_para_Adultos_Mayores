@@ -60,9 +60,9 @@ decir lo mismo y obligaría a backfillear el pasado.
 - **La resolución por id no filtra**, y es a propósito: el `DELETE` necesita encontrar una ocurrencia
   ya retirada para responder otro `204` en el reintento. Si filtrara, el reintento sería un `404` —un
   error para el panel cuando el estado ya es el que pidió—.
-- **La lectura de la serie para editar sí filtra** (HU-015), así que una edición nunca empareja ni
-  resucita una ocurrencia retirada. La edición es la que decide qué hacer con la retirada: la rechaza
-  con `404`, porque para la API ya no existe.
+- **La lectura de la serie para editar no filtra**, y la resolución por id tampoco. La edición necesita
+  ver que la serie está retirada para negarse **en bloque** con `404`: si filtrara, editar una ocurrencia
+  pasada que quedó viva resucitaría la serie. Filtrar es de la rutina y del listado.
 - `deletedAt: null` y no `{ $ne: null }`: en Mongo el primero **también matchea los documentos que no
   tienen el campo**, que son todos los anteriores a la HU. El segundo los deja fuera y la rutina
   aparece vacía en los documentos viejos.
@@ -116,7 +116,8 @@ backend/src/modules/activities/
   infrastructure/ActivityController.ts  + `204` sin cuerpo; el `404` lo arma el caso de uso
   infrastructure/MongooseActivityRepository.ts
                                         + `updateMany` condicional con `deletedAt: { $exists: false }` y
-                                          `timestamps: false`; `listSeries` filtra `deletedAt: null`
+                                          `timestamps: false`; `listSeries` no filtra, devuelve
+                                          también las retiradas
 backend/src/shared/models/Activity.ts   + `deletedAt` y `deletedBy` opcionales, sin `default`
 ```
 

@@ -13,9 +13,9 @@
  *   `deletedAt` y el primer autor — lo garantiza el filtro
  *   `deletedAt: { $exists: false }` del `updateMany`, que es del adaptador y no
  *   del plan;
- * - S10: `listSeries` esconde las retiradas —una edición no las resucita— y
- *   `findById` las devuelve igual, que es lo que permite el `204` del reintento
- *   y el `404` de la edición;
+ * - S10: `listSeries` devuelve TAMBIÉN las retiradas, con sus dos marcas, y
+ *   `findById` las devuelve igual: filtrarlas es de la rutina (HU-018) y del plan
+ *   de edición, que necesita verlas para negarse;
  * - los índices declarados siguen ahí: el retiro no cambia el modelo.
  *
  * Reglas del arnés (las mismas de HU-004/HU-005/HU-013/HU-014/HU-015):
@@ -315,10 +315,10 @@ mongoTest('S7: retirar dos veces deja el primer deletedAt y el primer autor', as
   assert.equal((await readSeries(SERIES_ID)).length, 3);
 });
 
-// S10 — las dos lecturas del adaptador: `listSeries` esconde las retiradas (una
-// edición no las resucita) y `findById` las devuelve (el reintento da `204` y la
-// edición, que mira `deletedAt`, da `404`).
-mongoTest('S10: listSeries oculta las retiradas y findById las devuelve', async () => {
+// S10 — las dos lecturas del adaptador: `listSeries` devuelve también las
+// retiradas, con sus dos marcas y en orden cronológico, y `findById` también.
+// Filtrarlas es de quien arma la rutina (HU-018), no del repositorio.
+mongoTest('S10: listSeries devuelve también las retiradas y findById las devuelve', async () => {
   await clean();
   const { activities, useCase } = retireHarness();
   const daily = rule({ type: 'DAILY', maxOccurrences: 4 });
@@ -336,16 +336,14 @@ mongoTest('S10: listSeries oculta las retiradas y findById las devuelve', async 
 
   await retire(useCase, hoy);
 
-  // S10: la lectura de la serie para editar sólo trae lo que sigue en la rutina.
+  // S10: la lectura de la serie trae TODAS sus ocurrencias, retiradas incluidas.
   const serie = await activities.listSeries(SENIOR_ID, SERIES_ID);
   assert.deepEqual(
-    serie.map((occurrence) => occurrence.id),
-    [pasado],
+    serie.map((occurrence) => [occurrence.id, occurrence.deletedAt?.toISOString()]),
+    [[pasado, undefined], [hoy, RETIRE_NOW.toISOString()], [manana, RETIRE_NOW.toISOString()]],
+    'la lectura de la serie incluye las retiradas, en orden cronológico y con su marca',
   );
-  assert.ok(
-    !serie.some((occurrence) => occurrence.id === hoy || occurrence.id === manana),
-    'las retiradas no se leen para editar',
-  );
+  assert.equal(serie.find((occurrence) => occurrence.id === hoy)?.deletedBy, CAREGIVER_ID);
   // El perfil ajeno sigue aislado: su documento no aparece y el suyo sí se lee.
   assert.ok(!serie.some((occurrence) => occurrence.id === otroPerfil));
   assert.deepEqual(

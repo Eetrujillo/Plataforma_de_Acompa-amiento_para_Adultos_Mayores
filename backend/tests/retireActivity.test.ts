@@ -11,8 +11,8 @@
  *   escribe nada;
  * - S8: los tres `:activityId` inválidos son el mismo `404 ACTIVITY_NOT_FOUND`
  *   y el perfil ajeno es el `404 SENIOR_NOT_FOUND` del slice;
- * - S9/S10: una ocurrencia retirada ya no se puede editar y una edición de la
- *   serie no la resucita.
+ * - S9/S10: una ocurrencia retirada ya no se puede editar, y una serie retirada
+ *   tampoco —ni editando la ocurrencia pasada que el retiro dejó viva—.
  *
  * El pin HTTP y el de persistencia real son de T3.
  */
@@ -275,7 +275,7 @@ test('S9: editar una ocurrencia retirada es `ACTIVITY_NOT_FOUND` y no escribe', 
   );
 
   assert.equal(harness.activities.applyEditCalls, 0, 'una retirada no se edita');
-  assert.equal(harness.activities.listSeriesCalls, 0, 'ni siquiera se lee la serie');
+  assert.equal(harness.activities.listSeriesCalls, 1, 'la serie se lee entera: es donde ve la retirada');
   assert.equal(
     byId(harness).get('a14')?.title,
     'Caminata matutina',
@@ -285,17 +285,15 @@ test('S9: editar una ocurrencia retirada es `ACTIVITY_NOT_FOUND` y no escribe', 
 
 // ─── S10: lo retirado no vuelve por una edición ──────────────────────────
 
-test('S10: la serie deja de listarla y un `PATCH` sobre la serie no la resucita', async () => {
-  const harness = seeded();
-
-  await run(harness);
-
-  const listed = await harness.activities.listSeries(SENIOR_ID, SERIES);
-  assert.deepEqual(
-    listed.map((record) => record.id),
-    ['a10', 'a11', 'a12', 'a13'],
-    'la lectura de la serie excluye las retiradas',
-  );
+test('S10: un `PATCH` a la ocurrencia pasada y viva de una serie retirada no la resucita', async () => {
+  // R1-001/R3-001: el retiro se pidió por la del 15, así que la del 10 quedó viva
+  // y pasada. Editarla es el camino por el que la serie volvía.
+  const harness = seeded([
+    occurrence('a10', '2026-03-10T13:30:00.000Z'),
+    occurrence('a14', '2026-03-14T13:30:00.000Z'),
+    occurrence('a15', '2026-03-15T13:30:00.000Z'),
+  ]);
+  await run(harness, { activityId: 'a15' });
 
   const update = new UpdateActivity({
     activities: harness.activities,
@@ -303,22 +301,22 @@ test('S10: la serie deja de listarla y un `PATCH` sobre la serie no la resucita'
     clock: harness.clock,
     newSeriesId: () => NEW_SERIES_ID,
   });
-  await update.execute({
-    seniorId: SENIOR_ID,
-    activityId: 'a13',
-    caregiverId: OWNER_ID,
-    body: { title: 'Caminata con bastón' },
-  });
-
-  const stored = byId(harness);
-  for (const id of ['a14', 'a15']) {
-    assert.equal(stored.get(id)?.deletedAt?.toISOString(), NOW.toISOString(), `${id} sigue retirada`);
-    assert.equal(stored.get(id)?.updatedAt.toISOString(), NOW.toISOString(), `${id} no se retoca`);
-    assert.equal(stored.get(id)?.title, 'Caminata matutina', `${id} no se edita`);
-  }
-  assert.equal(
-    harness.activities.activities.filter((record) => record.id === 'a14').length,
-    1,
-    'el documento retirado no se duplica',
+  const body = { title: 'Caminata con bastón' };
+  await fails(
+    update.execute({ seniorId: SENIOR_ID, activityId: 'a10', caregiverId: OWNER_ID, body }),
+    'ACTIVITY_NOT_FOUND',
+    { message: ACTIVITY_NOT_FOUND_MESSAGE },
   );
+
+  // S10: la serie retirada no se edita: no nace ninguna ocurrencia viva —ni en
+  // las fechas retiradas ni en ninguna otra— y los documentos no cambian.
+  assert.deepEqual(
+    harness.activities.activities.map((record) => [record.id, record.title, record.deletedAt?.toISOString() ?? null]),
+    [
+      ['a10', 'Caminata matutina', null],
+      ['a14', 'Caminata matutina', NOW.toISOString()],
+      ['a15', 'Caminata matutina', NOW.toISOString()],
+    ],
+  );
+  assert.equal(harness.activities.applyEditCalls, 0, 'una serie retirada no se escribe');
 });

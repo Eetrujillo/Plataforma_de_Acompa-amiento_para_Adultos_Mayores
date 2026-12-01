@@ -141,17 +141,14 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
       return doc === null ? null : mapActivity(doc.toObject() as PersistedActivity);
     },
 
-    // HU-016/S10: la lectura de la serie NUNCA trae una ocurrencia retirada, así
-    // que la edición no puede emparejarla ni resucitarla. En Mongo `deletedAt:
-    // null` también matchea los documentos SIN el campo, que son todos los que
-    // están en la rutina.
+    // HU-016/S10: la lectura de la serie trae TODAS sus ocurrencias, retiradas
+    // incluidas. Es a propósito: el plan de la edición tiene que ver que la serie
+    // fue retirada para negarse (S9/S10), y la rutina (HU-018) es la que filtra.
     async listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]> {
       // Misma validación de forma que `findById`: lo que no es un ObjectId no
       // tiene serie, y no se consulta para no ganar un 500 por un id mal formado.
       if (!HEX_OBJECT_ID.test(seriesId)) return [];
-      const docs = await ActivityModel.find({ seniorId, seriesId, deletedAt: null }).sort({
-        scheduledAt: 1,
-      });
+      const docs = await ActivityModel.find({ seniorId, seriesId }).sort({ scheduledAt: 1 });
       return docs.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
     },
 
