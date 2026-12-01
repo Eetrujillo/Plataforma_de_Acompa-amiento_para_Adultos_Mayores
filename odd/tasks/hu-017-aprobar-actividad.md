@@ -363,3 +363,35 @@ Evidencia final de la rama, sobre `586` tests y el árbol limpio:
 | `npm run typecheck` | limpio |
 | `drop-chk-dbs.mjs` con el mismo `MONGO_URL` | 0 bases en el plan |
 | revisión nativa del candidato | pendiente, en su propio paso |
+
+**L11** — Revisión nativa del candidato (`RDD`, con `escalate` del ítem 2). Tres intentos, porque el
+candidato completo no entra en el presupuesto del revisor y no hay forma de aprobarlo así:
+
+1. Linaje `review-50ef0d8bf3285454` (rama completa, 46 archivos): **`lens_context_budget_exceeded`** —
+   terminal, no se creó autoridad. La continuación que el proveedor ofrece es revisar candidatos más
+   chicos.
+2. Linaje `review-0801adc390a41bbb` (sólo el commit de T1, 23 archivos): las lentes `risk` y
+   `reliability` corrieron (`risk` cayó una vez por transporte, `ENETUNREACH`; la re-captura del slot
+   reofrecido alcanzó) y el **refuter confirmó un hallazgo CRÍTICO causado por el candidato**:
+   `R3-CONCURRENT-IDEMPOTENCY`. Dos `PUT` idénticos simultáneos podían responder `409` al perdedor
+   —rompiendo la idempotencia de S8— y una retirada concurrente respondía `409` en vez del `404` de
+   S12, porque el `null` de la escritura condicional se interpretaba siempre como conflicto.
+   **Corregido** en `DecideActivity`: ante un `null` se relee el estado y se responde por lo que ganó
+   (misma decisión → `200` sin escribir; retirada → `404`; signo contrario → `409`), con tres pines
+   nuevos de carrera (15 tests en `activityApprovalApi.test.ts`).
+   La captura del plan de corrección falló con «collectBinding is missing or stale for current STATUS»
+   —el defecto del huésped que ya estaba anotado en la deuda—, así que el recibo se sacó como en
+   HU-016: linaje nuevo sobre el árbol corregido.
+3. Linaje `review-78edafe43292a47c` (T1 corregido, `5031aa6`): **APROBADO**, autoridad `burned`
+   (`gentle-ai.review-acknowledged/v1`). Dejó un advisory no bloqueante `R3-001` (la cabecera del pin
+   citaba un archivo de test inexistente y el doble de la carrera sellaba al ganador con el instante
+   del perdedor), corregido en el commit siguiente: ahora el doble sella al ganador un minuto antes y
+   el pin afirma **ese** instante, así distingue «devuelve el ganador» de «reescribe».
+
+**Gap declarado, no maquillado**: el recibo cubre el commit de T1 (la frontera de autorización y la
+escritura de la decisión, que es lo que el `escalate` del ítem 2 nombra). Los commits de T2 (reapertura
+masiva), T3 (rutina) y la documentación **no tienen recibo nativo propio**: la rama entera excede el
+presupuesto del revisor y cada tramo necesita su linaje. Tienen la verificación independiente
+(`gentle-ai-verify`: los 17 specs en `PASS`, 87/87 + 7/7 pines propios) y la suite completa en verde,
+que es lo que el flujo exige para integrar; el recibo adicional es del interruptor de RDD y del humano.
+

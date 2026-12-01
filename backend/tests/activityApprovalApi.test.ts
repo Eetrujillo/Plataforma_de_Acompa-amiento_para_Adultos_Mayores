@@ -464,15 +464,17 @@ test('S8: si la carrera la gana la MISMA decisión, el PUT idempotente responde 
       auth(dueña.token),
     );
 
-    // S8: es el `PUT` idempotente, no un conflicto. Mismo cuerpo que el ganador.
+    // S8: es el `PUT` idempotente, no un conflicto, y el `200` devuelve el
+    // registro del que llegó primero —su sello, no el del perdedor (LATER)—.
+    const winnerAt = new Date(LATER.getTime() - 60_000);
     assert.equal(response.status, 200, `cuerpo: ${response.text}`);
     const body = response.json as ApprovalBody;
     assert.equal(body.activity['status'], 'APPROVED');
     assert.equal(body.activity['approvedBy'], dueña.userId);
-    assert.equal(body.activity['approvedAt'], LATER.toISOString());
+    assert.equal(body.activity['approvedAt'], winnerAt.toISOString());
     const after = persisted(harness, activityId);
     assert.equal(after.status, 'APPROVED');
-    assert.equal(after.approvedAt?.toISOString(), LATER.toISOString());
+    assert.equal(after.approvedAt?.toISOString(), winnerAt.toISOString());
   });
 });
 

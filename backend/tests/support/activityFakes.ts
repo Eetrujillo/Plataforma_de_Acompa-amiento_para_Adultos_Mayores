@@ -145,13 +145,17 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
     if (this.decideRace !== null) {
       const index = this.activities.findIndex((activity) => activity.id === write.activityId);
       const current = this.activities[index];
+      // El que ganó llegó ANTES: su sello es otro, y es el que la respuesta tiene
+      // que devolver (S8). Si el doble sellara al ganador con el instante del
+      // perdedor, el pin no distinguiría «devuelve el ganador» de «reescribe».
+      const winnerAt = new Date(write.approvedAt.getTime() - 60_000);
       if (current !== undefined) {
         this.activities[index] =
           this.decideRace === 'RETIRE'
             ? { ...current, deletedAt: write.approvedAt, deletedBy: write.approvedBy }
             : this.decideRace === 'SAME'
-              ? { ...current, status: write.status, approvedBy: write.approvedBy, approvedAt: write.approvedAt }
-              : { ...current, status: write.status === 'APPROVED' ? 'REJECTED' : 'APPROVED', approvedBy: write.approvedBy, approvedAt: write.approvedAt };
+              ? { ...current, status: write.status, approvedBy: write.approvedBy, approvedAt: winnerAt }
+              : { ...current, status: write.status === 'APPROVED' ? 'REJECTED' : 'APPROVED', approvedBy: write.approvedBy, approvedAt: winnerAt };
       }
       return null;
     }
