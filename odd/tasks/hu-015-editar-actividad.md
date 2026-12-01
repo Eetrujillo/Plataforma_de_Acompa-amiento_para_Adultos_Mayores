@@ -180,3 +180,30 @@ Corridas: `npx tsc --noEmit` limpio en cada paso; `npm test` **sin** Mongo → *
 saltados**; `drop-chk-dbs.mjs` no encuentra ninguna base `chk-*` y `listDatabases()` sólo muestra
 `admin`, `config`, `local` y `mearn_db`.
 
+**L9** — Revisión nativa del tramo, linaje **`review-9341b6c81030ffb1`** (tier `high`, 3 166 líneas,
+lentes `risk` + `resilience` + `readability` + `reliability`): **cinco hallazgos BLOCKER/CRITICAL, los
+cinco ciertos y míos**, corregidos en `89295fe` (**131 líneas de diff** contra un plan declarado de 131
+y un presupuesto congelado de 200):
+
+- `R2-001` / `R3-002` (un defecto visto por dos lentes): las dos reglas de la serie —`endsAt` y tope—
+  se juzgaban contra el `scheduledAt` de la ocurrencia del path y no contra la **primera** ocurrencia
+  de la serie, así que acortar una serie desde un día futuro respondía `400 INVALID_REPEAT`. Ahora el
+  ancla es `current[0]`, que es desde donde el dominio re-expande.
+- `R2-002` / `R3-001` / `R4-001` (un solo defecto visto por tres lentes): un plan que **sólo inserta**
+  —una serie entera en el pasado reprogramada hacia adelante con `localDateTime` + `ONCE`— dejaba el
+  sobre sin ocurrencia y respondía `500` **después** de escribir. Ahora `applySeriesEdit` devuelve las
+  ocurrencias insertadas y el caso de uso las usa cuando no hubo ninguna actualización.
+
+Dos pines nuevos cierran esos caminos: «acortar la serie desde una ocurrencia futura se juzga contra el
+ancla» y «reprogramar una serie entera en el pasado hacia adelante inserta y responde». Suite después
+de la corrección: **519 casos, 519 pasan, 0 fallan, 0 saltados** con replica set local (`typecheck`
+limpio, cero bases `chk-*`).
+
+**L10** — El paso de **validación dirigida** de la corrección quedó bloqueado: `gentle_review_capture`
+rechazó tres veces el binding del validador con «collectBinding is missing or stale for current
+STATUS», incluido el objeto completo con `fixClassifications`, `fixFindings` y `policyContent`. No hay
+veredicto del validador, así que el linaje sigue en `correction_required` y **no** está quemado: la
+entrega no depende de él, pero tampoco lo doy por aprobado. El huésped ofrece además un `review.start`
+sobre el árbol acumulado de la rama contra `e4423a7`, que incluiría HU-014 —ya revisada y aprobada en
+su propio tramo—; no se tomó sin decisión del humano.
+
