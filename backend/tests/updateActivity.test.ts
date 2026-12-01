@@ -372,3 +372,69 @@ test('S10: la edición no reescribe el estado de ninguna ocurrencia', async () =
     'APPROVED',
   );
 });
+
+// ─── R2-001/R3-002: el ancla es la primera ocurrencia de la serie ─────────
+
+test('S8: acortar la serie desde una ocurrencia futura se juzga contra el ancla', async () => {
+  // El path apunta a la ÚLTIMA ocurrencia (el 20) y la serie arranca el 10.
+  const diezDias = Array.from({ length: 11 }, (_, index) =>
+    occurrence(
+      `a${String(10 + index).padStart(2, '0')}`,
+      new Date(Date.UTC(2026, 2, 10 + index, 13, 30)).toISOString(),
+      { repeat: { type: 'DAILY', endsAt: '2026-03-20' } },
+    ),
+  );
+  const harness = seeded(diezDias);
+
+  // `endsAt: '2026-03-15'` es válido desde el ancla (el 10) y sería inválido
+  // desde la ocurrencia del path (el 20): se juzga contra el ancla.
+  const result = (await run(
+    harness,
+    { repeat: { type: 'DAILY', endsAt: '2026-03-15' } },
+    { activityId: 'a20' },
+  )) as { occurrences: ActivityRecord[] };
+
+  assert.deepEqual(
+    result.occurrences.map((record) => record.id),
+    ['a14', 'a15'],
+  );
+  // El excedente editable se borró y el pasado quedó intacto.
+  assert.deepEqual(
+    harness.activities.activities.map((record) => record.id),
+    ['a10', 'a11', 'a12', 'a13', 'a14', 'a15'],
+  );
+});
+
+// ─── R2-002/R3-001/R4-001: un plan que sólo inserta también responde ─────
+
+test('S17: reprogramar una serie entera en el pasado hacia adelante inserta y responde', async () => {
+  const harness = seeded([
+    occurrence('a10', '2026-03-10T13:30:00.000Z'),
+    occurrence('a11', '2026-03-11T13:30:00.000Z'),
+    occurrence('a12', '2026-03-12T13:30:00.000Z'),
+  ]);
+
+  const result = (await run(
+    harness,
+    { localDateTime: '2026-03-20T08:30', repeat: { type: 'ONCE' } },
+    { activityId: 'a12' },
+  )) as { activity: ActivityRecord; occurrences: ActivityRecord[]; warnings: unknown[] };
+
+  assert.equal(result.occurrences.length, 1);
+  const nacida = result.occurrences[0] as ActivityRecord;
+  assert.equal(nacida.scheduledAt.toISOString(), '2026-03-20T13:30:00.000Z');
+  assert.equal(nacida.id, result.activity.id);
+  assert.match(nacida.id, /^[0-9a-f]{24}$/);
+  assert.equal(nacida.timezone, TIMEZONE);
+  assert.equal(nacida.status, 'PENDING_APPROVAL');
+  assert.equal(nacida.seriesId, undefined);
+  assert.equal(nacida.repeat, undefined);
+  // La serie vieja sigue siendo historia: no se borró ni un documento pasado.
+  assert.deepEqual(
+    harness.activities.activities
+      .filter((record) => record.id !== nacida.id)
+      .map((record) => record.id),
+    ['a10', 'a11', 'a12'],
+  );
+  assert.deepEqual(result.warnings, []);
+});

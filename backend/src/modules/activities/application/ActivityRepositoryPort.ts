@@ -42,9 +42,11 @@ export interface ActivityRepositoryPort {
    * HU-015/S9: ejecuta el plan del dominio de una sola vez: actualiza en su
    * propio documento, inserta lo que falta y borra lo que sobra. Nunca reemplaza
    * un documento que todavía sirve, porque la marca de cumplimiento de HU-019
-   * cuelga de él.
+   * cuelga de él. Devuelve las ocurrencias que acaba de insertar, en orden: el
+   * caso de uso las necesita para armar el sobre cuando el plan no actualizó
+   * ninguna —una serie entera en el pasado, reprogramada hacia adelante—.
    */
-  applySeriesEdit(write: SeriesEditWrite): Promise<void>;
+  applySeriesEdit(write: SeriesEditWrite): Promise<readonly ActivityRecord[]>;
 }
 
 /** HU-015: lo que el plan del dominio se convierte antes de tocar la colección. */

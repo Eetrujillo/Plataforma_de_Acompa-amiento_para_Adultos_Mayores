@@ -193,12 +193,18 @@ export class UpdateActivity {
     const timezone = target.timezone;
     const repeat: ActivityRepeat = repeatFromBody ?? target.repeat ?? { type: 'ONCE' };
 
-    // S8: el ancla de la re-expansión es la primera ocurrencia de la serie, y su
-    // hora de pared es la de `localDateTime` cuando el cuerpo lo trae.
+    // S8: el ancla de la re-expansión es la PRIMERA ocurrencia de la serie, no la
+    // del path: `:activityId` puede ser cualquier ocurrencia, y `endsAt` y el
+    // tope se juzgan contra el día en que la serie arranca.
+    const anchor = current[0];
+    if (anchor === undefined) {
+      // Invariante: la serie siempre trae al menos la ocurrencia pedida.
+      throw new Error('la edición necesita la primera ocurrencia de la serie');
+    }
     const anchorWallClock =
       typeof localDateTime === 'string'
         ? localDateTime
-        : formatInTimeZone(target.scheduledAt, timezone, WALL_CLOCK_FORMAT);
+        : formatInTimeZone(anchor.scheduledAt, anchor.timezone, WALL_CLOCK_FORMAT);
 
     if (typeof localDateTime === 'string' && resolveScheduledAt(localDateTime, timezone) === null) {
       throw new AppError(400, 'INVALID_SCHEDULED_AT', INVALID_SCHEDULED_AT_MESSAGE, {
@@ -246,20 +252,21 @@ export class UpdateActivity {
           timezone,
           createdBy: command.caregiverId,
           clock: fixedClock,
-          seriesId,
-          repeat,
+          // S17: una sola vez no lleva serie, tampoco en la ocurrencia que nace.
+          ...(repeat.type === 'ONCE' ? {} : { seriesId, repeat }),
         }),
       ),
       deletions: plan.deletions,
       updatedAt: now,
     };
-    await this.activities.applySeriesEdit(write);
-
     // S15: el sobre se arma con lo que quedó guardado. Una sola ocurrencia no
-    // tiene serie que listar: se relee su documento.
+    // tiene serie que listar: se relee su documento o, si el plan sólo insertó
+    // —una serie entera en el pasado reprogramada hacia adelante—, la ocurrencia
+    // que acaba de nacer.
+    const inserted = await this.activities.applySeriesEdit(write);
     const stored =
       repeat.type === 'ONCE'
-        ? await this.retainedOne(senior.id, plan.updates[0]?.id)
+        ? await this.retainedOne(senior.id, plan.updates[0]?.id, inserted)
         : await this.activities.listSeries(senior.id, seriesId);
     const occurrences = stored.filter(
       (record) => localDay(record.scheduledAt, record.timezone) >= plan.today,
@@ -283,9 +290,13 @@ export class UpdateActivity {
   }
 
   /** S17: la ocurrencia que sobrevive a un pase a `ONCE`, releída por id. */
-  private async retainedOne(seniorId: string, id: string | undefined): Promise<ActivityRecord[]> {
-    if (id === undefined) return [];
+  private async retainedOne(
+    seniorId: string,
+    id: string | undefined,
+    inserted: readonly ActivityRecord[],
+  ): Promise<readonly ActivityRecord[]> {
+    if (id === undefined) return inserted;
     const record = await this.activities.findById(seniorId, id);
-    return record === null ? [] : [record];
+    return record === null ? inserted : [record];
   }
 }

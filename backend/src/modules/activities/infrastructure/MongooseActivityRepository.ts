@@ -145,7 +145,7 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
     // `timestamps: false` es obligatorio: el sello lo fija el reloj inyectado del
     // caso de uso y no Mongoose —el mismo criterio del alta—, así un pedido no
     // sella con dos relojes distintos.
-    async applySeriesEdit(write: SeriesEditWrite): Promise<void> {
+    async applySeriesEdit(write: SeriesEditWrite): Promise<readonly ActivityRecord[]> {
       for (const update of write.updates) {
         await ActivityModel.updateOne(
           { _id: update.id },
@@ -168,10 +168,12 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
       }
 
       // S12: las ocurrencias nuevas las armó la fábrica de HU-013, así que nacen
-      // `PENDING_APPROVAL` y con el sello del mismo reloj.
-      if (write.insertions.length > 0) {
-        await ActivityModel.insertMany(write.insertions.map((activity) => toPersisted(activity)));
-      }
+      // `PENDING_APPROVAL` y con el sello del mismo reloj. Se devuelven porque el
+      // caso de uso arma el sobre con ellas cuando el plan no actualizó ninguna.
+      const inserted =
+        write.insertions.length === 0
+          ? []
+          : await ActivityModel.insertMany(write.insertions.map((activity) => toPersisted(activity)));
 
       if (write.deletions.length > 0) {
         await ActivityModel.deleteMany({
@@ -185,6 +187,8 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
           completedAt: { $exists: false },
         });
       }
+
+      return inserted.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
     },
   };
 }

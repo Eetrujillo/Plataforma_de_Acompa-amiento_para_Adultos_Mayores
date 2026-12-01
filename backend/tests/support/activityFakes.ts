@@ -91,7 +91,7 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
    * `status` de cada ocurrencia —la edición nunca los escribe—, sella con el
    * reloj del caso de uso, inserta el excedente y borra sólo lo pedido.
    */
-  async applySeriesEdit(write: SeriesEditWrite): Promise<void> {
+  async applySeriesEdit(write: SeriesEditWrite): Promise<readonly ActivityRecord[]> {
     this.applyEditCalls += 1;
     for (const update of write.updates) {
       const index = this.activities.findIndex((activity) => activity.id === update.id);
@@ -107,14 +107,16 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
           : { seriesId: update.series.seriesId, repeat: update.series.repeat }),
       };
     }
+    const created: ActivityRecord[] = [];
     for (const insertion of write.insertions) {
-      await this.create(insertion);
+      created.push(await this.create(insertion));
     }
     for (const id of write.deletions) {
       const index = this.activities.findIndex((activity) => activity.id === id);
       if (index === -1) continue;
       this.activities.splice(index, 1);
     }
+    return created;
   }
 }
 

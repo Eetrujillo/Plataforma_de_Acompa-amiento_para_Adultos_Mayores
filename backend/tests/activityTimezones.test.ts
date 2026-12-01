@@ -55,7 +55,9 @@ class Repo implements ActivityRepositoryPort {
   async listSeries(): Promise<readonly ActivityRecord[]> {
     return [];
   }
-  async applySeriesEdit(): Promise<void> {}
+  async applySeriesEdit(): Promise<readonly ActivityRecord[]> {
+    return [];
+  }
 }
 
 function port(tz: string, canonicalId = SENIOR_ID): AccessibleSeniorPort & { calls: string[] } {
