@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P11 · Estados de la rutina — App del adulto mayor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E; --sos-deep:#951B14;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:14px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:12px 4px 6px}
+.phone{width:390px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 22px 0 26px;font-size:19px;font-weight:600;color:var(--ink)}
+.screen{padding:6px 22px 26px;display:flex;flex-direction:column;flex:1;min-height:300px}
+h1{font-size:30px;margin:6px 0 14px}
+p{font-size:21px;line-height:1.55}
+.demo{width:80px;height:80px;margin-bottom:14px}
+.words{color:#fff;font-size:20px;font-weight:700;padding:14px 18px;border-radius:0 18px 18px 18px;background:#8A94A3;display:inline-block;max-width:280px}
+.words.think{border-bottom-left-radius:0;background:#51616D}
+.thinking{display:flex;gap:6px;margin-top:10px}
+.thinking i{width:12px;height:12px;border-radius:50%;background:#8A94A3}
+.btn{min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%;margin-top:16px}
+.btn-prim{background:var(--ok);color:#fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.empty-art{display:flex;flex-direction:column;gap:12px;flex:1;justify-content:flex-start}
+.sheet{margin-top:14px;background:var(--surface);border:2px solid var(--line);border-radius:20px;padding:14px 16px;display:flex;gap:12px;align-items:center;min-height:130px}
+.sheet .ic{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;flex:none}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:18px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P11 · HU-018 · estados RG-4 de la rutina — carga, vacío, error, sin conexión</p>
+
+<label class="ql" for="sa">variante a · carga (con texto, sin spinner desnudo)</label>
+<div class="phone" id="sa">
+  <div class="status"><span>8:44</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <h1>Mi rutina</h1>
+    <p aria-live="polite">Cargando tus actividades…</p>
+    <div class="thinking" aria-hidden="true"><i></i><i></i><i></i></div>
+  </div>
+</div>
+
+<label class="ql" for="sb">variante b · vacío (texto exacto HU-018)</label>
+<div class="phone" id="sb">
+  <div class="status"><span>8:45</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <h1>Mi rutina</h1>
+    <div class="empty-art">
+      <svg class="demo" viewBox="0 0 80 80" aria-hidden="true"><rect x="6" y="12" width="68" height="60" rx="12" fill="none" stroke="#1B6B43" stroke-width="3"/><path d="M24 34h32M24 46h22" stroke="#1B6B43" stroke-width="3" stroke-linecap="round"/></svg>
+      <p style="font-size:26px;font-weight:800">Hoy no tienes actividades</p>
+      <p style="color:var(--ink-2)">Aprovechá para descansar.<br>María te avisa si algo cambia.</p>
+    </div>
+  </div>
+</div>
+
+<label class="ql" for="sc">variante c · error (una sola acción de salida)</label>
+<div class="phone" id="sc">
+  <div class="status"><span>8:46</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <h1>Mi rutina</h1>
+    <svg class="demo" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 10 74 72 H6 Z" fill="none" stroke="#A2570B" stroke-width="3.5" stroke-linejoin="round"/><rect x="36.6" y="34" width="6.8" height="20" rx="3.4" fill="#A2570B"/><circle cx="40" cy="63" r="3.6" fill="#A2570B"/></svg>
+    <p style="font-weight:700">No se pudo cargar tu rutina.</p>
+    <p style="color:var(--ink-2)">Vivís tu rutina sin internet.</p>
+    <button class="btn btn-prim" type="button">Probar de vuelta</button>
+  </div>
+</div>
+
+<label class="ql" for="sd">variante d · sin conexión sobre la copia local (SN-13)</label>
+<div class="phone" id="sd">
+  <div class="status"><span>8:45</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <h1>Mi rutina</h1>
+    <div class="sheet" role="status">
+      <div class="ic" style="background:var(--warn-bg);border:2px solid var(--warn)" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#A2570B" stroke-width="3"/><path d="M6 22 22 6" stroke="#A2570B" stroke-width="3" stroke-linecap="round"/></svg>
+      </div>
+      <p>Sin conexión. Mostrando tu rutina.<br>Tu teléfono la guarda siempre.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P14 · SOS despues de soltar — enviada y sin conexión — App del adulto mayor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --sos:#B3261E; --sos-deep:#951B14;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 22px 0 26px;font-size:19px;font-weight:600;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:14px 22px 0}
+p{font-size:21px;line-height:1.55}
+h1{font-size:32px;line-height:1.35;margin:10px 0 12px}
+.icbox{width:76px;border-radius:50%;aspect-ratio:1;display:grid;place-items:center}
+.ic-ok{background:var(--ok-bg);border:2px solid var(--ok)}
+.ic-warn{background:var(--warn-bg);border:2px solid var(--warn)}
+.sent{background:var(--ok-bg);border:2px solid var(--ok);border-radius:18px;padding:14px 18px;margin-top:16px}
+.sent .t{font-size:20px;color:var(--ink-2)}
+.detalle{color:var(--ink-2);margin-top:104px;font-size:20px}
+.off{background:var(--warn-bg);border:2px solid var(--warn);border-radius:18px;padding:14px 18px;margin-top:16px}
+.btn{min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%;margin-top:16px}
+.btn-prim{background:var(--ok);color:#fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.btn-sec{background:var(--bg);color:var(--ink);border:2px solid var(--ink);font-weight:600}
+.bar{border-top:2px solid var(--line);background:var(--surface);padding:12px 18px 20px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:stretch}
+.btn2{flex:1;min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
+.btn-aux{background:var(--bg);color:var(--ink);border:2px solid var(--ink)}
+.btn-sos{background:var(--sos);color:#fff;min-height:84px;box-shadow:inset 0 -6px 0 var(--sos-deep)}
+.sos-hint{font-size:20px;color:var(--ink-2);text-align:center}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:18px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P14 · HU-024 · estado después de soltar: alerta enviada y problema de red</p>
+
+<p class="meta" style="font-size:14px;margin-top:2px">variante a · alerta enviada</p>
+<div class="phone" role="group" aria-label="Alerta SOS enviada">
+  <div class="status"><span>16:23</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <div class="icbox ic-ok" aria-hidden="true">
+      <svg width="44" height="44" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="none" stroke="#1B6B43" stroke-width="2.6"/><path d="M9 15.5l4 4 8-9" fill="none" stroke="#1B6B43" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <h1>SOS enviado</h1>
+    <p><strong>Tu familia ya está avisada.</strong></p>
+    <div class="sent">
+      <p class="t">Hora de la alerta: <strong>16:20</strong></p>
+    </div>
+    <button class="btn btn-prim" type="button">Cerrar</button>
+    <p class="detalle">Salió con tu ubicación cuando la tocaste, no ahora.</p>
+  </div>
+  <div class="bar">
+    <p class="sos-hint">Mantené presionado el botón si es una emergencia</p>
+    <div class="row">
+      <button class="btn2 btn-aux" type="button">Llamar</button>
+      <button class="btn2 btn-sos" type="button">SOS</button>
+    </div>
+  </div>
+</div>
+
+<p class="meta" style="font-size:14px;margin-top:14px">variante b · sin conexión: la alerta nunca se descarta</p>
+<div class="phone" role="group" aria-label="Alerta SOS en cola sin conexión">
+  <div class="status"><span>16:22</span><span aria-hidden="true">✗ ⌁</span></div>
+  <div class="screen">
+    <div class="icbox ic-warn" aria-hidden="true">
+      <svg width="44" height="44" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="none" stroke="#A2570B" stroke-width="2.6"/><path d="M15 8v8" stroke="#A2570B" stroke-width="2.8" stroke-linecap="round"/><circle cx="15" cy="20.6" r="1.8" fill="#A2570B"/></svg>
+    </div>
+    <h1 style="font-size:28px">SOS guardado, sin enviar</h1>
+    <!-- Texto exacto fijado (RF-14.5): "Sin conexión. Reintentando..." -->
+    <p><strong>Sin conexión. Reintentando...</strong></p>
+    <div class="off">
+      <p style="font-size:20px">Se guarda en tu teléfono.<br>Cuando vuelve el internet, sale sola.<br>Se envía con la hora: <strong>16:20</strong>.</p>
+    </div>
+    <button class="btn btn-sec" type="button">Probar de vuelta</button>
+  </div>
+  <div class="bar">
+    <p class="sos-hint">Mantené presionado el botón si es una emergencia</p>
+    <div class="row">
+      <button class="btn2 btn-aux" type="button">Llamar</button>
+      <button class="btn2 btn-sos" type="button">SOS</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

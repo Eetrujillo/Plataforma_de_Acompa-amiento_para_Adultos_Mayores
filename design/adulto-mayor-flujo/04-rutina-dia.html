@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P11 · Rutina del día — App del adulto mayor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E; --sos-deep:#951B14;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 22px 0 26px;font-size:19px;font-weight:600;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:8px 20px 0}
+.title{display:flex;justify-content:space-between;align-items:baseline;margin:4px 2px 12px}
+h1{font-size:30px}
+.date{font-size:21px;color:var(--ink-2)}
+.aux-link{display:flex;align-items:center;gap:14px;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:12px 16px;margin-bottom:14px;min-height:64px}
+.aux-link svg{flex:none}
+.aux-link p{font-size:21px;font-weight:700}
+.aux-link .sub{font-weight:400;font-size:20px;color:var(--ink-2);display:block}
+.offline{display:flex;gap:10px;align-items:center;background:var(--warn-bg);border:2px solid var(--warn);border-radius:14px;padding:10px 14px;font-size:20px;color:var(--ink);margin-bottom:12px}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:20px;padding:14px 16px;display:flex;gap:14px;align-items:center;min-height:96px;margin-bottom:12px}
+.card .st{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;flex:none}
+.c-ok{background:var(--ok-bg);border:2px solid var(--ok)}
+.c-pend{background:var(--info-bg);border:2px dashed var(--info)}
+.c-venc{background:var(--warn-bg);border:2px solid var(--warn)}
+.card .time{font-size:22px;font-weight:800}
+.card .name{font-size:21px;font-weight:700;line-height:1.35}
+.card .estado{font-size:20px;font-weight:700}
+.card .acts{margin-left:auto;display:grid;justify-items:end;gap:8px}
+.mini{min-height:52px;min-width:130px;border-radius:14px;font-size:20px;font-weight:700;border:none;font-family:inherit;padding:0 16px}
+.m-ok{background:var(--ok);color:#fff}
+.gone{font-size:20px;color:var(--ink-2)}
+.bar{border-top:2px solid var(--line);background:var(--surface);padding:12px 18px 20px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:stretch}
+.btn{flex:1;min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
+.btn-aux{background:var(--bg);color:var(--ink);border:2px solid var(--ink)}
+.btn-sos{background:var(--sos);color:#fff;min-height:84px;box-shadow:inset 0 -6px 0 var(--sos-deep)}
+.sos-hint{font-size:20px;color:var(--ink-2);text-align:center}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P11 · HU-018 · rutina del día — la primera pantalla al abrir (SN-12)</p>
+<div class="phone" role="group" aria-label="Pantalla de la rutina del día del adulto mayor">
+  <div class="status"><span>8:45</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <div class="title">
+      <h1>Mi rutina</h1>
+      <span class="date">martes 18 dic.</span>
+    </div>
+    <button class="aux-link" type="button">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="10" fill="none" stroke="#1A5EA8" stroke-width="3"/><path d="M12 20h16M20 12v16" stroke="#1A5EA8" stroke-width="3" stroke-linecap="round"/></svg>
+      <p>Tarjeta de auxilio médico
+      <span class="sub">Sirve sin conexión</span></p>
+    </button>
+    <div class="offline" role="status">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#A2570B" stroke-width="3"/><path d="M6 22 22 6" stroke="#A2570B" stroke-width="3" stroke-linecap="round"/></svg>
+      <span>Sin conexión. Mostrando tu rutina.</span>
+    </div>
+
+    <div class="card">
+      <div class="st c-ok" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="none" stroke="#1B6B43" stroke-width="3"/><path d="M9 15.5l4 4 8-9" fill="none" stroke="#1B6B43" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <span class="time">8:00</span>
+        <span class="name">Remedios de la mañana</span><br>
+        <span class="estado" style="color:var(--ok)">Completada ✓</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="st c-pend" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="none" stroke="#1A5EA8" stroke-width="3" stroke-dasharray="4 3"/><path d="M15 8v7l5 3.4" fill="none" stroke="#1A5EA8" stroke-width="3" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <span class="time">10:00</span>
+        <span class="name">Desayuno y remedios</span><br>
+        <span class="estado">Pendiente</span>
+      </div>
+      <div class="acts">
+        <button class="mini m-ok" type="button">Ya lo hice</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="st c-venc" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 4 27 26 H3 Z" fill="none" stroke="#A2570B" stroke-width="3" stroke-linejoin="round"/><rect x="13.7" y="12" width="2.6" height="8" rx="1.3" fill="#A2570B"/><circle cx="15" cy="22.6" r="1.7" fill="#A2570B"/></svg>
+      </div>
+      <div>
+        <span class="time">6:30</span>
+        <span class="name">Caminar 30 minutos</span><br>
+        <span class="estado" style="color:var(--warn)">Vencida</span>
+      </div>
+      <div class="acts">
+        <button class="mini" type="button" style="background:var(--bg);color:var(--ink);border:2px solid var(--ink)">Ya la hice</button>
+      </div>
+    </div>
+  </div>
+  <div class="bar">
+    <p class="sos-hint">Mantené presionado el botón si es una emergencia</p>
+    <div class="row">
+      <button class="btn btn-aux" type="button">Llamar</button>
+      <button class="btn btn-sos" type="button">SOS</button>
+    </div>
+  </div>
+</body>
+</html>

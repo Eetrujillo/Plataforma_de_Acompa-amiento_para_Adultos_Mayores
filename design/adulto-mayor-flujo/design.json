@@ -1,0 +1,16 @@
+{
+  "title": "App del adulto mayor — flujo completo",
+  "brief": "Pantallas del binario del adulto mayor (P10–P16 según docs/pantallas-front.md), regidas por senior-ui-wcag: texto ≥ 20px, táctiles ≥ 48px con separación ≥ 8px, contraste WCAG 2.2 AA, cero credenciales, un rojo exclusivo para el SOS, SOS siempre visible y feedback inmediato con Deshacer de 10 s. Paleta y tipografía son un sistema inicial propuesto (no existen tokens de proyecto aún): fondo #FAF8F3, tinta #24313B, secundario #51616D, verde #1B6B43, azul #1A5EA8, naranja #A2570B, rojo SOS #B3261E.",
+  "artboards": [
+    { "file": "01-escaneo-qr.html", "title": "Escaneo del QR", "tradeoff": "Guía de pasos sin credenciales; muestra el marco pero no la cámara real", "width": 390, "height": 844 },
+    { "file": "02-consentimiento.html", "title": "Consentimiento antes del canje", "tradeoff": "Todo el texto legal entra a 21px en una pantalla; exige lectura pausada", "width": 390, "height": 844 },
+    { "file": "03-pasos-finales-vinculo.html", "title": "Vinculado / QR vencido / bloqueo 15 min", "tradeoff": "Tres estados finales en un solo tablón, compacto; en la app cada uno es independiente", "width": 390, "height": 844 },
+    { "file": "04-rutina-dia.html", "title": "Rutina del día", "tradeoff": "Estados por texto + ícono + forma y entrada al auxilio médico; menos espacios en la lista al crecer el día", "width": 390, "height": 844 },
+    { "file": "05-rutina-estados.html", "title": "Estados de la rutina (carga, vacío, error, sin conexión)", "tradeoff": "Los cuatro estados RG-4 juntos para revisión; en la app son pantallas con dos fichas al tiempo", "width": 390, "height": 844 },
+    { "file": "06-confirmar-deshacer.html", "title": "Confirmar con Deshacer 10 s", "tradeoff": "Feedback inmediato y cuenta de deshacer visible; se pierde una fila de la lista durante los 10 s", "width": 390, "height": 844 },
+    { "file": "07-sos-presion.html", "title": "SOS con presión sostenida 3 s", "tradeoff": "Instrucción visible y cuenta atrás, sin navegador; la rutina detrás queda atenuada pero visible", "width": 390, "height": 844 },
+    { "file": "08-sos-envio.html", "title": "SOS enviado / sin conexión", "tradeoff": "Dos salidas del SOS, la cola offline se ve en detalle; texto fijo \"Sin conexión. Reintentando...\"", "width": 390, "height": 844 },
+    { "file": "09-auxilio-medico.html", "title": "Tarjeta de auxilio médico", "tradeoff": "Todo offline y con el dato crítico a la vista; una ficha muy llena necesita más scroll en pantallas chicas", "width": 390, "height": 844 },
+    { "file": "10-desvinculado.html", "title": "Desvinculación detectada", "tradeoff": "Aviso claro con vuelta a la vinculación y SOS visible; muestra la ruta SN-10 también en este paso", "width": 390, "height": 844 }
+  ]
+}

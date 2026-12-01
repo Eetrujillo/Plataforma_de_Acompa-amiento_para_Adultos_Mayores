@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P10 · Escaneo de QR — App del adulto mayor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E; --sos-deep:#951B14;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 22px 0 26px;font-size:19px;font-weight:600;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:10px 22px 0}
+.step{font-size:20px;color:var(--ink-2);margin-bottom:6px}
+h1{font-size:30px;line-height:1.35;margin:4px 0 10px}
+p{font-size:21px;line-height:1.55}
+.scene{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;margin-top:8px}
+.qr-frame{width:230px;height:230px;border-radius:24px;background:var(--surface);border:2px solid var(--ink);display:grid;place-items:center}
+.corner{position:absolute;width:30px;height:30px;border:5px solid var(--ok)}
+.qr{width:170px;height:170px;display:grid;grid-template-columns:repeat(11,1fr);gap:2px;padding:6px}
+.qr i{background:var(--ink);border-radius:2px}
+.qr i.o{background:transparent}
+.hint{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px 18px;display:flex;gap:12px;align-items:flex-start;width:100%}
+.hint .ic{flex:none;width:34px;height:34px}
+.bar{border-top:2px solid var(--line);background:var(--surface);padding:12px 18px 20px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:stretch}
+.btn{flex:1;min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:10px;border:none;font-family:inherit}
+.btn-aux{background:var(--bg);color:var(--ink);border:2px solid var(--ink)}
+.btn-sos{background:var(--sos);color:#fff;min-height:84px;box-shadow:inset 0 -6px 0 var(--sos-deep)}
+.sos-hint{font-size:20px;color:var(--ink-2);text-align:center}
+a{color:var(--info)}
+:where(a,button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:18px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P10 · HU-009 · paso 1 de 3 — escaneo del QR</p>
+<div class="phone" role="group" aria-label="Pantalla de escaneo de QR del adulto mayor">
+  <div class="status"><span>8:45</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <p class="step">Paso 1 de 3</p>
+    <h1>Escanear el código</h1>
+    <div class="scene">
+      <div style="position:relative">
+        <div class="qr-frame" role="img" aria-label="Marco para alinear el código QR">
+          <div class="qr" aria-hidden="true">
+            <i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i>
+            <i></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i><i class="o"></i>
+            <i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i>
+            <i></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i><i class="o"></i><i></i>
+            <i></i><i class="o"></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i>
+            <i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i>
+            <i></i><i class="o"></i><i></i><i></i><i class="o"></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i>
+            <i></i><i class="o"></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i><i></i><i></i>
+            <i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i>
+            <i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i></i>
+            <i class="o"></i><i></i><i></i><i class="o"></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i>
+          </div>
+        </div>
+      </div>
+      <p style="text-align:center" aria-hidden="true">Apuntá con la cámara.<br>El código entra en el cuadro blanco.</p>
+      <div class="hint">
+        <svg class="ic" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="#1A5EA8" stroke-width="2.5"/><text x="17" y="24" text-anchor="middle" font-size="22" font-weight="700" fill="#1A5EA8">?</text></svg>
+        <p>Tu familiar te presta el teléfono.<br><strong style="font-weight:700">Vos nunca escribís nada.</strong></p>
+      </div>
+    </div>
+  </div>
+  <div class="bar">
+    <p class="sos-hint">Mantené presionado el botón si es una emergencia</p>
+    <div class="row">
+      <button class="btn btn-aux" type="button">Llamar</button>
+      <button class="btn btn-sos" type="button">SOS</button>
+    </div>
+  </div>
+</body>
+</html>

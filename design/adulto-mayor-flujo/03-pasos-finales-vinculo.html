@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P10 · Paso 3 — vinculado, QR vencido y bloqueo — App del adulto mayor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E; --sos-deep:#951B14;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:14px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone-s{display:flex;gap:2px}
+.phone{width:390px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 22px 0 26px;font-size:19px;font-weight:600;color:var(--ink)}
+.screen{padding:10px 22px 20px;display:flex;flex-direction:column;flex:1}
+p{font-size:21px;line-height:1.55}
+h1{font-size:30px;line-height:1.35;margin:4px 0 12px}
+.pill{display:inline-flex;gap:12px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:20px;padding:16px;}
+.pill img{width:64px;height:64px;border-radius:50%}
+.pill .ic{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:800;flex:none}
+.btn{min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%;margin-top:14px}
+.btn-prim{background:var(--ok);color:#fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.btn-sec{background:var(--bg);color:var(--ink);border:2px solid var(--ink);font-weight:600}
+.a{flex:1;display:flex;flex-direction:column}
+.a .box{flex:1;font-size:21px}
+.timer{font-size:44px;font-weight:800;color:var(--warn);letter-spacing:.02em;margin:8px 0 4px}
+.bar{border-top:2px solid var(--line);background:var(--surface);padding:10px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:10px;align-items:stretch}
+.btn-mini{flex:1;min-height:64px;border-radius:16px;font-size:20px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
+.btn-aux{background:var(--bg);color:var(--ink);border:2px solid var(--ink)}
+.btn-sos{background:var(--sos);color:#fff;min-height:80px;box-shadow:inset 0 -6px 0 var(--sos-deep);font-size:22px}
+.sos-hint{font-size:19px;color:var(--ink-2);text-align:center}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:18px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P10 · HU-009 · paso 3 de 3 — tres estados finales del canje</p>
+
+<label class="ql" for="a1">variante a · canje exitoso (el teléfono queda listo)</label>
+<div class="phone-s" id="a1" style="width:390px">
+<div class="phone">
+  <div class="status"><span>8:48</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen a">
+    <div class="box">
+      <div class="pill" style="margin:22px 4px 16px">
+        <div class="ic" style="background:var(--info-bg);color:var(--info)" aria-hidden="true">M</div>
+        <p><strong style="font-weight:800">María González</strong><br>tu familiar cuidador</p>
+      </div>
+      <h1 style="font-size:32px;margin-left:4px">¡Listo!</h1>
+      <p style="padding:0 4px">Ya estás vinculado con María.</p>
+      <p style="padding:0 4px">Tu rutina se abre sola ahora.</p>
+      <button class="btn btn-prim" type="button">Ver mi rutina</button>
+    </div>
+  </div>
+  <div class="bar">
+    <p class="sos-hint">Mantené presionado el botón si es una emergencia</p>
+    <div class="row">
+      <button class="btn-mini btn-aux" type="button">Llamar</button>
+      <button class="btn-mini btn-sos" type="button">SOS</button>
+    </div>
+  </div>
+</div>
+
+<label class="ql" for="a2" style="margin-top:2px">variante b · el QR no funcionó (vencido o ya usado — mismo mensaje)</label>
+<div class="phone-s" id="a2" style="width:390px">
+<div class="phone">
+  <div class="status"><span>8:52</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen a">
+    <div class="box">
+      <svg style="width:64px;height:64px;margin:20px 4px 10px" viewBox="0 0 64 64" role="img" aria-label="Aviso"><path d="M32 6 60 56 H4 Z" fill="none" stroke="#A2570B" stroke-width="4" stroke-linejoin="round"/><rect x="29" y="26" width="6" height="16" rx="3" fill="#A2570B"/><circle cx="32" cy="49" r="3.4" fill="#A2570B"/></svg>
+      <h1 style="margin-left:4px">El QR no sirvió</h1>
+      <!-- Texto exacto fijado por el contrato (HU-009 / skill qr-adapter):
+           "Pídele a tu familiar un QR nuevo" -->
+      <p style="padding:0 4px;font-weight:700">Pídele a tu familiar un QR nuevo.</p>
+      <p style="padding:0 4px;font-weight:400;color:var(--ink-2)">Tu teléfono sigue sin vincular.</p>
+      <button class="btn btn-prim" type="button">Volver a escanear</button>
+      <button class="btn btn-sec" type="button">Pedirle QR a María</button>
+    </div>
+  </div>
+  <div class="bar">
+    <p class="sos-hint">Mantené presionado el botón si es una emergencia</p>
+    <div class="row">
+      <button class="btn-mini btn-aux" type="button">Llamar</button>
+      <button class="btn-mini btn-sos" type="button">SOS</button>
+    </div>
+  </div>
+</div>
+
+<label class="ql" for="a3" style="margin-top:2px">variante c · bloqueo por 5 intentos fallidos (RF-10.6, cuenta regresiva 15 min)</label>
+<div class="phone-s" id="a3" style="width:390px">
+<div class="phone">
+  <div class="status"><span>9:03</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen a">
+    <div class="box">
+      <svg style="width:64px;height:64px;margin:20px 4px 10px" viewBox="0 0 64 64" role="img" aria-label="Esperar"><circle cx="32" cy="32" r="26" fill="none" stroke="#1A5EA8" stroke-width="4"/><path d="M32 16v17l11 7" fill="none" stroke="#1A5EA8" stroke-width="4" stroke-linecap="round"/></svg>
+      <h1 style="margin-left:4px">Pausa de 15 minutos</h1>
+      <p style="padding:0 4px;color:var(--ink-2)">Se probó muchas veces. Esperá y pedile el QR nuevo a tu familiar.</p>
+      <p class="timer" role="timer" aria-label="Tiempo restante del bloqueo">14:23</p>
+    </div>
+  </div>
+  <div class="bar">
+    <p class="sos-hint">Mantené presionado el botón si es una emergencia</p>
+    <div class="row">
+      <button class="btn-mini btn-aux" type="button">Llamar</button>
+      <button class="btn-mini btn-sos" type="button">SOS</button>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>

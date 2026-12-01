@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P10 · Consentimiento — App del adulto mayor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E; --sos-deep:#951B14;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 22px 0 26px;font-size:19px;font-weight:600;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:10px 22px 0}
+p{font-size:21px;line-height:1.55}
+h1{font-size:30px;line-height:1.35;margin:4px 0 14px}
+.ini{width:74px;height:74px;border-radius:50%;background:var(--info-bg);border:2px solid var(--info);display:grid;place-items:center;font-size:32px;font-weight:800;color:var(--info);margin-bottom:10px}
+.consent{background:var(--surface);border:2px solid var(--line);border-radius:20px;padding:18px;margin-top:10px}
+.consent p{margin-bottom:12px}
+.version{font-size:20px;color:var(--ink-2);border-top:2px solid var(--line);padding-top:12px;margin-top:6px}
+.note{font-size:20px;color:var(--ink-2);margin-top:12px}
+.cta{padding:16px 22px 20px;display:flex;flex-direction:column;gap:10px}
+.btn{min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-yes{background:var(--ok);color:#fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.btn-no{background:var(--bg);color:var(--ink);border:2px solid var(--ink);min-height:56px;font-size:21px;font-weight:600}
+.bar{border-top:2px solid var(--line);background:var(--surface);padding:12px 18px 20px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:stretch}
+.btn{flex:1}
+.btn-aux{background:var(--bg);color:var(--ink);border:2px solid var(--ink)}
+.btn-sos{background:var(--sos);color:#fff;min-height:84px;box-shadow:inset 0 -6px 0 var(--sos-deep)}
+.sos-hint{font-size:20px;color:var(--ink-2);text-align:center}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:18px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P10 · HU-009 · paso 2 de 3 — consentimiento antes del canje</p>
+<div class="phone" role="group" aria-label="Pantalla de consentimiento de vinculación del adulto mayor">
+  <div class="status"><span>8:47</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <p class="step">Paso 2 de 3</p>
+    <div class="ini" aria-hidden="true">M</div>
+    <h1 style="font-size:31px">Vincularte con<br>María González</h1>
+    <div class="consent">
+      <p>Le prestás tu teléfono hoy.</p>
+      <p>María ve cómo va tu rutina y recibe tus avisos.</p>
+      <p>Guardamos tu aceptación con fecha y versión del texto legal.</p>
+      <p class="version">Política de datos · Versión 1<br>18 de diciembre de 2025</p>
+    </div>
+    <p class="note">Rechazar no guarda nada en tu teléfono.</p>
+    <div class="cta">
+      <button class="btn btn-yes" type="button">Aceptar</button>
+      <button class="btn btn-no" type="button">Rechazar</button>
+    </div>
+  </div>
+  <div class="bar">
+    <p class="sos-hint">Mantené presionado el botón si es una emergencia</p>
+    <div class="row">
+      <button class="btn btn-aux" type="button">Llamar</button>
+      <button class="btn btn-sos" type="button">SOS</button>
+    </div>
+  </div>
+</body>
+</html>
