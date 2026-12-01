@@ -10,6 +10,7 @@
 import { Types } from 'mongoose';
 
 import { CreateActivity } from './application/CreateActivity.ts';
+import { UpdateActivity } from './application/UpdateActivity.ts';
 import type { AccessibleSeniorPort } from './application/AccessibleSeniorPort.ts';
 import type { ActivityRepositoryPort } from './application/ActivityRepositoryPort.ts';
 
@@ -20,12 +21,17 @@ export type {
   CreateActivityResponse,
 } from './application/CreateActivity.ts';
 export type {
+  UpdateActivityCommand,
+  UpdateActivityResponse,
+} from './application/UpdateActivity.ts';
+export type {
   ActivityRecord,
   ActivityStatus,
   ActivityWarning,
 } from './domain/activity.ts';
 export { ACTIVITY_STATUSES, SCHEDULED_IN_PAST } from './domain/activity.ts';
 export { CreateActivity } from './application/CreateActivity.ts';
+export { UpdateActivity } from './application/UpdateActivity.ts';
 export {
   createActivityController,
   toActivityResponse,
@@ -55,15 +61,25 @@ export interface ActivitiesUseCasesDependencies {
 
 export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
   createActivity: CreateActivity;
+  updateActivity: UpdateActivity;
 } {
+  // HU-014/S12: el `seriesId` lo genera el borde del módulo, que es el único
+  // lugar del slice que conoce Mongoose; `application` no lo importa. La
+  // creación y la edición comparten la MISMA función (HU-015/S17): un id nuevo
+  // es un id nuevo, venga del alta o de pasar una sola vez a serie.
+  const newSeriesId = (): string => new Types.ObjectId().toHexString();
   return {
     createActivity: new CreateActivity({
       activities: deps.activities,
       accessibleSeniors: deps.accessibleSeniors,
       clock: deps.clock,
-      // HU-014/S12: el `seriesId` lo genera el borde del módulo, que es el único
-      // lugar del slice que conoce Mongoose; `application` no lo importa.
-      newSeriesId: () => new Types.ObjectId().toHexString(),
+      newSeriesId,
+    }),
+    updateActivity: new UpdateActivity({
+      activities: deps.activities,
+      accessibleSeniors: deps.accessibleSeniors,
+      clock: deps.clock,
+      newSeriesId,
     }),
   };
 }

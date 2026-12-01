@@ -17,7 +17,10 @@
 import { randomUUID } from 'node:crypto';
 
 import type { AccessibleSenior, AccessibleSeniorPort } from '../../src/modules/activities/application/AccessibleSeniorPort.ts';
-import type { ActivityRepositoryPort } from '../../src/modules/activities/application/ActivityRepositoryPort.ts';
+import type {
+  ActivityRepositoryPort,
+  SeriesEditWrite,
+} from '../../src/modules/activities/application/ActivityRepositoryPort.ts';
 import type {
   ActivityDocument,
   ActivityRecord,
@@ -34,6 +37,12 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
   readonly activities: ActivityRecord[] = [];
   /** Llamadas a `create`, incluidas las que el caso de uso evita con un 400/404. */
   createCalls = 0;
+  /** HU-015: llamadas a `applySeriesEdit`; un 400/404/409 no suma ninguna. */
+  applyEditCalls = 0;
+  /** HU-015: llamadas a `findById`, con el perfil como filtro. */
+  findByIdCalls = 0;
+  /** HU-015: llamadas a `listSeries`, la lectura que la edición reconcilia. */
+  listSeriesCalls = 0;
 
   async create(activity: ActivityDocument): Promise<ActivityRecord> {
     this.createCalls += 1;
@@ -52,6 +61,60 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
       created.push(await this.create(activity));
     }
     return created;
+  }
+
+  /** HU-015: siembra la serie que el test va a editar, con su id y su regla. */
+  seed(record: ActivityRecord): void {
+    this.activities.push(record);
+  }
+
+  /** HU-015/S14: ajeno, inexistente y mal formada son el mismo `null`. */
+  async findById(seniorId: string, activityId: string): Promise<ActivityRecord | null> {
+    this.findByIdCalls += 1;
+    return (
+      this.activities.find(
+        (activity) => activity.id === activityId && activity.seniorId === seniorId,
+      ) ?? null
+    );
+  }
+
+  /** HU-015/S9: la serie del perfil en orden cronológico, sobre una copia. */
+  async listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]> {
+    this.listSeriesCalls += 1;
+    return this.activities
+      .filter((activity) => activity.seniorId === seniorId && activity.seriesId === seriesId)
+      .sort((left, right) => left.scheduledAt.getTime() - right.scheduledAt.getTime());
+  }
+
+  /**
+   * HU-015/S9-S11: el doble se parece al adaptador. Conserva el `id` y el
+   * `status` de cada ocurrencia —la edición nunca los escribe—, sella con el
+   * reloj del caso de uso, inserta el excedente y borra sólo lo pedido.
+   */
+  async applySeriesEdit(write: SeriesEditWrite): Promise<void> {
+    this.applyEditCalls += 1;
+    for (const update of write.updates) {
+      const index = this.activities.findIndex((activity) => activity.id === update.id);
+      const current = this.activities[index];
+      if (current === undefined) continue;
+      this.activities[index] = {
+        ...current,
+        scheduledAt: update.scheduledAt,
+        ...(update.title === undefined ? {} : { title: update.title }),
+        updatedAt: write.updatedAt,
+        ...(update.series === null
+          ? { seriesId: undefined, repeat: undefined }
+          : { seriesId: update.series.seriesId, repeat: update.series.repeat }),
+      };
+    }
+    for (const insertion of write.insertions) {
+      await this.create(insertion);
+    }
+    for (const id of write.deletions) {
+      const index = this.activities.findIndex((activity) => activity.id === id);
+      if (index === -1) continue;
+      this.activities.splice(index, 1);
+    }
   }
 }
 

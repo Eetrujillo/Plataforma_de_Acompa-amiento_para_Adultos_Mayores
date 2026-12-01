@@ -58,5 +58,14 @@ export function createSeniorRoutes(
   // más el vínculo `ACTIVE` que exige el caso de uso (S6). El listado es de
   // HU-018: hoy no hay ruta de lectura y no se promete ninguna.
   router.post('/:id/activities', requireSession, requireCaregiver, activityController.create);
+  // HU-015: editar la serie de una actividad (`docs/activities-api.md`, «Editar
+  // una actividad»). `:activityId` puede ser cualquier ocurrencia: la unidad que
+  // se edita es la serie y el alcance lo decide el caso de uso (S4).
+  router.patch(
+    '/:id/activities/:activityId',
+    requireSession,
+    requireCaregiver,
+    activityController.update,
+  );
   return router;
 }

@@ -59,6 +59,11 @@ export interface SeriesEditPlan {
    * tiene nada de hoy en adelante» y el caso de uso lo responde `409`.
    */
   readonly editableFirst: Date | null;
+  /**
+   * S15: el día local de `now` en la zona del snapshot. Es la frontera con la
+   * que el caso de uso arma el sobre, para no recalcularla con otra regla.
+   */
+  readonly today: string;
 }
 
 export interface SeriesEditInput {
@@ -175,7 +180,7 @@ export function planSeriesEdit(input: SeriesEditInput): SeriesEditPlan {
   if (anchorInstant === undefined) {
     // Sin `localDateTime` y sin ocurrencia editable no hay ancla, y sin regla de
     // repetición tampoco hay nada que generar: la serie es toda historia.
-    return { updates: [], insertions: [], deletions: [], skipped: 0, editableFirst: null };
+    return { updates: [], insertions: [], deletions: [], skipped: 0, editableFirst: null, today };
   }
   const anchorWallClock =
     input.localDateTime ?? wallClockOf(anchorInstant, timezone);
@@ -226,5 +231,6 @@ export function planSeriesEdit(input: SeriesEditInput): SeriesEditPlan {
     deletions: deletions.map((occurrence) => occurrence.id),
     skipped: expansion.skipped,
     editableFirst,
+    today,
   };
 }

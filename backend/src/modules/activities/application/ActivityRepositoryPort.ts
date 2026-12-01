@@ -1,9 +1,11 @@
 import type { ActivityDocument, ActivityRecord } from '../domain/activity.ts';
+import type { SeriesEditUpdate } from '../domain/seriesEdit.ts';
 
 /**
- * HU-013 — puerto de persistencia del slice activities. Sólo la creación: el
- * listado es HU-018, la edición HU-015 y el borrado HU-016, así que adelantar
- * cualquiera de las tres acá sería inventar su contrato.
+ * HU-013 — puerto de persistencia del slice activities. La creación y su
+ * repetición de HU-014, más lo que la edición de HU-015 necesita leer y
+ * escribir. El listado es HU-018 y el borrado de una actividad entera HU-016:
+ * adelantar cualquiera de los dos acá sería inventar su contrato.
  */
 export interface ActivityRepositoryPort {
   /**
@@ -21,4 +23,38 @@ export interface ActivityRepositoryPort {
    * `seriesId` y el mismo sello de tiempo.
    */
   createMany(activities: readonly ActivityDocument[]): Promise<readonly ActivityRecord[]>;
+
+  /**
+   * HU-015/S14: la ocurrencia pedida, acotada al perfil. Devuelve `null` para
+   * inexistente, mal formada y de otro perfil, sin distinguirlas: el caso de uso
+   * responde un solo `404`.
+   */
+  findById(seniorId: string, activityId: string): Promise<ActivityRecord | null>;
+
+  /**
+   * HU-015/S9: todas las ocurrencias de una serie del perfil, en orden
+   * cronológico. Es la consulta que el índice `{ seriesId, scheduledAt }` ya
+   * sirve.
+   */
+  listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]>;
+
+  /**
+   * HU-015/S9: ejecuta el plan del dominio de una sola vez: actualiza en su
+   * propio documento, inserta lo que falta y borra lo que sobra. Nunca reemplaza
+   * un documento que todavía sirve, porque la marca de cumplimiento de HU-019
+   * cuelga de él.
+   */
+  applySeriesEdit(write: SeriesEditWrite): Promise<void>;
+}
+
+/** HU-015: lo que el plan del dominio se convierte antes de tocar la colección. */
+export interface SeriesEditWrite {
+  /** S9: cada una se actualiza EN SU documento, con el mismo `id`. */
+  readonly updates: readonly SeriesEditUpdate[];
+  /** S12: documentos nuevos, armados con la fábrica `createActivity`. */
+  readonly insertions: readonly ActivityDocument[];
+  /** S9/S11: ids de las ocurrencias editables que dejan de pertenecer a la serie. */
+  readonly deletions: readonly string[];
+  /** S7: el sello que fija el reloj del servidor, leído una sola vez por pedido. */
+  readonly updatedAt: Date;
 }

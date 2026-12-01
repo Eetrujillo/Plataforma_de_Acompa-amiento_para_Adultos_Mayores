@@ -47,6 +47,15 @@ class Repo implements ActivityRepositoryPort {
     }
     return created;
   }
+  // HU-015: este archivo pina la resolución de zonas del alta, así que la edición
+  // existe sólo para satisfacer el puerto y no se ejercita desde acá.
+  async findById(): Promise<ActivityRecord | null> {
+    return null;
+  }
+  async listSeries(): Promise<readonly ActivityRecord[]> {
+    return [];
+  }
+  async applySeriesEdit(): Promise<void> {}
 }
 
 function port(tz: string, canonicalId = SENIOR_ID): AccessibleSeniorPort & { calls: string[] } {
