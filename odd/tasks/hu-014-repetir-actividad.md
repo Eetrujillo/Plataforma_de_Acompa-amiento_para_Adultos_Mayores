@@ -213,3 +213,28 @@ con repetición y la advertencia; `docs/error-handling.md` agrega `INVALID_REPEA
   Corridas: `npm test` sin base → **470 casos, 396 pasan, 0 fallan, 74 saltados**; con replica set
   local (`?directConnection=true`) → **470/470, 0 saltados**; `npm run typecheck` limpio. Las bases
   `chk-*` quedaron en cero (`drop-chk-dbs.mjs` no encuentra ninguna).
+
+- **L11** — Revisión nativa del tramo, linaje **`review-dfa938782b8f7759`** (tier `medium`, 23
+  archivos, 2.466 líneas, lentes `risk` + `resilience` + `reliability`): **aprobada y quemada**
+  (`gentle-ai.review-acknowledged/v1`). El refutador confirmó **cuatro hallazgos severity
+  BLOCKER/CRITICAL, los cuatro ciertos y míos**, y la corrección está en `003c202`:
+  - `R1-001` / `R3-002` / `R4-001` (un solo defecto visto por tres lentes): la guarda de 3 660 días
+    **truncaba en silencio** una serie con `endsAt` lejano y respondía `201` con la serie cortada. Ahora
+    el tope es una **regla del contrato**: `endsAt` a más de 3 660 días de calendario es
+    `INVALID_REPEAT`, y el bucle lo mantiene sólo como invariante.
+  - `R3-001`: `WEEKLY` sembraba la serie con el día del pedido aunque ese día no estuviera elegido, así
+    que creaba una ocurrencia que nadie pidió (con `maxOccurrences: 1`, la única). Ahora la serie
+    arranca en el primer día elegido a partir de `localDateTime`, y un día no elegido no cuenta como
+    omisión.
+
+  Corrección: 7 archivos, **193 líneas de diff** (plan declarado: 180; presupuesto congelado: 200).
+  Suite después de la corrección: **474 casos, 400 pasan, 0 fallan, 74 saltan** sin base; `typecheck`
+  limpio.
+
+- **L12** — Advisory **no bloqueante** que la revisión dejó anotado y que queda como trabajo aparte,
+  nunca como razón para re-revisar este candidato: `R4-002` (**refutado** en su disposición, pero el
+  texto es útil) — `createMany` usa `insertMany` sin transacción ni compensación: si la base rechaza a
+  mitad de camino, la API responde `500` y queda una serie parcial; y como el `seriesId` se genera por
+  pedido, un reintento del cliente crea una segunda serie. Antes se escribía un solo documento, así
+  que el modo de escritura parcial lo introduce esta HU. Candidato natural para HU-015/HU-016 o para
+  una unidad de idempotencia de creación.
