@@ -56,6 +56,8 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
   decideRace: 'SAME' | 'OPPOSITE' | 'RETIRE' | null = null;
   /** HU-017/S11: llamadas a `decide`; un 4xx no suma ninguna. */
   decideCalls = 0;
+  /** HU-017/S15: llamadas a `resetApproval`; el fallo de la reasignación no suma. */
+  resetCalls = 0;
 
   async create(activity: ActivityDocument): Promise<ActivityRecord> {
     this.createCalls += 1;
@@ -170,6 +172,58 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
     };
     this.activities[index] = decided;
     return decided;
+  }
+
+  /**
+   * HU-017/S15: espeja la lectura del adaptador real. Sólo lo DECIDIDO del perfil
+   * que no está retirado, en orden cronológico: qué se reabre lo decide el plan
+   * del dominio, no el repositorio.
+   */
+  async listDecided(seniorId: string): Promise<readonly ActivityRecord[]> {
+    return this.activities
+      .filter(
+        (activity) =>
+          activity.seniorId === seniorId &&
+          (activity.status === 'APPROVED' || activity.status === 'REJECTED') &&
+          activity.deletedAt === undefined,
+      )
+      .sort((left, right) => left.scheduledAt.getTime() - right.scheduledAt.getTime());
+  }
+
+  /**
+   * HU-017/S15: espeja la escritura del adaptador real. Reabre SÓLO los ids que
+   * recibe y no reescribe lo que ya está `PENDING_APPROVAL` ni lo retirado, así
+   * que reintentar la reasignación no mueve ningún sello. Limpia las dos claves
+   * —no las deja en `undefined`— para que la ocurrencia vuelva a tener la forma
+   * de una que nunca se decidió, igual que el `$unset` real.
+   */
+  async resetApproval(
+    ids: readonly string[],
+    write: { readonly updatedAt: Date },
+  ): Promise<void> {
+    this.resetCalls += 1;
+    for (const id of ids) {
+      const index = this.activities.findIndex((activity) => activity.id === id);
+      const current = this.activities[index];
+      if (current === undefined) continue;
+      if (current.status === 'PENDING_APPROVAL' || current.deletedAt !== undefined) continue;
+      this.activities[index] = {
+        id: current.id,
+        seniorId: current.seniorId,
+        title: current.title,
+        scheduledAt: current.scheduledAt,
+        timezone: current.timezone,
+        status: 'PENDING_APPROVAL',
+        createdBy: current.createdBy,
+        createdAt: current.createdAt,
+        // Mismo criterio que el retiro: el sello lo fija el reloj del caso de uso.
+        updatedAt: write.updatedAt,
+        ...(current.seriesId === undefined ? {} : { seriesId: current.seriesId }),
+        ...(current.repeat === undefined ? {} : { repeat: current.repeat }),
+        ...(current.deletedAt === undefined ? {} : { deletedAt: current.deletedAt }),
+        ...(current.deletedBy === undefined ? {} : { deletedBy: current.deletedBy }),
+      };
+    }
   }
 
   /**

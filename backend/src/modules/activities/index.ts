@@ -59,6 +59,12 @@ export type {
   ActivityResponse,
 } from './infrastructure/ActivityController.ts';
 export { createMongooseActivityRepository } from './infrastructure/MongooseActivityRepository.ts';
+/**
+ * HU-017/S15: el adaptador de la reapertura. Se exporta para que el composition
+ * root lo instancie una sola vez y para que el arnés de los tests use el mismo
+ * camino que producción.
+ */
+export { createActivityApprovalResetAdapter } from './infrastructure/ActivityApprovalResetAdapter.ts';
 
 export interface ActivitiesUseCasesDependencies {
   /** Colección `activities`; en tests el doble en memoria del arnés. */

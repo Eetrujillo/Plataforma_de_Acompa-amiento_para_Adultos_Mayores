@@ -65,6 +65,12 @@ class Repo implements ActivityRepositoryPort {
   async decide(): Promise<ActivityRecord | null> {
     return null;
   }
+  // HU-017/S15: este fixture tampoco reabre nada — el reset se pinea en
+  // `activityApprovalReset*.test.ts`; los dos métodos existen para satisfacer el puerto.
+  async listDecided(): Promise<readonly ActivityRecord[]> {
+    return [];
+  }
+  async resetApproval(): Promise<void> {}
 }
 
 function port(tz: string, canonicalId = SENIOR_ID): AccessibleSeniorPort & { calls: string[] } {

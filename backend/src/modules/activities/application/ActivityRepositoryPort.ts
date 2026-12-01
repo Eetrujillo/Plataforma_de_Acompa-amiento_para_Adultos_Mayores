@@ -50,6 +50,18 @@ export interface ActivityRepositoryPort {
   listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]>;
 
   /**
+   * HU-017/S15: las ocurrencias DECIDIDAS del perfil —`APPROVED` o `REJECTED`—
+   * que no están retiradas, en orden cronológico. Es la lectura que el plan de la
+   * reapertura necesita cuando cambia el cuidador de confianza.
+   *
+   * Qué se reabre NO se decide acá: el repositorio devuelve lo decidido y el
+   * dominio (`planApprovalReset`) elige los ids, con la frontera de día local de
+   * cada ocurrencia. Filtrar en la consulta por fecha obligaría a repetir en
+   * Mongo una regla que ya vive en el dominio, y a hacerlo con una sola zona.
+   */
+  listDecided(seniorId: string): Promise<readonly ActivityRecord[]>;
+
+  /**
    * HU-016/S5/S7: escribe el retiro de esos documentos UNA sola vez: les pone
    * `deletedAt` y `deletedBy` y no reescribe el de una ocurrencia que ya lo
    * tenía. Un arreglo vacío no toca la colección, que es lo que hace que un
@@ -78,6 +90,19 @@ export interface ActivityRepositoryPort {
    * Nunca toca otras ocurrencias de la serie (S13), ni `deletedAt`, ni `title`.
    */
   decide(write: ActivityDecisionWrite): Promise<ActivityRecord | null>;
+
+  /**
+   * HU-017/S15: reabre esas ocurrencias en UNA escritura: `status` vuelve a
+   * `PENDING_APPROVAL`, se quitan `approvedBy` y `approvedAt` y se sella
+   * `updatedAt` con el reloj del caso de uso.
+   *
+   * Es la ÚNICA escritura del slice que revierte una decisión —una decisión
+   * tomada no se reescribe (S11): el camino de vuelta es el cambio de cuidador de
+   * confianza, y llega por acá— y no borra nada (S5): los documentos quedan, con
+   * su `deletedAt` si lo tenían. Un arreglo vacío no toca la colección, que es lo
+   * que hace que reintentar la reasignación sea un no-op.
+   */
+  resetApproval(ids: readonly string[], write: { readonly updatedAt: Date }): Promise<void>;
 }
 
 /**

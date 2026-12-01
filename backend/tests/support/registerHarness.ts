@@ -22,6 +22,7 @@ import { createPairingQrEncoder, PAIRING_TOKEN_TTL_MINUTES } from '../../src/mod
 import { INVITATION_TOKEN_TTL_MINUTES } from '../../src/modules/seniors/domain/caregiverInvitation.ts';
 import { createAccessibleSeniorAdapter } from '../../src/modules/seniors/index.ts';
 import { createSeniorActorAdapter } from '../../src/modules/seniors/index.ts';
+import { createActivityApprovalResetAdapter } from '../../src/modules/activities/index.ts';
 import { InMemoryCaregiverInvitationRepository } from './caregiverInvitationFakes.ts';
 import { InMemoryActivityRepository } from './activityFakes.ts';
 import type {
@@ -610,6 +611,10 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       // de quién es el cuidador de confianza (S6), no un doble que devuelve lo
       // que el test quiera.
       seniorActor: createSeniorActorAdapter(seniorRepository),
+      // HU-017/S15: la reapertura al reasignar el cuidador de confianza usa el
+      // adaptador REAL sobre el doble del repositorio: así el HTTP pinea el
+      // plan del dominio y no una versión de juguete.
+      activityApprovals: createActivityApprovalResetAdapter(activityRepository),
     },
     options.app,
   );

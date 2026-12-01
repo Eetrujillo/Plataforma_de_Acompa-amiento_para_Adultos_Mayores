@@ -30,6 +30,13 @@ import { AcceptCaregiverInvitation } from '../src/modules/seniors/application/Ac
 import { RevokeCaregiverInvitation } from '../src/modules/seniors/application/RevokeCaregiverInvitation.ts';
 import { RevokeCaregiverLink } from '../src/modules/seniors/application/RevokeCaregiverLink.ts';
 import { AssignPrimaryCaregiver } from '../src/modules/seniors/application/AssignPrimaryCaregiver.ts';
+// HU-017/S15: la reasignación del principal reabre las decisiones del perfil con
+// el adaptador REAL sobre un repositorio de actividades vacío: este archivo no
+// pinea la reapertura —vive en `activityApprovalResetApi.test.ts`— y aun así la
+// composición tiene que ser la de producción, sin deps opcionales que se salten
+// el reset en silencio.
+import { createActivityApprovalResetAdapter } from '../src/modules/activities/index.ts';
+import { InMemoryActivityRepository } from './support/activityFakes.ts';
 import {
   CAREGIVER_NOT_LINKED_MESSAGE,
   INVALID_EMAIL_MESSAGE,
@@ -165,7 +172,11 @@ function makeStack(options: StackOptions = {}): Stack {
     }),
     accept: new AcceptCaregiverInvitation(shared),
     revoke: new RevokeCaregiverInvitation(shared),
-    assign: new AssignPrimaryCaregiver({ seniorRepository: seniors }),
+    assign: new AssignPrimaryCaregiver({
+      seniorRepository: seniors,
+      activityApprovals: createActivityApprovalResetAdapter(new InMemoryActivityRepository()),
+      clock: clock.port,
+    }),
   };
 }
 

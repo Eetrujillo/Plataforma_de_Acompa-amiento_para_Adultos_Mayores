@@ -2,6 +2,7 @@ import type { RequestHandler, Router } from 'express';
 import { AcceptCaregiverInvitation } from './application/AcceptCaregiverInvitation.ts';
 import { AssignPrimaryCaregiver } from './application/AssignPrimaryCaregiver.ts';
 import type { CaregiverInvitationRepositoryPort } from './application/CaregiverInvitationRepositoryPort.ts';
+import type { ActivityApprovalResetPort } from './application/ActivityApprovalResetPort.ts';
 import { CreateSeniorProfile } from './application/CreateSeniorProfile.ts';
 import { GetSeniorMedicalRecord } from './application/GetSeniorMedicalRecord.ts';
 import { GetSeniorProfile } from './application/GetSeniorProfile.ts';
@@ -42,6 +43,7 @@ export type {
   PendingInvitationSummary,
 } from './application/CaregiverInvitationRepositoryPort.ts';
 export type { SeniorMedicalRecord } from './domain/seniorProfile.ts';
+export type { ActivityApprovalResetPort } from './application/ActivityApprovalResetPort.ts';
 export { createMongooseSeniorRepository };
 export { createMongooseCaregiverInvitationRepository };
 export { createAccessibleSeniorAdapter } from './infrastructure/AccessibleSeniorAdapter.ts';
@@ -113,6 +115,19 @@ export interface SeniorsDependencies {
    * vincular no es decidir: la etiqueta de confianza es un segundo acto.
    */
   seniorActor: SeniorActorPort;
+
+  // ─── HU-017: reapertura al cambiar el cuidador de confianza ────────────────
+
+  /**
+   * HU-017/S15: la escritura que reabre las decisiones del perfil cuando cambia
+   * el cuidador de confianza. **Obligatorio**, como `accessibleSenior`: en
+   * producción es `createActivityApprovalResetAdapter(activityRepository)` y lo
+   * instancia el composition root. Es un puerto propio porque el vínculo vive
+   * acá y las ocurrencias viven en `activities`: sin él, una reasignación dejaría
+   * el vínculo nuevo con las actividades viejas decididas, y ese olvido tiene que
+   * romper el arranque, no aparecer como un estado a medias.
+   */
+  activityApprovals: ActivityApprovalResetPort;
 }
 
 /**
@@ -164,6 +179,9 @@ function composeSeniorsUseCases(deps: SeniorsDependencies): SeniorsUseCases {
     revokeCaregiverInvitation: new RevokeCaregiverInvitation(invitationDeps),
     assignPrimaryCaregiver: new AssignPrimaryCaregiver({
       seniorRepository: deps.seniorRepository,
+      // HU-017/S15: la etiqueta cambia y la decisión se reabre, en ese orden.
+      activityApprovals: deps.activityApprovals,
+      clock,
     }),
     acceptCaregiverInvitation: new AcceptCaregiverInvitation(invitationDeps),
     // HU-012: desvincular a un familiar; el guard de vínculo es del caso de uso.
