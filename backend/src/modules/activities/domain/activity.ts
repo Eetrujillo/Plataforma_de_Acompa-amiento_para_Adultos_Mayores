@@ -32,8 +32,14 @@ export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
  */
 export const SCHEDULED_IN_PAST = 'SCHEDULED_IN_PAST' as const;
 
+/**
+ * HU-014/S15: la segunda advertencia. Informa sobre el PEDIDO, igual que la
+ * anterior: una ocurrencia sin hora de pared en la zona se omitió.
+ */
+export const OCCURRENCE_SKIPPED = 'OCCURRENCE_SKIPPED' as const;
+
 export interface ActivityWarning {
-  readonly code: typeof SCHEDULED_IN_PAST;
+  readonly code: typeof SCHEDULED_IN_PAST | typeof OCCURRENCE_SKIPPED;
   readonly message: string;
 }
 

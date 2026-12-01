@@ -186,7 +186,6 @@ test('SONDA S15/S13/S14: campos no definidos y tipos raros', async () => {
       id: '507f1f77bcf86cd799439011',
       approvedBy: '507f1f77bcf86cd799439012',
       approvedAt: '2026-01-01T00:00:00.000Z',
-      repeat: 'DAILY',
       description: 'con bastón',
     };
     for (const [field, value] of Object.entries(extras)) {
@@ -195,6 +194,13 @@ test('SONDA S15/S13/S14: campos no definidos y tipos raros', async () => {
       assert.equal(errorEnvelope(res.json).code, 'INVALID_BODY', field);
       assert.deepEqual(errorEnvelope(res.json).details, { field });
     }
+
+    // HU-014/S5: `repeat` ya no es un campo desconocido; una forma que no es
+    // objeto es una regla inválida, no un campo de más.
+    const repeat = await post(base, path, { ...baseBody, repeat: 'DAILY' }, auth(token));
+    assert.equal(repeat.status, 400);
+    assert.equal(errorEnvelope(repeat.json).code, 'INVALID_REPEAT');
+    assert.deepEqual(errorEnvelope(repeat.json).details, { field: 'repeat' });
 
     const casos: [Record<string, unknown>, string][] = [
       [{ title: {}, localDateTime: '2026-03-14T08:30' }, 'INVALID_TITLE'],

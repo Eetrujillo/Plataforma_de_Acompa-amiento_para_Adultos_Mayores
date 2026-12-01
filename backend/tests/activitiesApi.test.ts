@@ -391,14 +391,13 @@ test('S8: una hora que no existe en la zona del perfil es INVALID_SCHEDULED_AT',
 
 // ─── S15: el campo que la HU no define se rechaza ─────────────────────────
 
-test('S15: repeat, description, status y createdBy son INVALID_BODY con details.field', async () => {
+test('S15: description, status y createdBy son INVALID_BODY; repeat responde INVALID_REPEAT', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
     const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
     const seniorId = await createSenior(base, dueña.token);
 
     const casos: Record<string, unknown> = {
-      repeat: 'DAILY',
       description: 'con bastón',
       status: 'APPROVED',
       createdBy: '507f1f77bcf86cd799439012',
@@ -415,8 +414,20 @@ test('S15: repeat, description, status y createdBy son INVALID_BODY con details.
       assert.equal(envelope.code, 'INVALID_BODY');
       assert.deepEqual(envelope.details, { field });
     }
-    // Silenciar `repeat` haría que el panel creyera que la repetición quedó
-    // guardada: por eso nada se escribe.
+
+    // HU-014/S5: `repeat` dejó de ser un campo desconocido y tiene su código.
+    const repeat = await postActivity(
+      base,
+      seniorId,
+      dueña.token,
+      validActivity({ repeat: 'DAILY' }),
+    );
+    assert.equal(repeat.status, 400);
+    assert.equal(errorEnvelope(repeat.json).code, 'INVALID_REPEAT');
+    assert.deepEqual(errorEnvelope(repeat.json).details, { field: 'repeat' });
+
+    // Silenciar una regla inválida haría que el panel creyera que la repetición
+    // quedó guardada: por eso nada se escribe.
     assert.equal(harness.activityRepo.createCalls, 0);
     assert.equal(harness.activityRepo.activities.length, 0);
   });

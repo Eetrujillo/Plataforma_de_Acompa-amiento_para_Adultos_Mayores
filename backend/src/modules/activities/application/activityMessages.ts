@@ -18,3 +18,11 @@ export const INVALID_BODY_MESSAGE = 'El cuerpo del pedido no tiene el formato es
 
 /** S10: la advertencia de la fecha pasada, la única de HU-013. */
 export const SCHEDULED_IN_PAST_MESSAGE = 'La fecha y hora agendadas ya pasaron';
+
+/** S5-S9: la regla de repetición mal formada; el mensaje no nombra cuál de sus campos. */
+export const INVALID_REPEAT_MESSAGE =
+  'La repetición no es válida: revisá el tipo, los días de la semana y el fin de la serie';
+
+/** S15: una advertencia de la serie: la ocurrencia imposible se omite y el resto se crea. */
+export const OCCURRENCE_SKIPPED_MESSAGE =
+  'Algunas fechas de la serie no existen en la zona horaria del perfil y se omitieron';

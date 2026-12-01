@@ -57,7 +57,7 @@ function seeded(timezone = 'America/Bogota'): {
   accessibleSeniors.seed(SENIOR_ID, OWNER_ID, timezone);
   const activities = new InMemoryActivityRepository();
   const clock = new ManualClock(NOW);
-  const useCase = new CreateActivity({ activities, accessibleSeniors, clock });
+  const useCase = new CreateActivity({ activities, accessibleSeniors, clock, newSeriesId: () => 'x'.repeat(24) });
   return { accessibleSeniors, activities, clock, useCase };
 }
 
@@ -225,11 +225,10 @@ test('S8: una hora ambigua se resuelve en su primera ocurrencia y no es error', 
 
 // ─── S15: lo que la HU no define se rechaza, no se ignora ──────────────────
 
-test('S15: repeat, description, status o createdBy en el cuerpo son INVALID_BODY', async () => {
+test('S15: description, status y createdBy son INVALID_BODY; repeat tiene código propio', async () => {
   const deps = seeded();
 
   const casos: Record<string, unknown> = {
-    repeat: 'DAILY',
     description: 'con bastón',
     status: 'APPROVED',
     createdBy: '507f1f77bcf86cd799439012',
@@ -240,6 +239,14 @@ test('S15: repeat, description, status o createdBy en el cuerpo son INVALID_BODY
     assert.equal(error.code, 'INVALID_BODY');
     assert.deepEqual(error.details, { field });
   }
+
+  // HU-014/S5: `repeat` ya es un campo del contrato, así que una forma que no
+  // es objeto no es «campo desconocido» sino una regla inválida.
+  const repeatError = await captureError(() => run(deps, validBody({ repeat: 'DAILY' })));
+  assert.equal(repeatError.statusCode, 400);
+  assert.equal(repeatError.code, 'INVALID_REPEAT');
+  assert.deepEqual(repeatError.details, { field: 'repeat' });
+
   assert.equal(deps.activities.createCalls, 0);
 });
 
