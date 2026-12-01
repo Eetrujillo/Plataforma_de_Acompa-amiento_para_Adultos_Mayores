@@ -15,6 +15,26 @@ interface PersistedActivity {
   updatedAt: Date;
 }
 
+/**
+ * Lo que se escribe en la colección: los campos del dominio, campo por campo y
+ * con los dos opcionales de la serie AUSENTES cuando no los hay, para que una
+ * actividad suelta no gane claves vacías en el documento.
+ */
+function toPersisted(activity: ActivityDocument) {
+  return {
+    seniorId: activity.seniorId,
+    title: activity.title,
+    scheduledAt: activity.scheduledAt,
+    timezone: activity.timezone,
+    status: activity.status,
+    createdBy: activity.createdBy,
+    createdAt: activity.createdAt,
+    updatedAt: activity.updatedAt,
+    ...(activity.seriesId === undefined ? {} : { seriesId: activity.seriesId }),
+    ...(activity.repeat === undefined ? {} : { repeat: activity.repeat }),
+  };
+}
+
 function mapActivity(doc: PersistedActivity): ActivityRecord {
   return {
     id: doc._id.toString(),
@@ -41,17 +61,19 @@ function mapActivity(doc: PersistedActivity): ActivityRecord {
 export function createMongooseActivityRepository(): ActivityRepositoryPort {
   return {
     async create(activity: ActivityDocument): Promise<ActivityRecord> {
-      const created = await ActivityModel.create({
-        seniorId: activity.seniorId,
-        title: activity.title,
-        scheduledAt: activity.scheduledAt,
-        timezone: activity.timezone,
-        status: activity.status,
-        createdBy: activity.createdBy,
-        createdAt: activity.createdAt,
-        updatedAt: activity.updatedAt,
-      });
+      const created = await ActivityModel.create(toPersisted(activity));
       return mapActivity(created.toObject() as PersistedActivity);
+    },
+
+    // HU-014/T4: la serie se escribe de una sola vez y `insertMany` conserva el
+    // orden de entrada, que es el cronológico de `expandOccurrences`. El mapeo
+    // de vuelta es el mismo del alta suelta: el JSON de una ocurrencia no gana
+    // `seriesId` ni `repeat` (S13).
+    async createMany(activities: readonly ActivityDocument[]): Promise<readonly ActivityRecord[]> {
+      const created = await ActivityModel.insertMany(
+        activities.map((activity) => toPersisted(activity)),
+      );
+      return created.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
     },
   };
 }

@@ -39,6 +39,14 @@ class Repo implements ActivityRepositoryPort {
     this.docs.push(doc);
     return { id: 'x'.repeat(24), ...doc };
   }
+  /** HU-014/T4: delega en `create` para conservar el orden de la serie. */
+  async createMany(docs: readonly ActivityDocument[]): Promise<readonly ActivityRecord[]> {
+    const created: ActivityRecord[] = [];
+    for (const doc of docs) {
+      created.push(await this.create(doc));
+    }
+    return created;
+  }
 }
 
 function port(tz: string, canonicalId = SENIOR_ID): AccessibleSeniorPort & { calls: string[] } {
@@ -66,6 +74,7 @@ test('SONDA S10: el reloj se lee UNA vez (un segundo read revienta)', async () =
     activities: repo,
     accessibleSeniors: port('America/Bogota'),
     clock,
+    newSeriesId: () => 'x'.repeat(24),
   });
   const result = await useCase.execute({
     seniorId: SENIOR_ID,
@@ -88,6 +97,7 @@ test('SONDA S10: el reloj se lee UNA vez (un segundo read revienta)', async () =
         return new Date('2026-03-14T13:30:00.001Z');
       },
     },
+    newSeriesId: () => 'x'.repeat(24),
   });
   const warned = await pasado.execute({
     seniorId: SENIOR_ID,
@@ -192,6 +202,7 @@ test('SONDA S13/S14: la fábrica no copia campos del pedido y usa el id canónic
     activities: repo,
     accessibleSeniors: port('Europe/Madrid', 'CANONICAL-SENIOR-ID'),
     clock: { now: () => now },
+    newSeriesId: () => 'x'.repeat(24),
   });
   const result = await useCase.execute({
     seniorId: 'NOT-A-REAL-ID',
@@ -209,6 +220,7 @@ test('SONDA S15: prototipo en el cuerpo no cuela un campo', async () => {
     activities: repo,
     accessibleSeniors: port('America/Bogota'),
     clock: { now: () => new Date('2026-01-01T00:00:00.000Z') },
+    newSeriesId: () => 'x'.repeat(24),
   });
   let caught: unknown = null;
   try {

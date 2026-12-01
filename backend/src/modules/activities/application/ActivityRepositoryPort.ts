@@ -12,4 +12,13 @@ export interface ActivityRepositoryPort {
    * nacimiento— y devuelve la forma persistida con su id.
    */
   create(activity: ActivityDocument): Promise<ActivityRecord>;
+
+  /**
+   * HU-014/S12: escribe la serie completa en un solo paso y devuelve las
+   * ocurrencias EN EL ORDEN en que se pidieron —el de `expandOccurrences`, que
+   * es cronológico—. El caso de uso arma cada documento con la misma fábrica
+   * que el alta suelta, así que todas nacen con el mismo estado, el mismo
+   * `seriesId` y el mismo sello de tiempo.
+   */
+  createMany(activities: readonly ActivityDocument[]): Promise<readonly ActivityRecord[]>;
 }

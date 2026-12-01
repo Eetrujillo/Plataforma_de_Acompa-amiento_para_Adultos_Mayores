@@ -41,6 +41,18 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
     this.activities.push(record);
     return record;
   }
+
+  /**
+   * HU-014/T4: la serie delega en `create` para conservar el orden de
+   * `expandOccurrences` y para que `createCalls` siga contando cada escritura.
+   */
+  async createMany(activities: readonly ActivityDocument[]): Promise<readonly ActivityRecord[]> {
+    const created: ActivityRecord[] = [];
+    for (const activity of activities) {
+      created.push(await this.create(activity));
+    }
+    return created;
+  }
 }
 
 /**

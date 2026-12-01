@@ -7,6 +7,8 @@
  * /api/seniors/:id/activities` se declara en el router del slice `seniors` y no
  * hay un segundo `app.use` para el mismo path.
  */
+import { Types } from 'mongoose';
+
 import { CreateActivity } from './application/CreateActivity.ts';
 import type { AccessibleSeniorPort } from './application/AccessibleSeniorPort.ts';
 import type { ActivityRepositoryPort } from './application/ActivityRepositoryPort.ts';
@@ -59,6 +61,9 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
       activities: deps.activities,
       accessibleSeniors: deps.accessibleSeniors,
       clock: deps.clock,
+      // HU-014/S12: el `seriesId` lo genera el borde del módulo, que es el único
+      // lugar del slice que conoce Mongoose; `application` no lo importa.
+      newSeriesId: () => new Types.ObjectId().toHexString(),
     }),
   };
 }

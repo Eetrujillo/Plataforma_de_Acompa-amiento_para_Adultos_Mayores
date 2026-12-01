@@ -39,17 +39,18 @@ abajo son el HEAD del repo de origen al momento de copiar.
 | Ubicación y permisos | `mobile-background-tasks`, `mobile-storage-mmkv` | 027 |
 | Alertas SOS en tiempo real | `web-realtime-socket-io` | 020, 026, 028 |
 | Accesibilidad de la app del adulto mayor | `wcag-accessibility-audit`, `wcag-check`, `web-accessibility-web-accessibility` | 009, 018, 019, 023, 024, 025 |
-| Zona horaria Bogotá | `web-utilities-date-fns` | 013, 015 |
+| Zona horaria Bogotá | `web-utilities-date-fns` | 013, 014, 015 |
 | Endurecer el APK | `mobile-security-react-native` | 009, 025 |
 | Tests de flujo en dispositivo | `mobile-testing-maestro` | todas |
 | Empaquetar y desplegar | `infra-ci-cd-docker` | deploy |
 | Formato de skills nuevas | `skill-creator` | proyecto |
 
-## project/ — 11 reglas propias
+## project/ — 12 reglas propias
 
 Salen de las HU y de `docs/`; ninguna skill genérica las cubre. Ocho son recuperadas de
-`25672da:skills/` — el código se borró en el reset, las decisiones no — y tres se escribieron desde
-cero porque nunca existieron: `pairing-link`, `senior-ui-wcag` y `activities-hexagonal`.
+`25672da:skills/` — el código se borró en el reset, las decisiones no — y cuatro se escribieron desde
+cero porque nunca existieron: `pairing-link`, `senior-ui-wcag`, `activities-hexagonal` y
+`activities-scheduler`.
 
 | Skill | Origen | Estado |
 | --- | --- | --- |
@@ -64,6 +65,7 @@ cero porque nunca existieron: `pairing-link`, `senior-ui-wcag` y `activities-hex
 | `pairing-link` | nueva | canje en el teléfono, sin PIN |
 | `senior-ui-wcag` | nueva | 20pt, 48x48, WCAG 2.2 AA |
 | `activities-hexagonal` | nueva | creación de actividades: vínculo `ACTIVE`, zona horaria resuelta por el servidor, estado por aprobar |
+| `activities-scheduler` | nueva | repetición de actividades: regla validada al crear, ocurrencias materializadas con `seriesId`, hora de pared día por día, fin o tope obligatorio |
 
 > `bcrypt-pin` se retiró: el anteproyecto prohíbe credenciales para el adulto mayor (decisión L3 de
 > `docs/backlog.md`). No la reintroduzcas sin reabrir esa decisión.

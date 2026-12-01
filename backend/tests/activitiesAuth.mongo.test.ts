@@ -107,6 +107,7 @@ test('SONDA S6/S11/S12/S14: con Mongo real solo un vinculo ACTIVE escribe', asyn
     activities: createMongooseActivityRepository(),
     accessibleSeniors: createAccessibleSeniorAdapter(seniorRepository),
     clock: { now: () => NOW },
+    newSeriesId: () => '507f1f77bcf86cd7994390ff',
   });
   const run = (seniorId: string) =>
     useCase.execute({
