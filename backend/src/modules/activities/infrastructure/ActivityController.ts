@@ -68,7 +68,7 @@ function sessionCaregiverId(req: Request): string {
   return user.id;
 }
 
-/** Controlador HTTP del slice activities: sólo la creación (HU-013). */
+/** Controlador HTTP del slice activities: la creación (HU-013) y su repetición (HU-014). */
 export function createActivityController(useCases: ActivitiesUseCases) {
   return {
     // Express 4 no propaga los rechazos de handlers async: se capturan y se
@@ -82,8 +82,14 @@ export function createActivityController(useCases: ActivitiesUseCases) {
         });
         // S16: el sobre es propio del slice; la advertencia habla del pedido,
         // no del recurso, y `warnings` nunca falta ni es `null`.
+        // HU-014/S13: `occurrences` aparece SÓLO cuando hay serie, y cada
+        // ocurrencia se serializa con los mismos nueve campos que una actividad
+        // suelta. El sobre de una sola vez queda byte a byte igual al de HU-013.
         res.status(201).json({
           activity: toActivityResponse(result.activity),
+          ...(result.occurrences === undefined
+            ? {}
+            : { occurrences: result.occurrences.map(toActivityResponse) }),
           warnings: result.warnings.map(toWarningResponse),
         });
       } catch (error: unknown) {

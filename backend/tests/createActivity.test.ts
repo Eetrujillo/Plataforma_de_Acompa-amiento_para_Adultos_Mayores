@@ -23,6 +23,7 @@ import { CreateActivity } from '../src/modules/activities/application/CreateActi
 import {
   INVALID_SCHEDULED_AT_MESSAGE,
   INVALID_TITLE_MESSAGE,
+  OCCURRENCE_SKIPPED_MESSAGE,
 } from '../src/modules/activities/application/activityMessages.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../src/modules/seniors/application/loadAccessibleSenior.ts';
 import {
@@ -351,4 +352,94 @@ test('S10: agendado exactamente ahora no es pasado y el reloj se lee una sola ve
   assert.deepEqual(result.warnings, []);
   // Una sola lectura por pedido: crear y advertir no pueden usar dos relojes.
   assert.equal(deps.clock.reads, 1);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HU-014/T5 — la serie en el caso de uso (S12, S14, S15).
+//
+// El pin HTTP de la serie vive en `activitiesApi.test.ts`; acá se pina lo que
+// sólo se ve desde adentro del caso de uso: que el `seriesId` se genere UNA vez
+// por pedido y nunca para una sola vez, que el reloj se lea una sola vez por
+// serie y que la ocurrencia omitida salga como `OCCURRENCE_SKIPPED` con el cupo
+// intacto.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** El caso de uso con un `newSeriesId` observable, sobre los mismos dobles. */
+function seededWithSeriesId(newSeriesId: () => string): ReturnType<typeof seeded> {
+  const deps = seeded();
+  return {
+    ...deps,
+    useCase: new CreateActivity({
+      activities: deps.activities,
+      accessibleSeniors: deps.accessibleSeniors,
+      clock: deps.clock,
+      newSeriesId,
+    }),
+  };
+}
+
+test('HU-014/S12: la serie usa un solo seriesId, lee el reloj una vez y no genera id para una sola vez', async () => {
+  let seriesIdCalls = 0;
+  const deps = seededWithSeriesId(() => {
+    seriesIdCalls += 1;
+    return 'a'.repeat(24);
+  });
+
+  const serie = (await run(
+    deps,
+    validBody({ repeat: { type: 'DAILY', maxOccurrences: 2 } }),
+  )) as { activity: Record<string, unknown>; occurrences: { id: string }[]; warnings: unknown[] };
+
+  // S12: un único id para la serie, generado UNA vez, aunque la serie sea corta.
+  assert.equal(seriesIdCalls, 1);
+  assert.equal(serie.occurrences.length, 2);
+  assert.deepEqual(serie.warnings, []);
+  assert.equal(deps.activities.activities.length, 2);
+  for (const document of deps.activities.activities) {
+    assert.equal(document.seriesId, 'a'.repeat(24));
+    assert.deepEqual(document.repeat, { type: 'DAILY', maxOccurrences: 2 });
+  }
+  // S10/S14: un solo reloj para toda la serie — el sello y la advertencia.
+  assert.equal(deps.clock.reads, 1);
+
+  // S13: una sola vez no crea serie y no pide un `seriesId` que no va a usar.
+  const unaVez = (await run(deps, validBody())) as { activity: Record<string, unknown> };
+  assert.equal(seriesIdCalls, 1, 'una actividad suelta no genera seriesId');
+  assert.equal(unaVez.activity['status'], 'PENDING_APPROVAL');
+  const [suelta] = deps.activities.activities.slice(-1);
+  assert.equal(suelta === undefined ? 'x' : 'seriesId' in suelta, false);
+});
+
+test('HU-014/S15: la ocurrencia que no existe se omite, se avisa y no consume el cupo', async () => {
+  const deps = seeded('America/New_York');
+
+  // 2026-03-08 02:30 no existe en Nueva York: el reloj salta de 02:00 a 03:00.
+  const result = (await run(
+    deps,
+    validBody({
+      localDateTime: '2026-03-07T02:30',
+      repeat: { type: 'DAILY', maxOccurrences: 3 },
+    }),
+  )) as {
+    activity: Record<string, unknown>;
+    occurrences: { scheduledAt: Date }[];
+    warnings: { code: string; message: string }[];
+  };
+
+  // S15: la serie se crea igual, y el cupo de 3 cuenta ocurrencias CREADAS.
+  assert.equal(result.occurrences.length, 3);
+  assert.deepEqual(
+    result.occurrences.map((occurrence) => occurrence.scheduledAt.toISOString()),
+    ['2026-03-07T07:30:00.000Z', '2026-03-09T06:30:00.000Z', '2026-03-10T06:30:00.000Z'],
+  );
+  assert.equal(result.occurrences[0]?.scheduledAt.toISOString(), '2026-03-07T07:30:00.000Z');
+  assert.equal(result.activity['status'], 'PENDING_APPROVAL');
+  // S15: una sola advertencia, y el día omitido no dejó fila.
+  assert.deepEqual(result.warnings, [
+    { code: 'OCCURRENCE_SKIPPED', message: OCCURRENCE_SKIPPED_MESSAGE },
+  ]);
+  assert.deepEqual(
+    deps.activities.activities.map((document) => document.scheduledAt.toISOString()),
+    ['2026-03-07T07:30:00.000Z', '2026-03-09T06:30:00.000Z', '2026-03-10T06:30:00.000Z'],
+  );
 });

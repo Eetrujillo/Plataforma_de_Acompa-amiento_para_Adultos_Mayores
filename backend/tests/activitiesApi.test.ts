@@ -24,8 +24,11 @@ import jwt from 'jsonwebtoken';
 
 import { SENIOR_NOT_FOUND_MESSAGE } from '../src/modules/seniors/application/loadAccessibleSenior.ts';
 import {
+  INVALID_REPEAT_MESSAGE,
   INVALID_SCHEDULED_AT_MESSAGE,
   INVALID_TITLE_MESSAGE,
+  OCCURRENCE_SKIPPED_MESSAGE,
+  SCHEDULED_IN_PAST_MESSAGE,
 } from '../src/modules/activities/application/activityMessages.ts';
 import {
   FIXED_NOW,
@@ -156,6 +159,37 @@ const ACTIVITY_KEYS = [
   'createdAt',
   'updatedAt',
 ];
+
+/** HU-014/S13: el sobre con repetición suma `occurrences`; sin ella no existe. */
+const SERIES_ENVELOPE_KEYS = ['activity', 'occurrences', 'warnings'];
+const ONCE_ENVELOPE_KEYS = ['activity', 'warnings'];
+
+interface SeriesPayload {
+  activity: ActivityPayload;
+  occurrences: ActivityPayload[];
+  warnings: { code: string; message: string }[];
+}
+
+/**
+ * HU-014/S13: el sobre de una serie. Falla si `occurrences` no está —es la
+ * clave que distingue los dos sobres del contrato—, en vez de leer `undefined`
+ * y reportar un error confuso más abajo.
+ */
+function seriesPayloadOf(result: Awaited<ReturnType<typeof post>>): SeriesPayload {
+  assert.ok(result.json !== null && typeof result.json === 'object', `cuerpo: ${result.text}`);
+  const body = result.json as Record<string, unknown>;
+  assert.ok(Array.isArray(body['occurrences']), `la serie debe traer occurrences: ${result.text}`);
+  return {
+    activity: body['activity'] as ActivityPayload,
+    occurrences: body['occurrences'] as ActivityPayload[],
+    warnings: body['warnings'] as { code: string; message: string }[],
+  };
+}
+
+/** Los instantes de una serie, tal como el contrato los serializa (ISO-8601 UTC). */
+function instantsOf(occurrences: ActivityPayload[]): string[] {
+  return occurrences.map((occurrence) => occurrence.scheduledAt);
+}
 
 // ─── Criterio 1: la zona del perfil decide el instante ─────────────────────
 
@@ -522,5 +556,349 @@ test('S12: un perfil PENDING (sin teléfono vinculado) puede tener actividades',
     assert.equal(harness.seniorRepo.links[0]?.status, 'ACTIVE');
     // El autor es la sesión, no el cuerpo.
     assert.equal(payloadOf(created).activity.createdBy, dueña.userId);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HU-014/T5 — la repetición por HTTP (S1-S16 de `odd/tasks/hu-014-repetir-actividad.md`).
+//
+// Los siete casos del reparto de T5, uno por test o por tabla: el sobre con
+// `occurrences` y sus tres documentos con `seriesId` (S12/S13), `WEEKLY` con los
+// días elegidos y la hora de pared (S6/S10/S11), el sobre de siempre cuando no
+// hay repetición (S9/S13), `INVALID_REPEAT` una vez por regla (S6-S9), la
+// ocurrencia omitida (S15), `SCHEDULED_IN_PAST` sólo de la primera (S14) y el
+// `404` uniforme con una serie en el cuerpo (S16).
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ─── 1. Serie diaria: sobre con occurrences y tres documentos de la serie ──
+
+test('HU-014/S12/S13: una serie diaria devuelve { activity, occurrences, warnings } y escribe 3 documentos de la misma serie', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+
+    const created = await postActivity(
+      base,
+      seniorId,
+      dueña.token,
+      validActivity({ repeat: { type: 'DAILY', maxOccurrences: 3 } }),
+    );
+    assert.equal(created.status, 201, `cuerpo: ${created.text}`);
+
+    // S13: con repetición el sobre tiene EXACTAMENTE estas tres claves.
+    assert.deepEqual(
+      Object.keys(created.json as Record<string, unknown>).sort(),
+      [...SERIES_ENVELOPE_KEYS].sort(),
+    );
+    const { activity, occurrences, warnings } = seriesPayloadOf(created);
+
+    // S11/S13: tres ocurrencias, en orden cronológico, a la misma hora de pared.
+    assert.equal(occurrences.length, 3);
+    assert.deepEqual(instantsOf(occurrences), [
+      '2026-03-14T13:30:00.000Z',
+      '2026-03-15T13:30:00.000Z',
+      '2026-03-16T13:30:00.000Z',
+    ]);
+    const instants = occurrences.map((occurrence) => Date.parse(occurrence.scheduledAt));
+    assert.deepEqual(instants, [...instants].sort((a, b) => a - b), 'en orden cronológico');
+
+    for (const occurrence of occurrences) {
+      // S12: todas nacen por aprobar, sin excepción.
+      assert.equal(occurrence.status, 'PENDING_APPROVAL');
+      // S13: el mismo título y el mismo snapshot de la zona.
+      assert.equal(occurrence.title, 'Caminata matutina');
+      assert.equal(occurrence.timezone, 'America/Bogota');
+      assert.equal(occurrence.seniorId, seniorId);
+      // S13: el JSON de una ocurrencia NO gana `seriesId` ni `repeat`.
+      assert.deepEqual(Object.keys(occurrence).sort(), [...ACTIVITY_KEYS].sort());
+    }
+    // S12/S13: ids distintos, y `activity` es la primera ocurrencia.
+    assert.equal(new Set(occurrences.map((occurrence) => occurrence.id)).size, 3);
+    assert.equal(activity.id, occurrences[0]?.id);
+    assert.deepEqual(warnings, []);
+
+    // S12: el repositorio del arnés escribió las tres, con UN solo `seriesId`
+    // y la regla normalizada en cada documento.
+    const stored = harness.activityRepo.activities;
+    assert.equal(stored.length, 3);
+    assert.equal(harness.activityRepo.createCalls, 3);
+    const seriesIds = new Set(stored.map((document) => document.seriesId));
+    assert.equal(seriesIds.size, 1, 'toda la serie comparte el mismo seriesId');
+    const seriesId = stored[0]?.seriesId;
+    assert.equal(typeof seriesId, 'string');
+    assert.match(String(seriesId), /^[0-9a-f]{24}$/, 'es un ObjectId, no un índice');
+    for (const document of stored) {
+      assert.equal(document.seriesId, seriesId);
+      assert.deepEqual(document.repeat, { type: 'DAILY', maxOccurrences: 3 });
+      assert.equal(document.status, 'PENDING_APPROVAL');
+    }
+    // S12: los ids de la respuesta son los ids persistidos.
+    assert.deepEqual(
+      occurrences.map((occurrence) => occurrence.id).sort(),
+      stored.map((document) => document.id).sort(),
+    );
+  });
+});
+
+// ─── 2. Serie semanal: los días elegidos, la misma hora de pared ───────────
+
+test('HU-014/S6/S10/S11: WEEKLY con [1,3,5] desde un lunes da lunes, miércoles y viernes a las 07:00', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+
+    // 2026-03-16 es lunes; 07:00 en Bogotá (UTC-5 todo el año) son 12:00Z.
+    const created = await postActivity(
+      base,
+      seniorId,
+      dueña.token,
+      validActivity({
+        localDateTime: '2026-03-16T07:00',
+        repeat: { type: 'WEEKLY', daysOfWeek: [1, 3, 5], maxOccurrences: 3 },
+      }),
+    );
+    assert.equal(created.status, 201, `cuerpo: ${created.text}`);
+    const { occurrences, warnings } = seriesPayloadOf(created);
+
+    // S11: sólo los días elegidos, y el de la primera ocurrencia (lunes = 1)
+    // entra UNA vez: no hay una cabecera aparte duplicada.
+    assert.deepEqual(instantsOf(occurrences), [
+      '2026-03-16T12:00:00.000Z', // lunes
+      '2026-03-18T12:00:00.000Z', // miércoles
+      '2026-03-20T12:00:00.000Z', // viernes
+    ]);
+    assert.equal(occurrences.length, 3);
+    assert.equal(new Set(occurrences.map((occurrence) => occurrence.id)).size, 3);
+    for (const occurrence of occurrences) {
+      assert.equal(occurrence.timezone, 'America/Bogota');
+      assert.equal(occurrence.status, 'PENDING_APPROVAL');
+    }
+    assert.deepEqual(warnings, []);
+
+    // La regla persistida es la normalizada, y los tres documentos son la serie.
+    const stored = harness.activityRepo.activities;
+    assert.equal(stored.length, 3);
+    assert.equal(new Set(stored.map((document) => document.scheduledAt.toISOString())).size, 3);
+    for (const document of stored) {
+      assert.deepEqual(document.repeat, {
+        type: 'WEEKLY',
+        daysOfWeek: [1, 3, 5],
+        maxOccurrences: 3,
+      });
+    }
+  });
+});
+
+// ─── 3. Una sola vez: sin repeat y con ONCE explícito ─────────────────────
+
+test('HU-014/S9/S13: sin repeat y con repeat ONCE el sobre es el de HU-013 y el documento no gana claves de serie', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+
+    for (const body of [
+      validActivity(),
+      validActivity({ repeat: { type: 'ONCE' } }),
+    ]) {
+      const created = await postActivity(base, seniorId, dueña.token, body);
+      assert.equal(created.status, 201, `cuerpo: ${created.text}`);
+      const json = created.json as Record<string, unknown>;
+
+      // S13: el sobre de HU-013, byte a byte: ni una clave de más.
+      assert.deepEqual(Object.keys(json).sort(), [...ONCE_ENVELOPE_KEYS].sort());
+      assert.equal('occurrences' in json, false, 'sin repetición no hay arreglo de ocurrencias');
+      assert.deepEqual(payloadOf(created).warnings, []);
+      // S13: el recurso sigue teniendo los nueve campos del contrato.
+      assert.deepEqual(Object.keys(payloadOf(created).activity).sort(), [...ACTIVITY_KEYS].sort());
+    }
+
+    // S17: el documento persistido NO tiene `seriesId` ni `repeat`, así que se
+    // lee como `ONCE` — sin migración y sin campo obligatorio nuevo.
+    assert.equal(harness.activityRepo.activities.length, 2);
+    for (const document of harness.activityRepo.activities) {
+      assert.equal('seriesId' in document, false);
+      assert.equal('repeat' in document, false);
+      assert.equal(document.status, 'PENDING_APPROVAL');
+    }
+  });
+});
+
+// ─── 4. INVALID_REPEAT: una regla rota por caso, y nada escrito ───────────
+
+test('HU-014/S6-S9: cada regla de repetición inválida es 400 INVALID_REPEAT con details.field repeat', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+
+    // Un caso por regla del contrato, con la primera ocurrencia del pedido
+    // válido: 2026-03-14T08:30 en Bogotá.
+    const casos: { etiqueta: string; repeat: unknown }[] = [
+      {
+        etiqueta: 'S6 WEEKLY con daysOfWeek vacío',
+        repeat: { type: 'WEEKLY', daysOfWeek: [], maxOccurrences: 3 },
+      },
+      {
+        etiqueta: 'S6 WEEKLY sin daysOfWeek',
+        repeat: { type: 'WEEKLY', maxOccurrences: 3 },
+      },
+      { etiqueta: 'S7 DAILY sin fin', repeat: { type: 'DAILY' } },
+      {
+        etiqueta: 'S7 DAILY con endsAt y maxOccurrences juntos',
+        repeat: { type: 'DAILY', endsAt: '2026-03-20', maxOccurrences: 3 },
+      },
+      {
+        etiqueta: 'S9 ONCE con daysOfWeek',
+        repeat: { type: 'ONCE', daysOfWeek: [1] },
+      },
+      {
+        etiqueta: 'S8 endsAt anterior a la primera fecha',
+        repeat: { type: 'DAILY', endsAt: '2026-03-13' },
+      },
+      {
+        etiqueta: 'S8 maxOccurrences 367',
+        repeat: { type: 'DAILY', maxOccurrences: 367 },
+      },
+    ];
+
+    for (const caso of casos) {
+      const result = await postActivity(
+        base,
+        seniorId,
+        dueña.token,
+        validActivity({ repeat: caso.repeat }),
+      );
+      assert.equal(result.status, 400, `${caso.etiqueta} — cuerpo: ${result.text}`);
+      const envelope = errorEnvelope(result.json);
+      assert.equal(envelope.code, 'INVALID_REPEAT', caso.etiqueta);
+      assert.equal(envelope.message, INVALID_REPEAT_MESSAGE, caso.etiqueta);
+      assert.deepEqual(envelope.details, { field: 'repeat' }, caso.etiqueta);
+    }
+
+    // S5-S9: una regla inválida no escribe NADA — ni la primera ocurrencia.
+    assert.equal(harness.activityRepo.createCalls, 0);
+    assert.equal(harness.activityRepo.activities.length, 0);
+  });
+});
+
+// ─── 5. OCCURRENCE_SKIPPED: el hueco del cambio de horario ────────────────
+
+test('HU-014/S15: un día sin hora de pared se omite, se avisa y no consume el cupo', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
+    const newYork = await createSenior(base, dueña.token, 'America/New_York');
+
+    // 2026-03-08 02:30 no existe en Nueva York: el reloj salta de 02:00 a 03:00.
+    const created = await postActivity(
+      base,
+      newYork,
+      dueña.token,
+      validActivity({
+        localDateTime: '2026-03-07T02:30',
+        repeat: { type: 'DAILY', maxOccurrences: 3 },
+      }),
+    );
+
+    // S15: no es un 400 — una serie larga no se rechaza entera por un día raro.
+    assert.equal(created.status, 201, `cuerpo: ${created.text}`);
+    const json = created.json as Record<string, unknown>;
+    assert.deepEqual(Object.keys(json).sort(), [...SERIES_ENVELOPE_KEYS].sort());
+    assert.deepEqual(json['warnings'], [
+      { code: 'OCCURRENCE_SKIPPED', message: OCCURRENCE_SKIPPED_MESSAGE },
+    ]);
+
+    // S15: la ocurrencia omitida NO consume el cupo —que cuenta ocurrencias
+    // creadas—, así que la serie cumple sus tres ocurrencias y salta el 8.
+    const { occurrences } = seriesPayloadOf(created);
+    assert.equal(occurrences.length, 3);
+    assert.deepEqual(instantsOf(occurrences), [
+      '2026-03-07T07:30:00.000Z', // sábado, EST (UTC-5)
+      '2026-03-09T06:30:00.000Z', // lunes, EDT (UTC-4): la hora de pared es la misma
+      '2026-03-10T06:30:00.000Z',
+    ]);
+    // La hora de pared 02:30 se conserva a través del cambio de horario.
+    for (const occurrence of occurrences) {
+      assert.equal(occurrence.timezone, 'America/New_York');
+      assert.match(occurrence.scheduledAt, /T(07:30|06:30):00\.000Z$/);
+    }
+
+    // S15: el día omitido no queda como una fila sin instante.
+    const stored = harness.activityRepo.activities;
+    assert.equal(stored.length, 3);
+    assert.equal(
+      stored.some((document) => document.scheduledAt.toISOString().startsWith('2026-03-08')),
+      false,
+      'el 8 de marzo a las 02:30 no existe en la zona: no se escribe',
+    );
+  });
+});
+
+// ─── 6. SCHEDULED_IN_PAST: sólo la primera ocurrencia ─────────────────────
+
+test('HU-014/S14: una serie con la primera fecha pasada avisa una sola vez, no una por ocurrencia', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+    // El reloj queda muy por delante de las tres ocurrencias de marzo.
+    harness.clock.now = new Date('2026-06-01T00:00:00.000Z');
+
+    const created = await postActivity(
+      base,
+      seniorId,
+      dueña.token,
+      validActivity({ repeat: { type: 'DAILY', maxOccurrences: 3 } }),
+    );
+    assert.equal(created.status, 201, `cuerpo: ${created.text}`);
+    const { occurrences, warnings } = seriesPayloadOf(created);
+
+    // S14: la advertencia se evalúa sobre la PRIMERA ocurrencia y se emite una
+    // sola vez, aunque las tres ya hayan pasado.
+    assert.deepEqual(warnings, [
+      { code: 'SCHEDULED_IN_PAST', message: SCHEDULED_IN_PAST_MESSAGE },
+    ]);
+    // S13/S14: la serie se crea igual y no hay un `OCCURRENCE_SKIPPED` de más.
+    assert.equal(occurrences.length, 3);
+    assert.equal(harness.activityRepo.activities.length, 3);
+    for (const occurrence of occurrences) assert.equal(occurrence.status, 'PENDING_APPROVAL');
+  });
+});
+
+// ─── 7. El 404 uniforme también con una serie en el cuerpo ────────────────
+
+test('HU-014/S16: un perfil ajeno con repeat responde el mismo 404 byte a byte que sin repeat', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
+    const intrusa = await seedCaregiver(harness, base, 'intrusa@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+
+    // El mismo perfil ajeno, con una serie en el cuerpo y con una sola vez.
+    const conSerie = await postActivity(
+      base,
+      seniorId,
+      intrusa.token,
+      validActivity({ repeat: { type: 'DAILY', maxOccurrences: 3 } }),
+    );
+    const sinSerie = await postActivity(base, seniorId, intrusa.token, validActivity());
+
+    for (const result of [conSerie, sinSerie]) {
+      assert.equal(result.status, 404, `cuerpo: ${result.text}`);
+      const envelope = errorEnvelope(result.json);
+      assert.equal(envelope.code, 'SENIOR_NOT_FOUND');
+      assert.equal(envelope.message, SENIOR_NOT_FOUND_MESSAGE);
+      assert.equal(envelope.details, undefined, 'el 404 no delata cuál de los casos fue');
+    }
+    // Serializado completo: la repetición no reimplementa ni relaja la
+    // autorización, así que el cuerpo es el mismo texto.
+    assert.equal(conSerie.text, sinSerie.text);
+
+    // S16: el 404 no deja ninguna ocurrencia huérfana.
+    assert.equal(harness.activityRepo.createCalls, 0);
+    assert.equal(harness.activityRepo.activities.length, 0);
   });
 });
