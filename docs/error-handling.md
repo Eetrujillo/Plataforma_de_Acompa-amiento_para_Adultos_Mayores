@@ -46,7 +46,7 @@ Cada request recibe un id antes de llegar a cualquier ruta:
 | `403` | `FORBIDDEN` | el rol de la sesión no tiene permiso sobre la ruta (guard `requireRole`) |
 | `404` | `NOT_FOUND` | ruta o recurso inexistente; en el canje del QR, un token bien formado que la base no conoce (*pairing token not found*); en HU-011, una invitación inexistente, ya usada o ya revocada que se quiere revocar, y un `caregiverId` sin vínculo activo al asignar el cuidador principal; en HU-012, un `caregiverId` que nunca tuvo vínculo con ese perfil al desvincularlo |
 | `404` | `SENIOR_NOT_FOUND` | perfil inexistente, ajeno, mal formado o de otro rol: respuesta idéntica en los cuatro casos |
-| `404` | `ACTIVITY_NOT_FOUND` | actividad inexistente, mal formada, de otro perfil o de un perfil al que la sesión no está vinculada: respuesta idéntica en los cuatro casos, y nunca distingue «no existe» de «no es tuya» (HU-015) |
+| `404` | `ACTIVITY_NOT_FOUND` | actividad inexistente, mal formada, de otro perfil o de un perfil al que la sesión no está vinculada: respuesta idéntica en los cuatro casos, y nunca distingue «no existe» de «no es tuya» (HU-015). El `DELETE` de una actividad (HU-016) reusa este mismo código para inexistente, mal formada y ajena, sin códigos nuevos y sin distinguir los casos |
 | `409` | `CONFLICT` | el estado actual impide la operación; en el canje del QR, el token ya fue canjeado o el perfil del token ya no es del mismo familiar (*pairing token already used*: la respuesta jamás confirma que el id exista) |
 | `409` | `ACTIVITY_EDIT_CLOSED` | la edición de una actividad (HU-015) no tiene ninguna ocurrencia de hoy en adelante que actualizar: la serie entera es historia, o el `endsAt` / los días elegidos no alcanzan el día de hoy. No se escribe nada |
 | `409` | `SENIOR_ALREADY_LINKED` | el perfil ya figura vinculado (o es anterior a HU-005, sin `linkStatus`): no se emite un QR nuevo y el canje llega sin quemarlo |
@@ -93,6 +93,9 @@ cuando no hay nada que avisar— y el contrato de cada código está en `docs/ac
 Editar una actividad (HU-015) no agrega advertencias propias: reusa las dos de arriba sobre el
 resultado de la edición, y su frontera de día —lo anterior a hoy es historia y no se toca— no se avisa
 porque es el contrato, no una anomalía.
+
+Retirar una actividad (HU-016) tampoco: responde `204` sin cuerpo y sin `warnings`. Acá el cuerpo
+vacío es el contrato, no una advertencia omitida.
 
 ## Lo que nunca llega al cliente
 

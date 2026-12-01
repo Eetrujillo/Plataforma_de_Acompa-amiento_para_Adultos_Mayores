@@ -101,3 +101,39 @@ pero su documento queda con su marca, así que el historial de hoy no se pierde.
 **L4** — Por qué el `204` idempotente y no un `409` en el reintento: el slice `seniors` ya decidió que
 revocar dos veces es `204` sin efectos nuevos (HU-012 S8). Un `409` acá obligaría al panel a tratar el
 reintento como error cuando el estado ya es el que pidió.
+
+**L5** — Dos cambios derivados que el padre autorizó, los dos consecuencias del contrato nuevo y no del
+worker:
+- `tests/activityTimezones.test.ts`: su clase local `Repo` tenía que implementar `retire`; se le agregó
+  un stub inerte porque ese archivo pina la resolución de zonas del alta.
+- `tests/activitiesHardening.test.ts`: su sonda afirmaba que el `DELETE` de una ocurrencia era el `404`
+  genérico del fallback. Ahora la ruta existe: se sacó del arreglo de `results` y se le dio su propio
+  bloque (sin sesión `401`, con sesión `404 ACTIVITY_NOT_FOUND`). El arreglo de códigos bajó a
+  `slice(0, 4)` porque el `PATCH` y el `HEAD` de la colección no serializan cuerpo.
+
+**L6** — Para los pines (T3) el rojo no era aplicable —el comportamiento ya estaba implementado y no se
+revierte código fuente para fabricarlo—, así que se probó al revés: **mutación** sobre una copia del
+backend en `/tmp`, una por hallazgo esperado. Quitar el filtro `deletedAt: {$exists: false}` del
+`updateMany` hizo fallar sólo el pin de idempotencia; quitar el `deletedAt: null` de `listSeries` hizo
+fallar sólo el de S10; quitar la guarda de `deletedAt` en `UpdateActivity` hizo fallar S9 y S10 HTTP;
+quitar la frontera de día hizo fallar los pines de frontera. Ningún pin ajeno se movió.
+
+**L7** — Verificación, criterio por criterio:
+
+| S# | Cómo se verificó |
+| --- | --- |
+| S1/S13 | criterio de pantalla sin cliente: queda escrito en el contrato (`docs/activities-api.md`) que la confirmación es del panel y que el servidor no tiene token |
+| S2 | `activitiesRetirementApi.test.ts`: tras el `204`, ninguna ocurrencia de hoy en adelante queda visible |
+| S3 | pin HTTP de que la cantidad de documentos no cambia + pin Mongo de que el pasado conserva `updatedAt` y `status`; los ids del pasado siguen |
+| S5 | pin Mongo: `deletedAt` = reloj inyectado, `deletedBy` = sesión, `updatedAt` = `deletedAt`, `status` intacto |
+| S6 | `activityRetirement.test.ts` y `activityRetirement.mongo.test.ts`: la frontera es el día local del snapshot; el 13 no se toca y el 14 sí |
+| S7 | pin HTTP con dos `DELETE` y reloj avanzado + pin Mongo con dos `retire` distintos: el primer `deletedAt` no se reescribe |
+| S8 | los tres 404 de actividad con el mismo `res.text` y el perfil ajeno byte a byte contra el `POST` de HU-013 |
+| S9 | pin HTTP: `PATCH` sobre una retirada da `404 ACTIVITY_NOT_FOUND` y no escribe |
+| S10 | pin Mongo: `listSeries` oculta las retiradas y `findById` las devuelve; pin HTTP: el `PATCH` posterior no la resucita |
+| S11 | `docs/activities-api.md` y `docs/error-handling.md` |
+| S12 | skill `soft-delete` + inventario en `.agents/skills/README.md` y `AGENTS.md` |
+
+Corridas: `npx tsc --noEmit` limpio; `npm test` **sin** Mongo → **543 casos, 460 pasan, 0 fallan, 83
+saltados**; con replica set local (`?directConnection=true`) → **543/543, 0 saltados**; cero bases
+`chk-*` en el plan de borrado.
