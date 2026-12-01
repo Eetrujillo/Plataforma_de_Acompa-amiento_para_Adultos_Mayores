@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P6 · Perfil y ficha médica (HU-007) — App del familiar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 22px 16px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 0 6px}
+.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.avrow{display:flex;gap:14px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
+.av{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.avrow .name{font-size:19px;font-weight:800}
+.avrow .sub{font-size:14px;color:var(--ink-2);margin-top:2px}
+h2.sec{font-size:15px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;margin:4px 4px 10px;display:flex;justify-content:space-between;align-items:center}
+.edit{font-size:14px;font-weight:700;color:var(--info);border:none;background:none;font-family:inherit;min-height:44px}
+.field{background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px}
+.field .k{font-size:12.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+.field .v{font-size:17px;font-weight:600;margin-top:2px}
+.field .v small{font-weight:400;color:var(--ink-2)}
+.col{padding:2px 4px;flex:1;overflow:hidden}
+select,input,textarea{width:100%;min-height:50px;border-radius:12px;background:var(--surface);border:2px solid var(--line);padding:10px 12px;font-size:16px;font-family:inherit;color:var(--ink)}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--info)}
+label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:10px 2px 5px}
+.counter{font-size:12.5px;color:var(--ink-2);margin:4px 2px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:inline-flex;gap:8px;align-items:center;background:var(--info-bg);border:1.5px solid var(--info);color:var(--text,#1A5EA8);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600}
+.chip button{border:none;background:none;font-size:16px;color:inherit;font-family:inherit;min-width:32px;min-height:32px;display:grid;place-items:center}
+.save{display:flex;gap:10px;padding-top:12px}
+.btn{min-height:54px;border-radius:14px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
+.btn-prim{background:var(--ink);color:#fff;flex:1;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600;padding:0 18px}
+.nopin{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:12px}
+.nopin p{font-size:13.5px;line-height:1.45;flex:1}
+.nopin svg{flex:none;margin-top:2px}
+:where(button,input,select,textarea):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P6 · HU-007 · perfil + ficha médica — sin PIN en ningún formulario (L3, RF-6.1)</p>
+
+<label class="ql" for="a1">variante a · vista de la ficha médica del adulto</label>
+<div class="phone" id="a1">
+  <div class="status"><span>19:08</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <header class="top">
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h1>Perfil de Rosa</h1>
+    </header>
+
+    <div class="avrow">
+      <div class="av" aria-hidden="true">R</div>
+      <div>
+        <p class="name">Rosa Jiménez</p>
+        <p class="sub">75 años · Cumple 18 de marzo · Zona horaria America/Bogota</p>
+      </div>
+      <button class="edit" type="button" style="margin-left:auto">Editar</button>
+    </div>
+
+    <h2 class="sec">Ficha médica <button class="edit" type="button">Editar ficha</button></h2>
+
+    <div class="field"><p class="k">Grupo sanguíneo</p><p class="v">O positivo</p></div>
+    <div class="field"><p class="k">Alergias · 2</p><p class="v">Penicilina, mariscos</p></div>
+    <div class="field"><p class="k">Condiciones</p><p class="v">Hipertensión</p></div>
+    <div class="field"><p class="k">Medicación</p><p class="v">Enalapril 10 mg <small>· dos por día</small></p></div>
+    <div class="field"><p class="k">Contacto de emergencia</p><p class="v">María González <small>· 300 111 2233</small></p></div>
+
+    <div class="nopin">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="#1A5EA8" stroke-width="2.2"/><path d="M11 6.5v5.5" stroke="#1A5EA8" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="15.2" r="1.4" fill="#1A5EA8"/></svg>
+      <p>Esta ficha sale al lugar en el botón SOS del teléfono de Rosa. Se muestra solo lo que ella consintió compartir.</p>
+    </div>
+  </div>
+</div>
+
+<label class="ql" for="a2">variante b · edición de la ficha, con los límites del contrato</label>
+<div class="phone" id="a2">
+  <div class="status"><span>19:09</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <header class="top">
+      <button class="back" type="button" aria-label="Cerrar edición"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="#24313B" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <h1>Editar ficha médica</h1>
+    </header>
+
+    <label for="grupo">Grupo sanguíneo</label>
+    <select id="grupo"><option>O+ · O positivo</option><option>O− · O negativo</option><option>A+ · A positivo</option><option>A− · A negativo</option><option>B+ · B positivo</option><option>B− · B negativo</option><option>AB+ · AB positivo</option><option>AB− · AB negativo</option></select>
+
+    <label for="alergia">Alergias</label>
+    <div class="chips">
+      <span class="chip">Penicilina <button type="button" aria-label="Quitar penicilina">✕</button></span>
+      <span class="chip">Mariscos <button type="button" aria-label="Quitar mariscos">✕</button></span>
+    </div>
+    <input id="alergia" placeholder="Escribí una y Enter (máx. 80 caracteres)" aria-label="Agregar alergia">
+    <p class="counter">Hasta 20 ítems · 18/20 usados</p>
+
+    <label for="cond">Condiciones</label>
+    <div class="chips"><span class="chip">Hipertensión <button type="button" aria-label="Quitar hipertensión">✕</button></span></div>
+    <input id="cond" placeholder="Escribí una y Enter" aria-label="Agregar condición">
+
+    <label for="medi">Medicamentos</label>
+    <textarea id="medi" rows="2">Enalapril 10 mg, dos por día</textarea>
+
+    <div style="display:flex;gap:10px;flex-direction:row">
+      <div style="flex:1">
+        <label for="cdnom">Nombre del contacto</label>
+        <input id="cdnom" value="María González">
+      </div>
+    </div>
+    <label for="cdtel">Teléfono de emergencia</label>
+    <input id="cdtel" value="+57 300 111 2233">
+    <p class="counter">6 a 20 caracteres: dígitos, espacios, guiones o +</p>
+
+    <div class="save">
+      <button class="btn btn-sec" type="button">Cancelar</button>
+      <button class="btn btn-prim" type="button">Guardar ficha</button>
+    </div>
+    <p style="font-size:12.5px;color:var(--ink-2);margin-top:8px">El servidor valida todo de vuelta; los mensajes de error son los del contrato.</p>
+  </div>
+</div>
+</body>
+</html>

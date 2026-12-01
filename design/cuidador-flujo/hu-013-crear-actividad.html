@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P17 · Crear actividad con repetición (HU-013/HU-014) — App del familiar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 22px 18px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 0 6px}
+.x{margin-left:auto;width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.for{font-size:13.5px;color:var(--ink-2);margin-bottom:8px}
+.for b{color:var(--ink)}
+label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:12px 2px 5px}
+input,select,textarea{width:100%;min-height:52px;border-radius:12px;background:var(--surface);border:2px solid var(--line);padding:10px 12px;font-size:16px;font-family:inherit;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--info)}
+.duo{display:flex;gap:10px}
+.duo>div{flex:1}
+.counter{font-size:12.5px;color:var(--ink-2);margin:4px 2px 0}
+legend{font-size:13.5px;font-weight:700;color:var(--ink-2);margin:14px 2px 8px}
+fieldset{border:none;padding:0}
+.radio{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.radio input{width:22px;height:22px;accent-color:var(--info);margin-top:2px}
+.radio.sel{border-color:var(--info);background:var(--info-bg)}
+.radio .t{font-size:15.5px;font-weight:700;line-height:1.3}
+.radio .d{font-size:13px;color:var(--ink-2);margin-top:2px;line-height:1.4}
+.days{display:flex;gap:6px;margin-top:10px}
+.days button{flex:1;min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--surface);font-family:inherit;font-size:13.5px;font-weight:700;color:var(--ink-2)}
+.days button.on{background:var(--info);border-color:var(--info);color:#fff}
+.ends{display:flex;gap:8px;margin-top:10px}
+.ends>div{flex:1;background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:10px 12px}
+.ends .k{font-size:12px;color:var(--ink-2);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.ends input,.ends select{margin-top:6px;min-height:44px}
+.wexp{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:12px}
+.wexp p{font-size:13.5px;line-height:1.45;flex:1}
+.save{margin-top:auto;padding-top:12px}
+.btn{min-height:56px;border-radius:16px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+:where(button,input,select,textarea):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:10px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P17 · HU-013/HU-014 · una vez / todos los días / días sueltos + fin o tope (contrato repeat)</p>
+<div class="phone" role="group" aria-label="Pantalla de creación de actividad del familiar">
+  <div class="status"><span>19:02</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <header class="top">
+      <h1>Nueva actividad</h1>
+      <button class="x" type="button" aria-label="Cerrar crear actividad"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="#24313B" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    </header>
+    <p class="for">Para <b>Rosa Jiménez</b> · hora mostrada en America/Bogota</p>
+
+    <label for="tit">¿Qué va a hacer Rosa?</label>
+    <input id="tit" value="Remedios de la mañana">
+    <p class="counter">Hasta 60 caracteres · 24/60</p>
+
+    <div class="duo">
+      <div>
+        <label for="fecha">Fecha de la primera</label>
+        <input id="fecha" type="date" value="2025-12-19">
+      </div>
+      <div>
+        <label for="hora">Hora</label>
+        <input id="hora" type="time" value="08:00">
+      </div>
+    </div>
+    <p class="counter" style="color:var(--warn);font-weight:600">Elegiste una fecha pasada: se crea igual, pero Rosa no la verá entre las de hoy.</p>
+
+    <fieldset>
+      <legend>¿Se repite?</legend>
+
+      <label class="radio sel" for="r-una">
+        <input type="radio" name="rep" id="r-una" checked>
+        <span><span class="t">Una sola vez</span><br><span class="d">Solo el día 19 de diciembre a las 8:00.</span></span>
+      </label>
+
+      <label class="radio" for="r-todos">
+        <input type="radio" name="rep" id="r-todos">
+        <span><span class="t">Todos los días</span><br><span class="d">Se repite cada día hasta su fin o su tope.</span></span>
+      </label>
+
+      <label class="radio" for="r-dias">
+        <input type="radio" name="rep" id="r-dias">
+        <span><span class="t">Días sueltos</span><br><span class="d">Los días de la semana que elijas, hasta su fin o su tope.</span></span>
+      </label>
+
+      <div class="days" role="group" aria-label="Días de la semana (se repite en los marcados)">
+        <button type="button">L</button><button type="button">M</button><button type="button" class="on" aria-pressed="true">X</button><button type="button" class="on" aria-pressed="true">J</button><button type="button">V</button><button type="button">S</button><button type="button" class="on" aria-pressed="true">D</button>
+      </div>
+
+      <div class="ends">
+        <div>
+          <p class="k">Termina el</p>
+          <input type="date" value="2026-06-19" aria-label="Fecha de fin de la serie">
+        </div>
+        <div>
+          <p class="k">— o — después de</p>
+          <select aria-label="Número de repeticiones"><option>20 repeticiones</option><option>50 repeticiones</option><option>366 repeticiones (máximo)</option></select>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="wexp">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="#1A5EA8" stroke-width="2.2"/><path d="M11 6.5v5.5" stroke="#1A5EA8" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="15.2" r="1.4" fill="#1A5EA8"/></svg>
+      <p>Toda serie debe tener un fin: fecha límite o número de repeticiones, nunca abierto. Si una hora cae en un hueco del cambio de horario, esa cita se omite y el resto sigue.</p>
+    </div>
+
+    <div class="save"><button class="btn btn-prim" type="button">Crear actividad</button></div>
+  </div>
+</body>
+</html>

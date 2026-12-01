@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P20-P22 · Bitácora y alerta SOS — App del familiar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E; --sos-deep:#951B14;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 20px 16px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 2px 6px}
+.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.sum{display:flex;gap:10px;margin:2px 2px 12px}
+.sum>div{flex:1;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px 12px}
+.sum b{font-size:22px;display:block;font-variant-numeric:tabular-nums}
+.sum small{font-size:12.5px;color:var(--ink-2);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.note{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.note .h{display:flex;gap:8px;align-items:baseline}
+.note .who{font-size:14.5px;font-weight:800}
+.note .when{font-size:13px;color:var(--ink-2);margin-left:auto;font-variant-numeric:tabular-nums}
+.note .txt{font-size:15px;line-height:1.5;margin-top:4px}
+.note .tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--info-bg);color:var(--info)}
+.note .tag.aler{background:var(--warn-bg);color:var(--warn)}
+.note .tag.sys{background:#ECEEF1;color:var(--ink-2)}
+.note .sysline{display:flex;gap:8px;align-items:center}
+.note .sysline svg{flex:none}
+.composer{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px;margin-top:auto}
+.composer textarea{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;font-family:inherit;min-height:66px;color:var(--ink);background:var(--bg)}
+.composer textarea:focus{outline:none;border-color:var(--info)}
+.composer .row{display:flex;gap:10px;align-items:center;margin-top:10px}
+.composer .who{font-size:13px;color:var(--ink-2);flex:1}
+.btn{min-height:50px;border-radius:13px;font-size:15.5px;font-weight:700;border:none;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;padding:0 18px}
+.btn-prim{background:var(--ink);color:#fff}
+.alert{position:absolute;top:0;left:0;right:0;background:var(--sos);color:#fff;border-radius:34px 34px 0 0;padding-top:52px;display:flex;flex-direction:column}
+.alert .in{padding:14px 18px 18px}
+.aha{display:flex;gap:12px;align-items:flex-start}
+.aha h2{font-size:21px;line-height:1.3}
+.aha p{font-size:14.5px;line-height:1.45;margin-top:4px;opacity:.95}
+.aha svg{flex:none;margin-top:3px}
+.who-sos{background:rgba(0,0,0,.16);border-radius:12px;padding:10px 12px;margin-top:12px}
+.who-sos p{font-size:14.5px;font-weight:700;line-height:1.45}
+.who-sos small{font-size:13px;opacity:.85;font-weight:400;display:block;margin-top:2px}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btn-s{flex:1;min-height:56px;border-radius:13px;font-size:15.5px;font-weight:700;border:none;font-family:inherit}
+.b-w{background:#fff;color:var(--sos)}
+.b-o{background:rgba(255,255,255,.14);color:#fff;border:2px solid rgba(255,255,255,.55)}
+.map{flex:1;margin:0}
+.map svg{display:block;width:100%;height:100%}
+.geol{display:flex;gap:10px;align-items:center;background:var(—surface,var(--surface));border:2px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;margin:8px 18px 14px}
+.geol p{font-size:14px;font-weight:600;line-height:1.4;flex:1}
+.geol small{display:block;font-weight:400;color:var(--ink-2)}
+:where(button):focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P20 · bitácora (nota, avance, historial) + P22 · alerta SOS atendida · 🔴 espera Socket.IO/FCM</p>
+
+<label class="ql" for="a1">variante a · bitácora de hoy: notas, sistema y avance</label>
+<div class="phone" id="a1">
+  <div class="status"><span>18:22</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <header class="top">
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h1>Bitácora de Rosa</h1>
+    </header>
+
+    <div class="sum">
+      <div><b>4/5</b><small>Confirmadas</small></div>
+      <div><b>1</b><small>Por aprobar</small></div>
+      <div><b>1</b><small>Sin confirmar</small></div>
+    </div>
+
+    <div class="note">
+      <div class="h"><p class="who">Rosa</p><span class="tag sys">Sistema</span><p class="when">10:11 a.m.</p></div>
+      <div class="sysline">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="#1B6B43" stroke-width="2.2"/><path d="M6.5 10.5l2.5 2.5 4.5-5.5" fill="none" stroke="#1B6B43" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <p class="txt" style="font-weight:700">Confirmó «Desayuno y remedios».</p>
+      </div>
+    </div>
+
+    <div class="note">
+      <div class="h"><p class="who">Rosa</p><span class="tag" style="background:var(--info-bg);color:var(--info)">Nota</span><p class="when">10:15 a.m.</p></div>
+      <p class="txt">Hoy probé el pan de la tienda que me trajo Esteban. Me gustó mucho.</p>
+    </div>
+
+    <div class="note">
+      <div class="h"><p class="who">Rosa</p><span class="tag sys">Sistema</span><p class="when">6:35 a.m.</p></div>
+      <div class="sysline">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3l10 17H0z" fill="none" stroke="#A2570B" stroke-width="2.2" stroke-linejoin="round"/></svg>
+        <p class="txt" style="font-weight:700">No confirmó «Caminar 30 minutos».</p>
+      </div>
+      <p class="txt" style="font-size:13.5px;color:var(--ink-2)">Aviso enviado a todos los cuidadores conectados. | 🔴 El aviso en vivo espera backend (R2).</p>
+    </div>
+
+    <div class="composer">
+      <textarea placeholder="Escribí una nota de hoy por Rosa…" aria-label="Nueva nota de la bitácora"></textarea>
+      <div class="row">
+        <p class="who">Cómo Esteban Trujillo · cuidador principal</p>
+        <button class="btn btn-prim" type="button">Guardar nota</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<label class="ql" for="a2">variante b · una SOS llega: atender o avisar ya (🔴 espera backend)</label>
+<div class="phone" id="a2" style="--tw:0">
+  <div class="status"><span>16:21</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div style="flex:1;display:flex;flex-direction:column;background:var(--bg);position:relative">
+    <div style="display:flex;flex-direction:column;flex:1">
+      <div class="alert">
+        <div class="in">
+          <div class="aha">
+            <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5l26 40H-6z" style="display:none"/><circle cx="20" cy="20" r="17" fill="none" stroke="#fff" stroke-width="3"/><path d="M20 10v12" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="20" cy="28.4" r="2.4" fill="#fff"/></svg>
+            <div>
+              <p style="text-transform:uppercase;letter-spacing:.09em;font-size:12.5px;font-weight:800;opacity:.9">Alerta SOS enviada</p>
+              <h2>Botón SOS de  Rosa</h2>
+              <p>Sostengo 3 segundos el botón y salió con su ubicación.</p>
+            </div>
+          </div>
+          <div class="who-sos">
+            <p>Rosa Jiménez · 75 años</p>
+            <small>Alerta tomada hoy 4:20 p.m. · hora del toque, no la de la entrega</small>
+          </div>
+          <div class="btns">
+            <button class="btn-s b-w" type="button">Ya atendí</button>
+            <button class="btn-s b-o" type="button">Llamar a Rosa</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="map" role="img" aria-label="Mapa con la ubicación de Rosa. Teselas de OpenStreetMap en la app real.">
+        <svg viewBox="0 0 390 420" preserveAspectCatio="xMidYMid slice" style="height:100%">
+          <rect width="390" height="420" fill="#EAE6DA"/>
+          <path d="M0 90 L390 60 M0 190 L390 170 M0 300 L390 280 M0 390 L390 370" stroke="#CFC9BC" stroke-width="10"/>
+          <path d="M70 0 L60 420 M170 0 L160 420 M280 0 L270 420" stroke="#CFC9BC" stroke-width="12"/>
+          <path d="M0 90 L390 60" stroke="#F5F2EA" stroke-width="6"/>
+          <path d="M70 0 L60 420" stroke="#F5F2EA" stroke-width="7"/>
+          <rect x="180" y="200" width="60" height="44" rx="4" fill="#DEDACD"/>
+          <rect x="90" y="220" width="50" height="40" rx="4" fill="#DEDACD"/>
+          <circle cx="235" cy="238" r="26" fill="#B3261E" opacity=".16"/>
+          <circle cx="235" cy="238" r="13" fill="#B3261E"/>
+          <circle cx="235" cy="238" r="4.5" fill="#fff"/>
+          <text x="20" y="404" font-size="13" fill="#6B6F72" font-family="system-ui">Teselas de OpenStreetMap · react-native-maps en la app real</text>
+        </svg>
+      </div>
+      <div class="geol">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 2a8 8 0 0 1 8 8c0 6-8 14-8 14S5 16 5 10a8 8 0 0 1 8-8z" fill="none" stroke="#1A5EA8" stroke-width="2.4"/><circle cx="13" cy="10" r="2.8" fill="#1A5EA8"/></svg>
+        <p>Ubicación del toque: <b>Cra 15 # 88‑32, Bogotá</b><small> coarse si el GPS no llegó · GPS exacto en el momento de la alerta (HU-027, 🔴)</small></p>
+        <button class="btn" type="button" style="background:var(--ink);color:#fff;min-height:46px" aria-label="Abrir la ubicación en el mapa del teléfono">Abrir</button>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P17–P19 · Rutina del familiar: lista, aprobación y retiro — App del familiar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 20px 16px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 2px 6px}
+.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.daynav{display:flex;gap:8px;align-items:center;margin:2px 2px 10px}
+.daynav .d{flex:1;font-size:16px;font-weight:800}
+.daynav button{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;font-size:18px;font-family:inherit}
+.act{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:10px}
+.ah{display:flex;gap:10px;align-items:baseline}
+.ah .t{font-size:17px;font-weight:800;line-height:1.3;flex:1}
+.ah .time{font-size:15px;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.st{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;border-radius:999px;padding:4px 10px;margin-top:8px}
+.st-pend{background:var(--info-bg);color:var(--info);border:1.5px solid var(--info)}
+.st-ok{background:var(--ok-bg);color:var(--ok);border:1.5px solid var(--ok)}
+.st-venc{background:var(--warn-bg);color:var(--warn);border:1.5px solid var(--warn)}
+.st-apro{background:var(--ink);color:#fff}
+.by{font-size:13px;color:var(--ink-2);margin-top:6px;line-height:1.45}
+.by b{color:var(--ink)}
+.rowbtns{display:flex;gap:8px;margin-top:10px}
+.btn-sm{flex:1;min-height:48px;border-radius:12px;font-size:15px;font-weight:700;border:none;font-family:inherit;padding:0 10px}
+.b-prim{background:var(--ok);color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.22)}
+.b-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600}
+.b-del{background:var(--surface);color:var(--warn);border:2px solid var(--warn)}
+.new{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--ink);color:#fff;border-radius:16px;min-height:54px;border:none;font-size:16px;font-weight:700;font-family:inherit;width:100%;margin-top:8px}
+.modal{position:absolute;inset:0;background:rgba(20,26,30,.45);display:flex;align-items:flex-end;padding:12px;border-radius:34px}
+.sheet{background:var(--bg);border-radius:22px;padding:18px;width:100%}
+.sheet h2{font-size:20px;line-height:1.35;padding-right:28px}
+.sheet .sub{font-size:15px;color:var(--ink-2);line-height:1.55;margin-top:8px}
+.sheet .sub b{color:var(--ink)}
+.btns{display:flex;gap:10px;margin-top:16px}
+.btn{min-height:54px;border-radius:14px;font-size:16px;font-weight:700;border:none;font-family:inherit}
+.btn-prim{background:var(--ink);color:#fff;flex:1}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);flex:1;font-weight:600}
+.x{float:right;width:42px;height:42px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit}
+.toast{position:absolute;left:14px;right:14px;bottom:18px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:10px;align-items:center;font-size:14.5px;font-weight:600}
+.toast button{background:none;border:none;color:#8fe3b5;font-family:inherit;font-size:14.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;min-height:44px;margin-left:auto}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P17-P19 · rutina en la vista del familiar · estados + «por aprobar» (HU-017, 🔴 espera backend)</p>
+
+<label class="ql" for="a1">variante a · lista del día con la actividad por aprobar</label>
+<div class="phone" id="a1">
+  <div class="status"><span>19:10</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <header class="top">
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h1>Rutina de Rosa</h1>
+    </header>
+
+    <div class="daynav">
+      <button type="button" aria-label="Día anterior">‹</button>
+      <p class="d">Viernes 19 de diciembre</p>
+      <button type="button" aria-label="Día siguiente">›</button>
+    </div>
+
+    <div class="act">
+      <div class="ah"><p class="t">Remedios de la mañana</p><span class="time">8:00</span></div>
+      <span class="st st-apro">Por aprobar</span>
+      <p class="by">Rosa la marcó como cumplida a las <b>8:04 a.m.</b></p>
+      <div class="rowbtns">
+        <button class="btn-sm b-prim" type="button">Aprobar</button>
+        <button class="btn-sm b-sec" type="button" aria-label="Marcar como no cumplida">No la hizo</button>
+      </div>
+      <p class="by" style="color:var(--ink-2)">Tienes 24 h para decidir; si no, queda como está.</p>
+    </div>
+
+    <div class="act">
+      <div class="ah"><p class="t">Desayuno y remedios</p><span class="time">10:00</span></div>
+      <span class="st st-ok">Cumplida · confirmada por la app</span>
+      <p class="by">Confirmada por Rosa a las <b>10:11 a.m.</b></p>
+    </div>
+
+    <div class="act">
+      <div class="ah"><p class="t">Caminar 30 minutos</p><span class="time">6:30</span></div>
+      <span class="st st-venc">Vencida</span>
+      <p class="by">Sin confirmar. Avisamos por la bitácora.</p>
+    </div>
+
+    <button class="new" type="button">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>
+      Nueva actividad
+    </button>
+  </div>
+</div>
+
+<label class="ql" for="a2">variante b · retiro suave: modal + conservación del historial</label>
+<div class="phone" id="a2">
+  <div class="status"><span>19:12</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <header class="top">
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h1>Rutina de Rosa</h1>
+    </header>
+    <div class="modal">
+      <div class="sheet" role="dialog" aria-label="Retirar actividad">
+        <button class="x" type="button" aria-label="Cerrar">✕</button>
+        <h2>Retirar «Caminar 30 minutos»</h2>
+        <p class="sub">Sale de la rutina desde hoy. <b>El pasado queda como historia:</b> las fechas ya vividas se conservan con su estado y su hora.</p>
+        <p class="sub">Si era repetida, se guarda con el mismo título y Rosa no la ve más. Volver a crearla con el mismo nombre es una actividad nueva.</p>
+        <div class="btns">
+          <button class="btn btn-sec" type="button" aria-label="Dejar la actividad como está">Dejarla como está</button>
+          <button class="btn btn-prim" type="button">Retirar</button>
+        </div>
+      </div>
+    </div>
+    <div class="toast" role="status">
+      <span>Actividad retirada.</span>
+      <button type="button">Deshacer</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
