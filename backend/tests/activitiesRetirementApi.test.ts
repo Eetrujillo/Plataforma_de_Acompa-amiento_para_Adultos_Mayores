@@ -534,7 +534,9 @@ test('S10: la serie retirada no se edita ni por su ocurrencia pasada y viva', as
     assert.ok(seriesId !== undefined, 'la serie sembrada por HTTP comparte seriesId');
 
     // El reloj del 15 deja el 14 en el pasado y vivo: es la ocurrencia por la que
-    // la serie reaparecía (R1-001/R3-001). Se retira por la del 15, ya de hoy.
+    // la serie reaparecía (R1-001/R3-001). El `DELETE` se dirige a esa ocurrencia
+    // del 14 —pasada y viva— y retira la serie entera igual, porque la unidad es la
+    // serie: sólo se marcan las de hoy en adelante.
     harness.clock.now = new Date(`${FUTURE_DAYS[1]}T12:00:00.000Z`);
     const retired = await del(base, activityPath(seniorId, primera.id), auth(dueña.token));
     assert.equal(retired.status, 204, `cuerpo: ${retired.text}`);

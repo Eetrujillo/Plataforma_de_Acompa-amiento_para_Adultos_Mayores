@@ -172,6 +172,27 @@ del huésped que dejó a HU-015 sin recibo, así que el linaje queda en `correct
 veredicto y sin quemar**, y no se reintenta más sin evidencia nueva. La corrección está commiteada y
 verificada; lo que no existe es la aprobación nativa.
 
+**L13** — El humano pidió el recibo igual, así que se abrió un **linaje nuevo sobre el árbol ya
+corregido**, **`review-71aac2a83d7679cf`** (tier `medium`, lentes `risk` + `readability` +
+`reliability`). El primer intento del grupo cayó por un segundo defecto del proveedor: el revisor de
+`reliability` agotó su presupuesto de salida razonando (54 493 tokens, `stopReason: length`) y no emitió
+veredicto; el grupo no admitió nada (`prepared_reviewers: 0`). Con la decisión del humano de reintentar
+una vez, la segunda corrida salió entera y el linaje terminó **aprobado y quemado**:
+
+- `outcome: closed`, `native-approved-acknowledgement-completed`
+- `authority.burn_evidence`: **`gentle-ai.review-acknowledged/v1`**
+- `delivery`: política ordinaria del repositorio — la aprobación **no** autoriza entrega
+
+Tres revisores y un refutador sin hallazgos que corregir. Quedaron **dos advisories no bloqueantes**, y
+los dos se corrigieron en un commit posterior —nunca re-ejecutando la revisión de esta candidata—:
+`R2-001` (el docblock de `RetireActivity` seguía describiendo la lectura filtrada de antes de la
+corrección) y `R2-002` (un comentario del pin HTTP decía que el `DELETE` apuntaba al 15 cuando apunta al
+14, que es justamente el caso fuerte: pasado y vivo).
+
+**L14** — Cierre: la rama `hu-016-eliminar-actividad` queda con siete commits más el de los advisories,
+**aprobada por la revisión nativa** y verde en **543/543**. El push, el PR, el merge a `main` y la
+promoción a `prod` siguen siendo decisiones del humano; la aprobación nativa no las autoriza.
+
 **L10** — La revisión nativa encontró dos veces el mismo defecto (R1-001 riesgo, R3-001
 confiabilidad): **resurrección del retiro por `PATCH`**. La guarda sólo miraba la ocurrencia objetivo,
 así que un `PATCH` a una ocurrencia **pasada y viva** de una serie ya retirada pasaba, y como
