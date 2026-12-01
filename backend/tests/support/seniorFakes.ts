@@ -47,6 +47,11 @@ export class InMemorySeniorRepository implements SeniorRepositoryPort {
   /** HU-012: revocaciones pedidas y cuántas de ellas escribieron de verdad (S8/S9). */
   revokeCalls = 0;
   revokeWrites = 0;
+  /**
+   * HU-017/S15: lecturas del rol de un vínculo. La reasignación la usa para saber
+   * si la etiqueta se movió antes de reabrir; un 404 no llega a la reapertura.
+   */
+  findRoleCalls = 0;
 
   async createSeniorProfile(
     profile: SeniorProfileDocument,
@@ -129,6 +134,7 @@ export class InMemorySeniorRepository implements SeniorRepositoryPort {
     seniorId: string,
     caregiverId: string,
   ): Promise<SeniorLinkRole | null> {
+    this.findRoleCalls += 1;
     if (!isObjectIdHex(seniorId) || !isObjectIdHex(caregiverId)) return null;
     const requested = seniorId.toLowerCase();
     const link = this.links.find(

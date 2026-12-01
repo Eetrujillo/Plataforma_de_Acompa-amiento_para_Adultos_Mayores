@@ -197,7 +197,7 @@ seguimiento, del lado del humano.
 
 | Verificación | Resultado |
 | --- | --- |
-| `MONGO_URL='…:4301/chk-hu017-full?directConnection=true' npm test` | **580/580**, 0 fallos, 0 omitidos (base `74a0cae`: 543/543) |
+| `MONGO_URL='…:4301/chk-hu017-full?directConnection=true' npm test` | **580/580**, 0 fallos, 0 omitidos (base `74a0cae`: 543/543). La corrida final, después de la unidad de cierre de L10, quedó en **586/586** |
 | `npm run typecheck` | limpio (`tsc --noEmit`) |
 | `activityApprovalApi` | 12/12 |
 | `activityApprovalReset` + `.mongo` | 11/11 + 4/4 |
@@ -278,3 +278,88 @@ trazado: `74a0cae` (12:50:49, corte de la rama) → `127dfa9` (13:19:11) → `88
   HU-017 ni se editaron después. Se dejan como están para no reescribir un commit ya revisado ni pisar
   trabajo de la otra rama; queda anotado por si el diseño los quiere reubicar en su propia rama.
 
+**L9** — T5 pagó los dos huecos que dejó la revisión independiente del candidato.
+
+1. **La escritura condicional de `decide` no tenía pin propio.** Todos los pines de aprobación corrían
+   sobre el doble en memoria, que *espeja* la condición pero no la ejecuta: `activityApprovalApi.test.ts`
+   decía «la persistencia real vive en `activityApproval.mongo.test.ts`» y **ese archivo nunca existió**
+   (tampoco `activityApproval.test.ts`); esa referencia muerta es la evidencia del hueco. Nuevo pin
+   `backend/tests/activityApprovalDecide.mongo.test.ts` (S9, S11, S12) contra Mongo real, con
+   `isolatedUrl`/`teardownTestDb` y el prefijo `chk-hu017-`: `decide` escribe `status`, `approvedBy`,
+   `approvedAt` y `updatedAt` con el reloj de la decisión y no toca el resto del documento; dos
+   decisiones simultáneas de signo opuesto dejan **un ganador** y la otra recibe `null` sin pisar el
+   registro; el signo contrario —y el mismo signo— sobre una ocurrencia ya decidida devuelve `null`
+   sin mover `approvedAt`; una ocurrencia retirada, la de otro perfil y un id mal formado no se deciden;
+   y tras la reapertura la ocurrencia vuelve a poder decidirse (el único camino de vuelta es el cambio
+   de cuidador de confianza, no un segundo `PUT`).
+   - **El pin tiene dientes, verificado por mutación** sobre una copia del árbol fuera del worktree:
+     quitar `status: 'PENDING_APPROVAL'` del filtro hace fallar los dos pines de S11; quitar
+     `deletedAt: { $exists: false }` hace fallar el de S12; quitar `timestamps: false` hace fallar
+     cuatro de los cinco. Las tres mutaciones se revirtieron descartando la copia.
+   - Del archivo del verificador **no se copió** su tercer pin (el filtro guardado de la rutina, S14):
+     es de T3 y ya está pineado en `activityRoutine.mongo.test.ts`. El resto se adaptó al estilo del
+     repo (docstring con el `S#`, `isolatedUrl`/`teardownTestDb`, sin nombres `zz-`). Su aserción de
+     `updatedAt` **no** necesitaba el `updateOne` extra del `timestamps: true` del alta —a diferencia
+     del helper de `activityApprovalReset.mongo.test.ts`— porque el `$set` de `decide` escribe
+     `updatedAt` con el reloj de la decisión y `timestamps: false` lo deja quieto.
+
+2. **Reasignar al mismo `OWNER` borraba las aprobaciones de hoy.** `PUT …/primary-caregiver` con el que
+   **ya** era el `OWNER` respondía `200` y reabría todas las ocurrencias de hoy en adelante: un reintento
+   del cliente destruía el registro de S4 sin que nadie hubiera cambiado de cuidador. Ahora
+   `AssignPrimaryCaregiver` lee el rol previo del objetivo con el puerto que ya existía
+   (`findActiveCaregiverRole`) y, si ya era `OWNER`, devuelve el mismo `200 { primaryCaregiverId }`
+   **sin reabrir nada**. Pin nuevo en `activityApprovalResetApi.test.ts` (`S15: reasignar al mismo
+   cuidador de confianza no reabre lo ya decidido`): las dos ocurrencias conservan `status`,
+   `approvedBy`, `approvedAt` y `updatedAt`, `activityRepo.resetCalls === 0`, `seniorRepo.findRoleCalls
+   === 1` y el total de documentos no cambia. El caso contrario —cambio real a otro familiar— sigue
+   reabriendo con `resetCalls === 1`.
+   - **Desvío respecto de la indicación del traspaso, con su motivo.** El pedido decía leer el rol
+     *después* de la asignación exitosa. No puede ser: `assignPrimaryCaregiver` **escribe** `OWNER` en
+     ese mismo vínculo, así que leído después `findActiveCaregiverRole` devolvería siempre `'OWNER'` y
+     **ninguna** reasignación volvería a reabrir nada (el pin de S5/S15 del cambio real falla). La
+     lectura va **antes** de promover, dentro del camino exitoso del mismo modo: un `404` no reabre ni
+     escribe una sola ocurrencia, y sobre un objetivo sin vínculo `ACTIVE` la lectura devuelve `null`.
+   - **Consecuencia asumida y documentada** en el docstring del caso de uso: la reapertura acompaña un
+     **cambio** de cuidador de confianza, no un pedido idempotente. Si un cliente necesitara reabrir las
+     decisiones sin cambiar de designación, no tiene ruta para pedirlo.
+
+**Pendiente que este round NO puede pagar** (fuera de su superficie de escritura):
+`docs/activities-api.md:515-527` sigue diciendo que reasignar «reabre» sin distinguir si la designación
+cambió; hay que agregarle esa condición. `backend/tests/activityTimezones.test.ts:69` sigue citando el
+inexistente `activityApproval.test.ts` como el pin del dominio.
+
+**L9** — Verificación independiente (`gentle-ai-verify`, plan de `assess` con `escalate` del ítem 2):
+los diecisiete specs quedaron `PASS` con `archivo:línea` y corridas propias (87/87 pedidos, 7/7 pines
+Mongo, 154/154 preexistentes, 16 sondas propias), y el guard `requireRole` → `requireAnyRole` quedó
+idéntico al de `74a0cae` (mismo 401, mismo 403, mismo mensaje). Devolvió dos cosas que se pagaron:
+
+1. **Hueco de cobertura**: la escritura condicional de `decide` sobre Mongoose no la ejercía ningún
+   test propio —todos corrían sobre el doble en memoria—. Se agregó
+   `backend/tests/activityApprovalDecide.mongo.test.ts` (S9/S11/S12) con comprobación por mutación:
+   sin `status: 'PENDING_APPROVAL'` en el filtro caen los dos pines de S11, sin `deletedAt: { $exists:
+   false }` cae el de S12, sin `timestamps: false` caen cuatro de cinco.
+2. **Advisory que era defecto de datos**: reasignar el cuidador de confianza **al mismo** `OWNER`
+   reabría todas las ocurrencias de hoy y borraba `approvedBy`/`approvedAt`. Un reintento del cliente
+   destruía el registro de S4 sin que nadie hubiera cambiado de cuidador. `AssignPrimaryCaregiver`
+   ahora lee el rol previo del objetivo (`findActiveCaregiverRole`) antes de promover y sólo reabre si
+   la designación **cambia**; el pin nuevo lo prueba con `resetCalls === 0` y el caso de cambio real
+   sigue en `resetCalls === 1`.
+
+Desvío de la indicación del padre, pagado según el código real: la lectura del rol va **antes** de la
+asignación y no después, porque `assignPrimaryCaregiver` escribe `OWNER` en ese mismo vínculo y leída
+después devolvería siempre `OWNER`. Efecto lateral honesto: un `caregiverId` con forma válida pero sin
+vínculo hace una lectura de rol que no escribe nada, y sigue respondiendo `404`.
+
+**L10** — Corrección de dos derivas de documentación que la verificación detectó (fuera de la unidad
+anterior): `docs/activities-api.md` decía que reasignar «reabre» sin la condición de que la
+designación cambie, y el comentario del fixture de `activityTimezones.test.ts` citaba dos archivos de
+test que nunca existieron.
+
+Evidencia final de la rama, sobre `586` tests y el árbol limpio:
+
+| Verificación | Resultado |
+| --- | --- |
+| `MONGO_URL='…:4301/chk-hu017-final?directConnection=true' npm test` | **586/586**, 0 fallos, 0 omitidos |
+| `npm run typecheck` | limpio |
+| `drop-chk-dbs.mjs` con el mismo `MONGO_URL` | 0 bases en el plan |
+| revisión nativa del candidato | pendiente, en su propio paso |

@@ -23,8 +23,10 @@
  * guard de rol no se pina acá —esta ruta admite los dos roles reales (S7)— y lo
  * cubre `tests/seniorsApi.test.ts` (S20).
  *
- * La persistencia real vive en `activityApproval.mongo.test.ts` —NO se duplica
- * el mismo caso acá— y el dominio puro, en `activityApproval.test.ts`.
+ * La persistencia real vive en `activityApprovalDecide.mongo.test.ts` (S9, S11,
+ * S12) —NO se duplica el mismo caso acá—: el plan del dominio (`domain/approval.ts`)
+ * se ejercita por estas mismas rutas, porque el `200` idempotente (S8) y el `409`
+ * (S11) son sus dos ramas de no escritura.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -519,6 +519,11 @@ cuyo día local sea hoy o posterior vuelve a `PENDING_APPROVAL` y pierde `approv
 Lo de días anteriores no se toca —es historial— y tampoco se borra nada (el criterio dice «deja las
 actividades en por aprobar, no las borra»).
 
+La reapertura acompaña un **cambio** de designación, no un pedido idempotente: si el cuerpo pide
+asignar a quien **ya** es el `OWNER`, la ruta responde el mismo `200 { primaryCaregiverId }` y no toca
+ninguna ocurrencia. Sin eso, un reintento del cliente borraría las aprobaciones del día sin que nadie
+haya cambiado de cuidador.
+
 - La ruta es la de HU-011, sin cambios: `PUT /api/seniors/:id/primary-caregiver`. No hay ruta nueva en
   esta HU.
 - Alcanza a lo decidido por **cualquier** aprobador, incluido el adulto mayor: un cambio de

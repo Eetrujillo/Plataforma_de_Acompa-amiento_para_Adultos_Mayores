@@ -30,6 +30,23 @@
  * slice `activities` decide qué reabrir. Sólo el camino exitoso lo dispara, así
  * que un `404` no escribe una sola ocurrencia, y el reloj se lee una vez, al
  * final.
+ *
+ * HU-017/S15 — la reapertura acompaña un **cambio** de cuidador de confianza, no
+ * un pedido idempotente. `PUT …/primary-caregiver` con el que YA es el `OWNER`
+ * responde `200 { primaryCaregiverId }` sin reabrir nada: la etiqueta no se
+ * movió, así que el registro de S4 sigue siendo válido y borrarlo destruiría la
+ * evidencia de quién aprobó y cuándo por un reintento del cliente. La
+ * consecuencia se asume: la reapertura dejó de ser «toda asignación exitosa» y
+ * pasa a ser «toda asignación exitosa que de verdad cambia la designación»; si
+ * un cliente necesita reabrir las decisiones sin cambiar de cuidador, no tiene
+ * ruta para pedirlo, y no la gana por accidente.
+ *
+ * El rol anterior se lee ANTES de promover porque la promoción ESCRIBE
+ * `OWNER` en ese mismo vínculo: leído después, `findActiveCaregiverRole`
+ * devolvería siempre `'OWNER'` y ninguna reasignación volvería a reabrir nada.
+ * Es una lectura del par (el objetivo), así que un objetivo sin vínculo
+ * `ACTIVE` —el `404 NOT_FOUND` del slice— la ve como `null` y no dispara
+ * ninguna reapertura: el `404` sigue sin escribir una sola ocurrencia.
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { isObjectIdHex } from '../domain/seniorLink.ts';
@@ -87,6 +104,14 @@ export class AssignPrimaryCaregiver {
       throw new AppError(404, 'NOT_FOUND', CAREGIVER_NOT_LINKED_MESSAGE);
     }
 
+    // S15: el rol que tenía el objetivo antes de promover (ver el porqué del
+    // orden en el docstring). `null` y `FAMILY` son el mismo caso: la etiqueta se
+    // mueve hacia este familiar y la decisión se reabre.
+    const previousRole = await this.seniorRepository.findActiveCaregiverRole(
+      senior.id,
+      command.targetCaregiverId,
+    );
+
     const assigned = await this.seniorRepository.assignPrimaryCaregiver(
       senior.id,
       command.targetCaregiverId,
@@ -95,8 +120,16 @@ export class AssignPrimaryCaregiver {
       throw new AppError(404, 'NOT_FOUND', CAREGIVER_NOT_LINKED_MESSAGE);
     }
 
+    // S15: el reintento no reabre. La etiqueta ya era la de este familiar, así
+    // que el registro de S4 describe al de confianza que sigue siéndolo.
+    if (previousRole === 'OWNER') {
+      return { primaryCaregiverId: assigned };
+    }
+
     // S15: primero la etiqueta, después la reapertura (ver el porqué arriba). El
-    // reloj se lee acá y no antes: un 404 no gasta una lectura ni escribe nada.
+    // reloj se lee acá y no antes: un `404` no lo gasta ni escribe una sola
+    // ocurrencia. La lectura del rol previo es la única que sí ocurre antes de
+    // promover, y es una lectura del par, no una escritura.
     await this.activityApprovals.resetApprovalsToPending({
       seniorId: senior.id,
       now: this.clock.now(),

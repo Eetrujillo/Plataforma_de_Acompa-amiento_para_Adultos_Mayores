@@ -290,6 +290,77 @@ test('S5/S15: reasignar reabre lo decidido de hoy en adelante y conserva el pasa
   });
 });
 
+// ─── S15: el reintento de la misma designación no reabre ─────────────────
+
+test('S15: reasignar al mismo cuidador de confianza no reabre lo ya decidido', async () => {
+  // Un reintento del cliente —`PUT` con el que YA es el `OWNER`— no es un cambio
+  // de cuidador de confianza: la etiqueta no se mueve y reabrir destruiría el
+  // registro de S4 sin que nadie haya cambiado de designación. La reapertura
+  // acompaña un CAMBIO de cuidador de confianza, no un pedido idempotente.
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'duena-idem@example.com');
+    const seniorId = await createSenior(harness, base, dueña.token);
+    const hoy = seedOccurrence(harness, {
+      seniorId,
+      createdBy: dueña.userId,
+      day: '2026-03-12',
+      status: 'APPROVED',
+      approvedBy: seniorId,
+    });
+    const manana = seedOccurrence(harness, {
+      seniorId,
+      createdBy: dueña.userId,
+      day: '2026-03-13',
+      status: 'REJECTED',
+    });
+    const antes = [hoy, manana].map((id) => persisted(harness, id));
+    const totalAntes = harness.activityRepo.activities.length;
+
+    harness.clock.now = NOW;
+    const again = await put(
+      base,
+      `${SENIORS}/${seniorId}/primary-caregiver`,
+      { caregiverId: dueña.userId },
+      auth(dueña.token),
+    );
+
+    // El mismo `200 { primaryCaregiverId }` de siempre: la ruta es idempotente.
+    assert.equal(again.status, 200, `cuerpo: ${again.text}`);
+    assert.deepEqual(again.json, { primaryCaregiverId: dueña.userId });
+    assert.equal(
+      harness.seniorRepo.links.find((link) => link.caregiverId === dueña.userId)?.role,
+      'OWNER',
+    );
+
+    // S4: la decisión y su autor siguen intactos, campo por campo.
+    for (const [index, id] of [hoy, manana].entries()) {
+      const previo = antes[index];
+      assert.ok(previo !== undefined);
+      const after = persisted(harness, id);
+      assert.equal(after.status, previo.status, `status de la ocurrencia ${index}`);
+      assert.equal(after.approvedBy, previo.approvedBy, `approvedBy de la ocurrencia ${index}`);
+      assert.equal(
+        after.approvedAt?.toISOString(),
+        previo.approvedAt?.toISOString(),
+        `approvedAt de la ocurrencia ${index}`,
+      );
+      assert.equal(
+        after.updatedAt.toISOString(),
+        previo.updatedAt.toISOString(),
+        `updatedAt de la ocurrencia ${index}`,
+      );
+    }
+
+    // Ni una escritura de reapertura, y UNA sola lectura del rol: la que decide
+    // si la etiqueta se movió.
+    assert.equal(harness.activityRepo.resetCalls, 0);
+    assert.equal(harness.seniorRepo.findRoleCalls, 1);
+    // S5: reabrir o no, nada se borra.
+    assert.equal(harness.activityRepo.activities.length, totalAntes);
+  });
+});
+
 test('S15: un 404 de la reasignación no reabre nada', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
