@@ -1,6 +1,6 @@
 ---
 name: activities-hexagonal
-description: Reglas del slice de actividades: la actividad cuelga del perfil y no del familiar, la zona horaria la resuelve el servidor contra el timezone del perfil, el título se normaliza antes de contarse, la fecha pasada se avisa y no se rechaza, y el estado nace en por aprobar sin transiciones. Usar en HU-013, HU-014, HU-015 y HU-016.
+description: Reglas del slice de actividades: la actividad cuelga del perfil y no del familiar, la zona horaria la resuelve el servidor contra el timezone del perfil, el título se normaliza antes de contarse, la fecha pasada se avisa y no se rechaza, el estado nace en por aprobar sin transiciones, y la edición reescribe el presente y el futuro sin tocar el pasado ni reemplazar documentos. Usar en HU-013, HU-014, HU-015 y HU-016.
 ---
 
 # Reglas del slice de actividades (activities) — HU-013
@@ -119,13 +119,20 @@ estas cinco reglas. El contrato HTTP completo está en `docs/activities-api.md` 
 
 ## 6. Frontera: lo que este slice todavía no hace
 
-- No hay `GET`, `PATCH` ni `DELETE` de actividades, ni listado, ni `Location` en el `201`. Inventar
-  la lectura acá adelanta HU-018; el `Location` apuntaría a una ruta que no existe.
-- No hay repetición (HU-014), ni edición (HU-015), ni borrado (HU-016), ni aprobación (HU-017), ni
-  recordatorios (HU-018), ni notificaciones push.
+- No hay `GET` ni `DELETE` de actividades, ni listado, ni `Location` en el `201`. Inventar la
+  lectura acá adelanta HU-018; el `Location` apuntaría a una ruta que no existe. La única superficie
+  de escritura que no es el alta es el `PATCH` de la edición (HU-015), documentado en
+  `docs/activities-api.md`.
+- No hay borrado (HU-016), ni aprobación (HU-017), ni recordatorios (HU-018), ni notificaciones push.
 - Un campo que la HU no define se **rechaza** con `400 INVALID_BODY` y `details.field`, en vez de
   ignorarse: silenciar un `repeat` haría que el panel creyera que la repetición quedó guardada.
-- No hay campo de descripción. Agregarla es aditivo y opcional (HU-015), no un cambio de contrato.
+- El `PATCH` de la edición no transita estados: no escribe `status` en ninguna ocurrencia, ni siquiera
+  para devolverla a `PENDING_APPROVAL`. Las transiciones son de HU-017.
+- La edición **no reescribe el pasado**: una ocurrencia de un día local anterior a hoy es historia y no
+  se lee para escribir. Y no borra y recrea documentos —los empareja y los actualiza en su lugar—
+  porque la marca de cumplimiento de HU-019 cuelga del documento.
+- No hay campo de descripción. No lo pide ninguna HU del backlog, y agregarlo sería aditivo y opcional
+  cuando exista.
 
 ## 7. Estructura del slice
 
