@@ -7,7 +7,7 @@ los días o días sueltos de la semana, siempre con fin o tope de ocurrencias.
 - **Skills obligatorias**: `activities-hexagonal` (reglas del slice, ya escrita) y
   `activities-scheduler` (la crea esta HU; no existía).
 - **Contrato**: `docs/activities-api.md` (se extiende en T1) y `docs/error-handling.md`.
-- **Estado**: abierta.
+- **Estado**: cerrada del lado servidor. Los criterios de pantalla siguen sin cliente que los consuma.
 
 ---
 
@@ -108,22 +108,24 @@ con repetición y la advertencia; `docs/error-handling.md` agrega `INVALID_REPEA
 - **T1** · S5-S9, S13-S15, S18 · contrato: `docs/activities-api.md` (el campo `repeat`, la tabla de
   tipos, los dos sobres de respuesta, `INVALID_REPEAT` y `OCCURRENCE_SKIPPED`) y
   `docs/error-handling.md` (las dos filas nuevas). Sin código de producción; se revisa antes de
-  implementar.
+  implementar. **Hecho: `00c3d0f`.**
 - **T2** · S19 · skill `activities-scheduler`: clonada del molde `activities-hexagonal` (frontmatter +
   §1..§7), con la regla de repetición, la hora de pared, los topes y la frontera de lo que no hace.
-  Más su fila en `AGENTS.md` y en `.agents/skills/README.md`.
+  Más su fila en `AGENTS.md` y en `.agents/skills/README.md`. **Hecho: `e9a0b8c`** (179 líneas).
 - **T3** · S5-S12, S15, S17 · dominio y persistencia: `repeat` en `domain/activity.ts` (validación
   normalizada de la regla y expansión de ocurrencias con la hora de pared resuelta día por día, con
   `date-fns` + `date-fns-tz`) y `seriesId` / `repeat` / índice en `shared/models/Activity.ts`. Los
   tests de la regla y de la expansión (`backend/tests/activityRepeat.test.ts` y
-  `activityOccurrences.test.ts`) van con esta tarea, test-first.
+  `activityOccurrences.test.ts`) van con esta tarea, test-first. **Hecho: `afcba13`** (38 tests).
 - **T4** · S13, S14 · aplicación y HTTP: `CreateActivity` acepta y valida `repeat`, escribe N
   ocurrencias y arma el sobre con o sin `occurrences`; `ActivityController` traduce `INVALID_REPEAT`.
+  **Hecho: `d8687b6`** (el controlador, por error de alcance mío, quedó en T5: ver L8).
 - **T5** · S1-S16 · tests: regla de repetición (los tres tipos, S2 y S4 por separado), expansión y
   hora de pared a través de un DST, ocurrencia omitida, sobre de respuesta en los dos casos, y pin
-  contra Mongo del índice por serie y del `404` uniforme.
+  contra Mongo del índice por serie y del `404` uniforme. **Hecho: `271734f`** (12 casos y el arreglo
+  del controlador).
 - **T6** · S1-S19 · verificación criterio por criterio, suite completa con replica set
-  (`directConnection=true`), `typecheck` y cierre del documento.
+  (`directConnection=true`), `typecheck` y cierre del documento. **Hecho: ver L10.**
 
 ---
 
@@ -151,3 +153,63 @@ con repetición y la advertencia; `docs/error-handling.md` agrega `INVALID_REPEA
   el hueco de DST y resuelve el horario ambiguo en su primera ocurrencia; el puerto de persistencia
   tiene un solo método (`create`); y la ruta vive en `seniorRoutes.ts:63` con el controlador inyectado
   como cuarto parámetro.
+
+- **L5** — Unidades de trabajo y evidencia: `eab06ee` abre este documento; `00c3d0f` es T1 (contrato:
+  `docs/activities-api.md` +136/−12 y `docs/error-handling.md` +14/−1, con `INVALID_REPEAT` y la
+  sección de advertencias); `e9a0b8c` es T2 (skill `activities-scheduler`, 179 líneas, más su fila en
+  `AGENTS.md` y en el inventario de skills, conteo 11 → 12).
+
+- **L6** — Frontera de entrega del primer tramo: estos tres commits suman **508 líneas** sobre
+  `e4423a7`, pasado el corte de ~400. El tramo es sólo documentación y contrato —no cambia
+  comportamiento—, así que se revisa como unidad propia y el código de T3 a T5 va en commits aparte,
+  con sus tests al lado.
+
+- **L7** — T4 tardó tres intentos, los tres por infraestructura del subagente y no por el código: un
+  timeout por alcance demasiado ancho, y dos errores de red (uno de ellos con el trabajo ya escrito en
+  el árbol, que es el que se commiteó). Al corregir los contratos obligatorios (`newSeriesId` y
+  `createMany`) el `typecheck` incluye `tests/**`, así que el mismo pase tuvo que sumar el generador a
+  seis literales y `createMany` al doble `Repo`: siete cambios mecánicos, sin tocar aserciones.
+  El primer pase completo dejó **tres pins de HU-013 en rojo** que afirmaban que `repeat` era un campo
+  desconocido (`INVALID_BODY`); el padre los corrigió a `INVALID_REPEAT` con `details.field: "repeat"`
+  en `activitiesApi`, `createActivity` y `activitiesHardening`, que es el cambio de contrato que S5
+  introduce. `d8687b6`.
+
+- **L8** — T5 encontró un hueco **de producción**, y el defecto fue mío: al angostar el alcance de T4
+  saqué el controlador de la superficie permitida, así que `CreateActivity` devolvía `occurrences`
+  pero `ActivityController` armaba el sobre sin ellas y 4 de los 12 tests HTTP no podían pasar. El
+  padre lo arregló en el mismo commit (`271734f`): `occurrences` se copia sólo cuando el caso de uso
+  la produce, mapeada con el mismo `toActivityResponse` de nueve campos, y el sobre de una sola vez
+  queda byte a byte igual. Ningún test se debilitó: la aserción era la del contrato.
+
+- **L9** — Detalle del reparto de `OCCURRENCE_SKIPPED` que conviene dejar escrito: con
+  `maxOccurrences: 3` y una ocurrencia omitida se crean **tres** (la omitida no consume cupo, S15). El
+  caso del pin usa `America/New_York`, primera ocurrencia 2026-03-07T02:30, y el 8 de marzo a las
+  02:30 no existe: quedan el 7, el 9 y el 10, con una advertencia.
+
+- **L10** — Cierre y verificación, criterio por criterio, en `271734f` + este commit:
+
+  | S# | Cómo se verificó |
+  | --- | --- |
+  | S1 | `activityRepeat.test.ts` (los tres tipos) + HTTP serie diaria, semanal y una sola vez |
+  | S2 | `normalizeRepeat` con `daysOfWeek` vacío, ausente y con repetidos + HTTP `INVALID_REPEAT` |
+  | S3 | las ocurrencias se materializan: el pin HTTP cuenta los tres documentos del repositorio y el pin de Mongo los lee por `seriesId` en orden |
+  | S4 | ninguno, los dos y fuera de rango de `endsAt`/`maxOccurrences`, por dominio y por HTTP |
+  | S5 | tipo cerrado: `"ones"`/`"DIARIO"` y un `repeat` que no es objeto son `INVALID_REPEAT` |
+  | S6 | días fuera de `1..7`, no enteros, repetidos, y `DAILY` con `daysOfWeek` |
+  | S7 | exactamente uno de los dos fines, en las dos direcciones |
+  | S8 | `endsAt` malformado, imposible (`2026-02-30`), anterior al primer día y `maxOccurrences` en `0`, `367`, `1.5` |
+  | S9 | `ONCE` con cada uno de los tres campos extra |
+  | S10 | `activityOccurrences.test.ts`: Madrid 2026-03-29 y Nueva York 2026-11-01, hora de pared igual e instante distinto |
+  | S11 | `DAILY` 3 días consecutivos y `WEEKLY [1,3,5]` sin duplicar el día de la primera |
+  | S12 | un solo `seriesId` por pedido y ninguno para una sola vez; todas `PENDING_APPROVAL` |
+  | S13 | claves exactas del sobre en los dos casos y nueve campos por ocurrencia |
+  | S14 | `deepEqual` a un arreglo de **un** warning de fecha pasada |
+  | S15 | hueco de Nueva York omitido, contado y sin consumir cupo; la primera nunca se omite |
+  | S16 | `404` serializado idéntico con y sin `repeat` |
+  | S17 | pin de Mongo: `seriesId` compartido, `repeat` persistido, índice `{seriesId, scheduledAt}`, documento suelto sin las dos claves |
+  | S18 | `docs/activities-api.md` y `docs/error-handling.md` (`00c3d0f`) |
+  | S19 | skill `activities-scheduler` + filas en `AGENTS.md` y el inventario (`e9a0b8c`) |
+
+  Corridas: `npm test` sin base → **470 casos, 396 pasan, 0 fallan, 74 saltados**; con replica set
+  local (`?directConnection=true`) → **470/470, 0 saltados**; `npm run typecheck` limpio. Las bases
+  `chk-*` quedaron en cero (`drop-chk-dbs.mjs` no encuentra ninguna).
