@@ -137,3 +137,13 @@ quitar la frontera de día hizo fallar los pines de frontera. Ningún pin ajeno 
 Corridas: `npx tsc --noEmit` limpio; `npm test` **sin** Mongo → **543 casos, 460 pasan, 0 fallan, 83
 saltados**; con replica set local (`?directConnection=true`) → **543/543, 0 saltados**; cero bases
 `chk-*` en el plan de borrado.
+
+**L8** — Revisión nativa: **no hace falta**. `gentle_review_run` sobre el tramo (`baseRef` =
+`1c4207a20d3c63144ad1e626ca09071df677f933`, `committedOnly`) devolvió `risk: medium` y
+`reviewDue: false` con motivo `under_budget` — 23 archivos, 2 232 líneas, y ningún ítem de alto riesgo
+declarado: no hay dato que no se reconstruya (el retiro se revierte con un `$unset`), no hay contrato
+que otros consuman roto y los once pines muerden cuando se muta el código. En HU-015 sí se escaló al
+ítem 1 porque aquella edición **borraba** documentos; esta no borra ninguno.
+
+**L9** — La rama queda lista para integrar (`hu-016-eliminar-actividad`, 4 commits sobre `main`
+`1c4207a`). El push, el PR y el merge son decisiones del humano, igual que la promoción a `prod`.
