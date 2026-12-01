@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { AccessibleSenior, AccessibleSeniorPort } from '../../src/modules/activities/application/AccessibleSeniorPort.ts';
 import type {
+  ActivityDecisionWrite,
   ActivityRepositoryPort,
   ActivityRetirement,
   SeriesEditWrite,
@@ -46,6 +47,19 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
   listSeriesCalls = 0;
   /** HU-016/S7: llamadas a `retire`; un pedido sin ids no llega hasta acá. */
   retireCalls = 0;
+  /**
+   * HU-017/S8/S12: simula que OTRA sesión escribió entre la lectura y el
+   * `update` del caso de uso. `decide` aplica ese desenlace al documento antes
+   * de devolver `null`, que es exactamente lo que hace el adaptador real cuando
+   * el filtro condicional no matchea. `null` es el camino normal.
+   */
+  decideRace: 'SAME' | 'OPPOSITE' | 'RETIRE' | null = null;
+  /** HU-017/S11: llamadas a `decide`; un 4xx no suma ninguna. */
+  decideCalls = 0;
+  /** HU-017/S15: llamadas a `resetApproval`; el fallo de la reasignación no suma. */
+  resetCalls = 0;
+  /** HU-017/S14: lecturas de la rutina; un 400 de forma no llega hasta acá. */
+  routineCalls = 0;
 
   async create(activity: ActivityDocument): Promise<ActivityRecord> {
     this.createCalls += 1;
@@ -112,6 +126,132 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
         deletedAt: retirement.deletedAt,
         deletedBy: retirement.deletedBy,
         updatedAt: retirement.deletedAt,
+      };
+    }
+  }
+
+  /**
+   * HU-017/S9-S11: espeja la escritura CONDICIONAL del adaptador real. Matchea
+   * sólo si el id y el perfil coinciden, la ocurrencia sigue `PENDING_APPROVAL`
+   * y no está retirada; en cualquier otro caso devuelve `null` sin escribir, que
+   * es lo que hace que un reintento no mueva `approvedAt` y que dos sesiones
+   * simultáneas no se pisen el registro. La decisión es POR OCURRENCIA (S13):
+   * nunca toca a las demás de la serie, ni `deletedAt`, ni el título.
+   */
+  async decide(write: ActivityDecisionWrite): Promise<ActivityRecord | null> {
+    this.decideCalls += 1;
+    // La carrera inyectada se resuelve ANTES del match: el que pierde ve el
+    // estado que dejó el que ganó, igual que contra Mongo.
+    if (this.decideRace !== null) {
+      const index = this.activities.findIndex((activity) => activity.id === write.activityId);
+      const current = this.activities[index];
+      // El que ganó llegó ANTES: su sello es otro, y es el que la respuesta tiene
+      // que devolver (S8). Si el doble sellara al ganador con el instante del
+      // perdedor, el pin no distinguiría «devuelve el ganador» de «reescribe».
+      const winnerAt = new Date(write.approvedAt.getTime() - 60_000);
+      if (current !== undefined) {
+        this.activities[index] =
+          this.decideRace === 'RETIRE'
+            ? { ...current, deletedAt: write.approvedAt, deletedBy: write.approvedBy }
+            : this.decideRace === 'SAME'
+              ? { ...current, status: write.status, approvedBy: write.approvedBy, approvedAt: winnerAt }
+              : { ...current, status: write.status === 'APPROVED' ? 'REJECTED' : 'APPROVED', approvedBy: write.approvedBy, approvedAt: winnerAt };
+      }
+      return null;
+    }
+    const index = this.activities.findIndex(
+      (activity) =>
+        activity.id === write.activityId &&
+        activity.seniorId === write.seniorId &&
+        activity.status === 'PENDING_APPROVAL' &&
+        activity.deletedAt === undefined,
+    );
+    const current = this.activities[index];
+    if (current === undefined) return null;
+    const decided: ActivityRecord = {
+      ...current,
+      status: write.status,
+      approvedBy: write.approvedBy,
+      approvedAt: write.approvedAt,
+      // Mismo criterio que el retiro: el sello lo fija el reloj del caso de uso.
+      updatedAt: write.approvedAt,
+    };
+    this.activities[index] = decided;
+    return decided;
+  }
+
+  /**
+   * HU-017/S15: espeja la lectura del adaptador real. Sólo lo DECIDIDO del perfil
+   * que no está retirado, en orden cronológico: qué se reabre lo decide el plan
+   * del dominio, no el repositorio.
+   */
+  async listDecided(seniorId: string): Promise<readonly ActivityRecord[]> {
+    return this.activities
+      .filter(
+        (activity) =>
+          activity.seniorId === seniorId &&
+          (activity.status === 'APPROVED' || activity.status === 'REJECTED') &&
+          activity.deletedAt === undefined,
+      )
+      .sort((left, right) => left.scheduledAt.getTime() - right.scheduledAt.getTime());
+  }
+
+  /**
+   * HU-017/S14: espeja la consulta del adaptador real —aprobada, no retirada, y
+   * dentro del intervalo SEMIABIERTO `[from, to)`— y su orden por hora. Es el
+   * filtro que define «aparece en la rutina», así que el doble no puede ser más
+   * generoso que Mongo: si el adaptador filtrara mal, este pin no lo delataría,
+   * y por eso el filtro real se pinea en `activityRoutine.mongo.test.ts`.
+   */
+  async listRoutine(
+    seniorId: string,
+    window: { readonly from: Date; readonly to: Date },
+  ): Promise<readonly ActivityRecord[]> {
+    this.routineCalls += 1;
+    return this.activities
+      .filter(
+        (activity) =>
+          activity.seniorId === seniorId &&
+          activity.status === 'APPROVED' &&
+          activity.deletedAt === undefined &&
+          activity.scheduledAt.getTime() >= window.from.getTime() &&
+          activity.scheduledAt.getTime() < window.to.getTime(),
+      )
+      .sort((left, right) => left.scheduledAt.getTime() - right.scheduledAt.getTime());
+  }
+
+  /**
+   * HU-017/S15: espeja la escritura del adaptador real. Reabre SÓLO los ids que
+   * recibe y no reescribe lo que ya está `PENDING_APPROVAL` ni lo retirado, así
+   * que reintentar la reasignación no mueve ningún sello. Limpia las dos claves
+   * —no las deja en `undefined`— para que la ocurrencia vuelva a tener la forma
+   * de una que nunca se decidió, igual que el `$unset` real.
+   */
+  async resetApproval(
+    ids: readonly string[],
+    write: { readonly updatedAt: Date },
+  ): Promise<void> {
+    this.resetCalls += 1;
+    for (const id of ids) {
+      const index = this.activities.findIndex((activity) => activity.id === id);
+      const current = this.activities[index];
+      if (current === undefined) continue;
+      if (current.status === 'PENDING_APPROVAL' || current.deletedAt !== undefined) continue;
+      this.activities[index] = {
+        id: current.id,
+        seniorId: current.seniorId,
+        title: current.title,
+        scheduledAt: current.scheduledAt,
+        timezone: current.timezone,
+        status: 'PENDING_APPROVAL',
+        createdBy: current.createdBy,
+        createdAt: current.createdAt,
+        // Mismo criterio que el retiro: el sello lo fija el reloj del caso de uso.
+        updatedAt: write.updatedAt,
+        ...(current.seriesId === undefined ? {} : { seriesId: current.seriesId }),
+        ...(current.repeat === undefined ? {} : { repeat: current.repeat }),
+        ...(current.deletedAt === undefined ? {} : { deletedAt: current.deletedAt }),
+        ...(current.deletedBy === undefined ? {} : { deletedBy: current.deletedBy }),
       };
     }
   }

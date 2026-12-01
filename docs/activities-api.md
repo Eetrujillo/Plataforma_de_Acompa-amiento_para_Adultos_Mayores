@@ -1,14 +1,17 @@
 # Activities API — contrato del módulo de actividades
 
 Una actividad es lo que el familiar agenda para el adulto mayor: un título y un momento. Este
-documento cubre la creación (HU-013), su repetición (HU-014), su edición (HU-015) y su retiro
-(HU-016). Aprobar y listar la rutina son HUs distintas y no tienen contrato acá todavía (ver «Lo que
-este contrato todavía no expone»).
+documento cubre la creación (HU-013), su repetición (HU-014), su edición (HU-015), su retiro
+(HU-016), la aprobación y el rechazo (HU-017) y la rutina de un día (HU-017). Lo que todavía no tiene
+contrato acá está en «Lo que este contrato todavía no expone».
 
-Todas las rutas exigen `Authorization: Bearer <jwt>` de un usuario con rol `CAREGIVER`. Sin token:
-`401 UNAUTHORIZED`. Con sesión de otro rol: `403 FORBIDDEN`. El guard de rol es
-`requireRole('CAREGIVER')` (`backend/src/shared/middlewares/requireRole.ts`) y va siempre después del
-guard de sesión.
+Todas las rutas exigen `Authorization: Bearer <jwt>`. Sin token: `401 UNAUTHORIZED`. El slice tiene
+cinco rutas: la creación, la edición y el retiro son de un familiar y llevan `requireRole('CAREGIVER')`
+—con una sesión de otro rol, `403 FORBIDDEN`—; la decisión y la rutina llevan
+`requireAnyRole(['CAREGIVER', 'SENIOR'])`, porque el adulto mayor aprueba y ve su día con su propia
+sesión, y ahí la autorización fina la resuelve el caso de uso (que responde el `404` uniforme o el
+`403` de la etiqueta). Los dos guards viven en
+`backend/src/shared/middlewares/requireRole.ts` y van siempre después del guard de sesión.
 
 La propiedad de la actividad **no** vive en la actividad: vive en el vínculo entre el familiar y el
 perfil (`seniorlinks`, ver «Propiedad por vínculos» en `docs/seniors-api.md`). Una actividad es de
@@ -112,12 +115,14 @@ el nombre del perfil (`collapseSpaces`, `backend/src/shared/domain/text.ts`). Lo
 máximo son los 60 caracteres ya normalizados, en puntos de código —no en bytes ni en unidades UTF-16—.
 
 El sobre `{ activity, warnings }` es propio de este slice y se aparta del cuerpo plano de
-`docs/seniors-api.md` a propósito: `warnings` habla del pedido, no del recurso. Una lista futura será
-`{ activities: [] }`.
+`docs/seniors-api.md` a propósito: `warnings` habla del pedido, no del recurso. La lista es el sobre
+`{ date, activities }` de la rutina, no un `{ activities: [] }` suelto («La rutina del día»).
 
-No se emite header `Location`: apuntaría a una ruta de lectura que pertenece a HU-018, y este repo ya
-tuvo un documento de estado afirmando que faltaba un endpoint cuando la ruta existía. Acá no se
-declara una ruta que no está.
+El `201` no emite header `Location` ni siquiera ahora que hay una ruta de lectura: la lectura del
+slice es la rutina de **un día local** —`GET /api/seniors/:id/activities?date=`—, no el recurso que se
+acaba de crear, y un `Location` apuntaría a una URL que no devuelve esa ocurrencia. Este repo ya tuvo
+un documento de estado afirmando que faltaba un endpoint cuando la ruta existía; acá no se declara una
+ruta que no está, ni se promete una que devuelva otra cosa.
 
 Errores:
 
@@ -168,7 +173,7 @@ Detalles que fija el contrato:
 - `warnings` es **siempre** un arreglo: `[]` cuando no hay nada que avisar. Nunca falta y nunca es
   `null`, para que el cliente no distinga «no hay advertencias» de «el servidor no las manda».
 - `SCHEDULED_IN_PAST` no bloquea nada: la actividad queda en el mismo estado que cualquier otra y
-  sigue el camino de aprobación de HU-017.
+  sigue el camino de aprobación de HU-017 («Aprobar o rechazar una actividad»).
 - Con repetición (HU-014) se evalúa **sólo sobre la primera ocurrencia**, con el mismo reloj leído una
   sola vez por pedido; las ocurrencias siguientes no se comparan contra el reloj («Repetir una
   actividad»).
@@ -247,13 +252,16 @@ La respuesta de una serie agrega `occurrences` al sobre de HU-013:
 - Cada ocurrencia se serializa con **exactamente** los nueve campos de HU-013 (`id`, `seniorId`,
   `title`, `scheduledAt`, `timezone`, `status`, `createdBy`, `createdAt`, `updatedAt`). La serie **no**
   agrega `seriesId` ni `repeat` al JSON: son persistencia, el panel ya sabe qué pidió, y un mapper
-  menos es un lugar menos donde divergir. Leer la serie es de HU-018.
+  menos es un lugar menos donde divergir. Ninguna ruta expone `seriesId` ni `repeat`, tampoco ahora que
+  existe la lectura: la rutina de HU-017 devuelve el mismo sobre de nueve campos, y la agenda del panel
+  es de HU-018.
 - Cada ocurrencia conserva la **hora de pared** de `localDateTime` —`08:30` en el ejemplo— y su
   instante UTC se resuelve contra el `timezone` del perfil día por día, nunca sumando 24 horas: un
   `DAILY` que cruza un cambio de horario mueve el instante y deja la hora de pared igual. La regla de
   la zona es la de la skill `activities-hexagonal` §2.
 - Toda ocurrencia nace en el mismo estado que una actividad de una sola vez («El estado de la
-  actividad»): la repetición no adelanta nada de HU-017.
+  actividad»): `PENDING_APPROVAL`, sin excepción. La repetición no aprueba nada; cada ocurrencia se
+  decide por separado («Aprobar o rechazar una actividad»).
 - Sin `repeat`, y también con `"ONCE"` explícito, el sobre **no** cambia: `201` con
   `{ activity, warnings }` y sin `occurrences`. Es el cuerpo de HU-013 byte a byte, y su pin sigue
   comparándolo entero.
@@ -295,37 +303,262 @@ cambian con una serie, porque la autorización no mira el cuerpo del pedido.
 
 ## El estado de la actividad
 
-`status` es una enumeración cerrada de tres valores:
+`status` es una enumeración cerrada de tres valores, y desde HU-017 tiene una sola transición:
 
-- `PENDING_APPROVAL` — «por aprobar». Es el estado en que **toda** actividad nace en HU-013.
-- `APPROVED` — la actividad fue aceptada. HU-013 no lo escribe nunca.
-- `REJECTED` — la actividad fue rechazada. HU-013 no lo escribe nunca.
+- `PENDING_APPROVAL` — «por aprobar». Es el estado en que **toda** actividad nace en HU-013, y en el
+  que nace también la ocurrencia nueva que inserta la edición.
+- `APPROVED` — la actividad fue aceptada, por el adulto mayor o por el cuidador de confianza
+  («Aprobar o rechazar una actividad»). HU-013 no lo escribía nunca; lo escribe HU-017.
+- `REJECTED` — la actividad fue rechazada, por esos mismos dos actores. HU-013 no lo escribía nunca;
+  lo escribe HU-017.
 
-HU-013 escribe **sólo** `PENDING_APPROVAL`, siempre, y el cuerpo del pedido no tiene ningún campo que
-permita pedir otro estado: pedirlo es `400 INVALID_BODY`. Las transiciones, quién puede aprobar
-—el adulto mayor o el cuidador de confianza—, el rechazo y el registro de quién aprobó y cuándo
-(`approvedBy`, `approvedAt`) son de HU-017 y no existen todavía en el modelo.
+La fábrica de HU-013 escribe **sólo** `PENDING_APPROVAL`, siempre, y el cuerpo del pedido no tiene
+ningún campo que permita pedir otro estado: pedirlo es `400 INVALID_BODY`. La única transición que
+existe —`PENDING_APPROVAL → APPROVED | REJECTED`— la escribe el `PUT …/approval` de HU-017, con
+`approvedBy` y `approvedAt` como registro de quién la dio y cuándo, y no se deshace: el camino de
+vuelta a «por aprobar» es la reasignación del cuidador de confianza, no un segundo pedido.
 
-Ninguna ruta enumera actividades en esta HU, así que el criterio «no aparece en la rutina del adulto
-mayor hasta la aprobación» se cumple por construcción. Cuando HU-018 construya la rutina tendrá que
-filtrar `status: 'APPROVED'`; queda escrito acá para que no se invente después como si fuera un campo
-más.
+«No aparece en la rutina del adulto mayor hasta la aprobación» se cumple por el filtro, no por
+ausencia de ruta: la rutina lee **sólo** `status: 'APPROVED'` y no retiradas («La rutina del día»).
+Una `REJECTED` no aparece nunca, que es el tercer criterio de la HU.
+
+## Aprobar o rechazar una actividad — HU-017
+
+`PUT /api/seniors/:id/activities/:activityId/approval` decide **una** ocurrencia: la aprueba o la
+rechaza. Es la ruta que transita el `status` que HU-013 sólo supo crear, y por eso su unidad es la
+ocurrencia y no la serie.
+
+```http
+PUT /api/seniors/507f1f77bcf86cd799439011/activities/6710f2a41b2c3d4e5f607182/approval
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{ "decision": "APPROVED" }
+```
+
+```http
+200 OK
+
+{
+  "activity": {
+    "id": "6710f2a41b2c3d4e5f607182",
+    "seniorId": "507f1f77bcf86cd799439011",
+    "title": "Caminata matutina",
+    "scheduledAt": "2026-03-14T13:30:00.000Z",
+    "timezone": "America/Bogota",
+    "status": "APPROVED",
+    "createdBy": "507f1f77bcf86cd799439012",
+    "createdAt": "2026-11-05T20:41:00.000Z",
+    "updatedAt": "2026-11-07T09:12:00.000Z",
+    "approvedBy": "507f1f77bcf86cd799439011",
+    "approvedAt": "2026-11-07T09:12:00.000Z"
+  }
+}
+```
+
+El sobre es el de la creación sin `warnings` y sin `occurrences`: la decisión no habla del pedido,
+habla de la ocurrencia. `PUT` y no `POST` porque la operación es **idempotente** (§ «Repetir la misma
+decisión, y la que no se reescribe»: repetirla responde `200` con el mismo cuerpo y no escribe nada).
+
+`decision` es obligatoria y de la enumeración cerrada `"APPROVED" | "REJECTED"`; cualquier otro
+valor es `400 INVALID_DECISION` con `details.field: "decision"`. El cuerpo **no** define ningún otro
+campo —`status` incluido: el estado no se pide, se decide—, así que uno de más es `400 INVALID_BODY`
+con `details.field`, igual que en la creación. La forma del cuerpo se juzga **antes** de la autoridad,
+como la fecha de la rutina: un `400` no consulta la colección ni resuelve el vínculo.
+
+### Quién decide, y por qué el `403` no rompe la regla del `404`
+
+Dos actores y ninguno más:
+
+- **el adulto mayor**, con su propia sesión `SENIOR`, y sólo sobre su propio perfil;
+- **el cuidador de confianza**, es decir el familiar vinculado con `role: 'OWNER'` en `seniorlinks`: el
+  **cuidador principal** que HU-011 designa con `PUT /api/seniors/:id/primary-caregiver`, del que sólo
+  puede haber uno activo. No hay campo nuevo, ni etiqueta paralela, ni migración: la etiqueta que
+  HU-005 declaró informativa es, desde esta HU, la que autoriza exactamente este acto.
+
+La consecuencia se asume y por eso queda escrita: `role` deja de ser decorativo para **una**
+operación —decidir— y sigue sin cambiar nada más (`profiles-hexagonal` §2: los N familiares conservan
+permisos equivalentes sobre todo lo demás). Un familiar vinculado que no es el de confianza crea,
+edita, retira, lee la rutina y ve las actividades; lo que no puede es decidirlas.
+
+El resto de los casos sigue siendo el `404 SENIOR_NOT_FOUND` uniforme, con el mismo cuerpo que en la
+creación: perfil ajeno, inexistente, con id mal formado, o el de una sesión `SENIOR` que no es la del
+perfil. Nunca se confirma que exista, ni siquiera para decir que no es suyo.
+
+Un familiar **vinculado** que no es el de confianza recibe `403 NOT_TRUSTED_CAREGIVER`. La regla del
+`404` uniforme protege los perfiles **ajenos** —ahí un `403` confirmaría que el id existe—; acá quien
+pide ya sabe que el perfil existe, porque está en su red de cuidadores, y `profiles-hexagonal` §2 le
+da permiso de lectura sobre él. Un `404` sería mentirle a alguien que ya ve el perfil, y el panel no
+podría distinguirlo de un error de id. El mensaje, además, no nombra a quién sí puede: a una sesión
+vinculada no se le cuenta quién es el de confianza, igual que el `403 FORBIDDEN` del guard no nombra
+el rol que falta.
+
+### La decisión es de una ocurrencia, no de la serie
+
+La decisión toca **exactamente una** ocurrencia —la del `:activityId` del path— y no arrastra a la
+serie: las demás ocurrencias conservan su estado, y la consecuencia se asume y se documenta porque es
+la decisión de la HU. Una serie `DAILY` de 30 días se decide ocurrencia por ocurrencia; aprobar la de
+mañana no aprueba la de pasado mañana, y la rutina muestra sólo las que ya están `APPROVED`.
+
+El porqué: aprobar es un acto del adulto mayor o de su cuidador de confianza sobre un día concreto de
+su vida, no una configuración de la serie. Arrastrar la decisión escribiría una aprobación que nadie
+dio sobre días que todavía no se vivieron, y el registro de `approvedBy`/`approvedAt` —que es
+justamente lo que el criterio pide guardar— quedaría afirmando algo falso sobre esas ocurrencias. Por
+la misma razón `seriesId` y `repeat` siguen sin salir en el JSON: la decisión no es una propiedad de
+la serie que el panel pueda leer y reusar.
+
+### Repetir la misma decisión, y la que no se reescribe
+
+- **Mismo signo sobre una ocurrencia ya decidida**: `200` con el mismo cuerpo y **sin escribir nada**.
+  `approvedAt` no se mueve y `updatedAt` tampoco. Es el `PUT` idempotente del contrato: reintentar por
+  una red que se cortó no es un error ni un segundo registro.
+- **Signo contrario sobre una ocurrencia ya decidida**: `409 ACTIVITY_ALREADY_DECIDED`, y no se
+  escribe. `PENDING_APPROVAL → APPROVED | REJECTED` es la única transición; reescribir `approvedBy` y
+  `approvedAt` destruiría la auditoría de «quedó registrado quién la dio y cuándo». El camino de
+  vuelta a «por aprobar» es el cambio de cuidador de confianza («Reasignar al cuidador de
+  confianza»), no un segundo `PUT`.
+- **Una ocurrencia retirada no se decide**: `404 ACTIVITY_NOT_FOUND`, el mismo cuerpo que la edición y
+  el retiro. Aprobar no resucita nada.
+
+El registro se escribe también al **rechazar**: es la misma decisión con el signo opuesto y sin el
+autor el rechazo no sería auditable. `approvedBy` sale siempre de la **sesión**, nunca del cuerpo, y
+`approvedAt` del reloj del servidor, leído una sola vez por pedido; un reintento idempotente ni
+siquiera lee el reloj, porque no tiene nada que sellar.
+
+### La serialización es aditiva
+
+Una ocurrencia por aprobar sigue serializando **exactamente** los nueve campos de HU-013. Una
+decidida **suma** dos: `approvedBy` y `approvedAt`. Es el mismo criterio del slice para `occurrences`
+(HU-014) y para `seriesId`/`repeat` (HU-015): un campo que no existe no aparece con `null`, así que
+ningún sobre ya pineado cambia de forma. La rutina y la edición devuelven la ocurrencia decidida con
+los once campos y la por aprobar con nueve, con el mismo mapeo en las tres rutas.
+
+Errores:
+
+| Status | `error.code` | Cuándo |
+| --- | --- | --- |
+| `400` | `INVALID_DECISION` | `decision` falta, no es texto o no es `APPROVED` ni `REJECTED`. `details.field: "decision"` |
+| `400` | `INVALID_BODY` | el cuerpo no es un objeto, o trae un campo que esta ruta no define —`status` incluido—; `details.field` marca cuál |
+| `401` | `UNAUTHORIZED` | no hay sesión, o el token no sirve |
+| `403` | `FORBIDDEN` | la sesión no es de rol `CAREGIVER` ni `SENIOR` |
+| `403` | `NOT_TRUSTED_CAREGIVER` | la sesión es de un familiar vinculado con `role: 'FAMILY'`: puede ver el perfil, no decidir. No se escribe nada |
+| `404` | `SENIOR_NOT_FOUND` | el perfil es ajeno, no existe, el id está mal formado, es el de un `CAREGIVER`, o la sesión `SENIOR` no es la del perfil: **mismo status, mismo código y mismo mensaje**, sin `details` |
+| `404` | `ACTIVITY_NOT_FOUND` | `:activityId` mal formado, inexistente, de otro perfil o **retirado**: mismo cuerpo en los cuatro casos |
+| `409` | `ACTIVITY_ALREADY_DECIDED` | la ocurrencia ya está `APPROVED` o `REJECTED` con el **otro** signo. No se escribe nada |
+
+## La rutina del día — HU-017
+
+`GET /api/seniors/:id/activities?date=YYYY-MM-DD` devuelve la rutina de **un** día local: sólo las
+ocurrencias `APPROVED` y no retiradas de ese día, ordenadas por hora. Cualquier relación con el perfil
+puede leerla —el adulto mayor, el cuidador de confianza y cualquier otro familiar vinculado—, porque
+**mirar no decide**: el `403 NOT_TRUSTED_CAREGIVER` protege el acto de aprobar o rechazar, no el de
+ver. Acotar la lectura a la etiqueta de confianza le escondería la rutina a la mitad de la red de
+cuidadores sin que ninguna HU lo pida.
+
+```http
+GET /api/seniors/507f1f77bcf86cd799439011/activities?date=2026-03-14
+Authorization: Bearer <jwt>
+```
+
+```http
+200 OK
+
+{
+  "date": "2026-03-14",
+  "activities": [
+    {
+      "id": "6710f2a41b2c3d4e5f607182",
+      "seniorId": "507f1f77bcf86cd799439011",
+      "title": "Caminata matutina",
+      "scheduledAt": "2026-03-14T13:30:00.000Z",
+      "timezone": "America/Bogota",
+      "status": "APPROVED",
+      "createdBy": "507f1f77bcf86cd799439012",
+      "createdAt": "2026-11-05T20:41:00.000Z",
+      "updatedAt": "2026-11-07T09:12:00.000Z",
+      "approvedBy": "507f1f77bcf86cd799439011",
+      "approvedAt": "2026-11-07T09:12:00.000Z"
+    }
+  ]
+}
+```
+
+- El sobre es `{ date, activities }`: `date` es el día que **se devolvió** —el pedido o el hoy del
+  perfil—, así que el cliente no tiene que adivinar qué día leyó. `activities` es siempre un arreglo;
+  un día sin rutina es `200` con `[]`, no un `404`.
+- `date` es opcional. Sin él la respuesta es el **hoy del perfil**, resuelto en su `timezone`: a las
+  21:00 de Bogotá el día del adulto mayor no es el que dice el servidor en UTC.
+- La forma es `YYYY-MM-DD` exacta y la fecha tiene que existir en el calendario (`2026-02-30` no).
+  Cualquier otra cosa —`date=` vacío, un parámetro repetido, un texto con hora— es `400 INVALID_DATE`
+  con `details.field: "date"`, y se juzga **antes** de la autoridad: un pedido mal formado no consulta
+  la colección ni resuelve el vínculo.
+- El día se convierte en el intervalo **semiabierto** `[00:00 local, 00:00 local del día siguiente)`
+  con el `timezone` **del perfil** —el de la agenda de hoy, no el snapshot de cada ocurrencia—. Es la
+  misma frontera de día de la edición, del retiro y de la reapertura, y semiabierta a propósito: un día
+  con cambio de horario dura 23 o 25 horas, y así no se cuenta dos veces una ocurrencia del borde ni
+  se pierde ninguna.
+- `status: 'APPROVED'` es el filtro, no un detalle del cliente. `PENDING_APPROVAL` no está —es el
+  «hasta que la acepte» del criterio— y `REJECTED` tampoco: una actividad rechazada no aparece en la
+  rutina. Las retiradas por HU-016 quedan fuera por su marca (`deletedAt` ausente en la consulta).
+- El orden es la hora (`scheduledAt`), no el orden de inserción, y lo sirve el índice
+  `{ seniorId: 1, status: 1, scheduledAt: 1 }` del modelo.
+
+Errores:
+
+| Status | `error.code` | Cuándo |
+| --- | --- | --- |
+| `400` | `INVALID_DATE` | `?date` no es un día de calendario `YYYY-MM-DD`: texto con otra forma, fecha inexistente, valor vacío o parámetro repetido. `details.field: "date"` |
+| `401` | `UNAUTHORIZED` | no hay sesión, o el token no sirve |
+| `403` | `FORBIDDEN` | la sesión no es de rol `CAREGIVER` ni `SENIOR` |
+| `404` | `SENIOR_NOT_FOUND` | el perfil es ajeno, no existe, el id está mal formado, es el de un `CAREGIVER`, o la sesión `SENIOR` no es la del perfil: mismo cuerpo que en la creación |
+
+## Reasignar al cuidador de confianza — HU-017
+
+Reasignar el cuidador principal **reabre** las decisiones del perfil: toda ocurrencia no retirada
+cuyo día local sea hoy o posterior vuelve a `PENDING_APPROVAL` y pierde `approvedBy` y `approvedAt`.
+Lo de días anteriores no se toca —es historial— y tampoco se borra nada (el criterio dice «deja las
+actividades en por aprobar, no las borra»).
+
+La reapertura acompaña un **cambio** de designación, no un pedido idempotente: si el cuerpo pide
+asignar a quien **ya** es el `OWNER`, la ruta responde el mismo `200 { primaryCaregiverId }` y no toca
+ninguna ocurrencia. Sin eso, un reintento del cliente borraría las aprobaciones del día sin que nadie
+haya cambiado de cuidador.
+
+- La ruta es la de HU-011, sin cambios: `PUT /api/seniors/:id/primary-caregiver`. No hay ruta nueva en
+  esta HU.
+- Alcanza a lo decidido por **cualquier** aprobador, incluido el adulto mayor: un cambio de
+  designación reabre la decisión para el nuevo de confianza, sin mirar quién la había dado.
+- La frontera es el **día local de cada ocurrencia**, leída en el `timezone` que esa ocurrencia guardó
+  al crearse —el snapshot de HU-013—, y no en la zona actual del perfil: es la misma frontera del
+  retiro.
+- `DELETE /api/seniors/:id/caregivers/:caregiverId` **no** reabre nada. Desvincular al de confianza
+  pasa por transferir la etiqueta primero —el `OWNER` responde `409 CURRENT_OWNER` desde HU-012—, así
+  que el reset ocurre en la reasignación y el `DELETE` del vínculo ya degradado no tiene nada nuevo
+  que reabrir. Un disparador en la revocación sería una escritura que no cambia nada o, peor, una que
+  reabriera el perfil entero al desvincular a un familiar cualquiera.
+- Es una **escritura** del slice `seniors` hacia `activities`, por un puerto angosto, y no un cálculo
+  al leer. El porqué está en la skill `activities-hexagonal`: recalcular al leer duplicaría la regla
+  de confianza en cada lector, haría que la rutina de ayer dependa de la designación de hoy y dejaría
+  el estado guardado mintiendo sobre lo que el adulto mayor aprobó.
 
 ## Lo que este contrato todavía no expone
 
-No hay `GET` ni ruta de listado de actividades, y no es un olvido. Repetir salió de esta lista con
-HU-014, editar con HU-015 y eliminar con HU-016: sus contratos están en «Repetir una actividad»,
-«Editar una actividad» y «Retirar una actividad».
+Cada superficie salió de esta lista con su HU: repetir con HU-014, editar con HU-015, eliminar con
+HU-016, y aprobar, rechazar y listar la rutina con HU-017. Sus contratos están en «Repetir una
+actividad», «Editar una actividad», «Retirar una actividad», «Aprobar o rechazar una actividad» y «La
+rutina del día».
+
+Queda una sola cosa fuera, y es de pantalla y de dispositivo:
 
 | Superficie | HU dueña |
 | --- | --- |
-| Listar la rutina del día | HU-018 |
-| Aprobar, rechazar y designar al cuidador de confianza | HU-017 |
-| Recordatorios locales en el dispositivo | HU-018 |
+| La agenda del día en el panel del cuidador y los recordatorios locales | HU-018 |
 
-Agregar cualquiera de las tres acá adelanta decisiones que esas HUs tienen que tomar con su criterio
-delante, y el modelo (`status`, `timezone`, `scheduledAt`, `deletedAt`) está pensado para que las tres
-entren sin reescribir lo que HU-013 creó.
+HU-017 entrega la **ruta** que esa pantalla va a consumir —el `GET` de la rutina— porque sin ella la
+aprobación no tendría efecto observable; lo que sigue siendo de HU-018 es la pantalla, la navegación
+y los recordatorios en el dispositivo, que no se programan desde el servidor. El modelo (`status`,
+`timezone`, `scheduledAt`, `deletedAt`, `approvedBy`, `approvedAt`) está pensado para que esa HU entre
+sin reescribir nada de lo que ya hay.
 
 ## Editar una actividad — HU-015
 
@@ -403,7 +636,9 @@ HU-019, que cuelga del documento de la ocurrencia.
 ### Lo que la edición no cambia
 
 - **`status`**, en ninguna ocurrencia: no lo crea, no lo transita y no lo devuelve a
-  `PENDING_APPROVAL`. Aprobar, rechazar y sus marcas son de HU-017.
+  `PENDING_APPROVAL`. Aprobar, rechazar y sus marcas son de HU-017 («Aprobar o rechazar una
+  actividad»), y la única forma de volver a «por aprobar» es reasignar al cuidador de confianza, no
+  editar la serie.
 - **El pasado**, ni un documento ni un campo.
 - **El `timezone`** de las ocurrencias: el snapshot con el que nacieron se conserva aunque el perfil
   haya cambiado de zona, y los instantes nuevos se resuelven contra ese snapshot.
@@ -413,8 +648,12 @@ HU-019, que cuelga del documento de la ocurrencia.
   este código.
 
 Las ocurrencias **nuevas** nacen con la fábrica de HU-013, es decir `PENDING_APPROVAL`: la edición no
-tiene parámetro para pedir otro estado. Cuando HU-017 gobierne la aprobación, su regla decide si una
-ocurrencia nueva hereda el estado de la serie.
+tiene parámetro para pedir otro estado. HU-017 ya decidió la pregunta que esta nota dejaba abierta, y
+la decisión es que **no hereda**: la ocurrencia que la edición inserta nace por aprobar aunque sus
+vecinas de serie estén `APPROVED`, porque cada decisión es de su ocurrencia (es la misma regla del
+`PUT …/approval`) y heredarla escribiría una aprobación que nadie dio sobre un día que el adulto mayor
+todavía no vio. Editar tampoco reabre lo ya decidido: esta ruta no escribe `status`, `approvedBy` ni
+`approvedAt` en ninguna ocurrencia existente.
 
 ### Pasar a una sola vez, y volver a una serie
 
@@ -519,8 +758,8 @@ estado ya es el que pidió.
   `404 ACTIVITY_NOT_FOUND` de la tabla de abajo, porque para la API no existe. Es la única línea de
   HU-015 que esta HU cambia.
 - La **lectura de la serie no filtra** las ocurrencias retiradas, y es a propósito: el plan de la
-  edición tiene que ver que la serie se retiró para negarse, y quien filtra es quien arma la rutina
-  del día (HU-018).
+  edición tiene que ver que la serie se retiró para negarse, y quien filtra es la rutina del día
+  (HU-017, «La rutina del día»). La pantalla que la consume es de HU-018.
 - Una serie con ocurrencias retiradas **no se edita**: `404 ACTIVITY_NOT_FOUND`, venga el `PATCH` de
   la ocurrencia que venga. Si no, editar una ocurrencia pasada que el retiro dejó viva re-expandiría
   la serie e insertaría ocurrencias nuevas: la actividad retirada reaparecería.
@@ -537,7 +776,9 @@ hay cliente React Native todavía—. Queda escrito para que la pantalla no lo o
 - Los **recordatorios locales** son de HU-018 y viven en el dispositivo. El servidor cumple su parte
   garantizando que ninguna ocurrencia de hoy en adelante quede visible para el cliente: retirar no
   programa ni cancela nada, sólo saca la ocurrencia de las lecturas de la rutina.
-- **`status`** no se toca, y las transiciones siguen siendo de HU-017.
+- **`status`** no se toca: retirar no aprueba, no rechaza y no reabre. Las transiciones las escribe
+  el `PUT …/approval` de HU-017 y la vuelta a «por aprobar» la dispara la reasignación del cuidador de
+  confianza; el retiro no participa de ninguna de las dos.
 - El **`timezone`** ni los instantes de las ocurrencias retiradas: son el snapshot con el que nacieron
   y el retiro no los reinterpreta.
 - El **pasado**, ni un documento ni un campo.
@@ -562,14 +803,21 @@ nunca ocurrió. La decisión se escribe en la HU, no se improvisa por tabla; la 
 ## Persistencia
 
 - Colección `activities`, modelo `backend/src/shared/models/Activity.ts`.
-- Índice `{ seniorId: 1, scheduledAt: 1 }`: es la consulta que la rutina de HU-018 va a hacer (las
-  actividades de un perfil, ordenadas por hora).
+- Índices `{ seniorId: 1, scheduledAt: 1 }` —el listado por perfil y el aislamiento de la serie— y,
+  desde HU-017, `{ seniorId: 1, status: 1, scheduledAt: 1 }`: la consulta de la rutina filtra perfil y
+  estado (`APPROVED`) y acota por hora, así que el índice por perfil solo la dejaría leer todas las
+  ocurrencias para descartar la mayoría.
 - La actividad guarda `timezone` y **no** recalcula la zona del perfil: una actividad creada en
   `America/Bogota` sigue diciendo `America/Bogota` aunque el perfil se mueva, porque ese es el valor
   con el que se resolvió su `scheduledAt`.
 - El retiro (HU-016) agrega `deletedAt` y `deletedBy` opcionales, sin `default`: un documento que no
-  los tiene está en la rutina. Quien lea la rutina o el historial filtra `deletedAt: null`, que en
-  Mongo también matchea los documentos anteriores a la HU; filtrar `{ $ne: null }` los dejaría fuera.
+  los tiene está en la rutina. Quien lea la rutina o el historial filtra por la **ausencia** de
+  `deletedAt` —`null` o `{ $exists: false }` matchean también los documentos anteriores a HU-016, y la
+  rutina consulta la segunda forma—; filtrar `{ $ne: null }` los dejaría fuera.
+- La decisión (HU-017) agrega `approvedBy` y `approvedAt` opcionales, también sin `default` y por la
+  misma razón: una ocurrencia por aprobar no tiene decisión que registrar, y ningún documento
+  anterior necesita migración ni backfill. `status` sigue siendo la fuente de verdad del estado; los
+  dos campos son su auditoría.
 - Crear una actividad no escribe `linkStatus`, no toca `seniorlinks`, no toca el consentimiento del
   titular ni la ficha médica. Un perfil `PENDING` puede tener actividades esperando: el criterio pide
   que el familiar sea dueño del perfil, no que el teléfono ya esté vinculado.

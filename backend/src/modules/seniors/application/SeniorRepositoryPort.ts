@@ -50,6 +50,20 @@ export interface SeniorRepositoryPort {
   ): Promise<SeniorProfileRecord | null>;
 
   /**
+   * HU-017/S7: el perfil por id, sin vínculo de por medio: es la lectura de la
+   * sesión del propio adulto mayor. `null` para inexistente y para id mal
+   * formado, indistinguibles a propósito: el 404 del slice nunca confirma que
+   * el perfil exista.
+   */
+  findSeniorProfileById(seniorId: string): Promise<SeniorProfileRecord | null>;
+
+  /**
+   * HU-017/S6: el rol del vínculo `ACTIVE` de ese par —`'OWNER'` es el cuidador
+   * de confianza—, o `null` si no hay vínculo o algún id está mal formado.
+   */
+  findActiveCaregiverRole(seniorId: string, caregiverId: string): Promise<SeniorLinkRole | null>;
+
+  /**
    * S1/S3: idempotente para un vínculo ya existente; nunca revoca los demás.
    * HU-012/S11: un vínculo `REVOKED` de ese par se **reactiva** en vez de
    * devolverse sin cambios —`status` a `ACTIVE`, `role` a `FAMILY`, `invitedBy`

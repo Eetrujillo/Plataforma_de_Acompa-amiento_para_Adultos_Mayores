@@ -142,7 +142,7 @@ test('SONDA S6/S11: ningún camino escribe sin vínculo ACTIVE y los cinco 404 s
   });
 });
 
-test('SONDA S17: la ruta no expone lectura y la edición (HU-015) exige sesión', async () => {
+test('SONDA S17: la colección responde la rutina de HU-017 y ver una ocurrencia no existe', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
     const token = seedCaregiver(harness, CG_ID, 'probe3@example.com');
@@ -152,27 +152,42 @@ test('SONDA S17: la ruta no expone lectura y la edición (HU-015) exige sesión'
 
     // HU-015: la EDICIÓN llegó a este slice —`PATCH
     // /api/seniors/:id/activities/:activityId`—, así que sin sesión la ruta de la
-    // ocurrencia responde el `401` del guard y no el `404` del fallback. La
-    // LECTURA sigue sin existir: listar es de HU-018 y ver una ocurrencia, de
-    // esa misma HU, así que las dos superficies de lectura son el 404 genérico.
+    // ocurrencia responde el `401` del guard y no el `404` del fallback.
+    // HU-017/S14: la LECTURA de la colección también llegó —la rutina del día—,
+    // así que con sesión responde `200` con el sobre `{ date, activities }`.
+    // Ver UNA ocurrencia sigue sin existir: esa superficie es el 404 genérico.
     const edicionSinSesion = await patch(base, item, { title: 'Caminata' });
     assert.equal(edicionSinSesion.status, 401, edicionSinSesion.text);
     assert.equal(errorEnvelope(edicionSinSesion.json).code, 'UNAUTHORIZED');
 
+    const rutina = await get(base, path, auth(token));
+    assert.equal(rutina.status, 200, rutina.text);
+    assert.deepEqual(Object.keys(rutina.json as Record<string, unknown>).sort(), [
+      'activities',
+      'date',
+    ]);
+
+    // El `PATCH` y el `HEAD` de la colección: el `PATCH` sigue sin existir —es
+    // el fallback—, y el `HEAD` lo atiende la ruta de la rutina, porque Express
+    // sirve `HEAD` con el handler de `GET`.
+    const patchColeccion = await fetch(`${base}${path}`, {
+      method: 'PATCH',
+      headers: auth(token),
+    });
+    assert.equal(patchColeccion.status, 404);
+    const headColeccion = await fetch(`${base}${path}`, { method: 'HEAD', headers: auth(token) });
+    assert.equal(headColeccion.status, 200);
+
     const results = [
-      await get(base, path, auth(token)),
       await get(base, item, auth(token)),
       await put(base, path, { title: 'x', localDateTime: '2026-03-14T08:30' }, auth(token)),
       await del(base, path, auth(token)),
-      await fetch(`${base}${path}`, { method: 'PATCH', headers: auth(token) }),
-      await fetch(`${base}${path}`, { method: 'HEAD', headers: auth(token) }),
     ];
     for (const res of results) {
       assert.equal(res.status, 404, `status ${res.status}`);
     }
-    // Los cuatro del fallback traen cuerpo JSON; el `PATCH` y el `HEAD` de la
-    // colección sólo se pinean por status, porque el fallback no siempre serializa.
-    for (const res of results.slice(0, 4)) {
+    // Las tres son el sobre del fallback.
+    for (const res of results) {
       const envelope = errorEnvelope((res as { json: unknown }).json);
       assert.equal(envelope.code, 'NOT_FOUND');
     }

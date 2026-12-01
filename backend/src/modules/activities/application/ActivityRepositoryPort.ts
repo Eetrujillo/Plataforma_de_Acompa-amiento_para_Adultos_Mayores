@@ -1,4 +1,5 @@
 import type { ActivityDocument, ActivityRecord } from '../domain/activity.ts';
+import type { DecisionWrite } from '../domain/approval.ts';
 import type { SeriesEditUpdate } from '../domain/seriesEdit.ts';
 
 /**
@@ -49,6 +50,39 @@ export interface ActivityRepositoryPort {
   listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]>;
 
   /**
+   * HU-017/S14: la RUTINA del día: las ocurrencias del perfil que caen en el
+   * intervalo semiabierto `[from, to)` —el día local ya resuelto por
+   * `dayWindow`—, en orden cronológico.
+   *
+   * El filtro de estado y de retiro vive ACÁ a propósito: `status: 'APPROVED'` y
+   * `deletedAt` ausente son la definición GUARDADA de «aparece en la rutina» —la
+   * misma que la reapertura de S15 revierte al devolver la ocurrencia a
+   * `PENDING_APPROVAL`—. Repetirla en cada lector dejaría dos definiciones del
+   * mismo criterio; y `deletedAt` ausente, no `null`, es la forma en que el
+   * retiro suave de HU-016 marca lo retirado.
+   *
+   * Lo que NO se decide acá es QUÉ es «un día»: la ventana llega resuelta desde
+   * el dominio con la zona del perfil, para que un repositorio no pueda
+   * introducir una segunda frontera de día.
+   */
+  listRoutine(
+    seniorId: string,
+    window: { readonly from: Date; readonly to: Date },
+  ): Promise<readonly ActivityRecord[]>;
+
+  /**
+   * HU-017/S15: las ocurrencias DECIDIDAS del perfil —`APPROVED` o `REJECTED`—
+   * que no están retiradas, en orden cronológico. Es la lectura que el plan de la
+   * reapertura necesita cuando cambia el cuidador de confianza.
+   *
+   * Qué se reabre NO se decide acá: el repositorio devuelve lo decidido y el
+   * dominio (`planApprovalReset`) elige los ids, con la frontera de día local de
+   * cada ocurrencia. Filtrar en la consulta por fecha obligaría a repetir en
+   * Mongo una regla que ya vive en el dominio, y a hacerlo con una sola zona.
+   */
+  listDecided(seniorId: string): Promise<readonly ActivityRecord[]>;
+
+  /**
    * HU-016/S5/S7: escribe el retiro de esos documentos UNA sola vez: les pone
    * `deletedAt` y `deletedBy` y no reescribe el de una ocurrencia que ya lo
    * tenía. Un arreglo vacío no toca la colección, que es lo que hace que un
@@ -66,6 +100,40 @@ export interface ActivityRepositoryPort {
    * ninguna —una serie entera en el pasado, reprogramada hacia adelante—.
    */
   applySeriesEdit(write: SeriesEditWrite): Promise<readonly ActivityRecord[]>;
+
+  /**
+   * HU-017/S11: escribe la decisión sobre UNA ocurrencia, en una sola escritura
+   * CONDICIONAL a que siga `PENDING_APPROVAL` y no esté retirada. Devuelve la
+   * ocurrencia ya decidida, o `null` cuando el filtro no matcheó: alguien decidió
+   * primero, o la retiraron, y esa escritura manda. Es lo que hace que dos
+   * sesiones simultáneas no se pisen el registro de S4.
+   *
+   * Nunca toca otras ocurrencias de la serie (S13), ni `deletedAt`, ni `title`.
+   */
+  decide(write: ActivityDecisionWrite): Promise<ActivityRecord | null>;
+
+  /**
+   * HU-017/S15: reabre esas ocurrencias en UNA escritura: `status` vuelve a
+   * `PENDING_APPROVAL`, se quitan `approvedBy` y `approvedAt` y se sella
+   * `updatedAt` con el reloj del caso de uso.
+   *
+   * Es la ÚNICA escritura del slice que revierte una decisión —una decisión
+   * tomada no se reescribe (S11): el camino de vuelta es el cambio de cuidador de
+   * confianza, y llega por acá— y no borra nada (S5): los documentos quedan, con
+   * su `deletedAt` si lo tenían. Un arreglo vacío no toca la colección, que es lo
+   * que hace que reintentar la reasignación sea un no-op.
+   */
+  resetApproval(ids: readonly string[], write: { readonly updatedAt: Date }): Promise<void>;
+}
+
+/**
+ * HU-017: lo que se escribe en la ocurrencia decidida. El `seniorId` acota la
+ * escritura al perfil autorizado, igual que `findById`, para que un id de otro
+ * perfil no pueda decidirse por salto.
+ */
+export interface ActivityDecisionWrite extends DecisionWrite {
+  readonly seniorId: string;
+  readonly activityId: string;
 }
 
 /**

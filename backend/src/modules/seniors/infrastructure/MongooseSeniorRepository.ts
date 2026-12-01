@@ -176,6 +176,32 @@ export function createMongooseSeniorRepository(): SeniorRepositoryPort {
       return doc === null ? null : tryMapSeniorProfile(doc);
     },
 
+    async findSeniorProfileById(seniorId: string): Promise<SeniorProfileRecord | null> {
+      // S7: un id mal formado no llega al driver, igual que en
+      // `assignPrimaryCaregiver`; el cast del driver fallaría con un 500 y el
+      // contrato promete el mismo 404 del slice.
+      if (!isObjectIdHex(seniorId)) return null;
+      const doc = await UserModel.findOne({ _id: seniorId, role: 'SENIOR' }).lean();
+      return doc === null ? null : tryMapSeniorProfile(doc);
+    },
+
+    async findActiveCaregiverRole(
+      seniorId: string,
+      caregiverId: string,
+    ): Promise<SeniorLinkRole | null> {
+      if (!isObjectIdHex(seniorId) || !isObjectIdHex(caregiverId)) return null;
+      // S6: la etiqueta vive en `seniorlinks` y sólo cuenta el vínculo `ACTIVE`
+      // del par. Un rol que no es `OWNER` se devuelve como `FAMILY`: la lectura
+      // degrada hacia el lado que no autoriza, así que un documento raro nunca
+      // habilita el acto de decidir.
+      const link = await SeniorLinkModel.findOne(
+        { seniorId, caregiverId, status: 'ACTIVE' },
+        { role: 1 },
+      ).lean();
+      if (link === null) return null;
+      return link.role === 'OWNER' ? 'OWNER' : 'FAMILY';
+    },
+
     async addCaregiverLink(link: SeniorLinkRecord): Promise<SeniorLinkRecord> {
       if (!isActiveLink(link)) {
         throw new Error('Solo se agregan vínculos activos');

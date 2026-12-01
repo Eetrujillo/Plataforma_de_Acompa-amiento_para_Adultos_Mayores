@@ -2,24 +2,29 @@
  * HU-013/T4 — controlador HTTP de actividades (S6, S16).
  * HU-015/T4 — la edición de una serie (S4, S14, S15).
  * HU-016/T2 — el retiro suave (S5, S7, S8).
+ * HU-017/T3 — la rutina del día (S3, S14).
  *
  * Su único trabajo es traducir `req` a los parámetros del caso de uso —los
- * ids del path, `caregiverId` de la sesión y el cuerpo crudo— y el resultado al
- * sobre `{ activity, warnings }` de la creación, al `{ activity, occurrences,
- * warnings }` de la edición o al `204` sin cuerpo del retiro. Las reglas (título,
- * hora de pared, campo desconocido, propiedad, fecha pasada, frontera del día,
- * reconciliación y frontera del retiro) viven en `application/`: acá no se
- * duplica ninguna, así que otro transporte no puede saltearse S15 ni S5.
+ * ids del path, `caregiverId` de la sesión, el cuerpo crudo y la query— y el
+ * resultado al sobre `{ activity, warnings }` de la creación, al `{ activity,
+ * occurrences, warnings }` de la edición, al `{ date, activities }` de la rutina
+ * o al `204` sin cuerpo del retiro. Las reglas (título, hora de pared, campo
+ * desconocido, propiedad, fecha pasada, frontera del día, reconciliación,
+ * frontera del retiro y forma de `date`) viven en `application/`: acá no se
+ * duplica ninguna, así que otro transporte no puede saltearse S15 ni S5 ni S14.
  *
- * Respuesta de éxito: `201` en el alta, `200` en la edición y `204` sin cuerpo
- * en el retiro (HU-016 S7: reintentar es otro `204`), con fechas ISO-8601 en UTC
- * y `warnings` SIEMPRE arreglo. No se emite `Location`: apuntaría a la ruta de
- * lectura de HU-018, que no existe (S6).
+ * Respuesta de éxito: `201` en el alta, `200` en la edición y en la rutina, y
+ * `204` sin cuerpo en el retiro (HU-016 S7: reintentar es otro `204`), con fechas
+ * ISO-8601 en UTC y `warnings` SIEMPRE arreglo. No se emite `Location`: la
+ * lectura del slice es la rutina de UN día local (S14), no el recurso que se
+ * acaba de crear.
  */
 import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { INVALID_SESSION_MESSAGE } from '../../../shared/middlewares/authMiddleware.ts';
 import type { CreateActivity } from '../application/CreateActivity.ts';
+import type { DecideActivity } from '../application/DecideActivity.ts';
+import type { ListRoutine } from '../application/ListRoutine.ts';
 import type { RetireActivity } from '../application/RetireActivity.ts';
 import type { UpdateActivity } from '../application/UpdateActivity.ts';
 import type { ActivityRecord, ActivityWarning } from '../domain/activity.ts';
@@ -30,6 +35,10 @@ export interface ActivitiesUseCases {
   updateActivity: UpdateActivity;
   /** HU-016/S4: el `DELETE` de la misma ruta; retira la serie, no el documento. */
   retireActivity: RetireActivity;
+  /** HU-017/S8: el `PUT` del sub-recurso `/approval`; decide UNA ocurrencia. */
+  decideActivity: DecideActivity;
+  /** HU-017/S14: el `GET` del perfil; devuelve la rutina de UN día local. */
+  listRoutine: ListRoutine;
 }
 
 /** La actividad tal como sale del backend: todo en ISO-8601 UTC (S16). */
@@ -43,6 +52,14 @@ export interface ActivityResponse {
   readonly createdBy: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /**
+   * HU-017/S10: `approvedBy` y `approvedAt` aparecen SÓLO en una ocurrencia
+   * decidida. Un documento por aprobar serializa exactamente los nueve campos de
+   * HU-013, igual que `occurrences` sólo aparece cuando hay serie (HU-014/S13):
+   * un campo que no existe no viaja como `null`.
+   */
+  readonly approvedBy?: string;
+  readonly approvedAt?: string;
 }
 
 export function toActivityResponse(activity: ActivityRecord): ActivityResponse {
@@ -56,6 +73,9 @@ export function toActivityResponse(activity: ActivityRecord): ActivityResponse {
     createdBy: activity.createdBy,
     createdAt: activity.createdAt.toISOString(),
     updatedAt: activity.updatedAt.toISOString(),
+    // HU-017/S10: el registro de la decisión, sólo cuando existe (S4).
+    ...(activity.approvedBy === undefined ? {} : { approvedBy: activity.approvedBy }),
+    ...(activity.approvedAt === undefined ? {} : { approvedAt: activity.approvedAt.toISOString() }),
   };
 }
 
@@ -72,6 +92,19 @@ function seniorIdOf(req: Request): string {
 /** HU-015/S14: mismo criterio que `seniorIdOf`, sobre la ocurrencia del path. */
 function activityIdOf(req: Request): string {
   return typeof req.params['activityId'] === 'string' ? req.params['activityId'] : '';
+}
+
+/**
+ * HU-017/S7: el rol del actor, también de la sesión. El guard de la ruta ya dejó
+ * pasar `CAREGIVER` y `SENIOR`; acá no se vuelve a decidir el rol, se informa al
+ * caso de uso para que el puerto resuelva la relación con el perfil.
+ */
+function sessionRole(req: Request): string {
+  const user = req.sessionUser;
+  if (user === undefined) {
+    throw new AppError(401, 'UNAUTHORIZED', INVALID_SESSION_MESSAGE);
+  }
+  return user.role;
 }
 
 function sessionCaregiverId(req: Request): string {
@@ -131,6 +164,47 @@ export function createActivityController(useCases: ActivitiesUseCases) {
           occurrences: result.occurrences.map(toActivityResponse),
           warnings: result.warnings.map(toWarningResponse),
         });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    // HU-017/S14: la rutina del día. El `date` sale de la query SIN normalizar:
+    // la forma la juzga el caso de uso, que es el único que conoce el código de
+    // error del contrato. El sobre es `{ date, activities }` —con el día que se
+    // devolvió, sea el pedido o el hoy del perfil— y cada ocurrencia se serializa
+    // con el MISMO mapeo del resto del slice (S10).
+    async routine(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const result = await useCases.listRoutine.execute({
+          seniorId: seniorIdOf(req),
+          actorId: sessionCaregiverId(req),
+          actorRole: sessionRole(req),
+          query: { date: req.query['date'] },
+        });
+        res.status(200).json({
+          date: result.date,
+          activities: result.activities.map(toActivityResponse),
+        });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    // HU-017/S8: la decisión sobre UNA ocurrencia. `PUT` porque es idempotente:
+    // repetir la misma decisión responde el mismo `200` sin escribir nada (S11).
+    // El sobre es el de la creación sin `occurrences` ni `warnings`: la decisión
+    // no informa sobre el pedido, informa sobre la ocurrencia.
+    async decide(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const activity = await useCases.decideActivity.execute({
+          seniorId: seniorIdOf(req),
+          activityId: activityIdOf(req),
+          actorId: sessionCaregiverId(req),
+          actorRole: sessionRole(req),
+          body: req.body,
+        });
+        res.status(200).json({ activity: toActivityResponse(activity) });
       } catch (error: unknown) {
         next(error);
       }

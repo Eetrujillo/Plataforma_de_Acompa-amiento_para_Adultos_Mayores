@@ -1,8 +1,15 @@
 # Estado del proyecto — Plataforma de Acompañamiento para Adultos Mayores
 
-> Documento de estado técnico. Fecha de corte: rama `prod`, commit `62ac691` (*merge: bring HU-001
-> to HU-009 into main*). Describe **qué está construido, con qué, cómo se verificó y qué falta**.
-> No es el anteproyecto ni el backlog: el backlog vive en `docs/backlog.md` y es la fuente de las 30 HU.
+> Documento de estado técnico. Fecha de corte: rama `hu-017-aprobar-actividad`, commit `90f5c76`
+> (*feat(activities): serve the approved routine of a local day*), con `main` en `74a0cae`. Es la
+> **rama**, no `main`: lo que se describe de HU-017 no está integrado todavía. Describe **qué está
+> construido, con qué, cómo se verificó y qué falta**. No es el anteproyecto ni el backlog: el backlog
+> vive en `docs/backlog.md` y es la fuente de las 30 HU.
+>
+> **Alcance de esta actualización.** Se corrigieron el corte y la sección de actividades; el resto del
+> documento —las cifras de §1, los sprints 1 y 3, la tabla de documentos de §10 y las filas de HU-010 a
+> HU-012— viene del corte anterior (`prod` en `62ac691`) y **no se reconcilió** con el árbol actual. La
+> deuda está anotada en cada lugar que la tiene (§1, §2, §10, §12).
 
 ---
 
@@ -32,6 +39,14 @@ Socket.IO, Firebase Cloud Messaging, `react-native-maps` ni el panel web del cui
 
 Los 30 casos saltados no son fallos: son las pruebas de pin contra MongoDB real, que sólo corren
 cuando `MONGO_URL` está definida y la base se llama con prefijo `chk-`.
+
+> **Cifras vencidas.** La tabla de arriba y el conteo de casos son los del corte `62ac691` y **no se
+> recomputaron** acá: esta actualización no volvió a correr la suite, así que ningún número de casos de
+> esta sección está verificado en el corte actual. Lo mismo vale para el alcance que declara el párrafo
+> anterior: enumera hasta HU-009 porque es el corte viejo, y el Sprint 1 del backlog llega a HU-012. Lo
+> único comprobable con un comando es el tamaño del árbol de pruebas: el documento contaba 27 archivos
+> en `backend/tests/`, y hoy hay **61 `*.test.ts`**, 17 de ellos `*.mongo.test.ts`
+> (`ls backend/tests/*.test.ts | wc -l`). El resto de las cifras está pendiente de una corrida real.
 
 **Cómo se construyó:** no se heredó código del intento anterior. El commit `b3a6b0a` borró 229
 archivos y 27.317 líneas; lo que vino después es una reconstrucción guiada por especificación
@@ -64,6 +79,11 @@ El `AGENTS.md` describe el estado en `b3a6b0a` y ya quedó desactualizado en tre
 | "No existe `backend/package.json` ni `backend/src/`; la aplicación no compila" | Existen 64 archivos en `src/` y la aplicación compila (`npm run build`) |
 | "`backend/prisma/schema.prisma` sobrevive como referencia de datos" | Fue eliminado; el modelo es Mongoose (Prisma v7 no tiene conector MongoDB) |
 | "El contenedor `frontend/` está pendiente de retiro" | El servicio ya salió de `docker-compose.yml` y la carpeta está vacía |
+
+Las tres filas describen el estado **anterior** a la corrección: `AGENTS.md` se corrigió en `457bacc`
+(*docs: correct the repository state in `AGENTS.md`*), así que el archivo vigente ya no afirma ninguna de
+las tres cosas de la columna izquierda. Esta sección queda como registro de lo que estaba mal, no como
+una lista de lo que hay que arreglar.
 
 ---
 
@@ -439,6 +459,11 @@ Cada HU se construyó con **Organic Driven Development**:
 completitud no se marca con checkboxes sino que se registra en el `## Log` de cada documento, con la
 evidencia y las decisiones tomadas.
 
+> **Tabla vencida.** Hoy `odd/tasks/` tiene 16 documentos, no 8: se agregaron los de HU-011, HU-012,
+> HU-013, HU-014, HU-015, HU-016, HU-017 y el del chore de higiene del arnés de Mongo
+> (`ls odd/tasks/`). La tabla de arriba y los totales de especificaciones y tareas no se recomputaron
+> en esta actualización, así que esos números son del corte anterior.
+
 ### Distribución de los 51 commits
 
 | Tipo | Cantidad |
@@ -477,6 +502,11 @@ completa, para que cada commit fuera revisable por separado.
 
 Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ no iniciado
 
+> **Sin reconciliar.** Las filas del Sprint 1 —HU-010 a HU-012 incluidas— y todo el Sprint 3 están como
+> quedaron en el corte `62ac691`: **no se volvieron a verificar** contra el árbol actual en esta
+> actualización. Lo del Sprint 2 sí se verificó, contra `docs/backlog.md`, `odd/tasks/` y los archivos de
+> prueba que se citan en cada fila.
+
 ### Sprint 1 — Cuentas, perfil, vinculación (HU-001 a HU-012)
 
 | HU | Título | Estado | Detalle |
@@ -498,10 +528,15 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ no iniciado
 
 | HU | Título | Estado | Detalle |
 | --- | --- | --- | --- |
-| HU-013 | Crear una actividad | 🟡 | Backend en curso en la rama `hu-013-crear-actividad`: `POST /api/seniors/:id/activities` sobre la colección `activities`, con la hora de pared resuelta por el servidor contra el `timezone` del perfil (el hueco de un cambio de horario se rechaza), título de 1 a 60 puntos de código, fecha pasada como advertencia `201` y no como rechazo, y nacimiento en `PENDING_APPROVAL`. Falta la firma de aceptación criterio por criterio y la revisión nativa. Nada pusheado |
+| HU-013 | Crear una actividad | ✅ | Integrada en `main` (merge `e4423a7`). `POST /api/seniors/:id/activities` sobre la colección `activities`, con la hora de pared resuelta por el servidor contra el `timezone` del perfil (el hueco de un cambio de horario se rechaza), título de 1 a 60 puntos de código, fecha pasada como advertencia `201` y no como rechazo, nacimiento en `PENDING_APPROVAL` y `warnings` siempre arreglo. Pruebas: `activitiesApi.test.ts`, `createActivity.test.ts`, `activityTimezones.test.ts` |
+| HU-014 | Repetir una actividad | ✅ | Integrada en `main` (merge `05ed499`). `repeat` `ONCE`/`DAILY`/`WEEKLY` con `daysOfWeek` y exactamente uno de `endsAt` o `maxOccurrences`, expansión de ocurrencias con hora de pared y `OCCURRENCE_SKIPPED` cuando el día cae en el hueco de un cambio de horario. Pruebas: `activityRepeat.test.ts`, `activityOccurrences.test.ts`, `activitySeries.mongo.test.ts` |
+| HU-015 | Editar una actividad | ✅ | Integrada en `main` (merge `1c4207a`). `PATCH /api/seniors/:id/activities/:activityId` reescribe la serie de hoy en adelante sin reemplazar documentos (el `id` sobrevive), no toca el pasado y responde `409 ACTIVITY_EDIT_CLOSED` cuando no queda nada editable. Pruebas: `activitiesEditApi.test.ts`, `activitySeriesEdit.test.ts`, `updateActivity.test.ts` |
+| HU-016 | Eliminar una actividad | ✅ | Integrada en `main` (merge `74a0cae`). `DELETE /api/seniors/:id/activities/:activityId` retira la serie sin destruir documentos (`deletedAt`/`deletedBy`), responde `204` idempotente, y una serie con ocurrencias retiradas ya no se edita (`404`). Pruebas: `activitiesRetirementApi.test.ts`, `activityRetirement.test.ts`, `retireActivity.test.ts` |
+| HU-017 | Aprobar la actividad y cuidador de confianza | 🟡 | Backend escrito en la rama `hu-017-aprobar-actividad` (`127dfa9`, `882e1b0`, `90f5c76`), **no integrado en `main`**. `PUT …/activities/:activityId/approval` decide **una** ocurrencia —el adulto mayor con su sesión o el familiar con `role: 'OWNER'`—, `403 NOT_TRUSTED_CAREGIVER` al vinculado que no es el de confianza, `409 ACTIVITY_ALREADY_DECIDED` al signo contrario, reapertura a `PENDING_APPROVAL` al reasignar el cuidador principal (hoy en adelante) y `GET …/activities?date=YYYY-MM-DD` con sólo las `APPROVED` del día local. Los cinco criterios quedaron marcados en `docs/backlog.md` y la decisión registrada es `L14`. Pruebas: `activityApprovalApi.test.ts`, `activityApprovalReset.test.ts`, `activityApprovalResetApi.test.ts`, `activityRoutineApi.test.ts`, más `activityApprovalReset.mongo.test.ts` y `activityRoutine.mongo.test.ts`. Falta el cierre de la unidad (suite completa, `typecheck` y pines contra Mongo) y la revisión nativa antes de integrar |
 
-Las otras doce HUs del sprint no están iniciadas: no hay repetición (HU-014), bitácora, alerta de
-omisión ni cola local offline.
+Las demás HUs del sprint siguen sin iniciar: no hay bitácora, alerta de omisión, cola local offline ni
+la pantalla de la agenda. La **ruta** de la rutina del día existe desde HU-017; la pantalla y los
+recordatorios en el dispositivo siguen siendo de HU-018.
 
 ### Sprint 3 — Comunicación, emergencias, ubicación (HU-023 a HU-028)
 
@@ -514,7 +549,12 @@ ubicación.
 familiar/cuidador. Las 10 skills de proyecto ya están escritas (`senior-ui-wcag`, `pairing-link`,
 `qr-adapter`, etc.), así que la especificación de UI está lista aunque el código no.
 
-**Resumen: 8 HU cerradas de punta a punta en backend, 2 parciales, 20 sin iniciar.**
+**Resumen, contado sobre las tablas de esta sección: 17 HU en ✅ o 🟡 (15 ✅ y 2 🟡) y 13 sin iniciar**,
+sobre las 30 del backlog. Del Sprint 1, once filas aparecen ✅ y HU-006 🟡 (la persistencia en el
+dispositivo es del cliente). Del Sprint 2, HU-013 a HU-016 están integradas en `main` y HU-017 está en
+rama; las otras siete del sprint siguen sin iniciar. El Sprint 3 sigue en cero. Los conteos de esta
+línea salen de las tablas de arriba, no de una verificación nueva; las filas de HU-010 a HU-012 son las
+del corte anterior (ver la nota de §12).
 
 ---
 
@@ -533,8 +573,10 @@ Ordenados por gravedad, no por comodidad.
    límite. No hay job de limpieza. Con 30 personas no importa; con tráfico real, sí.
 4. **Rate limiting en memoria, por proceso.** Con más de una instancia del backend, cada una lleva su
    propio contador y el límite efectivo se multiplica. Documentado en `env.sample`; no resuelto.
-5. **No hay Socket.IO ni push.** HU-017 (aprobación), HU-020 (alerta de omisión), HU-026 (alerta SOS)
-   y HU-028 (aviso de desconexión) dependen de realtime. Nada de la capa de avisos existe.
+5. **No hay Socket.IO ni push.** HU-020 (alerta de omisión), HU-026 (alerta SOS) y HU-028 (aviso de
+   desconexión) dependen de realtime. HU-017 ya no: su backend —decidir y leer la rutina— es HTTP
+   puro, y el aviso al panel cuando el adulto mayor aprueba o rechaza queda para la capa de avisos.
+   Nada de esa capa existe.
 6. **`docs/google-signin.md` describe algo que no está implementado** y que no figura en el Sprint 1
    del backlog. Decisión pendiente: implementarlo o retirar el documento.
 7. **Sin `eslint` ni `prettier`.** `tsc --noEmit` cubre tipos, no estilo. La coherencia hoy depende
@@ -582,7 +624,7 @@ En este orden, por dependencia y no por gusto:
 cp env.sample .env          # completar JWT_SECRET
 docker compose up -d mongo mongo-rs-init
 cd backend && npm ci
-npm test                    # 216 casos, sin necesidad de Mongo
+npm test                    # 216 casos en la última corrida real (corte 62ac691), sin Mongo
 npm run typecheck
 npm run build && npm start  # escucha en 3500
 
@@ -599,6 +641,8 @@ se corren borrados masivos ni `db drop`.
 
 ---
 
-*Documento generado a partir del árbol de `prod` en `62ac691` y de una ejecución real de la suite
-(`246 pruebas: 216 pass, 0 fail, 30 skipped`). Toda cifra de este informe es verificable con los
+*Documento generado a partir del árbol de `hu-017-aprobar-actividad` en `90f5c76`, con `main` en
+`74a0cae`. La sección de actividades (§12, Sprint 2) y el corte se actualizaron contra `docs/backlog.md`,
+`odd/tasks/` y los archivos de prueba citados; las cifras de la suite de §1 y de §9 son las de la última
+corrida real, en `62ac691`, y **no** se recomputaron. Toda cifra de este informe es verificable con los
 comandos de §15.*

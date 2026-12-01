@@ -17,6 +17,15 @@
  * `FAMILY` y se revoca como cualquier otro. La regla la sostiene el adaptador
  * en una sola escritura condicionada a que el par sea `ACTIVE` y `FAMILY`, así
  * que no hay conteo, ni deshacer, ni ventana de carrera.
+ *
+ * HU-017/S16 — desvincular al cuidador de confianza pasa por transferir la
+ * etiqueta primero: el `OWNER` responde `409 CURRENT_OWNER` y no se toca, así que
+ * el único camino real es `PUT /api/seniors/:id/primary-caregiver` —que reabre
+ * las decisiones de hoy en adelante (S15)— y después el `DELETE` del vínculo ya
+ * degradado, que no tiene nada nuevo que reabrir. Esta HU NO agrega un disparador
+ * de reapertura acá: sería una escritura que no cambia nada o, peor, una que
+ * reabriera las actividades del perfil cuando se desvincula a un familiar
+ * cualquiera.
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { isObjectIdHex } from '../domain/seniorLink.ts';

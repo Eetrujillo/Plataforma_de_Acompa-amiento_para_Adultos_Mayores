@@ -6,6 +6,7 @@ import type {
   ActivityStatus,
 } from '../domain/activity.ts';
 import type {
+  ActivityDecisionWrite,
   ActivityRepositoryPort,
   ActivityRetirement,
   SeriesEditWrite,
@@ -29,6 +30,9 @@ interface PersistedActivity {
   /** HU-016/S5: ausentes mientras la ocurrencia está en la rutina. */
   deletedAt?: Date;
   deletedBy?: { toString(): string };
+  /** HU-017/S9: ausentes mientras la ocurrencia está `PENDING_APPROVAL`. */
+  approvedBy?: { toString(): string };
+  approvedAt?: Date;
 }
 
 /** La forma de un ObjectId como texto; lo que no la cumple no se consulta. */
@@ -104,6 +108,10 @@ function mapActivity(doc: PersistedActivity): ActivityRecord {
     ...(repeat === undefined ? {} : { repeat }),
     ...(doc.deletedAt === undefined ? {} : { deletedAt: doc.deletedAt }),
     ...(doc.deletedBy === undefined ? {} : { deletedBy: doc.deletedBy.toString() }),
+    // HU-017/S10: el registro de la decisión viaja al dominio, y de ahí al JSON,
+    // SÓLO cuando existe: una ocurrencia por aprobar no gana claves con `null`.
+    ...(doc.approvedBy === undefined ? {} : { approvedBy: doc.approvedBy.toString() }),
+    ...(doc.approvedAt === undefined ? {} : { approvedAt: doc.approvedAt }),
   };
 }
 
@@ -149,6 +157,32 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
       // tiene serie, y no se consulta para no ganar un 500 por un id mal formado.
       if (!HEX_OBJECT_ID.test(seriesId)) return [];
       const docs = await ActivityModel.find({ seniorId, seriesId }).sort({ scheduledAt: 1 });
+      return docs.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
+    },
+
+    // HU-017/S14 — la rutina del día es UNA consulta, y su filtro es la
+    // definición guardada de «aparece en la rutina»: aprobada, no retirada y
+    // dentro del intervalo semiabierto del día local. `$lte`/`$gt` invertidos
+    // contarían dos veces la ocurrencia del borde; `$gte`/`$lt` la cuenta una
+    // sola vez, que es lo que hace correctos los días de 23 y 25 horas.
+    async listRoutine(
+      seniorId: string,
+      window: { readonly from: Date; readonly to: Date },
+    ): Promise<readonly ActivityRecord[]> {
+      // Misma validación de forma que `findById`: lo que no es un ObjectId no
+      // tiene rutina, y no se consulta para no ganar un 500 por un id mal formado.
+      if (!HEX_OBJECT_ID.test(seniorId)) return [];
+      const docs = await ActivityModel.find({
+        seniorId,
+        status: 'APPROVED',
+        // En Mongo este filtro también matchea los documentos sin el campo: una
+        // ocurrencia en la rutina no lleva `deletedAt`, ni con `null`.
+        deletedAt: { $exists: false },
+        scheduledAt: { $gte: window.from, $lt: window.to },
+      })
+        // S14: el orden es la hora de la rutina, no el de inserción. Lo sirve el
+        // índice `{ seniorId, status, scheduledAt }` del modelo.
+        .sort({ scheduledAt: 1 });
       return docs.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
     },
 
@@ -226,6 +260,76 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
       }
 
       return inserted.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
+    },
+
+    // HU-017/S15: el puerto devuelve lo DECIDIDO y no retirado del perfil, en
+    // orden cronológico. Qué se reabre lo decide el dominio, no esta consulta:
+    // filtrar por fecha acá repetiría en Mongo una regla que ya está escrita una
+    // sola vez, y tendría que elegir una zona para toda la serie.
+    async listDecided(seniorId: string): Promise<readonly ActivityRecord[]> {
+      // Misma validación de forma que `findById`: lo que no es un ObjectId no
+      // tiene ocurrencias y no se consulta (sería un 500 por el cast).
+      if (!HEX_OBJECT_ID.test(seniorId)) return [];
+      const docs = await ActivityModel.find({
+        seniorId,
+        status: { $in: ['APPROVED', 'REJECTED'] },
+        // En Mongo este filtro también matchea los documentos sin el campo: una
+        // ocurrencia en la rutina no lleva `deletedAt`, ni con `null`.
+        deletedAt: { $exists: false },
+      }).sort({ scheduledAt: 1 });
+      return docs.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
+    },
+
+    // HU-017/S15 — la reapertura es UNA escritura condicionada a la lista de ids
+    // que armó el plan del dominio. `$unset` y no `$set` con `null`: el campo
+    // deja de existir, igual que en una ocurrencia que nunca se decidió, así que
+    // el JSON vuelve a tener nueve campos y ningún sobre gana claves vacías.
+    // No borra nada (S5): los documentos quedan, con su `deletedAt` si lo tenían.
+    async resetApproval(ids: readonly string[], write: { readonly updatedAt: Date }): Promise<void> {
+      // Sin ids no se toca la colección: el reintento de la reasignación —o una
+      // serie entera en el pasado— no escribe una sola fila.
+      if (ids.length === 0) return;
+      await ActivityModel.updateMany(
+        { _id: { $in: [...ids] } },
+        {
+          $set: { status: 'PENDING_APPROVAL', updatedAt: write.updatedAt },
+          $unset: { approvedBy: '', approvedAt: '' },
+        },
+        // `timestamps: false` porque el reloj es el del caso de uso, no Mongoose:
+        // un pedido no sella con dos relojes distintos.
+        { timestamps: false },
+      );
+    },
+
+    // HU-017/S11 — la decisión es UNA escritura condicional. El filtro exige que
+    // la ocurrencia siga `PENDING_APPROVAL` y no esté retirada: dos sesiones
+    // simultáneas no se pisan el registro de S4, porque la segunda no matchea y
+    // recibe `null` (el `409` del caso de uso). `status` es el único guardián del
+    // estado; `approvedBy`/`approvedAt` son su auditoría.
+    async decide(write: ActivityDecisionWrite): Promise<ActivityRecord | null> {
+      // Misma validación de forma que `findById`: lo que no es un ObjectId no
+      // llega al driver (sería un `500` por el cast) y no hay nada que decidir.
+      if (!HEX_OBJECT_ID.test(write.activityId)) return null;
+      const doc = await ActivityModel.findOneAndUpdate(
+        {
+          _id: write.activityId,
+          seniorId: write.seniorId,
+          status: 'PENDING_APPROVAL',
+          deletedAt: { $exists: false },
+        },
+        {
+          $set: {
+            status: write.status,
+            approvedBy: write.approvedBy,
+            approvedAt: write.approvedAt,
+            // Mismo criterio que el retiro: el sello lo fija el reloj inyectado.
+            updatedAt: write.approvedAt,
+          },
+        },
+        // `timestamps: false` porque el reloj es el del caso de uso, no Mongoose.
+        { new: true, timestamps: false },
+      );
+      return doc === null ? null : mapActivity(doc.toObject() as PersistedActivity);
     },
   };
 }

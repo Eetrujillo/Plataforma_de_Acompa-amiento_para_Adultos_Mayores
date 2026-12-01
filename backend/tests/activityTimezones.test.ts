@@ -55,11 +55,28 @@ class Repo implements ActivityRepositoryPort {
   async listSeries(): Promise<readonly ActivityRecord[]> {
     return [];
   }
+  // HU-017/S14: este archivo pina la resolución de zonas del alta, así que la
+  // rutina existe sólo para satisfacer el puerto y no se ejercita desde acá.
+  async listRoutine(): Promise<readonly ActivityRecord[]> {
+    return [];
+  }
   async applySeriesEdit(): Promise<readonly ActivityRecord[]> {
     return [];
   }
   // HU-016: este archivo no ejercita el retiro; el método existe para satisfacer el puerto.
   async retire(): Promise<void> {}
+  // HU-017: el fixture no decide nada; las transiciones se pinean en
+  // `activityApprovalApi.test.ts` (HTTP), `activityApprovalDecide.mongo.test.ts`
+  // (persistencia) y las dos ramas de `domain/approval.ts` en el mismo archivo HTTP.
+  async decide(): Promise<ActivityRecord | null> {
+    return null;
+  }
+  // HU-017/S15: este fixture tampoco reabre nada — el reset se pinea en
+  // `activityApprovalReset*.test.ts`; los dos métodos existen para satisfacer el puerto.
+  async listDecided(): Promise<readonly ActivityRecord[]> {
+    return [];
+  }
+  async resetApproval(): Promise<void> {}
 }
 
 function port(tz: string, canonicalId = SENIOR_ID): AccessibleSeniorPort & { calls: string[] } {

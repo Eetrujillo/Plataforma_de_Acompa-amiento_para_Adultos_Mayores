@@ -2,6 +2,7 @@ import type { RequestHandler, Router } from 'express';
 import { AcceptCaregiverInvitation } from './application/AcceptCaregiverInvitation.ts';
 import { AssignPrimaryCaregiver } from './application/AssignPrimaryCaregiver.ts';
 import type { CaregiverInvitationRepositoryPort } from './application/CaregiverInvitationRepositoryPort.ts';
+import type { ActivityApprovalResetPort } from './application/ActivityApprovalResetPort.ts';
 import { CreateSeniorProfile } from './application/CreateSeniorProfile.ts';
 import { GetSeniorMedicalRecord } from './application/GetSeniorMedicalRecord.ts';
 import { GetSeniorProfile } from './application/GetSeniorProfile.ts';
@@ -17,14 +18,18 @@ import {
   buildActivitiesUseCases,
   createActivityController,
 } from '../activities/index.ts';
-import type { AccessibleSeniorPort, ActivityRepositoryPort } from '../activities/index.ts';
+import type {
+  AccessibleSeniorPort,
+  ActivityRepositoryPort,
+  SeniorActorPort,
+} from '../activities/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
 import type { LoginIpLimitPort } from '../auth/application/Login.ts';
 import { LoginIpThrottle } from '../auth/application/LoginIpThrottle.ts';
 import { ResendThrottle } from '../auth/application/ResendThrottle.ts';
 import type { EmailSenderPort } from '../auth/application/EmailSenderPort.ts';
-import { requireRole } from '../../shared/middlewares/requireRole.ts';
+import { requireAnyRole, requireRole } from '../../shared/middlewares/requireRole.ts';
 import { createSeniorRoutes } from './infrastructure/seniorRoutes.ts';
 import { createInvitationRoutes } from './infrastructure/invitationRoutes.ts';
 import type { SeniorsUseCases } from './infrastructure/SeniorController.ts';
@@ -38,10 +43,12 @@ export type {
   PendingInvitationSummary,
 } from './application/CaregiverInvitationRepositoryPort.ts';
 export type { SeniorMedicalRecord } from './domain/seniorProfile.ts';
+export type { ActivityApprovalResetPort } from './application/ActivityApprovalResetPort.ts';
 export { createMongooseSeniorRepository };
 export { createMongooseCaregiverInvitationRepository };
 export { createAccessibleSeniorAdapter } from './infrastructure/AccessibleSeniorAdapter.ts';
-export { requireRole } from '../../shared/middlewares/requireRole.ts';
+export { createSeniorActorAdapter } from './infrastructure/SeniorActorAdapter.ts';
+export { requireRole, requireAnyRole } from '../../shared/middlewares/requireRole.ts';
 
 /** Dependencias del slice seniors, como el resto de los módulos (D6). */
 export interface SeniorsDependencies {
@@ -100,6 +107,27 @@ export interface SeniorsDependencies {
    * `seniorlinks` por su cuenta.
    */
   accessibleSenior: AccessibleSeniorPort;
+  /**
+   * HU-017/S7: quien decide una actividad. **Obligatorio**, por el mismo motivo
+   * que `accessibleSenior`: en producción es
+   * `createSeniorActorAdapter(seniorRepository)` y `activities` nunca lee
+   * `seniorlinks` por su cuenta. Es un puerto distinto del de arriba porque
+   * vincular no es decidir: la etiqueta de confianza es un segundo acto.
+   */
+  seniorActor: SeniorActorPort;
+
+  // ─── HU-017: reapertura al cambiar el cuidador de confianza ────────────────
+
+  /**
+   * HU-017/S15: la escritura que reabre las decisiones del perfil cuando cambia
+   * el cuidador de confianza. **Obligatorio**, como `accessibleSenior`: en
+   * producción es `createActivityApprovalResetAdapter(activityRepository)` y lo
+   * instancia el composition root. Es un puerto propio porque el vínculo vive
+   * acá y las ocurrencias viven en `activities`: sin él, una reasignación dejaría
+   * el vínculo nuevo con las actividades viejas decididas, y ese olvido tiene que
+   * romper el arranque, no aparecer como un estado a medias.
+   */
+  activityApprovals: ActivityApprovalResetPort;
 }
 
 /**
@@ -151,6 +179,9 @@ function composeSeniorsUseCases(deps: SeniorsDependencies): SeniorsUseCases {
     revokeCaregiverInvitation: new RevokeCaregiverInvitation(invitationDeps),
     assignPrimaryCaregiver: new AssignPrimaryCaregiver({
       seniorRepository: deps.seniorRepository,
+      // HU-017/S15: la etiqueta cambia y la decisión se reabre, en ese orden.
+      activityApprovals: deps.activityApprovals,
+      clock,
     }),
     acceptCaregiverInvitation: new AcceptCaregiverInvitation(invitationDeps),
     // HU-012: desvincular a un familiar; el guard de vínculo es del caso de uso.
@@ -170,7 +201,8 @@ function composeSeniorsUseCases(deps: SeniorsDependencies): SeniorsUseCases {
  * Punto de montaje del módulo seniors: compone los casos de uso y devuelve el
  * router. El guard de sesión llega armado (lo comparte con el resto de los
  * routers); el de rol es propio del slice (D5): `requireRole('CAREGIVER')`
- * aplica en todas las rutas (S20).
+ * aplica en todas las rutas (S20) salvo la de la decisión, que desde HU-017/S7
+ * también admite la sesión del adulto mayor sobre su propio perfil.
  */
 export function buildSeniorsRouter(
   deps: SeniorsDependencies & { requireSession: RequestHandler },
@@ -181,6 +213,7 @@ export function buildSeniorsRouter(
   const activityUseCases = buildActivitiesUseCases({
     activities: deps.activityRepository,
     accessibleSeniors: deps.accessibleSenior,
+    seniorActors: deps.seniorActor,
     clock: { now: deps.clock },
   });
   return createSeniorRoutes(
@@ -188,6 +221,11 @@ export function buildSeniorsRouter(
     deps.requireSession,
     requireRole('CAREGIVER'),
     createActivityController(activityUseCases),
+    // HU-017/S7: la ruta de la decisión la comparten las dos apps —el adulto
+    // mayor decide sobre su perfil con su propia sesión—, así que su guard
+    // admite los dos roles. La autorización fina (vínculo y etiqueta) es del
+    // caso de uso, que responde 404 o 403 con el cuerpo del contrato.
+    requireAnyRole(['CAREGIVER', 'SENIOR']),
   );
 }
 

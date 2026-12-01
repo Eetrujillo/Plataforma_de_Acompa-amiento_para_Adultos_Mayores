@@ -37,3 +37,29 @@ export const ACTIVITY_NOT_FOUND_MESSAGE = 'La actividad no existe';
 /** HU-015/S13: la serie ya es toda historia; no hay ocurrencia que actualizar. */
 export const ACTIVITY_EDIT_CLOSED_MESSAGE =
   'La actividad no tiene ocurrencias de hoy en adelante que se puedan editar';
+
+/** HU-017/S8: `decision` ausente o fuera de la enumeración cerrada. */
+export const INVALID_DECISION_MESSAGE = 'La decisión debe ser APPROVED o REJECTED';
+
+/**
+ * HU-017/S2: un familiar vinculado que no es el cuidador de confianza. El
+ * mensaje NO nombra a quién sí puede: a una sesión vinculada no se le cuenta
+ * quién es el de confianza, igual que el `403` del guard no nombra el rol.
+ */
+export const NOT_TRUSTED_CAREGIVER_MESSAGE =
+  'Sólo el cuidador de confianza puede decidir sobre una actividad';
+
+/**
+ * HU-017/S11: la ocurrencia ya está decidida con el otro signo. No se reescribe
+ * porque `approvedBy`/`approvedAt` son la auditoría de S4; el camino de vuelta a
+ * «por aprobar» es el cambio de cuidador de confianza (S15).
+ */
+export const ACTIVITY_ALREADY_DECIDED_MESSAGE = 'La actividad ya fue aprobada o rechazada';
+
+/**
+ * HU-017/S14: `?date` que no es un día de calendario `YYYY-MM-DD`. El mensaje
+ * nombra el FORMATO y nada más: para el cliente el único campo del pedido es la
+ * fecha, y decirle qué se validó por dentro no le sirve para corregirlo.
+ */
+export const INVALID_DATE_MESSAGE =
+  'La fecha de la rutina no es válida: usá el formato AAAA-MM-DD';
