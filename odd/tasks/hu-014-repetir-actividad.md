@@ -228,8 +228,9 @@ con repetición y la advertencia; `docs/error-handling.md` agrega `INVALID_REPEA
     omisión.
 
   Corrección: 7 archivos, **193 líneas de diff** (plan declarado: 180; presupuesto congelado: 200).
-  Suite después de la corrección: **474 casos, 400 pasan, 0 fallan, 74 saltan** sin base; `typecheck`
-  limpio.
+  Suite después de la corrección: **474 casos, 400 pasan, 0 fallan, 74 saltan** sin base; con replica
+  set local (`?directConnection=true`) **474/474, 0 saltados**; `typecheck` limpio y cero bases `chk-*`
+  sobrevivientes.
 
 - **L12** — Advisory **no bloqueante** que la revisión dejó anotado y que queda como trabajo aparte,
   nunca como razón para re-revisar este candidato: `R4-002` (**refutado** en su disposición, pero el
