@@ -100,6 +100,14 @@ const activitySchema = new Schema(
 // ordenadas por hora. Sin este índice, cada rutina escanearía la colección.
 activitySchema.index({ seniorId: 1, scheduledAt: 1 });
 
+// HU-017/S14: el índice de la RUTINA. La consulta filtra perfil + estado
+// (`APPROVED`) y acota por `scheduledAt`, así que el índice por perfil solo la
+// dejaría leer todas las ocurrencias para descartar la mayoría. La de HU-018
+// —la agenda del día en el panel del cuidador— hace el mismo filtro, así que lo
+// comparte. El de arriba sigue sirviendo al resto (el listado por perfil y el
+// aislamiento de la serie), por eso no se reemplaza.
+activitySchema.index({ seniorId: 1, status: 1, scheduledAt: 1 });
+
 // S17: «todas las ocurrencias de esta serie, en orden» — lo que HU-015 y HU-016
 // van a pedir. El índice por perfil sigue sirviendo la agenda del día.
 activitySchema.index({ seriesId: 1, scheduledAt: 1 });

@@ -58,6 +58,8 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
   decideCalls = 0;
   /** HU-017/S15: llamadas a `resetApproval`; el fallo de la reasignación no suma. */
   resetCalls = 0;
+  /** HU-017/S14: lecturas de la rutina; un 400 de forma no llega hasta acá. */
+  routineCalls = 0;
 
   async create(activity: ActivityDocument): Promise<ActivityRecord> {
     this.createCalls += 1;
@@ -186,6 +188,30 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
           activity.seniorId === seniorId &&
           (activity.status === 'APPROVED' || activity.status === 'REJECTED') &&
           activity.deletedAt === undefined,
+      )
+      .sort((left, right) => left.scheduledAt.getTime() - right.scheduledAt.getTime());
+  }
+
+  /**
+   * HU-017/S14: espeja la consulta del adaptador real —aprobada, no retirada, y
+   * dentro del intervalo SEMIABIERTO `[from, to)`— y su orden por hora. Es el
+   * filtro que define «aparece en la rutina», así que el doble no puede ser más
+   * generoso que Mongo: si el adaptador filtrara mal, este pin no lo delataría,
+   * y por eso el filtro real se pinea en `activityRoutine.mongo.test.ts`.
+   */
+  async listRoutine(
+    seniorId: string,
+    window: { readonly from: Date; readonly to: Date },
+  ): Promise<readonly ActivityRecord[]> {
+    this.routineCalls += 1;
+    return this.activities
+      .filter(
+        (activity) =>
+          activity.seniorId === seniorId &&
+          activity.status === 'APPROVED' &&
+          activity.deletedAt === undefined &&
+          activity.scheduledAt.getTime() >= window.from.getTime() &&
+          activity.scheduledAt.getTime() < window.to.getTime(),
       )
       .sort((left, right) => left.scheduledAt.getTime() - right.scheduledAt.getTime());
   }

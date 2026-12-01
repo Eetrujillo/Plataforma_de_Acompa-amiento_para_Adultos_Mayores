@@ -160,6 +160,32 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
       return docs.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
     },
 
+    // HU-017/S14 — la rutina del día es UNA consulta, y su filtro es la
+    // definición guardada de «aparece en la rutina»: aprobada, no retirada y
+    // dentro del intervalo semiabierto del día local. `$lte`/`$gt` invertidos
+    // contarían dos veces la ocurrencia del borde; `$gte`/`$lt` la cuenta una
+    // sola vez, que es lo que hace correctos los días de 23 y 25 horas.
+    async listRoutine(
+      seniorId: string,
+      window: { readonly from: Date; readonly to: Date },
+    ): Promise<readonly ActivityRecord[]> {
+      // Misma validación de forma que `findById`: lo que no es un ObjectId no
+      // tiene rutina, y no se consulta para no ganar un 500 por un id mal formado.
+      if (!HEX_OBJECT_ID.test(seniorId)) return [];
+      const docs = await ActivityModel.find({
+        seniorId,
+        status: 'APPROVED',
+        // En Mongo este filtro también matchea los documentos sin el campo: una
+        // ocurrencia en la rutina no lleva `deletedAt`, ni con `null`.
+        deletedAt: { $exists: false },
+        scheduledAt: { $gte: window.from, $lt: window.to },
+      })
+        // S14: el orden es la hora de la rutina, no el de inserción. Lo sirve el
+        // índice `{ seniorId, status, scheduledAt }` del modelo.
+        .sort({ scheduledAt: 1 });
+      return docs.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
+    },
+
     // HU-016/S5-S7: el retiro es UNA escritura condicional. El filtro
     // `deletedAt: { $exists: false }` es la garantía de S7 —una ocurrencia ya
     // retirada no se reescribe, así que reintentar el `DELETE` no mueve la fecha

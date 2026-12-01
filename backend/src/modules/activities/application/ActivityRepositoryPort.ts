@@ -50,6 +50,27 @@ export interface ActivityRepositoryPort {
   listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]>;
 
   /**
+   * HU-017/S14: la RUTINA del día: las ocurrencias del perfil que caen en el
+   * intervalo semiabierto `[from, to)` —el día local ya resuelto por
+   * `dayWindow`—, en orden cronológico.
+   *
+   * El filtro de estado y de retiro vive ACÁ a propósito: `status: 'APPROVED'` y
+   * `deletedAt` ausente son la definición GUARDADA de «aparece en la rutina» —la
+   * misma que la reapertura de S15 revierte al devolver la ocurrencia a
+   * `PENDING_APPROVAL`—. Repetirla en cada lector dejaría dos definiciones del
+   * mismo criterio; y `deletedAt` ausente, no `null`, es la forma en que el
+   * retiro suave de HU-016 marca lo retirado.
+   *
+   * Lo que NO se decide acá es QUÉ es «un día»: la ventana llega resuelta desde
+   * el dominio con la zona del perfil, para que un repositorio no pueda
+   * introducir una segunda frontera de día.
+   */
+  listRoutine(
+    seniorId: string,
+    window: { readonly from: Date; readonly to: Date },
+  ): Promise<readonly ActivityRecord[]>;
+
+  /**
    * HU-017/S15: las ocurrencias DECIDIDAS del perfil —`APPROVED` o `REJECTED`—
    * que no están retiradas, en orden cronológico. Es la lectura que el plan de la
    * reapertura necesita cuando cambia el cuidador de confianza.

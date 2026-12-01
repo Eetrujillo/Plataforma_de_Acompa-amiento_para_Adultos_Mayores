@@ -11,6 +11,7 @@ import { Types } from 'mongoose';
 
 import { CreateActivity } from './application/CreateActivity.ts';
 import { DecideActivity } from './application/DecideActivity.ts';
+import { ListRoutine } from './application/ListRoutine.ts';
 import { RetireActivity } from './application/RetireActivity.ts';
 import { UpdateActivity } from './application/UpdateActivity.ts';
 import type { AccessibleSeniorPort } from './application/AccessibleSeniorPort.ts';
@@ -24,6 +25,7 @@ export type {
   CreateActivityResponse,
 } from './application/CreateActivity.ts';
 export type { DecideActivityCommand } from './application/DecideActivity.ts';
+export type { ListRoutineCommand, ListRoutineResult } from './application/ListRoutine.ts';
 export type {
   SeniorActor,
   SeniorActorPort,
@@ -47,6 +49,7 @@ export type { ApprovalDecision } from './domain/approval.ts';
 export { APPROVAL_DECISIONS } from './domain/approval.ts';
 export { CreateActivity } from './application/CreateActivity.ts';
 export { DecideActivity } from './application/DecideActivity.ts';
+export { ListRoutine } from './application/ListRoutine.ts';
 export { RetireActivity } from './application/RetireActivity.ts';
 export { UpdateActivity } from './application/UpdateActivity.ts';
 export {
@@ -96,6 +99,7 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
   updateActivity: UpdateActivity;
   retireActivity: RetireActivity;
   decideActivity: DecideActivity;
+  listRoutine: ListRoutine;
 } {
   // HU-014/S12: el `seriesId` lo genera el borde del módulo, que es el único
   // lugar del slice que conoce Mongoose; `application` no lo importa. La
@@ -125,6 +129,13 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
     // caso de uso pregunta por la relación, y el `403` del familiar sin la
     // etiqueta lo responde él, no el guard de la ruta (S2/S7).
     decideActivity: new DecideActivity({
+      activities: deps.activities,
+      seniorActors: deps.seniorActors,
+      clock: deps.clock,
+    }),
+    // HU-017/S14: la rutina. No escribe nada y no genera ids; el único reloj que
+    // lee es el del «hoy» del perfil, y sólo cuando el pedido no trae `date`.
+    listRoutine: new ListRoutine({
       activities: deps.activities,
       seniorActors: deps.seniorActors,
       clock: deps.clock,

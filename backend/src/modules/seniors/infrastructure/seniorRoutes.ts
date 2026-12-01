@@ -9,9 +9,10 @@ import type { SeniorsUseCases } from './SeniorController.ts';
  * primero la sesión (`requireSession`), después el rol (`requireCaregiver`
  * = `requireRole('CAREGIVER')`) — S20: sin token 401, con otro rol 403.
  *
- * `requireActivityActor` es el guard de rol de la ruta de la decisión de
- * HU-017: admite `CAREGIVER` y `SENIOR`, porque el adulto mayor decide sobre su
- * propio perfil con su propia sesión (S7). Es el único lugar del router donde
+ * `requireActivityActor` es el guard de rol de las rutas de HU-017 que comparten
+ * las dos apps: la decisión (`PUT …/approval`) y la rutina del día (`GET
+ * …/activities`). Admite `CAREGIVER` y `SENIOR`, porque el adulto mayor decide y
+ * ve su rutina con su propia sesión (S7/S14). Es el único lugar del router donde
  * el rol de sesión no es uno solo.
  */
 export function createSeniorRoutes(
@@ -64,6 +65,16 @@ export function createSeniorRoutes(
   // más el vínculo `ACTIVE` que exige el caso de uso (S6). El listado es de
   // HU-018: hoy no hay ruta de lectura y no se promete ninguna.
   router.post('/:id/activities', requireSession, requireCaregiver, activityController.create);
+  // HU-017/S14: la rutina de UN día local. No lleva `requireCaregiver` a
+  // propósito: el adulto mayor ve su rutina con su propia sesión, sin
+  // credenciales, y cualquier familiar vinculado también —mirar no decide—. La
+  // autorización fina la resuelve el caso de uso, que responde el 404 del slice.
+  router.get(
+    '/:id/activities',
+    requireSession,
+    requireActivityActor,
+    activityController.routine,
+  );
   // HU-015: editar la serie de una actividad (`docs/activities-api.md`, «Editar
   // una actividad»). `:activityId` puede ser cualquier ocurrencia: la unidad que
   // se edita es la serie y el alcance lo decide el caso de uso (S4).

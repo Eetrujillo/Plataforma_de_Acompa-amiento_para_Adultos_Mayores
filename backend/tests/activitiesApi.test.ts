@@ -10,9 +10,10 @@
  *    y cada actividad guarda el snapshot de SU zona;
  * 4. un perfil ajeno, uno inexistente y un id mal formado devuelven el mismo
  *    cuerpo SERIALIZADO (`res.text`), no sólo el mismo status;
- * 5. la actividad nace `PENDING_APPROVAL` y no hay ruta de lectura que la
- *    enumere: `GET /api/seniors/:id/activities` responde `404` porque el
- *    listado es de HU-018.
+ * 5. la actividad nace `PENDING_APPROVAL` y la rutina del día no la enumera:
+ *    `GET /api/seniors/:id/activities` responde `200` con `activities: []`
+ *    porque la ocurrencia sigue por aprobar (HU-017/S14), no porque la ruta
+ *    falte.
  *
  * Además: los dos extremos del título, la hora inexistente, el campo que la HU
  * no define, la advertencia de fecha pasada con su borde exacto y los dos
@@ -273,9 +274,9 @@ test('Criterio 4/S4: ajeno, inexistente y mal formado devuelven el mismo cuerpo 
   });
 });
 
-// ─── Criterio 5: nace por aprobar y no hay ruta de lectura ────────────────
+// ─── Criterio 5: nace por aprobar y la rutina no la enumera ────────────────
 
-test('Criterio 5/S17: la actividad nace PENDING_APPROVAL y no hay ruta que la enumere', async () => {
+test('Criterio 5/S17: la actividad nace PENDING_APPROVAL y la rutina no la enumera', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
     const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
@@ -296,18 +297,16 @@ test('Criterio 5/S17: la actividad nace PENDING_APPROVAL y no hay ruta que la en
     // S6: nada de `Location` — apuntaría a una ruta que no existe.
     assert.equal(created.headers.get('location'), null);
 
-    // S17: «no aparece en la rutina» se cumple por construcción: el listado es
-    // de HU-018, así que la ruta de lectura todavía NO existe y responde el 404
-    // genérico del router. Cuando HU-018 la cree, este pin tiene que cambiar.
+    // S17: «no aparece en la rutina» ya no se cumple por ausencia de ruta, sino
+    // por el filtro que S14 escribe en el repositorio: la ruta de lectura existe
+    // y devuelve la rutina REAL del día del reloj del arnés —el 31 de diciembre
+    // de 2025 en Bogotá, porque `FIXED_NOW` es la medianoche UTC del 1 de enero—,
+    // vacía. La ocurrencia recién creada, por aprobar, no está en ninguna rutina
+    // mientras siga `PENDING_APPROVAL`: aprobarla es el único camino a que
+    // aparezca (S3).
     const listado = await get(base, activitiesPath(seniorId), auth(dueña.token));
-    assert.equal(listado.status, 404, `cuerpo: ${listado.text}`);
-    assert.equal(errorEnvelope(listado.json).code, 'NOT_FOUND');
-    assert.ok(
-      listado.json !== null &&
-        typeof listado.json === 'object' &&
-        !('activities' in (listado.json as Record<string, unknown>)),
-      'la ruta de listado no existe en esta HU: no hay sobre de actividades',
-    );
+    assert.equal(listado.status, 200, `cuerpo: ${listado.text}`);
+    assert.deepEqual(listado.json, { date: '2025-12-31', activities: [] });
   });
 });
 

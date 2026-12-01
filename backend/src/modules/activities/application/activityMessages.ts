@@ -55,3 +55,11 @@ export const NOT_TRUSTED_CAREGIVER_MESSAGE =
  * «por aprobar» es el cambio de cuidador de confianza (S15).
  */
 export const ACTIVITY_ALREADY_DECIDED_MESSAGE = 'La actividad ya fue aprobada o rechazada';
+
+/**
+ * HU-017/S14: `?date` que no es un día de calendario `YYYY-MM-DD`. El mensaje
+ * nombra el FORMATO y nada más: para el cliente el único campo del pedido es la
+ * fecha, y decirle qué se validó por dentro no le sirve para corregirlo.
+ */
+export const INVALID_DATE_MESSAGE =
+  'La fecha de la rutina no es válida: usá el formato AAAA-MM-DD';

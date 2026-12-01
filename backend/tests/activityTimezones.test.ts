@@ -55,6 +55,11 @@ class Repo implements ActivityRepositoryPort {
   async listSeries(): Promise<readonly ActivityRecord[]> {
     return [];
   }
+  // HU-017/S14: este archivo pina la resolución de zonas del alta, así que la
+  // rutina existe sólo para satisfacer el puerto y no se ejercita desde acá.
+  async listRoutine(): Promise<readonly ActivityRecord[]> {
+    return [];
+  }
   async applySeriesEdit(): Promise<readonly ActivityRecord[]> {
     return [];
   }
