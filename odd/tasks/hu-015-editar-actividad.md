@@ -136,3 +136,47 @@ inserte/borre el excedente.
 devolvía porque el JSON de una ocurrencia no los expone. La edición necesita leerlos, así que el
 mapper los completa y el `toActivityResponse` del controlador sigue eligiendo nueve campos: el JSON no
 cambia y el pin de HU-014 sigue verde.
+
+**L6** — Orden de la implementación y su honestidad: el planificador del dominio (`seriesEdit.ts`) y su
+pin (`activitySeriesEdit.test.ts`) se escribieron en el mismo paso, así que ahí **no** se observó un
+rojo: la primera corrida fue verde (14/14). El rojo sí se observó en la capa siguiente:
+`updateActivity.test.ts` corriendo antes de que existiera `UpdateActivity`, con 0 casos pasando y el
+fallo de importación como evidencia.
+
+**L7** — Dos bloqueos los resolvió el padre, no el worker, y los dos eran míos:
+- el puerto creció (`findById`, `listSeries`, `applySeriesEdit`) y la clase local `Repo` de
+  `tests/activityTimezones.test.ts` dejó de satisfacerlo: se le agregaron tres stubs inertes porque ese
+  archivo pina la resolución de zonas del alta, no la edición;
+- el pin de S16 que escribí tenía el fixture mal: con `endsAt: '2026-03-10'` inclusivo el día 10 **se
+genera** —el dominio tenía razón— y con el reloj a las 12:00Z la ocurrencia de hoy ya había pasado.
+  Se corrigió el fixture (`endsAt: '2026-03-09'`, reloj 05:00Z), nunca la aserción.
+
+**L8** — Verificación, criterio por criterio:
+
+| S# | Cómo se verificó |
+| --- | --- |
+| S1 | `activitiesEditApi.test.ts` (sólo las de hoy en adelante) + `updateActivity.test.ts` (pasado intacto) + `activitySeriesEdit.test.ts` |
+| S2 | `activitiesEditApi.test.ts` compara el estado persistido de los días pasados antes y después |
+| S3 | `activitiesEditApi.test.ts` siembra la ocurrencia de hoy en `APPROVED` y comprueba id y estado |
+| S4/S14 | ruta con los dos guards, 401 sin sesión y 403 con rol `SENIOR`; los tres 404 de actividad con el mismo `res.text` |
+| S5 | cuerpo vacío, campo desconocido y cuerpo que no es objeto, en el caso de uso y por HTTP |
+| S6 | los cinco `400` con `details.field` y `findByIdCalls === 0` |
+| S7 | frontera de día local con el reloj leído una sola vez (`clock.reads === 1`) |
+| S8 | ancla movida, `endsAt` anterior, tope de serie y re-expansión idempotente |
+| S9 | emparejamiento por día y por orden: ids preservados al mover de día, insertar y borrar el excedente |
+| S10 | `status` sembrado en `APPROVED`/`REJECTED` sobrevive a la edición |
+| S11 | pin Mongo: `completedAt` escrito con el driver crudo sobrevive al borrado, y su gemela sin marca sí se borra |
+| S12 | las inserciones nacen `PENDING_APPROVAL` y heredan el título vigente (pin Mongo) |
+| S13 | `409 ACTIVITY_EDIT_CLOSED` sin una sola escritura, por caso de uso y por HTTP |
+| S15 | claves exactas del sobre y nueve campos por ocurrencia |
+| S16 | las dos advertencias, por caso de uso |
+| S17 | pasar a `ONCE` deja el documento sin `seriesId` ni `repeat` (`$unset` probado en Mongo) y `ONCE` → serie sella el `seriesId` nuevo |
+| S18 | serie creada en Bogotá y perfil mudado a Madrid: el instante se resuelve contra el snapshot |
+| S19 | `docs/activities-api.md` y `docs/error-handling.md` (`32eb697`) |
+| S20 | las dos skills del slice (`docs(skills): teach the slice the edit surface`) |
+
+Corridas: `npx tsc --noEmit` limpio en cada paso; `npm test` **sin** Mongo → **517 casos, 438 pasan,
+0 fallan, 79 saltados**; `npm test` **con** replica set local (`?directConnection=true`) → **517/517, 0
+saltados**; `drop-chk-dbs.mjs` no encuentra ninguna base `chk-*` y `listDatabases()` sólo muestra
+`admin`, `config`, `local` y `mearn_db`.
+
