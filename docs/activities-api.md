@@ -1,9 +1,9 @@
 # Activities API — contrato del módulo de actividades
 
 Una actividad es lo que el familiar agenda para el adulto mayor: un título y un momento. Este
-documento cubre **sólo** la creación (HU-013) y su repetición (HU-014). Editar, eliminar, aprobar y
-listar la rutina son HUs distintas y no tienen contrato acá todavía (ver «Lo que este contrato todavía
-no expone»).
+documento cubre la creación (HU-013), su repetición (HU-014) y su edición (HU-015). Eliminar, aprobar
+y listar la rutina son HUs distintas y no tienen contrato acá todavía (ver «Lo que este contrato
+todavía no expone»).
 
 Todas las rutas exigen `Authorization: Bearer <jwt>` de un usuario con rol `CAREGIVER`. Sin token:
 `401 UNAUTHORIZED`. Con sesión de otro rol: `403 FORBIDDEN`. El guard de rol es
@@ -313,13 +313,13 @@ más.
 
 ## Lo que este contrato todavía no expone
 
-No hay `GET`, `PATCH`, `DELETE` ni ruta de listado de actividades, y no es un olvido. Repetir salió de
-esta lista con HU-014: su contrato está en «Repetir una actividad».
+No hay `GET`, `DELETE` ni ruta de listado de actividades, y no es un olvido. Repetir salió de esta
+lista con HU-014 y editar con HU-015: sus contratos están en «Repetir una actividad» y «Editar una
+actividad».
 
 | Superficie | HU dueña |
 | --- | --- |
 | Listar la rutina del día | HU-018 |
-| Editar la información de las ocurrencias | HU-015 |
 | Eliminar y retirar de la rutina | HU-016 |
 | Aprobar, rechazar y designar al cuidador de confianza | HU-017 |
 | Recordatorios locales en el dispositivo | HU-018 |
@@ -327,6 +327,140 @@ esta lista con HU-014: su contrato está en «Repetir una actividad».
 Agregar cualquiera de las cinco acá adelanta decisiones que esas HUs tienen que tomar con su criterio
 delante, y el modelo (`status`, `timezone`, `scheduledAt`) está pensado para que las cinco entren sin
 reescribir lo que HU-013 creó.
+
+## Editar una actividad — HU-015
+
+`PATCH /api/seniors/:id/activities/:activityId` reescribe las ocurrencias **de hoy en adelante** de
+la serie a la que pertenece `:activityId`, y no toca ni un documento de un día pasado.
+
+```http
+PATCH /api/seniors/507f1f77bcf86cd799439011/activities/507f1f77bcf86cd799439022
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{ "title": "Caminata con bastón", "localDateTime": "2026-03-16T08:30" }
+```
+
+La unidad que se edita es la **serie**, no el documento: `:activityId` puede ser cualquier ocurrencia
+(la de hoy, una futura o una pasada) y el efecto alcanza a todas las que todavía se pueden cambiar. El
+modelo ya guarda `seriesId` y `repeat` en cada ocurrencia justamente para que esta ruta no tenga que
+reconstruir la regla desde cero.
+
+### El cuerpo es parcial
+
+Sólo tres campos, todos opcionales, y **al menos uno**:
+
+| Campo | Regla |
+| --- | --- |
+| `title` | la de HU-013: 1 a 60 puntos de código tras normalizar |
+| `localDateTime` | la de HU-013: `YYYY-MM-DDTHH:mm` sin zona, resuelta contra el `timezone` del perfil |
+| `repeat` | la de HU-014: `ONCE`, `DAILY` o `WEEKLY`, con fin o tope |
+
+Un campo **ausente no se toca**: mandar sólo `title` no mueve ninguna fecha, y mandar sólo
+`localDateTime` no cambia el título de nadie. Un campo que no sea uno de los tres es
+`400 INVALID_BODY` con `details.field`, y un cuerpo vacío es `400 INVALID_BODY` sin `details` — un
+`PATCH` que no pide nada es un error del panel, no una escritura silenciosa.
+
+Los valores se validan **antes** de consultar la base, en este orden: título, hora de pared, regla. Un
+`title` inválido responde `INVALID_TITLE` aunque el perfil no exista, igual que en el alta.
+
+### La frontera es el día, no el instante
+
+Una ocurrencia es **historia** cuando su fecha local —leída en el `timezone` guardado en la propia
+ocurrencia, que es el snapshot de HU-013 y no se recalcula— es anterior a hoy. Las de hoy y las futuras
+son editables.
+
+El corte es el día, y no el instante, porque el criterio de la HU dice que una tarea de hoy ya marcada
+como completada sigue completada después de editar. Con un corte por instante, una tarea de hoy a las
+08:00 estaría vencida a las 10:00 y la edición nunca podría respetar esa marca.
+
+Consecuencias, todas verificadas por los tests:
+
+- El historial de días pasados no se lee para escribir, ni se cuenta, ni se reescribe (§ «Preservar el
+  historial»).
+- Editar el título de una serie de hace un mes **no** cambia el pasado: cambia el título de hoy en
+  adelante.
+- El «hoy» se calcula con el reloj del servidor leído **una sola vez** por pedido, el mismo instante
+  para la frontera y para la advertencia.
+
+### Cómo se reconcilia sin romper la identidad
+
+La serie se re-expande desde su **primera ocurrencia** —el ancla— con la hora de pared y la regla
+vigentes, o con las del cuerpo si vienen, y usando las mismas funciones de HU-014: `endsAt`,
+`maxOccurrences`, los días elegidos y el hueco del cambio de horario se comportan igual que al crear.
+Si el cuerpo trae `localDateTime`, el ancla se mueve a esa hora.
+
+Después se empareja el resultado con lo que ya existe, **de hoy en adelante**:
+
+1. primero por día local —la ocurrencia del 16 se queda con el documento del 16—;
+2. lo que sobra de un lado y del otro se empareja por orden cronológico, así mover una actividad de
+   martes a jueves conserva su `id`;
+3. sólo cuando todavía sobran ocurrencias nuevas se **insertan**, y sólo cuando sobran documentos se
+   **borran**.
+
+Nunca se borra y se recrea: el `id` sobrevive a la edición, y con él la marca de cumplimiento de
+HU-019, que cuelga del documento de la ocurrencia.
+
+### Lo que la edición no cambia
+
+- **`status`**, en ninguna ocurrencia: no lo crea, no lo transita y no lo devuelve a
+  `PENDING_APPROVAL`. Aprobar, rechazar y sus marcas son de HU-017.
+- **El pasado**, ni un documento ni un campo.
+- **El `timezone`** de las ocurrencias: el snapshot con el que nacieron se conserva aunque el perfil
+  haya cambiado de zona, y los instantes nuevos se resuelven contra ese snapshot.
+- **La marca de cumplimiento**: una ocurrencia con evidencia de cumplimiento no se borra ni cuando su
+  día deja de pertenecer a la serie; se conserva como historia. Hoy ningún documento la tiene —el campo
+  es de HU-019—, así que el filtro no descarta nada; queda escrito para que HU-019 lo herede sin tocar
+  este código.
+
+Las ocurrencias **nuevas** nacen con la fábrica de HU-013, es decir `PENDING_APPROVAL`: la edición no
+tiene parámetro para pedir otro estado. Cuando HU-017 gobierne la aprobación, su regla decide si una
+ocurrencia nueva hereda el estado de la serie.
+
+### Pasar a una sola vez, y volver a una serie
+
+- `repeat: { "type": "ONCE" }` deja **una** ocurrencia —la primera editable— y borra el resto de las
+  editables. La conservada pierde `seriesId` y `repeat`: vuelve a tener la forma exacta de un documento
+  de HU-013.
+- De `ONCE` a `DAILY` o `WEEKLY`, todas las ocurrencias de la serie comparten un `seriesId` **nuevo**.
+  El JSON no expone ninguno de los dos campos, igual que en HU-014.
+
+Una serie que ya es **toda** historia no se edita: no hay ocurrencia de hoy en adelante que
+actualizar, y cambiarla exigiría reescribir el pasado. La respuesta es `409 ACTIVITY_EDIT_CLOSED` y no
+se escribe nada. Si lo que se quiere es una ocurrencia futura, el cuerpo tiene que traer también
+`localDateTime`.
+
+### La respuesta
+
+`200` con el mismo sobre de la serie:
+
+```json
+{
+  "activity": { "id": "…", "scheduledAt": "2026-03-16T13:30:00.000Z", "…": "…" },
+  "occurrences": [ { "id": "…" }, { "id": "…" } ],
+  "warnings": []
+}
+```
+
+- `occurrences` son las ocurrencias **de hoy en adelante** después de la edición, en orden
+  cronológico, serializadas con los mismos nueve campos de HU-013. Las de días pasados no viajan en la
+  respuesta: el cliente ya las tiene y el contrato dice que no cambian.
+- `activity` es `occurrences[0]`.
+- `warnings` es siempre un arreglo y puede traer los dos códigos de siempre: `SCHEDULED_IN_PAST` si la
+  primera ocurrencia editable es anterior al reloj, `OCCURRENCE_SKIPPED` si la re-expansión omitió un
+  día sin hora de pared en la zona.
+
+### Errores propios de la edición
+
+| Status | `error.code` | Cuándo |
+| --- | --- | --- |
+| `400` | `INVALID_BODY` | el cuerpo no es un objeto, no trae ninguno de los tres campos o trae uno que la ruta no define (`details.field`) |
+| `400` | `INVALID_TITLE` | `title` viene y no cumple la regla de HU-013. `details.field: "title"` |
+| `400` | `INVALID_SCHEDULED_AT` | `localDateTime` viene y no cumple la regla de HU-013. `details.field: "localDateTime"` |
+| `400` | `INVALID_REPEAT` | `repeat` viene y no cumple la regla de HU-014. `details.field: "repeat"` |
+| `404` | `SENIOR_NOT_FOUND` | el perfil no existe, es ajeno, está mal formado o no es de rol `SENIOR`; mismo cuerpo serializado que en HU-013 |
+| `404` | `ACTIVITY_NOT_FOUND` | `:activityId` mal formado, inexistente, de otro perfil o de un perfil al que la sesión no está vinculada: mismo cuerpo en los cuatro casos |
+| `409` | `ACTIVITY_EDIT_CLOSED` | después de re-expandir no queda ninguna ocurrencia de hoy en adelante |
 
 ## Persistencia
 

@@ -674,6 +674,16 @@ export async function put(
   return request('PUT', base, path, JSON.stringify(body), headers);
 }
 
+/** PATCH con cuerpo (HU-015: editar una actividad: título, hora de pared o regla). */
+export async function patch(
+  base: string,
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<PostResult> {
+  return request('PATCH', base, path, JSON.stringify(body), headers);
+}
+
 /** DELETE sin cuerpo: la revocación responde 204 sin body (HU-011/S16). */
 export async function del(
   base: string,
@@ -684,7 +694,7 @@ export async function del(
 }
 
 async function request(
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   base: string,
   path: string,
   body: string | null,

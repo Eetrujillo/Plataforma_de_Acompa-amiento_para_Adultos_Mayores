@@ -1,6 +1,11 @@
 import { ActivityModel } from '../../../shared/models/Activity.ts';
-import type { ActivityDocument, ActivityRecord, ActivityStatus } from '../domain/activity.ts';
-import type { ActivityRepositoryPort } from '../application/ActivityRepositoryPort.ts';
+import type {
+  ActivityDocument,
+  ActivityRecord,
+  ActivityRepeat,
+  ActivityStatus,
+} from '../domain/activity.ts';
+import type { ActivityRepositoryPort, SeriesEditWrite } from '../application/ActivityRepositoryPort.ts';
 
 /** Documento leído de la colección `activities` con la forma que el mapeo necesita. */
 interface PersistedActivity {
@@ -13,7 +18,14 @@ interface PersistedActivity {
   createdBy: { toString(): string };
   createdAt: Date;
   updatedAt: Date;
+  /** HU-014/S17: ausente en los documentos de HU-013 y en los de una sola vez. */
+  seriesId?: { toString(): string };
+  /** HU-015/S18: la regla guardada, tal como la normalizó `normalizeRepeat`. */
+  repeat?: { type: string; daysOfWeek?: number[]; endsAt?: string; maxOccurrences?: number };
 }
+
+/** La forma de un ObjectId como texto; lo que no la cumple no se consulta. */
+const HEX_OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
 /**
  * Lo que se escribe en la colección: los campos del dominio, campo por campo y
@@ -35,7 +47,36 @@ function toPersisted(activity: ActivityDocument) {
   };
 }
 
+/**
+ * HU-015: la regla guardada vuelve como la unión discriminada del dominio, que
+ * es la forma en que la escribió `normalizeRepeat`. Lo que no es serie se lee
+ * como `ONCE`, igual que un documento de HU-013 (S17): el `enum` del modelo es
+ * la otra mitad de `ACTIVITY_REPEAT_TYPES`, así que no hay un cuarto caso.
+ */
+function mapRepeat(doc: PersistedActivity['repeat']): ActivityRepeat | undefined {
+  if (doc === undefined) return undefined;
+  const endsAt = doc.endsAt;
+  const maxOccurrences = doc.maxOccurrences;
+  // Los dos fines son opcionales y excluyentes; el spread condicional evita que
+  // la regla mapeada gane claves con `undefined` (mismo criterio que `toPersisted`).
+  const range = {
+    ...(endsAt === undefined ? {} : { endsAt }),
+    ...(maxOccurrences === undefined ? {} : { maxOccurrences }),
+  };
+  if (doc.type === 'WEEKLY') {
+    return { type: 'WEEKLY', daysOfWeek: doc.daysOfWeek ?? [], ...range };
+  }
+  if (doc.type === 'DAILY') return { type: 'DAILY', ...range };
+  return { type: 'ONCE' };
+}
+
+/**
+ * HU-015/L5: el mapeo completa `seriesId` y `repeat` porque la edición los
+ * necesita para leer la serie, y lo hace sin claves `undefined`. El JSON de la
+ * API no cambia: `toActivityResponse` sigue eligiendo nueve campos (S13/S15).
+ */
 function mapActivity(doc: PersistedActivity): ActivityRecord {
+  const repeat = mapRepeat(doc.repeat);
   return {
     id: doc._id.toString(),
     seniorId: doc.seniorId.toString(),
@@ -48,6 +89,8 @@ function mapActivity(doc: PersistedActivity): ActivityRecord {
     createdBy: doc.createdBy.toString(),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
+    ...(doc.seriesId === undefined ? {} : { seriesId: doc.seriesId.toString() }),
+    ...(repeat === undefined ? {} : { repeat }),
   };
 }
 
@@ -74,6 +117,78 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
         activities.map((activity) => toPersisted(activity)),
       );
       return created.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
+    },
+
+    // HU-015/S14: la forma del id se valida ANTES de consultar. Un `CastError`
+    // de Mongoose sería un 500 que delata la forma del id, y el contrato pide un
+    // solo 404 para inexistente, mal formada y de otro perfil.
+    async findById(seniorId: string, activityId: string): Promise<ActivityRecord | null> {
+      if (!HEX_OBJECT_ID.test(activityId)) return null;
+      const doc = await ActivityModel.findOne({ _id: activityId, seniorId });
+      return doc === null ? null : mapActivity(doc.toObject() as PersistedActivity);
+    },
+
+    // HU-015/S9: es la consulta del índice `{ seriesId: 1, scheduledAt: 1 }` —las
+    // ocurrencias de la serie, en orden cronológico—, con el perfil como filtro
+    // para que la serie de otro perfil no se lea nunca.
+    async listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]> {
+      // Misma validación de forma que `findById`: lo que no es un ObjectId no
+      // tiene serie, y no se consulta para no ganar un 500 por un id mal formado.
+      if (!HEX_OBJECT_ID.test(seriesId)) return [];
+      const docs = await ActivityModel.find({ seniorId, seriesId }).sort({ scheduledAt: 1 });
+      return docs.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
+    },
+
+    // HU-015/S9-S11 — la edición ejecuta el plan del dominio tal como viene: el
+    // UPDATE va EN SU documento (mismo `_id`), después lo que falta y después lo
+    // que sobra, para que una ocurrencia que sobrevive no se reemplace nunca.
+    // `timestamps: false` es obligatorio: el sello lo fija el reloj inyectado del
+    // caso de uso y no Mongoose —el mismo criterio del alta—, así un pedido no
+    // sella con dos relojes distintos.
+    async applySeriesEdit(write: SeriesEditWrite): Promise<readonly ActivityRecord[]> {
+      for (const update of write.updates) {
+        await ActivityModel.updateOne(
+          { _id: update.id },
+          {
+            $set: {
+              scheduledAt: update.scheduledAt,
+              updatedAt: write.updatedAt,
+              // S5: un título ausente en el cuerpo no se toca.
+              ...(update.title === undefined ? {} : { title: update.title }),
+              // S17: `null` significa «esta ocurrencia deja de ser serie» y va
+              // por `$unset`, no por `$set` con valores vacíos.
+              ...(update.series === null
+                ? {}
+                : { seriesId: update.series.seriesId, repeat: update.series.repeat }),
+            },
+            ...(update.series === null ? { $unset: { seriesId: '', repeat: '' } } : {}),
+          },
+          { timestamps: false },
+        );
+      }
+
+      // S12: las ocurrencias nuevas las armó la fábrica de HU-013, así que nacen
+      // `PENDING_APPROVAL` y con el sello del mismo reloj. Se devuelven porque el
+      // caso de uso arma el sobre con ellas cuando el plan no actualizó ninguna.
+      const inserted =
+        write.insertions.length === 0
+          ? []
+          : await ActivityModel.insertMany(write.insertions.map((activity) => toPersisted(activity)));
+
+      if (write.deletions.length > 0) {
+        await ActivityModel.deleteMany({
+          _id: { $in: write.deletions },
+          // S11: el filtro de `completedAt` es el guardián de la evidencia de
+          // cumplimiento —una ocurrencia ya cumplida no se borra aunque su día
+          // deje de pertenecer a la serie—. Hoy no descarta nada porque el campo
+          // lo va a escribir HU-019; Mongoose 8 mantiene rutas desconocidas en el
+          // filtro (`strictQuery` es `false`), así que el guardián existe de
+          // verdad y hay un pin que lo prueba.
+          completedAt: { $exists: false },
+        });
+      }
+
+      return inserted.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
     },
   };
 }

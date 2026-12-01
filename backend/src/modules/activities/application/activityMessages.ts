@@ -26,3 +26,14 @@ export const INVALID_REPEAT_MESSAGE =
 /** S15: una advertencia de la serie: la ocurrencia imposible se omite y el resto se crea. */
 export const OCCURRENCE_SKIPPED_MESSAGE =
   'Algunas fechas de la serie no existen en la zona horaria del perfil y se omitieron';
+
+/**
+ * HU-015/S14: `:activityId` inexistente, mal formado o de un perfil ajeno. Un
+ * solo mensaje para los tres, igual que el 404 del perfil: el cliente no puede
+ * distinguir «no existe» de «no es mía».
+ */
+export const ACTIVITY_NOT_FOUND_MESSAGE = 'La actividad no existe';
+
+/** HU-015/S13: la serie ya es toda historia; no hay ocurrencia que actualizar. */
+export const ACTIVITY_EDIT_CLOSED_MESSAGE =
+  'La actividad no tiene ocurrencias de hoy en adelante que se puedan editar';

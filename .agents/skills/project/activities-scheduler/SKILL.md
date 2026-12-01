@@ -91,8 +91,8 @@ existen cuando una actividad se repite. Si algo de acá contradice `activities-h
 - Todas las ocurrencias de una serie comparten `seriesId` (`ObjectId`). Se genera uno nuevo por
   pedido y no se reutiliza: agrupa lo que nació junto, no lo que se parece.
 - Cada ocurrencia guarda también la regla `repeat` **normalizada** (§1). La redundancia es
-  deliberada: es lo que HU-015 va a leer sin reconstruir nada, y no hay riesgo de que se desincronice
-  porque la regla no cambia después —cambiarla es HU-015, no esta HU—.
+  deliberada: es lo que la edición de HU-015 lee sin reconstruir nada, y no hay riesgo de que se
+  desincronice porque la regla no cambia después de crear.
 - Toda ocurrencia nace `PENDING_APPROVAL`, todas, sin excepción y sin mirar la fecha: la regla de
   `activities-hexagonal` §5 no cambia por repetir. El estado es de la **ocurrencia**, no de la serie:
   no hay una aprobación de serie que reparta estado entre las filas.
@@ -139,11 +139,12 @@ existen cuando una actividad se repite. Si algo de acá contradice `activities-h
 - La autorización **no cambia**: cualquier vínculo `ACTIVE`, la misma ruta y los mismos guards. Ajeno,
   inexistente, mal formado y el id de un `CAREGIVER` responden el mismo `404 SENIOR_NOT_FOUND` byte a
   byte. Repetir no reimplementa ni relaja `loadAccessibleSenior`.
-- Frontera de la HU: **no** lista ocurrencias ni agenda (HU-018), **no** edita (HU-015), **no** borra
-  (HU-016) y **no** aprueba (HU-017). Un `repeat` guardado no crea rutas nuevas: la única superficie
-  que se toca es el `POST` que ya existía.
-- Tampoco hay edición de serie: cambiar el título o la hora de «todas las ocurrencias» es HU-015 y esa
-  HU decide si se puede. Acá la serie nace y se queda como nació.
+- Frontera de la HU: **no** lista ocurrencias ni agenda (HU-018), **no** borra (HU-016) y **no**
+  aprueba (HU-017). Un `repeat` guardado no crea rutas nuevas: la única superficie que agrega esta HU
+  es el `POST` que ya existía.
+- La edición de una serie es de HU-015 y re-expande desde el ancla con la **misma** función de
+  `expandOccurrences`, así que el fin, el tope, los días elegidos y el hueco de un cambio de horario se
+  comportan igual al editar que al crear, y lo anterior a hoy no se toca.
 
 ## 7. Estructura del slice
 

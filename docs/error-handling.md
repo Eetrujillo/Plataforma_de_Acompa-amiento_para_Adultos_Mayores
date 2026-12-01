@@ -46,7 +46,9 @@ Cada request recibe un id antes de llegar a cualquier ruta:
 | `403` | `FORBIDDEN` | el rol de la sesión no tiene permiso sobre la ruta (guard `requireRole`) |
 | `404` | `NOT_FOUND` | ruta o recurso inexistente; en el canje del QR, un token bien formado que la base no conoce (*pairing token not found*); en HU-011, una invitación inexistente, ya usada o ya revocada que se quiere revocar, y un `caregiverId` sin vínculo activo al asignar el cuidador principal; en HU-012, un `caregiverId` que nunca tuvo vínculo con ese perfil al desvincularlo |
 | `404` | `SENIOR_NOT_FOUND` | perfil inexistente, ajeno, mal formado o de otro rol: respuesta idéntica en los cuatro casos |
+| `404` | `ACTIVITY_NOT_FOUND` | actividad inexistente, mal formada, de otro perfil o de un perfil al que la sesión no está vinculada: respuesta idéntica en los cuatro casos, y nunca distingue «no existe» de «no es tuya» (HU-015) |
 | `409` | `CONFLICT` | el estado actual impide la operación; en el canje del QR, el token ya fue canjeado o el perfil del token ya no es del mismo familiar (*pairing token already used*: la respuesta jamás confirma que el id exista) |
+| `409` | `ACTIVITY_EDIT_CLOSED` | la edición de una actividad (HU-015) no tiene ninguna ocurrencia de hoy en adelante que actualizar: la serie entera es historia, o el `endsAt` / los días elegidos no alcanzan el día de hoy. No se escribe nada |
 | `409` | `SENIOR_ALREADY_LINKED` | el perfil ya figura vinculado (o es anterior a HU-005, sin `linkStatus`): no se emite un QR nuevo y el canje llega sin quemarlo |
 | `409` | `CURRENT_OWNER` | desvincular al cuidador principal: el `OWNER` no se revoca —es lo que mantiene el perfil administrable—, así que la etiqueta se transfiere primero con `PUT /api/seniors/:id/primary-caregiver`; no se escribe nada (HU-012) |
 | `409` | `INVITATION_NOT_USABLE` | la invitación de otro familiar está usada, vencida, revocada, no existe, o la sesión no es la persona invitada: mismo status, código y mensaje en los cinco casos (HU-011) |
@@ -87,6 +89,10 @@ cuando no hay nada que avisar— y el contrato de cada código está en `docs/ac
 | --- | --- | --- |
 | `SCHEDULED_IN_PAST` | el instante agendado es estrictamente anterior al reloj del servidor: la actividad se crea igual | HU-013 |
 | `OCCURRENCE_SKIPPED` | una ocurrencia de la serie cae en una hora de pared que **no existe** en el `timezone` del perfil (el hueco de un cambio de horario): esa ocurrencia se omite y el resto de la serie se crea igual. La primera ocurrencia no se omite nunca; si su hora no existe, es `INVALID_SCHEDULED_AT` | HU-014 |
+
+Editar una actividad (HU-015) no agrega advertencias propias: reusa las dos de arriba sobre el
+resultado de la edición, y su frontera de día —lo anterior a hoy es historia y no se toca— no se avisa
+porque es el contrato, no una anomalía.
 
 ## Lo que nunca llega al cliente
 

@@ -18,6 +18,7 @@ import {
   errorEnvelope,
   get,
   makeHarness,
+  patch,
   post,
   put,
   withServer,
@@ -141,13 +142,22 @@ test('SONDA S6/S11: ningún camino escribe sin vínculo ACTIVE y los cinco 404 s
   });
 });
 
-test('SONDA S17: la ruta no expone lectura ni edición', async () => {
+test('SONDA S17: la ruta no expone lectura y la edición (HU-015) exige sesión', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
     const token = seedCaregiver(harness, CG_ID, 'probe3@example.com');
     const seniorId = await createSenior(harness, base, token, 'America/Bogota');
     const path = `/api/seniors/${seniorId}/activities`;
     const item = `${path}/507f1f77bcf86cd799439011`;
+
+    // HU-015: la EDICIÓN llegó a este slice —`PATCH
+    // /api/seniors/:id/activities/:activityId`—, así que sin sesión la ruta de la
+    // ocurrencia responde el `401` del guard y no el `404` del fallback. La
+    // LECTURA sigue sin existir: listar es de HU-018 y ver una ocurrencia, de
+    // esa misma HU, así que las dos superficies de lectura son el 404 genérico.
+    const edicionSinSesion = await patch(base, item, { title: 'Caminata' });
+    assert.equal(edicionSinSesion.status, 401, edicionSinSesion.text);
+    assert.equal(errorEnvelope(edicionSinSesion.json).code, 'UNAUTHORIZED');
 
     const results = [
       await get(base, path, auth(token)),
