@@ -207,3 +207,9 @@ entrega no depende de él, pero tampoco lo doy por aprobado. El huésped ofrece 
 sobre el árbol acumulado de la rama contra `e4423a7`, que incluiría HU-014 —ya revisada y aprobada en
 su propio tramo—; no se tomó sin decisión del humano.
 
+**L11** — Cierre decidido por el humano: «Cerrar con los tests como evidencia». HU-015 queda cerrada
+del lado servidor con `npm test` en **519/519** (replica set local) y `typecheck` limpio como
+everificación, el linaje `review-9341b6c81030ffb1` queda documentado en `correction_required` —sin
+veredicto y sin quemar— y no se abre un segundo linaje sobre la rama entera. El push, el PR y el merge
+siguen siendo decisiones del humano; nada de este cierre autoriza entrega.
+
