@@ -159,7 +159,60 @@ confianza y `404` uniforme para el resto (S7); los estados por ocurrencia (S13);
 y no por recálculo (S15); ningún disparador de reset en la revocación, porque el `OWNER` no se revoca
 (S16).
 
-**L4** — Evidencia de las corridas y `Risk:` al cierre (T5).
+**L4** — Evidencia de las corridas y `Risk:` al cierre (T5). Ese cierre quedó en **L8**.
+
+**L5** — Unidades de trabajo y sus commits (rama `hu-017-aprobar-actividad`, cortada de `main` en
+`74a0cae`):
+
+| Unidad | Commit | Qué dejó |
+| --- | --- | --- |
+| T1 | `127dfa9` | decidir una ocurrencia: dominio, `SeniorActorPort`, `PUT …/approval`, guard de dos roles, modelo, puerto y adaptador |
+| T2 | `245dd9e` | reapertura al reasignar: `planApprovalReset`, `listDecided`/`resetApproval`, `ActivityApprovalResetPort`, disparo en `AssignPrimaryCaregiver` |
+| T3 | `69b9fbd` | rutina del día: `dayWindow`, `ListRoutine`, `GET /:id/activities`, índice `{seniorId,status,scheduledAt}` |
+| T4 | `263ce10` | contrato, códigos de error, `L14` del backlog, las dos skills, `estado-del-proyecto.md` |
+| sonda | `5037d19` | la sonda de HU-013 que afirmaba el `404` del listado pasa a pinear la ruta real |
+
+Ninguna unidad bajó de las ~400 líneas que el flujo pide como techo: los pines (12 + 15 + 10 tests,
+con sus pines Mongo) y los docstrings del slice pesan más que el código de producción. Se asume y se
+registra: la entrega es **una sola PR de la rama**, sin cortes artificiales, porque partirla dejaría
+commits que no se sostienen solos (el puerto sin sus dos implementaciones no compila).
+
+**L6** — Dos pines previos afirmaban que la ruta de lectura NO existía (`tests/activitiesApi.test.ts`
+y `tests/activitiesHardening.test.ts`). La decisión D3/L14 trajo esa ruta a esta HU: los dos se
+**reemplazaron** por el contrato nuevo (`200` con `{ date, activities }`, la ocurrencia por aprobar
+fuera de la rutina, `HEAD` servido por la misma ruta) conservando todo lo demás que pineaban
+(`created.status`, el estado persistido, el sobre del alta, la ausencia del `Location`, los `401`/`404`
+que siguen existiendo). No es un test debilitado: es el contrato que cambió.
+
+**L7** — Incidente de worktree: a las 13:44:31 un `checkout` externo llevó el árbol a
+`chore/diseno-front-adulto-mayor` mientras otra sesión escribía `design/`. Los commits T1 y T2
+quedaron intactos en su rama; el humano confirmó que el diseño corre en paralelo y que esta sesión
+trabaja sólo el backend. El árbol volvió a `hu-017-aprobar-actividad` sin perder un archivo sin
+seguimiento. **Defecto propio del mismo episodio**: el `git add -A` del commit T2 barrió dos documentos
+de diseño (`docs/backlog-front.md`, `docs/pantallas-front.md`); se sacaron del historial con un rebase
+(el árbol quedó en 5 commits, ninguno con archivos de diseño) y los dos documentos siguen en disco, sin
+seguimiento, del lado del humano.
+
+**L8** — Cierre y evidencia:
+
+| Verificación | Resultado |
+| --- | --- |
+| `MONGO_URL='…:4301/chk-hu017-full?directConnection=true' npm test` | **580/580**, 0 fallos, 0 omitidos (base `74a0cae`: 543/543) |
+| `npm run typecheck` | limpio (`tsc --noEmit`) |
+| `activityApprovalApi` | 12/12 |
+| `activityApprovalReset` + `.mongo` | 11/11 + 4/4 |
+| `activityRoutineApi` + `.mongo` | 7/7 + 3/3 |
+| `drop-chk-dbs.mjs` con el mismo `MONGO_URL` | 0 bases en el plan |
+| criterios del backlog | los 5 verificados por test con su `S#` en el título |
+
+No verificado, y se dice: la pantalla del panel y la agenda del adulto mayor (HU-018), los
+recordatorios locales (HU-018) y el aviso en tiempo real de la aprobación (HU-020). La revisión nativa
+del candidato va en su propio paso, después de este cierre.
+
+`Risk: item 1 (la reapertura reescribe el estado guardado de todas las ocurrencias de un perfil de hoy
+en adelante: es una escritura masiva, acotada por el día local y sin borrar documentos) y item 2 (una
+autorización nueva decide quién aprueba: el `OWNER` de `seniorlinks` y la sesión del adulto mayor sobre
+su propio perfil; una confusión acá deja aprobar a un familiar cualquiera).`
 
 **L5** — Evidencia de cada unidad de trabajo, con su commit:
 
