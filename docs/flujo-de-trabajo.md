@@ -140,6 +140,11 @@ intento fallido cada una si no se saben:
 Los hallazgos no bloqueantes se corrigen en un commit posterior, nunca re-ejecutando la revisión de la
 misma candidata.
 
+Lo que el arnés ya falló una vez —y la salida que funcionó para cada caso— está en
+**`docs/arnes-defectos-conocidos.md`**: leerlo antes de abrir la primera revisión de una HU ahorra
+intentos completos (presupuesto del revisor, plan de corrección que nunca captura, caídas de
+transporte y el `git add -A` que barre trabajo ajeno).
+
 ## 11. Registrar una decisión nueva
 
 Toda decisión que cambie un requisito, un criterio o el stack se registra:
