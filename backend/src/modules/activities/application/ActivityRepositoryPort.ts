@@ -4,8 +4,7 @@ import type { SeriesEditUpdate } from '../domain/seriesEdit.ts';
 /**
  * HU-013 — puerto de persistencia del slice activities. La creación y su
  * repetición de HU-014, más lo que la edición de HU-015 necesita leer y
- * escribir. El listado es HU-018 y el borrado de una actividad entera HU-016:
- * adelantar cualquiera de los dos acá sería inventar su contrato.
+ * escribir, y el retiro suave de HU-016. El listado es HU-018.
  */
 export interface ActivityRepositoryPort {
   /**
@@ -28,15 +27,37 @@ export interface ActivityRepositoryPort {
    * HU-015/S14: la ocurrencia pedida, acotada al perfil. Devuelve `null` para
    * inexistente, mal formada y de otro perfil, sin distinguirlas: el caso de uso
    * responde un solo `404`.
+   *
+   * HU-016/S7-S9: devuelve la ocurrencia **aunque esté retirada**. Es a
+   * propósito y cada caso de uso decide qué hace con eso: el `DELETE` la
+   * encuentra marcada y responde otro `204` sin tocar nada (S7), mientras que la
+   * edición es la que responde `404` porque para la API una retirada ya no
+   * existe (S9). Filtrar acá dejaría al `DELETE` sin forma de distinguir «no
+   * existe» de «ya retirada» y lo obligaría a escribir un 404 en el reintento.
    */
   findById(seniorId: string, activityId: string): Promise<ActivityRecord | null>;
 
   /**
-   * HU-015/S9: todas las ocurrencias de una serie del perfil, en orden
+   * HU-015/S9: todas las ocurrencias EDITABLES de una serie del perfil, en orden
    * cronológico. Es la consulta que el índice `{ seriesId, scheduledAt }` ya
    * sirve.
+   *
+   * HU-016/S10: **excluye** las ocurrencias retiradas. Lo que se retiró no vuelve
+   * por una edición: la reconciliación de HU-015 no las ve, así que nunca las
+   * empareja ni las reescribe. Consecuencia útil para el retiro: sobre una serie
+   * con ocurrencias retiradas, la lista puede no traer la pedida, y el caso de
+   * uso la agrega a mano para no perder de vista su objetivo.
    */
   listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]>;
+
+  /**
+   * HU-016/S5/S7: escribe el retiro de esos documentos UNA sola vez: les pone
+   * `deletedAt` y `deletedBy` y no reescribe el de una ocurrencia que ya lo
+   * tenía. Un arreglo vacío no toca la colección, que es lo que hace que un
+   * reintento —o una serie entera en el pasado— sea un `204` sin efectos
+   * nuevos.
+   */
+  retire(ids: readonly string[], retirement: ActivityRetirement): Promise<void>;
 
   /**
    * HU-015/S9: ejecuta el plan del dominio de una sola vez: actualiza en su
@@ -47,6 +68,16 @@ export interface ActivityRepositoryPort {
    * ninguna —una serie entera en el pasado, reprogramada hacia adelante—.
    */
   applySeriesEdit(write: SeriesEditWrite): Promise<readonly ActivityRecord[]>;
+}
+
+/**
+ * HU-016/S5: lo que se escribe en cada ocurrencia retirada. El instante es el
+ * del reloj del servidor, leído una sola vez por pedido, y el autor sale de la
+ * sesión —nunca del cuerpo—.
+ */
+export interface ActivityRetirement {
+  readonly deletedAt: Date;
+  readonly deletedBy: string;
 }
 
 /** HU-015: lo que el plan del dominio se convierte antes de tocar la colección. */

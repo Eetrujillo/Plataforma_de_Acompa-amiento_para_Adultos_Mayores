@@ -67,5 +67,14 @@ export function createSeniorRoutes(
     requireCaregiver,
     activityController.update,
   );
+  // HU-016: retirar la actividad de la rutina sin destruir su historial
+  // (`docs/activities-api.md`, «Eliminar una actividad»). Las mismas guardas y
+  // el mismo `:activityId`: la unidad que se retira es la serie y responde `204`.
+  router.delete(
+    '/:id/activities/:activityId',
+    requireSession,
+    requireCaregiver,
+    activityController.retire,
+  );
   return router;
 }

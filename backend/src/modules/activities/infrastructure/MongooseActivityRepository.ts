@@ -5,7 +5,11 @@ import type {
   ActivityRepeat,
   ActivityStatus,
 } from '../domain/activity.ts';
-import type { ActivityRepositoryPort, SeriesEditWrite } from '../application/ActivityRepositoryPort.ts';
+import type {
+  ActivityRepositoryPort,
+  ActivityRetirement,
+  SeriesEditWrite,
+} from '../application/ActivityRepositoryPort.ts';
 
 /** Documento leído de la colección `activities` con la forma que el mapeo necesita. */
 interface PersistedActivity {
@@ -22,6 +26,9 @@ interface PersistedActivity {
   seriesId?: { toString(): string };
   /** HU-015/S18: la regla guardada, tal como la normalizó `normalizeRepeat`. */
   repeat?: { type: string; daysOfWeek?: number[]; endsAt?: string; maxOccurrences?: number };
+  /** HU-016/S5: ausentes mientras la ocurrencia está en la rutina. */
+  deletedAt?: Date;
+  deletedBy?: { toString(): string };
 }
 
 /** La forma de un ObjectId como texto; lo que no la cumple no se consulta. */
@@ -74,6 +81,10 @@ function mapRepeat(doc: PersistedActivity['repeat']): ActivityRepeat | undefined
  * HU-015/L5: el mapeo completa `seriesId` y `repeat` porque la edición los
  * necesita para leer la serie, y lo hace sin claves `undefined`. El JSON de la
  * API no cambia: `toActivityResponse` sigue eligiendo nueve campos (S13/S15).
+ *
+ * HU-016/S5: lo mismo con las dos marcas del retiro. Que lleguen al dominio es
+ * lo que permite que `findById` devuelva una retirada (el `DELETE` reintentado
+ * responde otro `204`) y que la edición la rechace (S9) sin consultar nada más.
  */
 function mapActivity(doc: PersistedActivity): ActivityRecord {
   const repeat = mapRepeat(doc.repeat);
@@ -91,6 +102,8 @@ function mapActivity(doc: PersistedActivity): ActivityRecord {
     updatedAt: doc.updatedAt,
     ...(doc.seriesId === undefined ? {} : { seriesId: doc.seriesId.toString() }),
     ...(repeat === undefined ? {} : { repeat }),
+    ...(doc.deletedAt === undefined ? {} : { deletedAt: doc.deletedAt }),
+    ...(doc.deletedBy === undefined ? {} : { deletedBy: doc.deletedBy.toString() }),
   };
 }
 
@@ -128,15 +141,42 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
       return doc === null ? null : mapActivity(doc.toObject() as PersistedActivity);
     },
 
-    // HU-015/S9: es la consulta del índice `{ seriesId: 1, scheduledAt: 1 }` —las
-    // ocurrencias de la serie, en orden cronológico—, con el perfil como filtro
-    // para que la serie de otro perfil no se lea nunca.
+    // HU-016/S10: la lectura de la serie NUNCA trae una ocurrencia retirada, así
+    // que la edición no puede emparejarla ni resucitarla. En Mongo `deletedAt:
+    // null` también matchea los documentos SIN el campo, que son todos los que
+    // están en la rutina.
     async listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]> {
       // Misma validación de forma que `findById`: lo que no es un ObjectId no
       // tiene serie, y no se consulta para no ganar un 500 por un id mal formado.
       if (!HEX_OBJECT_ID.test(seriesId)) return [];
-      const docs = await ActivityModel.find({ seniorId, seriesId }).sort({ scheduledAt: 1 });
+      const docs = await ActivityModel.find({ seniorId, seriesId, deletedAt: null }).sort({
+        scheduledAt: 1,
+      });
       return docs.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
+    },
+
+    // HU-016/S5-S7: el retiro es UNA escritura condicional. El filtro
+    // `deletedAt: { $exists: false }` es la garantía de S7 —una ocurrencia ya
+    // retirada no se reescribe, así que reintentar el `DELETE` no mueve la fecha
+    // ni el autor del retiro— y deja la operación idempotente sin leer antes. Sin
+    // ids no se toca la colección: una serie toda pasada es un `204` sin efectos.
+    async retire(ids: readonly string[], retirement: ActivityRetirement): Promise<void> {
+      if (ids.length === 0) return;
+      await ActivityModel.updateMany(
+        { _id: { $in: [...ids] }, deletedAt: { $exists: false } },
+        {
+          $set: {
+            deletedAt: retirement.deletedAt,
+            deletedBy: retirement.deletedBy,
+            // Mismo criterio que la edición: el sello lo fija el reloj inyectado.
+            updatedAt: retirement.deletedAt,
+          },
+        },
+        // `timestamps: false` porque el reloj es el del caso de uso y no Mongoose:
+        // un pedido no sella con dos relojes distintos. Y `status` no se toca
+        // (S5): las transiciones son de HU-017.
+        { timestamps: false },
+      );
     },
 
     // HU-015/S9-S11 — la edición ejecuta el plan del dominio tal como viene: el

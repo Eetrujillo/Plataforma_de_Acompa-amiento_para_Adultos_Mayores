@@ -10,6 +10,7 @@
 import { Types } from 'mongoose';
 
 import { CreateActivity } from './application/CreateActivity.ts';
+import { RetireActivity } from './application/RetireActivity.ts';
 import { UpdateActivity } from './application/UpdateActivity.ts';
 import type { AccessibleSeniorPort } from './application/AccessibleSeniorPort.ts';
 import type { ActivityRepositoryPort } from './application/ActivityRepositoryPort.ts';
@@ -21,6 +22,9 @@ export type {
   CreateActivityResponse,
 } from './application/CreateActivity.ts';
 export type {
+  RetireActivityCommand,
+} from './application/RetireActivity.ts';
+export type {
   UpdateActivityCommand,
   UpdateActivityResponse,
 } from './application/UpdateActivity.ts';
@@ -31,6 +35,7 @@ export type {
 } from './domain/activity.ts';
 export { ACTIVITY_STATUSES, SCHEDULED_IN_PAST } from './domain/activity.ts';
 export { CreateActivity } from './application/CreateActivity.ts';
+export { RetireActivity } from './application/RetireActivity.ts';
 export { UpdateActivity } from './application/UpdateActivity.ts';
 export {
   createActivityController,
@@ -62,6 +67,7 @@ export interface ActivitiesUseCasesDependencies {
 export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
   createActivity: CreateActivity;
   updateActivity: UpdateActivity;
+  retireActivity: RetireActivity;
 } {
   // HU-014/S12: el `seriesId` lo genera el borde del módulo, que es el único
   // lugar del slice que conoce Mongoose; `application` no lo importa. La
@@ -80,6 +86,12 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
       accessibleSeniors: deps.accessibleSeniors,
       clock: deps.clock,
       newSeriesId,
+    }),
+    // HU-016: el retiro no necesita generar ids: sólo marca lo que ya existe.
+    retireActivity: new RetireActivity({
+      activities: deps.activities,
+      accessibleSeniors: deps.accessibleSeniors,
+      clock: deps.clock,
     }),
   };
 }

@@ -21,6 +21,13 @@ import { Schema, model } from 'mongoose';
  * (la misma unión discriminada del dominio). Un documento de HU-013 no los tiene
  * y se lee como `ONCE`: no hay migración ni backfill, y por eso ninguno de los
  * dos es `required` ni trae `default`.
+ *
+ * HU-016 — el retiro de una actividad es SUAVE: `deletedAt` y `deletedBy` marcan
+ * la ocurrencia sin destruirla. Es lo único que hace cumplir la auditoría (S3):
+ * el pasado del adulto mayor es historial, y un `deleteMany` no se reconstruye
+ * después. Por eso los dos campos son OPCIONALES y sin `default`, y por eso
+ * quien lea la rutina (HU-018) tiene que filtrar `deletedAt: null` — en Mongo ese
+ * filtro también matchea los documentos que todavía no tienen el campo.
  */
 
 /**
@@ -68,6 +75,14 @@ const activitySchema = new Schema(
     seriesId: { type: Schema.Types.ObjectId },
     /** S17: la regla normalizada de la serie; opcional, sin default. */
     repeat: { type: repeatSchema },
+    /**
+     * HU-016/S5: el instante del retiro, fijado por el reloj del servidor. Suele
+     * ser el mismo que el `updatedAt` de esa escritura, pero es un dato propio:
+     * dice CUÁNDO salió de la rutina, y `updatedAt` cambia por cualquier motivo.
+     */
+    deletedAt: { type: Date },
+    /** HU-016/S5: la sesión que retiró, nunca el cuerpo del pedido. */
+    deletedBy: { type: Schema.Types.ObjectId },
   },
   { timestamps: true, collection: 'activities' },
 );

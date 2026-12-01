@@ -58,6 +58,8 @@ class Repo implements ActivityRepositoryPort {
   async applySeriesEdit(): Promise<readonly ActivityRecord[]> {
     return [];
   }
+  // HU-016: este archivo no ejercita el retiro; el método existe para satisfacer el puerto.
+  async retire(): Promise<void> {}
 }
 
 function port(tz: string, canonicalId = SENIOR_ID): AccessibleSeniorPort & { calls: string[] } {

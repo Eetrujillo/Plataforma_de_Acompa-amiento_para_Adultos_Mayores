@@ -107,6 +107,14 @@ export interface ActivityRecord {
   readonly seriesId?: string;
   /** HU-014/S17: la regla guardada con cada ocurrencia, normalizada. */
   readonly repeat?: ActivityRepeat;
+  /**
+   * HU-016/S5: el instante del retiro suave. `undefined` es «está en la rutina»;
+   * una ocurrencia retirada no se destruye, se marca, porque su documento es la
+   * evidencia de S3.
+   */
+  readonly deletedAt?: Date;
+  /** HU-016/S5: el familiar de la sesión que la retiró; nunca el cuerpo. */
+  readonly deletedBy?: string;
 }
 
 /** S9: un emoji o un acento son UN carácter para quien escribe, no dos. */

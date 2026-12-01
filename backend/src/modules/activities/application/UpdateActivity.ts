@@ -181,6 +181,12 @@ export class UpdateActivity {
     if (target === null) {
       throw new AppError(404, 'ACTIVITY_NOT_FOUND', ACTIVITY_NOT_FOUND_MESSAGE);
     }
+    // HU-016/S9: una actividad retirada ya no existe para la API y NO se resucita
+    // editándola. El puerto la devuelve justamente para que esta decisión se tome
+    // acá; el mismo `404` que una inexistente, sin distinguir cuál de las dos es.
+    if (target.deletedAt !== undefined) {
+      throw new AppError(404, 'ACTIVITY_NOT_FOUND', ACTIVITY_NOT_FOUND_MESSAGE);
+    }
 
     // S9: la unidad que se edita es la serie. Una actividad suelta es su propia
     // serie de una, así que la lectura y el plan son los mismos.

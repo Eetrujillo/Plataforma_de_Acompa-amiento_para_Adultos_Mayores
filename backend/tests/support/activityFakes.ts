@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import type { AccessibleSenior, AccessibleSeniorPort } from '../../src/modules/activities/application/AccessibleSeniorPort.ts';
 import type {
   ActivityRepositoryPort,
+  ActivityRetirement,
   SeriesEditWrite,
 } from '../../src/modules/activities/application/ActivityRepositoryPort.ts';
 import type {
@@ -43,6 +44,8 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
   findByIdCalls = 0;
   /** HU-015: llamadas a `listSeries`, la lectura que la edición reconcilia. */
   listSeriesCalls = 0;
+  /** HU-016/S7: llamadas a `retire`; un pedido sin ids no llega hasta acá. */
+  retireCalls = 0;
 
   async create(activity: ActivityDocument): Promise<ActivityRecord> {
     this.createCalls += 1;
@@ -78,12 +81,42 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
     );
   }
 
-  /** HU-015/S9: la serie del perfil en orden cronológico, sobre una copia. */
+  /**
+   * HU-015/S9: la serie del perfil en orden cronológico, sobre una copia.
+   * HU-016/S10: excluye las ocurrencias retiradas —lo mismo que el adaptador
+   * Mongoose—, así que una edición nunca las ve ni las resucita.
+   */
   async listSeries(seniorId: string, seriesId: string): Promise<readonly ActivityRecord[]> {
     this.listSeriesCalls += 1;
     return this.activities
-      .filter((activity) => activity.seniorId === seniorId && activity.seriesId === seriesId)
+      .filter(
+        (activity) =>
+          activity.seniorId === seniorId &&
+          activity.seriesId === seriesId &&
+          activity.deletedAt === undefined,
+      )
       .sort((left, right) => left.scheduledAt.getTime() - right.scheduledAt.getTime());
+  }
+
+  /**
+   * HU-016/S5-S7: el doble se parece al adaptador condicional. Escribe una sola
+   * vez: una ocurrencia que ya tiene `deletedAt` no se reescribe, así que
+   * reintentar no mueve ni el instante ni el autor del retiro. Tampoco destruye
+   * nada ni toca el `status` (S5): sólo agrega las dos marcas y el sello.
+   */
+  async retire(ids: readonly string[], retirement: ActivityRetirement): Promise<void> {
+    this.retireCalls += 1;
+    for (const id of ids) {
+      const index = this.activities.findIndex((activity) => activity.id === id);
+      const current = this.activities[index];
+      if (current === undefined || current.deletedAt !== undefined) continue;
+      this.activities[index] = {
+        ...current,
+        deletedAt: retirement.deletedAt,
+        deletedBy: retirement.deletedBy,
+        updatedAt: retirement.deletedAt,
+      };
+    }
   }
 
   /**
