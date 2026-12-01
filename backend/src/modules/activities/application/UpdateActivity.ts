@@ -189,6 +189,15 @@ export class UpdateActivity {
         ? [target]
         : await this.activities.listSeries(senior.id, target.seriesId);
 
+    // HU-016/S9-S10: si ALGUNA ocurrencia de `current` está retirada, la serie se
+    // retiró y no se edita. La guarda es una sola y va después de armar `current`,
+    // que ya incluye al objetivo cuando no hay serie: editar una ocurrencia pasada
+    // que quedó viva re-expandiría la serie e insertaría ocurrencias nuevas en las
+    // fechas retiradas, que es exactamente lo que el retiro prohíbe.
+    if (current.some((occurrence) => occurrence.deletedAt !== undefined)) {
+      throw new AppError(404, 'ACTIVITY_NOT_FOUND', ACTIVITY_NOT_FOUND_MESSAGE);
+    }
+
     // S18: la zona manda desde el snapshot guardado en la ocurrencia.
     const timezone = target.timezone;
     const repeat: ActivityRepeat = repeatFromBody ?? target.repeat ?? { type: 'ONCE' };

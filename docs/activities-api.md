@@ -1,9 +1,9 @@
 # Activities API — contrato del módulo de actividades
 
 Una actividad es lo que el familiar agenda para el adulto mayor: un título y un momento. Este
-documento cubre la creación (HU-013), su repetición (HU-014) y su edición (HU-015). Eliminar, aprobar
-y listar la rutina son HUs distintas y no tienen contrato acá todavía (ver «Lo que este contrato
-todavía no expone»).
+documento cubre la creación (HU-013), su repetición (HU-014), su edición (HU-015) y su retiro
+(HU-016). Aprobar y listar la rutina son HUs distintas y no tienen contrato acá todavía (ver «Lo que
+este contrato todavía no expone»).
 
 Todas las rutas exigen `Authorization: Bearer <jwt>` de un usuario con rol `CAREGIVER`. Sin token:
 `401 UNAUTHORIZED`. Con sesión de otro rol: `403 FORBIDDEN`. El guard de rol es
@@ -313,20 +313,19 @@ más.
 
 ## Lo que este contrato todavía no expone
 
-No hay `GET`, `DELETE` ni ruta de listado de actividades, y no es un olvido. Repetir salió de esta
-lista con HU-014 y editar con HU-015: sus contratos están en «Repetir una actividad» y «Editar una
-actividad».
+No hay `GET` ni ruta de listado de actividades, y no es un olvido. Repetir salió de esta lista con
+HU-014, editar con HU-015 y eliminar con HU-016: sus contratos están en «Repetir una actividad»,
+«Editar una actividad» y «Retirar una actividad».
 
 | Superficie | HU dueña |
 | --- | --- |
 | Listar la rutina del día | HU-018 |
-| Eliminar y retirar de la rutina | HU-016 |
 | Aprobar, rechazar y designar al cuidador de confianza | HU-017 |
 | Recordatorios locales en el dispositivo | HU-018 |
 
-Agregar cualquiera de las cinco acá adelanta decisiones que esas HUs tienen que tomar con su criterio
-delante, y el modelo (`status`, `timezone`, `scheduledAt`) está pensado para que las cinco entren sin
-reescribir lo que HU-013 creó.
+Agregar cualquiera de las tres acá adelanta decisiones que esas HUs tienen que tomar con su criterio
+delante, y el modelo (`status`, `timezone`, `scheduledAt`, `deletedAt`) está pensado para que las tres
+entren sin reescribir lo que HU-013 creó.
 
 ## Editar una actividad — HU-015
 
@@ -462,6 +461,104 @@ se escribe nada. Si lo que se quiere es una ocurrencia futura, el cuerpo tiene q
 | `404` | `ACTIVITY_NOT_FOUND` | `:activityId` mal formado, inexistente, de otro perfil o de un perfil al que la sesión no está vinculada: mismo cuerpo en los cuatro casos |
 | `409` | `ACTIVITY_EDIT_CLOSED` | después de re-expandir no queda ninguna ocurrencia de hoy en adelante |
 
+## Retirar una actividad — HU-016
+
+`DELETE /api/seniors/:id/activities/:activityId` retira la serie a la que pertenece `:activityId` de
+la rutina **sin destruir ningún documento**. Los mismos dos guards de la creación y la edición
+(`requireSession` y `requireCaregiver`) y el vínculo `ACTIVE` que resuelve el caso de uso.
+
+```http
+DELETE /api/seniors/507f1f77bcf86cd799439011/activities/507f1f77bcf86cd799439022
+Authorization: Bearer <jwt>
+```
+
+La unidad que se retira es la **serie**, no el documento: `:activityId` puede ser cualquier ocurrencia
+—la de hoy, una futura o una pasada— y el efecto alcanza a todas las que todavía se pueden retirar. No
+hay cuerpo: el autor del retiro es la sesión, nunca el cuerpo del pedido.
+
+### El retiro es suave
+
+Cada ocurrencia retirada gana dos marcas y nada más:
+
+| Campo | Origen | Significado |
+| --- | --- | --- |
+| `deletedAt` | el servidor, leído **una sola vez** por pedido | cuándo salió de la rutina |
+| `deletedBy` | la sesión | quién la retiró |
+
+**Ningún documento se destruye** y `status` **no se toca**: aprobar y rechazar son de HU-017. Es la
+única forma de que «conserva los registros históricos pasados para auditoría» se cumpla sin depender de
+copias, y la razón por la que HU-019 y HU-022 pueden leer ese pasado sin pedir un respaldo. Las dos
+marcas son opcionales y sin `default` para que un documento anterior a esta HU se lea como «vivo», sin
+migración ni backfill.
+
+### La frontera es el día, no el instante
+
+Se retiran las ocurrencias cuya **fecha local** —leída en el `timezone` guardado en la ocurrencia, el
+snapshot de HU-013, y no en la zona actual del perfil— es **hoy o posterior**. Las de días anteriores
+no se tocan: son el historial que la HU pide conservar.
+
+Es exactamente la misma frontera de la edición (§ «La frontera es el día, no el instante», en HU-015), y por la
+misma razón: el día es la unidad en que el adulto mayor vive la rutina. Tener dos definiciones de
+«presente» en el mismo slice es la clase de divergencia que nadie revisa hasta que un test falla por un
+día. Consecuencia, también la misma que en la edición: una ocurrencia de hoy ya cumplida sale de la
+rutina y su documento queda con sus marcas, así que el historial de hoy no se pierde.
+
+### `204` sin cuerpo, y el reintento es otro `204`
+
+La respuesta es `204` **sin cuerpo**: no hay recurso que devolver, porque para la API la actividad dejó
+de existir. Reintentar el mismo pedido es otro `204` **sin efectos nuevos**: `deletedAt` y `deletedBy`
+se escriben una sola vez, y el segundo pedido no los mueve ni con otro reloj ni con otra sesión.
+
+Es el precedente del slice `seniors`, no una excepción nueva: desde HU-012, reintentar sobre lo ya
+revocado es otro `204`. Un `409` acá obligaría al panel a tratar el reintento como un error cuando el
+estado ya es el que pidió.
+
+### Lo retirado no vuelve
+
+- Una actividad retirada **ya no se edita**: `PATCH` sobre ella responde el mismo
+  `404 ACTIVITY_NOT_FOUND` de la tabla de abajo, porque para la API no existe. Es la única línea de
+  HU-015 que esta HU cambia.
+- La **lectura de la serie no filtra** las ocurrencias retiradas, y es a propósito: el plan de la
+  edición tiene que ver que la serie se retiró para negarse, y quien filtra es quien arma la rutina
+  del día (HU-018).
+- Una serie con ocurrencias retiradas **no se edita**: `404 ACTIVITY_NOT_FOUND`, venga el `PATCH` de
+  la ocurrencia que venga. Si no, editar una ocurrencia pasada que el retiro dejó viva re-expandiría
+  la serie e insertaría ocurrencias nuevas: la actividad retirada reaparecería.
+
+### La confirmación es del panel
+
+«Solicita confirmación antes de eliminar» es un criterio de **pantalla**: el panel confirma antes de
+mandar el pedido. **El servidor no tiene token de confirmación** y no lo va a inventar en esta HU —no
+hay cliente React Native todavía—. Queda escrito para que la pantalla no lo olvide, y para que un
+`DELETE` a mano no se lea como un descuido de la API.
+
+### Qué NO cambia
+
+- Los **recordatorios locales** son de HU-018 y viven en el dispositivo. El servidor cumple su parte
+  garantizando que ninguna ocurrencia de hoy en adelante quede visible para el cliente: retirar no
+  programa ni cancela nada, sólo saca la ocurrencia de las lecturas de la rutina.
+- **`status`** no se toca, y las transiciones siguen siendo de HU-017.
+- El **`timezone`** ni los instantes de las ocurrencias retiradas: son el snapshot con el que nacieron
+  y el retiro no los reinterpreta.
+- El **pasado**, ni un documento ni un campo.
+
+### Errores propios del retiro
+
+No agrega códigos: reusa los dos del slice.
+
+| Status | `error.code` | Cuándo |
+| --- | --- | --- |
+| `404` | `SENIOR_NOT_FOUND` | el perfil no existe, es ajeno, está mal formado o no es de rol `SENIOR`; mismo cuerpo serializado que en HU-013 |
+| `404` | `ACTIVITY_NOT_FOUND` | `:activityId` mal formado, inexistente, de otro perfil o de un perfil al que la sesión no está vinculada: mismo cuerpo en los cuatro casos |
+
+### Dos clases de baja
+
+El slice tiene dos maneras de sacar filas y no se confunden: el **retiro** de esta HU, que marca y
+conserva porque el registro fue verdad y es historial, y el **borrado en duro** del excedente al editar
+una serie (HU-015), que elimina la ocurrencia que deja de pertenecer al plan porque esa ocurrencia
+nunca ocurrió. La decisión se escribe en la HU, no se improvisa por tabla; la regla vive en la skill
+`soft-delete`.
+
 ## Persistencia
 
 - Colección `activities`, modelo `backend/src/shared/models/Activity.ts`.
@@ -470,6 +567,9 @@ se escribe nada. Si lo que se quiere es una ocurrencia futura, el cuerpo tiene q
 - La actividad guarda `timezone` y **no** recalcula la zona del perfil: una actividad creada en
   `America/Bogota` sigue diciendo `America/Bogota` aunque el perfil se mueva, porque ese es el valor
   con el que se resolvió su `scheduledAt`.
+- El retiro (HU-016) agrega `deletedAt` y `deletedBy` opcionales, sin `default`: un documento que no
+  los tiene está en la rutina. Quien lea la rutina o el historial filtra `deletedAt: null`, que en
+  Mongo también matchea los documentos anteriores a la HU; filtrar `{ $ne: null }` los dejaría fuera.
 - Crear una actividad no escribe `linkStatus`, no toca `seniorlinks`, no toca el consentimiento del
   titular ni la ficha médica. Un perfil `PENDING` puede tener actividades esperando: el criterio pide
   que el familiar sea dueño del perfil, no que el teléfono ya esté vinculado.

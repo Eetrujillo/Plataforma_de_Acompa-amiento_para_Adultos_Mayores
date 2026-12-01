@@ -164,17 +164,26 @@ test('SONDA S17: la ruta no expone lectura y la edición (HU-015) exige sesión'
       await get(base, item, auth(token)),
       await put(base, path, { title: 'x', localDateTime: '2026-03-14T08:30' }, auth(token)),
       await del(base, path, auth(token)),
-      await del(base, item, auth(token)),
       await fetch(`${base}${path}`, { method: 'PATCH', headers: auth(token) }),
       await fetch(`${base}${path}`, { method: 'HEAD', headers: auth(token) }),
     ];
     for (const res of results) {
       assert.equal(res.status, 404, `status ${res.status}`);
     }
-    for (const res of results.slice(0, 5)) {
+    // Los cuatro del fallback traen cuerpo JSON; el `PATCH` y el `HEAD` de la
+    // colección sólo se pinean por status, porque el fallback no siempre serializa.
+    for (const res of results.slice(0, 4)) {
       const envelope = errorEnvelope((res as { json: unknown }).json);
       assert.equal(envelope.code, 'NOT_FOUND');
     }
+    // HU-016: el `DELETE` de una ocurrencia ya existe: sin sesión responde el
+    // `401` del guard, y con sesión el `404 ACTIVITY_NOT_FOUND` de S8 —no el
+    // fallback—, porque la ruta está declarada aunque el id no exista.
+    const retiroSinSesion = await del(base, item);
+    assert.equal(retiroSinSesion.status, 401, retiroSinSesion.text);
+    const retiroInexistente = await del(base, item, auth(token));
+    assert.equal(retiroInexistente.status, 404, retiroInexistente.text);
+    assert.equal(errorEnvelope(retiroInexistente.json).code, 'ACTIVITY_NOT_FOUND');
     const listado = results[0] as { json: unknown };
     assert.ok(!('activities' in (listado.json as Record<string, unknown>)));
     assert.equal(harness.activityRepo.activities.length, 0);
