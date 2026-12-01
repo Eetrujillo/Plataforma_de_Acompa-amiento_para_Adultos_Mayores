@@ -86,9 +86,9 @@ export class RetireActivity {
         ? [target]
         : await this.activities.listSeries(senior.id, target.seriesId);
 
-    // S10: la lectura excluye las retiradas, así que sobre una serie ya retirada
-    // el objetivo puede no venir en la lista. Se agrega a mano —el plan lo
-    // descarta por tener `deletedAt`— y el pedido sigue siendo un éxito.
+    // S10: la lectura de la serie devuelve también las retiradas, así que el
+    // objetivo ya viene en la lista; el merge queda como guarda por si alguna
+    // lectura futura filtra, y el plan descarta las retiradas por `deletedAt`.
     const series: readonly ActivityRecord[] = current.some(
       (occurrence) => occurrence.id === target.id,
     )

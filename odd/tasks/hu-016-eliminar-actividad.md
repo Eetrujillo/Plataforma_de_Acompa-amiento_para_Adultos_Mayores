@@ -149,6 +149,29 @@ que otros consuman roto y los once pines muerden cuando se muta el código. En H
 **L9** — La rama queda lista para integrar (`hu-016-eliminar-actividad`, 4 commits sobre `main`
 `1c4207a`). El push, el PR y el merge son decisiones del humano, igual que la promoción a `prod`.
 
+**L11** — Revisión nativa pedida explícitamente por el humano (el `assess` la había declarado no
+debida): linaje **`review-c948fa6c212de9a1`**, tier `medium`, lentes `risk` + `readability` +
+`reliability`, tres revisores y un refutador. Encontró **dos CRITICAL que son un solo defecto real y
+mío**: la guarda del retiro miraba sólo la ocurrencia del path, así que un `PATCH` sobre una ocurrencia
+**pasada que quedó viva** re-expandía la serie y **creaba ocurrencias nuevas**: la actividad retirada
+reaparecía. Valió la corrida.
+
+Corrección en `94b1949` (101 + / 98 − = **199 líneas de diff**, presupuesto congelado 200): la serie
+retirada **no se edita en bloque** —una sola guarda sobre `current`— y la lectura de la serie
+**devuelve también las retiradas**, para que el plan las vea y la edición se niegue; filtrarlas es de
+la rutina de HU-018, no del repositorio. Tres pines nuevos o reescritos lo sostienen: el `PATCH` a la
+ocurrencia pasada viva da `404` y el repositorio no gana ninguna ocurrencia viva, ni en Mongo ni por
+HTTP. Suite después de la corrección: **543/543** con replica set local, `typecheck` limpio, cero
+bases `chk-*`. El comentario obsoleto de `RetireActivity` se corrigió en un commit posterior.
+
+**L12** — La **captura del plan de corrección** volvió a fallar, igual que en HU-015: cuatro intentos
+entre las dos HUs, con **dos formas de binding** (cadena serializada exacta y objeto) y **STATUS
+fresco**, todos con «collectBinding is missing or stale for current STATUS». No es staleness: el
+`request_hash` y la revisión del binding son los mismos antes y después. Es el mismo defecto de handoff
+del huésped que dejó a HU-015 sin recibo, así que el linaje queda en `correction_required`, **sin
+veredicto y sin quemar**, y no se reintenta más sin evidencia nueva. La corrección está commiteada y
+verificada; lo que no existe es la aprobación nativa.
+
 **L10** — La revisión nativa encontró dos veces el mismo defecto (R1-001 riesgo, R3-001
 confiabilidad): **resurrección del retiro por `PATCH`**. La guarda sólo miraba la ocurrencia objetivo,
 así que un `PATCH` a una ocurrencia **pasada y viva** de una serie ya retirada pasaba, y como
