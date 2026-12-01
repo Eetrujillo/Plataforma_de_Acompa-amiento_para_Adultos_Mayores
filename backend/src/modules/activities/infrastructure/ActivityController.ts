@@ -20,6 +20,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { INVALID_SESSION_MESSAGE } from '../../../shared/middlewares/authMiddleware.ts';
 import type { CreateActivity } from '../application/CreateActivity.ts';
+import type { DecideActivity } from '../application/DecideActivity.ts';
 import type { RetireActivity } from '../application/RetireActivity.ts';
 import type { UpdateActivity } from '../application/UpdateActivity.ts';
 import type { ActivityRecord, ActivityWarning } from '../domain/activity.ts';
@@ -30,6 +31,8 @@ export interface ActivitiesUseCases {
   updateActivity: UpdateActivity;
   /** HU-016/S4: el `DELETE` de la misma ruta; retira la serie, no el documento. */
   retireActivity: RetireActivity;
+  /** HU-017/S8: el `PUT` del sub-recurso `/approval`; decide UNA ocurrencia. */
+  decideActivity: DecideActivity;
 }
 
 /** La actividad tal como sale del backend: todo en ISO-8601 UTC (S16). */
@@ -43,6 +46,14 @@ export interface ActivityResponse {
   readonly createdBy: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /**
+   * HU-017/S10: `approvedBy` y `approvedAt` aparecen SÓLO en una ocurrencia
+   * decidida. Un documento por aprobar serializa exactamente los nueve campos de
+   * HU-013, igual que `occurrences` sólo aparece cuando hay serie (HU-014/S13):
+   * un campo que no existe no viaja como `null`.
+   */
+  readonly approvedBy?: string;
+  readonly approvedAt?: string;
 }
 
 export function toActivityResponse(activity: ActivityRecord): ActivityResponse {
@@ -56,6 +67,9 @@ export function toActivityResponse(activity: ActivityRecord): ActivityResponse {
     createdBy: activity.createdBy,
     createdAt: activity.createdAt.toISOString(),
     updatedAt: activity.updatedAt.toISOString(),
+    // HU-017/S10: el registro de la decisión, sólo cuando existe (S4).
+    ...(activity.approvedBy === undefined ? {} : { approvedBy: activity.approvedBy }),
+    ...(activity.approvedAt === undefined ? {} : { approvedAt: activity.approvedAt.toISOString() }),
   };
 }
 
@@ -72,6 +86,19 @@ function seniorIdOf(req: Request): string {
 /** HU-015/S14: mismo criterio que `seniorIdOf`, sobre la ocurrencia del path. */
 function activityIdOf(req: Request): string {
   return typeof req.params['activityId'] === 'string' ? req.params['activityId'] : '';
+}
+
+/**
+ * HU-017/S7: el rol del actor, también de la sesión. El guard de la ruta ya dejó
+ * pasar `CAREGIVER` y `SENIOR`; acá no se vuelve a decidir el rol, se informa al
+ * caso de uso para que el puerto resuelva la relación con el perfil.
+ */
+function sessionRole(req: Request): string {
+  const user = req.sessionUser;
+  if (user === undefined) {
+    throw new AppError(401, 'UNAUTHORIZED', INVALID_SESSION_MESSAGE);
+  }
+  return user.role;
 }
 
 function sessionCaregiverId(req: Request): string {
@@ -131,6 +158,25 @@ export function createActivityController(useCases: ActivitiesUseCases) {
           occurrences: result.occurrences.map(toActivityResponse),
           warnings: result.warnings.map(toWarningResponse),
         });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    // HU-017/S8: la decisión sobre UNA ocurrencia. `PUT` porque es idempotente:
+    // repetir la misma decisión responde el mismo `200` sin escribir nada (S11).
+    // El sobre es el de la creación sin `occurrences` ni `warnings`: la decisión
+    // no informa sobre el pedido, informa sobre la ocurrencia.
+    async decide(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const activity = await useCases.decideActivity.execute({
+          seniorId: seniorIdOf(req),
+          activityId: activityIdOf(req),
+          actorId: sessionCaregiverId(req),
+          actorRole: sessionRole(req),
+          body: req.body,
+        });
+        res.status(200).json({ activity: toActivityResponse(activity) });
       } catch (error: unknown) {
         next(error);
       }

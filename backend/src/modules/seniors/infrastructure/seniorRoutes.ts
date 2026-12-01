@@ -8,12 +8,18 @@ import type { SeniorsUseCases } from './SeniorController.ts';
  * Rutas del slice seniors (HU-005/HU-007). Toda ruta lleva los dos guards:
  * primero la sesión (`requireSession`), después el rol (`requireCaregiver`
  * = `requireRole('CAREGIVER')`) — S20: sin token 401, con otro rol 403.
+ *
+ * `requireActivityActor` es el guard de rol de la ruta de la decisión de
+ * HU-017: admite `CAREGIVER` y `SENIOR`, porque el adulto mayor decide sobre su
+ * propio perfil con su propia sesión (S7). Es el único lugar del router donde
+ * el rol de sesión no es uno solo.
  */
 export function createSeniorRoutes(
   useCases: SeniorsUseCases,
   requireSession: RequestHandler,
   requireCaregiver: RequestHandler,
   activityController: ActivitiesController,
+  requireActivityActor: RequestHandler,
 ): Router {
   const controller = createSeniorController(useCases);
   const router = Router();
@@ -75,6 +81,17 @@ export function createSeniorRoutes(
     requireSession,
     requireCaregiver,
     activityController.retire,
+  );
+  // HU-017: decidir UNA ocurrencia (S8). No lleva `requireCaregiver` a
+  // propósito: el adulto mayor aprueba o rechaza sobre su propio perfil con su
+  // sesión, sin credenciales (S7), así que el guard admite los dos roles y la
+  // autorización fina —vínculo `ACTIVE` y etiqueta `OWNER`— la resuelve el caso
+  // de uso, que responde 404 o 403 con el cuerpo del contrato.
+  router.put(
+    '/:id/activities/:activityId/approval',
+    requireSession,
+    requireActivityActor,
+    activityController.decide,
   );
   return router;
 }

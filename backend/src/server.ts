@@ -12,6 +12,7 @@ import type { AuthLogger } from './modules/auth/index.ts';
 import { createMongooseSeniorRepository } from './modules/seniors/index.ts';
 import { createMongooseCaregiverInvitationRepository } from './modules/seniors/index.ts';
 import { createAccessibleSeniorAdapter } from './modules/seniors/index.ts';
+import { createSeniorActorAdapter } from './modules/seniors/index.ts';
 import { createMongooseActivityRepository } from './modules/activities/index.ts';
 import {
   createMongoosePairingSeniorReader,
@@ -65,6 +66,10 @@ async function main(): Promise<void> {
   // (`loadAccessibleSenior`), nunca una consulta propia sobre `seniorlinks`.
   const activityRepository = createMongooseActivityRepository();
   const accessibleSenior = createAccessibleSeniorAdapter(seniorRepository);
+  // HU-017/S7: decidir una actividad no lo autoriza el vínculo sino la relación
+  // con el perfil, así que es un puerto aparte sobre el mismo repositorio: una
+  // sola definición de quién es el cuidador de confianza (S6).
+  const seniorActor = createSeniorActorAdapter(seniorRepository);
   // HU-011: las invitaciones de otro familiar viven en su propia colección (S2).
   const caregiverInvitationRepository = createMongooseCaregiverInvitationRepository();
   // HU-008: credenciales de vinculación en su colección propia (D6) y el QR
@@ -113,6 +118,7 @@ async function main(): Promise<void> {
       // cuenta, así que un olvido rompe el arranque y no el primer pedido.
       activityRepository,
       accessibleSenior,
+      seniorActor,
       // HU-012/T3: desvincular el dispositivo. Es el MISMO objeto que el
       // escritor del canje (`redeemSeniorWriter`): la plataforma tiene un solo
       // adaptador que escribe `linkStatus` (y el único que sube el

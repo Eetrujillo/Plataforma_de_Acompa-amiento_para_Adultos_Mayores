@@ -21,6 +21,7 @@ import type { PairingQrEncoderPort } from '../../src/modules/pairing/application
 import { createPairingQrEncoder, PAIRING_TOKEN_TTL_MINUTES } from '../../src/modules/pairing/index.ts';
 import { INVITATION_TOKEN_TTL_MINUTES } from '../../src/modules/seniors/domain/caregiverInvitation.ts';
 import { createAccessibleSeniorAdapter } from '../../src/modules/seniors/index.ts';
+import { createSeniorActorAdapter } from '../../src/modules/seniors/index.ts';
 import { InMemoryCaregiverInvitationRepository } from './caregiverInvitationFakes.ts';
 import { InMemoryActivityRepository } from './activityFakes.ts';
 import type {
@@ -604,6 +605,11 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       // que el test quiera.
       activityRepository,
       accessibleSenior: createAccessibleSeniorAdapter(seniorRepository),
+      // HU-017/S7: la decisión usa el adaptador REAL del puerto de autoridad,
+      // por el mismo motivo que el de arriba: el HTTP pinea el camino canónico
+      // de quién es el cuidador de confianza (S6), no un doble que devuelve lo
+      // que el test quiera.
+      seniorActor: createSeniorActorAdapter(seniorRepository),
     },
     options.app,
   );

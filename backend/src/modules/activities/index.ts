@@ -10,10 +10,12 @@
 import { Types } from 'mongoose';
 
 import { CreateActivity } from './application/CreateActivity.ts';
+import { DecideActivity } from './application/DecideActivity.ts';
 import { RetireActivity } from './application/RetireActivity.ts';
 import { UpdateActivity } from './application/UpdateActivity.ts';
 import type { AccessibleSeniorPort } from './application/AccessibleSeniorPort.ts';
 import type { ActivityRepositoryPort } from './application/ActivityRepositoryPort.ts';
+import type { SeniorActorPort } from './application/SeniorActorPort.ts';
 
 export type { AccessibleSenior, AccessibleSeniorPort } from './application/AccessibleSeniorPort.ts';
 export type { ActivityRepositoryPort } from './application/ActivityRepositoryPort.ts';
@@ -21,6 +23,13 @@ export type {
   CreateActivityCommand,
   CreateActivityResponse,
 } from './application/CreateActivity.ts';
+export type { DecideActivityCommand } from './application/DecideActivity.ts';
+export type {
+  SeniorActor,
+  SeniorActorPort,
+  SeniorActorRelation,
+  SeniorActorRequest,
+} from './application/SeniorActorPort.ts';
 export type {
   RetireActivityCommand,
 } from './application/RetireActivity.ts';
@@ -34,7 +43,10 @@ export type {
   ActivityWarning,
 } from './domain/activity.ts';
 export { ACTIVITY_STATUSES, SCHEDULED_IN_PAST } from './domain/activity.ts';
+export type { ApprovalDecision } from './domain/approval.ts';
+export { APPROVAL_DECISIONS } from './domain/approval.ts';
 export { CreateActivity } from './application/CreateActivity.ts';
+export { DecideActivity } from './application/DecideActivity.ts';
 export { RetireActivity } from './application/RetireActivity.ts';
 export { UpdateActivity } from './application/UpdateActivity.ts';
 export {
@@ -57,6 +69,15 @@ export interface ActivitiesUseCasesDependencies {
    */
   accessibleSeniors: AccessibleSeniorPort;
   /**
+   * HU-017/S7: autoridad de la DECISIÓN, más angosta que el vínculo: decidir no
+   * es mirar, y la etiqueta de confianza también vive en `seniorlinks` (S6). En
+   * producción la implementa el slice `seniors`
+   * (`createSeniorActorAdapter`). Obligatorio por el mismo motivo que
+   * `accessibleSeniors`: sin él no hay forma de decidir y el olvido debe romper
+   * el arranque, no aparecer como un `500` en el primer pedido.
+   */
+  seniorActors: SeniorActorPort;
+  /**
    * Reloj del servidor, como en el resto del repo. El caso de uso lo lee UNA
    * vez por pedido: fija `createdAt`/`updatedAt` y decide la advertencia de
    * fecha pasada con el mismo instante (S10).
@@ -68,6 +89,7 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
   createActivity: CreateActivity;
   updateActivity: UpdateActivity;
   retireActivity: RetireActivity;
+  decideActivity: DecideActivity;
 } {
   // HU-014/S12: el `seriesId` lo genera el borde del módulo, que es el único
   // lugar del slice que conoce Mongoose; `application` no lo importa. La
@@ -91,6 +113,14 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
     retireActivity: new RetireActivity({
       activities: deps.activities,
       accessibleSeniors: deps.accessibleSeniors,
+      clock: deps.clock,
+    }),
+    // HU-017: decidir UNA ocurrencia. La autoridad NO es la del vínculo: este
+    // caso de uso pregunta por la relación, y el `403` del familiar sin la
+    // etiqueta lo responde él, no el guard de la ruta (S2/S7).
+    decideActivity: new DecideActivity({
+      activities: deps.activities,
+      seniorActors: deps.seniorActors,
       clock: deps.clock,
     }),
   };

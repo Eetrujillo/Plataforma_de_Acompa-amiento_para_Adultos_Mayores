@@ -5,7 +5,7 @@ import {
   isObjectIdHex,
   reactivateLink,
 } from '../../src/modules/seniors/domain/seniorLink.ts';
-import type { SeniorLinkRecord } from '../../src/modules/seniors/domain/seniorLink.ts';
+import type { SeniorLinkRecord, SeniorLinkRole } from '../../src/modules/seniors/domain/seniorLink.ts';
 import type {
   LinkStatus,
   SeniorProfileDocument,
@@ -109,6 +109,35 @@ export class InMemorySeniorRepository implements SeniorRepositoryPort {
     );
     if (!linked) return null;
     return this.profiles.get(requested) ?? null;
+  }
+
+  /**
+   * HU-017/S7: el perfil por id, sin vínculo de por medio: es la lectura de la
+   * sesión del propio adulto mayor. Un id mal formado es `null`, igual que un
+   * perfil inexistente, y la comparación no distingue mayúsculas como el driver.
+   */
+  async findSeniorProfileById(seniorId: string): Promise<SeniorProfileRecord | null> {
+    if (!isObjectIdHex(seniorId)) return null;
+    return this.profiles.get(seniorId.toLowerCase()) ?? null;
+  }
+
+  /**
+   * HU-017/S6: el rol del vínculo `ACTIVE` del par —`'OWNER'` es el de
+   * confianza—, o `null` si no hay vínculo o algún id está mal formado.
+   */
+  async findActiveCaregiverRole(
+    seniorId: string,
+    caregiverId: string,
+  ): Promise<SeniorLinkRole | null> {
+    if (!isObjectIdHex(seniorId) || !isObjectIdHex(caregiverId)) return null;
+    const requested = seniorId.toLowerCase();
+    const link = this.links.find(
+      (candidate) =>
+        candidate.status === 'ACTIVE' &&
+        candidate.seniorId.toLowerCase() === requested &&
+        candidate.caregiverId.toLowerCase() === caregiverId.toLowerCase(),
+    );
+    return link === undefined ? null : link.role;
   }
 
   async addCaregiverLink(link: SeniorLinkRecord): Promise<SeniorLinkRecord> {

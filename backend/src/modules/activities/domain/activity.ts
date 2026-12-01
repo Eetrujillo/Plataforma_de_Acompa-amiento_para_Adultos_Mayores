@@ -115,6 +115,14 @@ export interface ActivityRecord {
   readonly deletedAt?: Date;
   /** HU-016/S5: el familiar de la sesión que la retiró; nunca el cuerpo. */
   readonly deletedBy?: string;
+  /**
+   * HU-017/S9: la sesión que decidió —aprobar o rechazar— y el instante en que lo
+   * hizo. Ausentes mientras la ocurrencia está `PENDING_APPROVAL`: no hay
+   * decisión que registrar. Es la auditoría de S4 y la razón por la que una
+   * decisión no se reescribe (S11).
+   */
+  readonly approvedBy?: string;
+  readonly approvedAt?: Date;
 }
 
 /** S9: un emoji o un acento son UN carácter para quien escribe, no dos. */

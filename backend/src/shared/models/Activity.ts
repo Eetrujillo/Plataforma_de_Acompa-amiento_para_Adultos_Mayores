@@ -83,6 +83,15 @@ const activitySchema = new Schema(
     deletedAt: { type: Date },
     /** HU-016/S5: la sesión que retiró, nunca el cuerpo del pedido. */
     deletedBy: { type: Schema.Types.ObjectId },
+    /**
+     * HU-017/S9: la sesión que decidió y el instante en que lo hizo. Los dos
+     * OPCIONALES y sin `default`: una ocurrencia por aprobar no tiene decisión
+     * que registrar, y el documento de HU-013/014/015/016 sigue siendo válido sin
+     * ellos (no hay migración ni backfill). `status` es la fuente de verdad del
+     * estado; estos dos son su auditoría.
+     */
+    approvedBy: { type: Schema.Types.ObjectId },
+    approvedAt: { type: Date },
   },
   { timestamps: true, collection: 'activities' },
 );

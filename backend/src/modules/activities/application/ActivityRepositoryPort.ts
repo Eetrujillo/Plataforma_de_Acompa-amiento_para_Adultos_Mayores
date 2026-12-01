@@ -1,4 +1,5 @@
 import type { ActivityDocument, ActivityRecord } from '../domain/activity.ts';
+import type { DecisionWrite } from '../domain/approval.ts';
 import type { SeriesEditUpdate } from '../domain/seriesEdit.ts';
 
 /**
@@ -66,6 +67,27 @@ export interface ActivityRepositoryPort {
    * ninguna —una serie entera en el pasado, reprogramada hacia adelante—.
    */
   applySeriesEdit(write: SeriesEditWrite): Promise<readonly ActivityRecord[]>;
+
+  /**
+   * HU-017/S11: escribe la decisión sobre UNA ocurrencia, en una sola escritura
+   * CONDICIONAL a que siga `PENDING_APPROVAL` y no esté retirada. Devuelve la
+   * ocurrencia ya decidida, o `null` cuando el filtro no matcheó: alguien decidió
+   * primero, o la retiraron, y esa escritura manda. Es lo que hace que dos
+   * sesiones simultáneas no se pisen el registro de S4.
+   *
+   * Nunca toca otras ocurrencias de la serie (S13), ni `deletedAt`, ni `title`.
+   */
+  decide(write: ActivityDecisionWrite): Promise<ActivityRecord | null>;
+}
+
+/**
+ * HU-017: lo que se escribe en la ocurrencia decidida. El `seniorId` acota la
+ * escritura al perfil autorizado, igual que `findById`, para que un id de otro
+ * perfil no pueda decidirse por salto.
+ */
+export interface ActivityDecisionWrite extends DecisionWrite {
+  readonly seniorId: string;
+  readonly activityId: string;
 }
 
 /**

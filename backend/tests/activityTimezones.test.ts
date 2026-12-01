@@ -60,6 +60,11 @@ class Repo implements ActivityRepositoryPort {
   }
   // HU-016: este archivo no ejercita el retiro; el método existe para satisfacer el puerto.
   async retire(): Promise<void> {}
+  // HU-017: el fixture no decide nada; las transiciones se pinean en
+  // `activityApproval.test.ts` (dominio) y `activityApprovalApi.test.ts` (HTTP).
+  async decide(): Promise<ActivityRecord | null> {
+    return null;
+  }
 }
 
 function port(tz: string, canonicalId = SENIOR_ID): AccessibleSeniorPort & { calls: string[] } {

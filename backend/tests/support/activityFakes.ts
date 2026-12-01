@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { AccessibleSenior, AccessibleSeniorPort } from '../../src/modules/activities/application/AccessibleSeniorPort.ts';
 import type {
+  ActivityDecisionWrite,
   ActivityRepositoryPort,
   ActivityRetirement,
   SeriesEditWrite,
@@ -46,6 +47,15 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
   listSeriesCalls = 0;
   /** HU-016/S7: llamadas a `retire`; un pedido sin ids no llega hasta acá. */
   retireCalls = 0;
+  /**
+   * HU-017/S8/S12: simula que OTRA sesión escribió entre la lectura y el
+   * `update` del caso de uso. `decide` aplica ese desenlace al documento antes
+   * de devolver `null`, que es exactamente lo que hace el adaptador real cuando
+   * el filtro condicional no matchea. `null` es el camino normal.
+   */
+  decideRace: 'SAME' | 'OPPOSITE' | 'RETIRE' | null = null;
+  /** HU-017/S11: llamadas a `decide`; un 4xx no suma ninguna. */
+  decideCalls = 0;
 
   async create(activity: ActivityDocument): Promise<ActivityRecord> {
     this.createCalls += 1;
@@ -114,6 +124,52 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
         updatedAt: retirement.deletedAt,
       };
     }
+  }
+
+  /**
+   * HU-017/S9-S11: espeja la escritura CONDICIONAL del adaptador real. Matchea
+   * sólo si el id y el perfil coinciden, la ocurrencia sigue `PENDING_APPROVAL`
+   * y no está retirada; en cualquier otro caso devuelve `null` sin escribir, que
+   * es lo que hace que un reintento no mueva `approvedAt` y que dos sesiones
+   * simultáneas no se pisen el registro. La decisión es POR OCURRENCIA (S13):
+   * nunca toca a las demás de la serie, ni `deletedAt`, ni el título.
+   */
+  async decide(write: ActivityDecisionWrite): Promise<ActivityRecord | null> {
+    this.decideCalls += 1;
+    // La carrera inyectada se resuelve ANTES del match: el que pierde ve el
+    // estado que dejó el que ganó, igual que contra Mongo.
+    if (this.decideRace !== null) {
+      const index = this.activities.findIndex((activity) => activity.id === write.activityId);
+      const current = this.activities[index];
+      if (current !== undefined) {
+        this.activities[index] =
+          this.decideRace === 'RETIRE'
+            ? { ...current, deletedAt: write.approvedAt, deletedBy: write.approvedBy }
+            : this.decideRace === 'SAME'
+              ? { ...current, status: write.status, approvedBy: write.approvedBy, approvedAt: write.approvedAt }
+              : { ...current, status: write.status === 'APPROVED' ? 'REJECTED' : 'APPROVED', approvedBy: write.approvedBy, approvedAt: write.approvedAt };
+      }
+      return null;
+    }
+    const index = this.activities.findIndex(
+      (activity) =>
+        activity.id === write.activityId &&
+        activity.seniorId === write.seniorId &&
+        activity.status === 'PENDING_APPROVAL' &&
+        activity.deletedAt === undefined,
+    );
+    const current = this.activities[index];
+    if (current === undefined) return null;
+    const decided: ActivityRecord = {
+      ...current,
+      status: write.status,
+      approvedBy: write.approvedBy,
+      approvedAt: write.approvedAt,
+      // Mismo criterio que el retiro: el sello lo fija el reloj del caso de uso.
+      updatedAt: write.approvedAt,
+    };
+    this.activities[index] = decided;
+    return decided;
   }
 
   /**

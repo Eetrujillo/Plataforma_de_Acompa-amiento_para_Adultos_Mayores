@@ -6,6 +6,7 @@ import type {
   ActivityStatus,
 } from '../domain/activity.ts';
 import type {
+  ActivityDecisionWrite,
   ActivityRepositoryPort,
   ActivityRetirement,
   SeriesEditWrite,
@@ -29,6 +30,9 @@ interface PersistedActivity {
   /** HU-016/S5: ausentes mientras la ocurrencia está en la rutina. */
   deletedAt?: Date;
   deletedBy?: { toString(): string };
+  /** HU-017/S9: ausentes mientras la ocurrencia está `PENDING_APPROVAL`. */
+  approvedBy?: { toString(): string };
+  approvedAt?: Date;
 }
 
 /** La forma de un ObjectId como texto; lo que no la cumple no se consulta. */
@@ -104,6 +108,10 @@ function mapActivity(doc: PersistedActivity): ActivityRecord {
     ...(repeat === undefined ? {} : { repeat }),
     ...(doc.deletedAt === undefined ? {} : { deletedAt: doc.deletedAt }),
     ...(doc.deletedBy === undefined ? {} : { deletedBy: doc.deletedBy.toString() }),
+    // HU-017/S10: el registro de la decisión viaja al dominio, y de ahí al JSON,
+    // SÓLO cuando existe: una ocurrencia por aprobar no gana claves con `null`.
+    ...(doc.approvedBy === undefined ? {} : { approvedBy: doc.approvedBy.toString() }),
+    ...(doc.approvedAt === undefined ? {} : { approvedAt: doc.approvedAt }),
   };
 }
 
@@ -226,6 +234,37 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
       }
 
       return inserted.map((doc) => mapActivity(doc.toObject() as PersistedActivity));
+    },
+
+    // HU-017/S11 — la decisión es UNA escritura condicional. El filtro exige que
+    // la ocurrencia siga `PENDING_APPROVAL` y no esté retirada: dos sesiones
+    // simultáneas no se pisan el registro de S4, porque la segunda no matchea y
+    // recibe `null` (el `409` del caso de uso). `status` es el único guardián del
+    // estado; `approvedBy`/`approvedAt` son su auditoría.
+    async decide(write: ActivityDecisionWrite): Promise<ActivityRecord | null> {
+      // Misma validación de forma que `findById`: lo que no es un ObjectId no
+      // llega al driver (sería un `500` por el cast) y no hay nada que decidir.
+      if (!HEX_OBJECT_ID.test(write.activityId)) return null;
+      const doc = await ActivityModel.findOneAndUpdate(
+        {
+          _id: write.activityId,
+          seniorId: write.seniorId,
+          status: 'PENDING_APPROVAL',
+          deletedAt: { $exists: false },
+        },
+        {
+          $set: {
+            status: write.status,
+            approvedBy: write.approvedBy,
+            approvedAt: write.approvedAt,
+            // Mismo criterio que el retiro: el sello lo fija el reloj inyectado.
+            updatedAt: write.approvedAt,
+          },
+        },
+        // `timestamps: false` porque el reloj es el del caso de uso, no Mongoose.
+        { new: true, timestamps: false },
+      );
+      return doc === null ? null : mapActivity(doc.toObject() as PersistedActivity);
     },
   };
 }
