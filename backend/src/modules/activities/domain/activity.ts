@@ -123,6 +123,14 @@ export interface ActivityRecord {
    */
   readonly approvedBy?: string;
   readonly approvedAt?: Date;
+  /**
+   * HU-019/S1: la marca de cumplimiento, escrita por el SERVIDOR con el reloj
+   * del caso de uso cuando el adulto mayor confirma la ocurrencia, y borrada
+   * cuando deshace (S2). Ausente es «no confirmada», no `null`: es la misma
+   * forma con la que el retiro (S5 de HU-016) y la decisión (S9 de HU-017)
+   * marcan lo que todavía no pasó.
+   */
+  readonly completedAt?: Date;
 }
 
 /** S9: un emoji o un acento son UN carácter para quien escribe, no dos. */

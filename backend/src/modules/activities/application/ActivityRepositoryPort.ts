@@ -1,5 +1,6 @@
 import type { ActivityDocument, ActivityRecord } from '../domain/activity.ts';
 import type { DecisionWrite } from '../domain/approval.ts';
+import type { CompletionDirection } from '../domain/completion.ts';
 import type { SeriesEditUpdate } from '../domain/seriesEdit.ts';
 
 /**
@@ -124,6 +125,23 @@ export interface ActivityRepositoryPort {
    * que hace que reintentar la reasignación sea un no-op.
    */
   resetApproval(ids: readonly string[], write: { readonly updatedAt: Date }): Promise<void>;
+
+  /**
+   * HU-019/S1/S2/S5/S6: escribe —o borra— la MARCA DE CUMPLIMIENTO de UNA
+   * ocurrencia, en una sola escritura CONDICIONAL a que siga `APPROVED`, no esté
+   * retirada y, al confirmar, no tenga ya la marca; o, al deshacer, la tenga.
+   *
+   * Devuelve la ocurrencia ya escrita, o `null` cuando el filtro no matcheó:
+   * alguien confirmó primero, la retiraron o dejó de estar aprobada, y esa
+   * escritura manda. El `null` NO es un conflicto: el caso de uso relee y
+   * responde por lo que ganó (S6).
+   *
+   * Confirmar sella `completedAt` y `updatedAt` con el MISMO instante del reloj
+   * del caso de uso (S1); deshacer hace desaparecer `completedAt` —no lo deja en
+   * `null`— y sella `updatedAt` (S2). Nunca toca `status` (S3), ni otras
+   * ocurrencias de la serie, ni `title`, ni `deletedAt`.
+   */
+  writeCompletion(write: ActivityCompletionWrite): Promise<ActivityRecord | null>;
 }
 
 /**
@@ -144,6 +162,23 @@ export interface ActivityDecisionWrite extends DecisionWrite {
 export interface ActivityRetirement {
   readonly deletedAt: Date;
   readonly deletedBy: string;
+}
+
+/**
+ * HU-019/S1/S6: lo que se escribe en la marca de UNA ocurrencia. `seniorId`
+ * acota la escritura al perfil autorizado, igual que `findById`, para que un id
+ * de otro perfil no pueda confirmarse por salto.
+ */
+export interface ActivityCompletionWrite {
+  readonly seniorId: string;
+  readonly activityId: string;
+  /** S2/S8: la dirección de la marca —confirmar la escribe, deshacer la borra—. */
+  readonly direction: CompletionDirection;
+  /**
+   * S1: el reloj del caso de uso, leído UNA sola vez: es el `completedAt` al
+   * confirmar y el `updatedAt` en las dos direcciones.
+   */
+  readonly now: Date;
 }
 
 /** HU-015: lo que el plan del dominio se convierte antes de tocar la colección. */

@@ -50,11 +50,38 @@ export const NOT_TRUSTED_CAREGIVER_MESSAGE =
   'Sólo el cuidador de confianza puede decidir sobre una actividad';
 
 /**
+ * HU-019/S6: la marca cambió de signo DOS veces entre la lectura y la escritura
+ * de este pedido. No es ninguno de los cuatro desenlaces del contrato (la
+ * relectura ve otra vez algo que escribir), así que no se adivina: se responde un
+ * `409` honesto y el cliente repite el pedido, que es idempotente.
+ */
+export const ACTIVITY_COMPLETION_CONFLICT_MESSAGE =
+  'La marca de cumplimiento cambió mientras se guardaba: repetí el pedido';
+
+/**
  * HU-017/S11: la ocurrencia ya está decidida con el otro signo. No se reescribe
  * porque `approvedBy`/`approvedAt` son la auditoría de S4; el camino de vuelta a
  * «por aprobar» es el cambio de cuidador de confianza (S15).
  */
 export const ACTIVITY_ALREADY_DECIDED_MESSAGE = 'La actividad ya fue aprobada o rechazada';
+
+/**
+ * HU-019/S3: sólo una ocurrencia `APPROVED` se confirma o se deshace. «Por
+ * aprobar» no es un estado que el cliente pueda tocar —la rutina no lo sirve
+ * (HU-017/S14)—, y confirmar lo rechazado contradiría la auditoría de la
+ * decisión.
+ */
+export const ACTIVITY_NOT_APPROVED_MESSAGE =
+  'La actividad todavía no está aprobada: sólo lo aprobado se puede confirmar';
+
+/**
+ * HU-019/S4: la frontera es el día local del perfil y sólo el de hoy. Un día
+ * anterior es el historial que el retiro suave protege (HU-016/S3), así que ni
+ * la marca ni su vuelta lo reescriben. Mismo código que el cierre de la
+ * `DELETE`: el cliente no tiene que aprender un segundo error para el pasado.
+ */
+export const ACTIVITY_DAY_CLOSED_MESSAGE =
+  'La actividad no es del día de hoy: el historial no se modifica';
 
 /**
  * HU-017/S14: `?date` que no es un día de calendario `YYYY-MM-DD`. El mensaje
@@ -63,3 +90,12 @@ export const ACTIVITY_ALREADY_DECIDED_MESSAGE = 'La actividad ya fue aprobada o 
  */
 export const INVALID_DATE_MESSAGE =
   'La fecha de la rutina no es válida: usá el formato AAAA-MM-DD';
+
+/**
+ * HU-019/S7: un familiar vinculado que no es el de confianza quiere confirmar o
+ * deshacer. El mensaje es PROPIO y no el de la decisión (HU-017): el 403 no
+ * nombra a quién sí puede, pero sí tiene que decir qué acción se rechazó, porque
+ * el cliente muestra el error al lado del control que el adulto mayor tocó.
+ */
+export const NOT_TRUSTED_CAREGIVER_COMPLETION_MESSAGE =
+  'Sólo el cuidador de confianza puede confirmar o deshacer una actividad';

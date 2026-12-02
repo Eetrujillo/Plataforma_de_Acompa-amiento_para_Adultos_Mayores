@@ -312,8 +312,12 @@ mongoTest('S17: pasar a ONCE hace $unset de la serie y borra el excedente', asyn
 });
 
 // S11 — el guardián de `completedAt`: un documento con evidencia de cumplimiento
-// NO se borra aunque el plan lo haya pedido. Si Mongoose 8 filtrara la ruta
-// desconocida del `deleteMany`, este pin falla y hay que arreglar el adaptador.
+// NO se borra aunque el plan lo haya pedido. Nació en HU-015 como pin de una ruta
+// que Mongoose todavía no conocía (`strictQuery: false` en el `deleteMany`);
+// desde HU-019 el campo existe en el modelo, así que este pin conserva el camino
+// del DRIVER CRUDO a propósito —la marca escrita sin pasar por el esquema— y el
+// pin que ejercita el camino real del adaptador vive en
+// `activityCompletion.mongo.test.ts` (S10).
 mongoTest('S11: un documento con completedAt sobrevive al borrado de la edición', async () => {
   await clean();
   const { useCase } = editHarness();
@@ -325,8 +329,9 @@ mongoTest('S11: un documento con completedAt sobrevive al borrado de la edición
   // El contraste: la misma poda, sin marca de cumplimiento, SÍ se borra.
   const sinMarca = await seedOccurrence({ label: 'sin-marca', day: '2026-03-14', seriesId: SERIES_ID, repeat: daily });
 
-  // HU-019 todavía no existe: la marca se escribe con el driver crudo, porque el
-  // modelo no la conoce y el `strict` de Mongoose la descartaría.
+  // La marca se escribe con el driver CRUDO y no con el repositorio: este pin
+  // prueba que el `deleteMany` no filtra la ruta aunque el documento la tenga sin
+  // haber pasado por el esquema (lo que era el caso entero antes de HU-019).
   const completedAt = new Date('2026-03-12T13:45:00.000Z');
   await ActivityModel.collection.updateOne(
     { _id: new Types.ObjectId(manana) },

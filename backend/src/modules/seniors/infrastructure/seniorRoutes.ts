@@ -104,5 +104,23 @@ export function createSeniorRoutes(
     requireActivityActor,
     activityController.decide,
   );
+  // HU-019/S8: la marca de cumplimiento, sobre el mismo sub-recurso que la
+  // decisión y con los MISMOS guards: confirma el adulto mayor sobre su perfil o
+  // el cuidador de confianza (S7), y la autorización fina la resuelve el caso de
+  // uso —`403` para el familiar vinculado sin la etiqueta, `404` para el resto—.
+  // `PUT` escribe la marca y `DELETE` la borra; las dos son idempotentes (S5) y
+  // las dos responden `200 { activity }`, porque el recurso no sale de la API.
+  router.put(
+    '/:id/activities/:activityId/completion',
+    requireSession,
+    requireActivityActor,
+    activityController.confirm,
+  );
+  router.delete(
+    '/:id/activities/:activityId/completion',
+    requireSession,
+    requireActivityActor,
+    activityController.undo,
+  );
   return router;
 }
