@@ -1,0 +1,176 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { PantallaRutina } from '../ui/PantallaRutina';
+import type { EstadoRutina } from '../ui/useRutina';
+import { actividadRutina, sobreRutina } from './fabricas';
+import { crearAlmacenEnMemoria } from '../../../compartido/almacen/almacen';
+import { guardarRutina } from '../datos/almacenRutina';
+import { useRutina } from '../ui/useRutina';
+import { repositorioConPromesasPendientes } from './soporte';
+
+/** S2 / S7 / RG-4: carga, vacío, error y éxito, con la banda de SN-13. */
+
+const TEXTO_VACIO = 'Hoy no tienes actividades';
+
+function armar(estado: EstadoRutina) {
+  const onRecargar = jest.fn();
+  const pantalla = render(
+    <PantallaRutina
+      estado={estado}
+      onRecargar={onRecargar}
+      ahora={Date.parse('2024-03-15T15:00:00.000Z')}
+      cumplidas={new Set()}
+      timezone="America/Bogota"
+    />,
+  );
+  return { onRecargar, ...pantalla };
+}
+
+describe('PantallaRutina · los cuatro estados (S2, S7, RG-4)', () => {
+  it('carga: texto en pantalla y ningún control de salida', () => {
+    armar({ tipo: 'cargando' });
+
+    expect(screen.getByText('Cargando tus actividades…')).toBeTruthy();
+    // Un spinner sin texto no es señal para el adulto mayor (RG-4).
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('vacío: la bandera con el texto exacto y ninguna salida extra', () => {
+    armar({ tipo: 'vacio', dia: '2024-03-15', desactualizada: false });
+
+    expect(screen.getByText(TEXTO_VACIO)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText(/Sin conexión/)).toBeNull();
+  });
+
+  it('error: una sola salida, con texto que dice qué hacer', () => {
+    const { onRecargar } = armar({ tipo: 'error' });
+
+    expect(screen.getByText('No pudimos abrir tu rutina.')).toBeTruthy();
+    const salidas = screen.queryAllByRole('button');
+    expect(salidas).toHaveLength(1);
+    fireEvent.press(salidas[0]!);
+    expect(onRecargar).toHaveBeenCalledTimes(1);
+  });
+
+  it('éxito: las tarjetas salen en el orden del servidor y sin salida extra', () => {
+    armar(
+      {
+        tipo: 'lista',
+        dia: '2024-03-15',
+        desactualizada: false,
+        actividades: [
+          actividadRutina({ id: 'a', title: 'Caminar 20 min', scheduledAt: '2024-03-15T15:00:00.000Z' }),
+          actividadRutina({ id: 'b', title: 'Jugar cartas', scheduledAt: '2024-03-15T18:00:00.000Z' }),
+          actividadRutina({ id: 'c', title: 'Tomar vitamina', scheduledAt: '2024-03-15T21:00:00.000Z' }),
+        ],
+      },
+    );
+
+    const tarjetas = screen.queryAllByTestId(/actividad-/);
+    expect(tarjetas).toHaveLength(3);
+    const etiqueta = (tarjeta: { props: { accessibilityLabel?: string } }) =>
+      String(tarjeta.props.accessibilityLabel);
+    expect(etiqueta(tarjetas[0]!)).toContain('Caminar 20 min');
+    expect(etiqueta(tarjetas[1]!)).toContain('Jugar cartas');
+    expect(etiqueta(tarjetas[2]!)).toContain('Tomar vitamina');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('éxito: una ocurrencia no aprobada no se dibuja, las demás sí', () => {
+    armar({
+      tipo: 'lista',
+      dia: '2024-03-15',
+      desactualizada: false,
+      actividades: [
+        actividadRutina({
+          id: 'no-aprobada',
+          title: 'Revisar con la doctora',
+          status: 'PENDING_APPROVAL',
+          scheduledAt: '2024-03-15T16:00:00.000Z',
+        }),
+        actividadRutina({ id: 'aprobada', title: 'Jugar cartas', scheduledAt: '2024-03-15T18:00:00.000Z' }),
+      ],
+    });
+
+    const tarjetas = screen.queryAllByTestId(/actividad-/);
+    expect(tarjetas).toHaveLength(1);
+    expect(String(tarjetas[0]!.props.accessibilityLabel)).toContain('Jugar cartas');
+  });
+});
+
+describe('PantallaRutina · banda de copia guardada (SN-13)', () => {
+  it('lista desactualizada: la banda aparece junto a la rutina guardada', () => {
+    armar({
+      tipo: 'lista',
+      dia: '2024-03-15',
+      desactualizada: true,
+      actividades: [actividadRutina({ title: 'Caminar 20 min' })],
+    });
+
+    expect(screen.getByText('Sin conexión. Mostrando tu rutina.')).toBeTruthy();
+    expect(screen.getByText('Caminar 20 min')).toBeTruthy();
+  });
+
+  it('vacío desactualizado: la banda y la bandera vacía juntas, ninguna salida extra', () => {
+    armar({ tipo: 'vacio', dia: '2024-03-15', desactualizada: true });
+
+    expect(screen.getByText('Sin conexión. Mostrando tu rutina.')).toBeTruthy();
+    expect(screen.getByText(TEXTO_VACIO)).toBeTruthy();
+    // Sin red y vacío no es un error: no se agrega una salida que no funciona.
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('lista al día: sin banda', () => {
+    armar({
+      tipo: 'lista',
+      dia: '2024-03-15',
+      desactualizada: false,
+      actividades: [actividadRutina()],
+    });
+
+    expect(screen.queryByText(/Sin conexión/)).toBeNull();
+  });
+});
+
+describe('PantallaRutina · integración del gancho y la pantalla', () => {
+  function PantallaConGancho({
+    repositorio,
+    almacen,
+  }: {
+    repositorio: Parameters<typeof useRutina>[0]['repositorio'];
+    almacen: ReturnType<typeof crearAlmacenEnMemoria>;
+  }) {
+    const { estado, recargar } = useRutina({ repositorio, almacen });
+    return (
+      <PantallaRutina
+        estado={estado}
+        onRecargar={recargar}
+        ahora={Date.parse('2024-03-15T15:00:00.000Z')}
+        cumplidas={new Set()}
+        timezone="America/Bogota"
+      />
+    );
+  }
+
+  it('SN-13: la pantalla muestra primero la copia guardada y después la de la red', async () => {
+    const guardada = sobreRutina([actividadRutina({ id: 'a', title: 'Caminar 20 min' })]);
+    const almacen = crearAlmacenEnMemoria();
+    guardarRutina(almacen, guardada);
+    const { repositorio, pendientes } = repositorioConPromesasPendientes();
+
+    render(
+      <PantallaConGancho repositorio={repositorio} almacen={almacen} />,
+    );
+
+    // La copia local entra sin esperar al servidor.
+    expect(screen.getByText('Caminar 20 min')).toBeTruthy();
+    expect(screen.getByText(/Sin conexión/)).toBeTruthy();
+
+    await act(async () => {
+      pendientes[0]?.resolver(sobreRutina([actividadRutina({ id: 'a', title: 'Caminar 20 min' })]));
+    });
+
+    expect(screen.queryByText(/Sin conexión/)).toBeNull();
+    expect(screen.getByText('Caminar 20 min')).toBeTruthy();
+  });
+});
