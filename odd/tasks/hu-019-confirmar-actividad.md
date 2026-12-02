@@ -12,7 +12,8 @@ estaba aprobada (`status`) y si estaba retirada (`deletedAt`), pero no si se hiz
 - **Fuera de alcance**: las pantallas del adulto mayor corren en `.worktrees/diseno-binarios`
   (rama `chore/diseno-front-adulto-mayor`). Los criterios 1 y 4 del backlog son de cliente y **no se
   implementan ni se verifican acá**; `S2` es lo único que el servidor tiene que soportar de ellos.
-- **Estado**: abierta.
+- **Estado**: cerrada del lado servidor (T1, T2 y T3 en la rama); la revisión nativa por tramo corre
+después de T3.
 
 ---
 
@@ -126,9 +127,9 @@ edición nunca incluye días anteriores (HU-015/S7).
 
 | ID | Qué | Specs | Ruta |
 | --- | --- | --- | --- |
-| T1 | El plan del cumplimiento en el dominio puro (`domain/completion.ts`) y su pin unitario | S1, S3, S4, S5 | inline · commit 1 |
-| T2 | Persistencia: puerto, modelo, adaptador, dobles en memoria; pins `.mongo.test.ts` del guardián y de la reapertura | S1, S5, S10, S11 | inline · commit 2 |
-| T3 | Caso de uso + controlador + rutas + composición; pins HTTP; contrato y skills | S2, S6, S7, S8, S9, S12 | inline · commit 3 |
+| T1 | El plan del cumplimiento en el dominio puro (`domain/completion.ts`) y su pin unitario | S1, S3, S4, S5 | inline · commit `8db54b9` |
+| T2 | Persistencia: puerto, modelo, adaptador, dobles en memoria; pins `.mongo.test.ts` del guardián y de la reapertura | S1, S5, S10, S11 | inline · commit `b5f459a` |
+| T3 | Caso de uso + controlador + rutas + composición; pins HTTP; contrato y skills | S2, S6, S7, S8, S9, S12 | inline · commit `T3` |
 
 Ruta `inline` en las tres: es **una sola** unidad de comportamiento (confirmar y deshacer comparten
 plan, caso de uso y ruta) con tramos encadenados por la regla de los ~400 líneas, no unidades
