@@ -502,6 +502,11 @@ Authorization: Bearer <jwt>
   rutina. Las retiradas por HU-016 quedan fuera por su marca (`deletedAt` ausente en la consulta).
 - El orden es la hora (`scheduledAt`), no el orden de inserción, y lo sirve el índice
   `{ seniorId: 1, status: 1, scheduledAt: 1 }` del modelo.
+- Cada ocurrencia se serializa con el **mismo** mapeo aditivo del resto del slice: desde HU-019 eso
+  incluye `completedAt` cuando existe. Es lo que le permite a la agenda del día (HU-018) diferenciar
+  **«Pendiente» de «Completada»** sin una segunda lectura y sin mirar el reloj: la ocurrencia
+  confirmada viaja con su marca y la pendiente no gana la clave —ni con `null`—. `status` sigue
+  diciendo si la actividad está aprobada, que no es lo mismo que haberse hecho.
 
 Errores:
 
