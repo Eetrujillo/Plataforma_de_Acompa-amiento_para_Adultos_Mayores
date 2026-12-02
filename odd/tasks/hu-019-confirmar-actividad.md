@@ -133,7 +133,7 @@ edición nunca incluye días anteriores (HU-015/S7).
 | T3 | Caso de uso + controlador + rutas + composición; pins HTTP; contrato y skills | S2, S6, S7, S8, S9, S12 | inline · commit `b6af34b` |
 | T4 | Contrato, códigos de error y skill §10 (segunda mitad de T3) | S1-S9, S12 | inline · commit `bcd1da1` |
 | T5 | Corrección de la revisión nativa: la idempotencia manda sobre la frontera de día | S5, S4 | inline · commit `7b6b048` |
-| T6 | Pin del filtro real que el advisory R3-002 dejó sin probar | S7 | inline · commit `T6` |
+| T6 | Pin del filtro real que el advisory R3-002 dejó sin probar | S7 | inline · commit `1dc89a0` |
 
 Ruta `inline` en las tres: es **una sola** unidad de comportamiento (confirmar y deshacer comparten
 plan, caso de uso y ruta) con tramos encadenados por la regla de los ~400 líneas, no unidades
