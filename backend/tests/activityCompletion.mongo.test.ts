@@ -109,6 +109,7 @@ interface RawActivity {
   completedAt?: Date;
   approvedBy?: Types.ObjectId;
   approvedAt?: Date;
+  deletedAt?: Date;
 }
 
 /** Una ocurrencia sembrada directamente, con el estado que el pin necesita. */
@@ -118,6 +119,8 @@ async function seed(
     status?: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
     day?: Date;
     seniorId?: string;
+    /** HU-019/S7: la ocurrencia retirada, para el guardián del filtro real. */
+    retired?: boolean;
   } = {},
 ): Promise<string> {
   const created = await ActivityModel.create({
@@ -129,6 +132,7 @@ async function seed(
     createdBy: CAREGIVER_ID,
     createdAt: SEED_NOW,
     updatedAt: SEED_NOW,
+    ...(options.retired === true ? { deletedAt: SEED_NOW, deletedBy: CAREGIVER_ID } : {}),
   });
   return created._id.toString();
 }
@@ -262,6 +266,28 @@ mongoTest('S3: por aprobar y rechazada no se confirman ni se deshacen', async ()
   }
   assert.equal('completedAt' in (await read(pending)), false);
   assert.equal('completedAt' in (await read(rejected)), false);
+});
+
+// S7 — el `deletedAt: { $exists: false }` del filtro es el que impide marcar una
+// ocurrencia retirada, y ese filtro no lo prueba ningún otro pin: el caso de
+// carrera del pin HTTP usa el doble en memoria, que devuelve `null` antes de
+// llegar al filtro real (advisory R3-002 de la revisión nativa de HU-019).
+mongoTest('S7: una ocurrencia retirada no se confirma', async () => {
+  await clean();
+  const id = await seed('retirada', { retired: true });
+
+  const written = await repository().writeCompletion({
+    seniorId: SENIOR_ID,
+    activityId: id,
+    direction: 'CONFIRM',
+    now: NOW,
+  });
+
+  assert.equal(written, null);
+  const raw = await read(id);
+  assert.equal('completedAt' in raw, false);
+  assert.equal(raw.updatedAt.getTime(), SEED_NOW.getTime());
+  assert.equal(raw.deletedAt?.getTime(), SEED_NOW.getTime());
 });
 
 // S7 — el perfil acota la escritura y el id mal formado no llega al driver: los

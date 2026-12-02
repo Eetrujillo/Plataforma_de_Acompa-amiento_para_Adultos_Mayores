@@ -12,8 +12,9 @@ estaba aprobada (`status`) y si estaba retirada (`deletedAt`), pero no si se hiz
 - **Fuera de alcance**: las pantallas del adulto mayor corren en `.worktrees/diseno-binarios`
   (rama `chore/diseno-front-adulto-mayor`). Los criterios 1 y 4 del backlog son de cliente y **no se
   implementan ni se verifican acá**; `S2` es lo único que el servidor tiene que soportar de ellos.
-- **Estado**: cerrada del lado servidor (T1, T2 y T3 en la rama); la revisión nativa por tramo corre
-después de T3.
+- **Estado**: cerrada del lado servidor. T1, T2, T3, el contrato y la corrección de la revisión
+nativa están en la rama; la revisión nativa aprobó y quedó quemada (linaje
+`review-1444b47d331c3b77`).
 
 ---
 
@@ -129,7 +130,10 @@ edición nunca incluye días anteriores (HU-015/S7).
 | --- | --- | --- | --- |
 | T1 | El plan del cumplimiento en el dominio puro (`domain/completion.ts`) y su pin unitario | S1, S3, S4, S5 | inline · commit `8db54b9` |
 | T2 | Persistencia: puerto, modelo, adaptador, dobles en memoria; pins `.mongo.test.ts` del guardián y de la reapertura | S1, S5, S10, S11 | inline · commit `b5f459a` |
-| T3 | Caso de uso + controlador + rutas + composición; pins HTTP; contrato y skills | S2, S6, S7, S8, S9, S12 | inline · commit `T3` |
+| T3 | Caso de uso + controlador + rutas + composición; pins HTTP; contrato y skills | S2, S6, S7, S8, S9, S12 | inline · commit `b6af34b` |
+| T4 | Contrato, códigos de error y skill §10 (segunda mitad de T3) | S1-S9, S12 | inline · commit `bcd1da1` |
+| T5 | Corrección de la revisión nativa: la idempotencia manda sobre la frontera de día | S5, S4 | inline · commit `7b6b048` |
+| T6 | Pin del filtro real que el advisory R3-002 dejó sin probar | S7 | inline · commit `T6` |
 
 Ruta `inline` en las tres: es **una sola** unidad de comportamiento (confirmar y deshacer comparten
 plan, caso de uso y ruta) con tramos encadenados por la regla de los ~400 líneas, no unidades
@@ -220,3 +224,38 @@ escritura y la ventana de 10 s es del cliente (S2); sólo `APPROVED` (S3); sólo
 (S4); idempotencia sin reescritura (S5); relectura en vez de conflicto (S6); autoridad = adulto mayor o
 `OWNER` (S7); `PUT`/`DELETE …/completion` con `200 { activity }` (S8); la reapertura no borra la marca
 (S11); la edición de hoy todavía reprograma una ocurrencia confirmada, como límite declarado (S12).
+
+**L3** — revisión nativa (linaje `review-1444b47d331c3b77`, `baseRef` `e33ef78` completo,
+`committedOnly: true`, lentes `risk`, `resilience`, `reliability`, 2278 líneas, tier `medium`,
+presupuesto de corrección 200).
+
+- **R3-001 (CRITICAL, determinista, del candidato) — corregido en `7b6b048`.** `planCompletion`
+  juzgaba el día local ANTES de preguntar si había algo que escribir, así que un reintento de red de
+  una confirmación o un deshacer ya exitosos que cruzaba la medianoche del adulto mayor respondía
+  `409 ACTIVITY_DAY_CLOSED` en vez del `200` idempotente de S5. Rojo observado primero en
+  `activityCompletion.test.ts` (`actual: 'DAY_CLOSED'`, `expected: 'IDEMPOTENT'`), después verde. La
+  frontera de día ahora sólo rechaza lo que sí se escribe: si la marca ya está como el pedido la
+  quiere, no hay escritura que cerrar. Documentado en `docs/activities-api.md` (§ Idempotencia) y en
+  la skill §10. El validador dirigido rechazó después el plan tal como se escribió: aprobado.
+- **R3-002 (WARNING, advisory) — pagado en el mismo round.** El pin de Mongo afirmaba cubrir la
+  ocurrencia retirada y no sembraba `deletedAt`; el único caso con retiro concurrente usa el doble
+  en memoria, que corta antes del filtro real. Se agregó el pin que siembra una ocurrencia retirada y
+  llama a `writeCompletion`: `null` y ninguna escritura. Es lo que prueba el
+  `deletedAt: { $exists: false }` del adaptador.
+- **R4-IDEMPOTENCY-DAY (WARNING, advisory)** — es el MISMO defecto que R3-001, emitido por la lente
+  de resiliencia sobre la copia previa a la corrección; queda cerrado por `7b6b048`.
+- Aprobación: `review.acknowledge-approved` consumió la autoridad (`burn_evidence
+  gentle-ai.review-acknowledged/v1`). La revisión nunca autoriza entrega: commit y push siguen siendo
+  decisiones del humano.
+
+**L4** — evidencia de las corridas de este round:
+
+- `npm run typecheck`: limpio.
+- `npm test` sin `MONGO_URL`: 625 tests, 522 pass, 0 fail, 103 skipped.
+- `npm test` con `MONGO_URL=mongodb://127.0.0.1:4301/chk-hu019?directConnection=true`: **625/625**,
+  0 fail, 0 skipped.
+- `scripts/drop-chk-dbs.mjs`: 0 bases `chk-*` en el plan; el arnés no dejó residuo.
+- Recorte de commits: 2311 líneas sobre `origin/main` en 5 commits, por encima de la guía de ~400.
+  El corte por tramo es T1 (dominio) / T2 (persistencia) / T3+T4 (HTTP y contrato) / T5-T6
+  (corrección y pin del advisory); la forma de entrega (un solo PR de la HU o commits encadenados) se
+  decide al publicar.
