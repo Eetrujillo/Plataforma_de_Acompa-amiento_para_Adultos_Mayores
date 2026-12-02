@@ -3,6 +3,7 @@
  * HU-015/T4 — la edición de una serie (S4, S14, S15).
  * HU-016/T2 — el retiro suave (S5, S7, S8).
  * HU-017/T3 — la rutina del día (S3, S14).
+ * HU-019/T3 — la marca de cumplimiento (S8, S9).
  *
  * Su único trabajo es traducir `req` a los parámetros del caso de uso —los
  * ids del path, `caregiverId` de la sesión, el cuerpo crudo y la query— y el
@@ -23,6 +24,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { INVALID_SESSION_MESSAGE } from '../../../shared/middlewares/authMiddleware.ts';
 import type { CreateActivity } from '../application/CreateActivity.ts';
+import type { CompleteActivity } from '../application/CompleteActivity.ts';
 import type { DecideActivity } from '../application/DecideActivity.ts';
 import type { ListRoutine } from '../application/ListRoutine.ts';
 import type { RetireActivity } from '../application/RetireActivity.ts';
@@ -37,6 +39,11 @@ export interface ActivitiesUseCases {
   retireActivity: RetireActivity;
   /** HU-017/S8: el `PUT` del sub-recurso `/approval`; decide UNA ocurrencia. */
   decideActivity: DecideActivity;
+  /**
+   * HU-019/S8: el `PUT`/`DELETE` del sub-recurso `/completion`; confirma o
+   * deshace UNA ocurrencia. Un solo caso de uso para las dos direcciones.
+   */
+  completeActivity: CompleteActivity;
   /** HU-017/S14: el `GET` del perfil; devuelve la rutina de UN día local. */
   listRoutine: ListRoutine;
 }
@@ -60,6 +67,12 @@ export interface ActivityResponse {
    */
   readonly approvedBy?: string;
   readonly approvedAt?: string;
+  /**
+   * HU-019/S9: `completedAt` aparece SÓLO en una ocurrencia confirmada, con el
+   * mismo criterio aditivo de S10: sin confirmar, el JSON sigue teniendo los
+   * nueve campos de HU-013 y ningún sobre gana claves con `null`.
+   */
+  readonly completedAt?: string;
 }
 
 export function toActivityResponse(activity: ActivityRecord): ActivityResponse {
@@ -76,6 +89,11 @@ export function toActivityResponse(activity: ActivityRecord): ActivityResponse {
     // HU-017/S10: el registro de la decisión, sólo cuando existe (S4).
     ...(activity.approvedBy === undefined ? {} : { approvedBy: activity.approvedBy }),
     ...(activity.approvedAt === undefined ? {} : { approvedAt: activity.approvedAt.toISOString() }),
+    // HU-019/S9: la marca del cumplimiento, sólo cuando existe. Deshacer la borra
+    // del documento, así que la ocurrencia vuelve a serializar nueve campos.
+    ...(activity.completedAt === undefined
+      ? {}
+      : { completedAt: activity.completedAt.toISOString() }),
   };
 }
 
@@ -222,6 +240,48 @@ export function createActivityController(useCases: ActivitiesUseCases) {
           caregiverId: sessionCaregiverId(req),
         });
         res.status(204).end();
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    // HU-019/S8: la marca de cumplimiento. `PUT` la escribe y `DELETE` la borra,
+    // sobre el MISMO sub-recurso y con el mismo caso de uso: las dos son
+    // idempotentes (S5), así que un reintento de red no puede convertirse en un
+    // error visible. El sobre es `{ activity }` en las DOS —a diferencia del
+    // `204` del retiro— porque acá el recurso sigue en la API y el cliente
+    // necesita la verdad del servidor después de deshacer.
+    async confirm(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const activity = await useCases.completeActivity.execute({
+          seniorId: seniorIdOf(req),
+          activityId: activityIdOf(req),
+          actorId: sessionCaregiverId(req),
+          actorRole: sessionRole(req),
+          body: req.body,
+          direction: 'CONFIRM',
+        });
+        res.status(200).json({ activity: toActivityResponse(activity) });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    // S2: deshacer es una ESCRITURA del servidor —borra la marca—, no una ventana
+    // del servidor: la de 10 segundos es política del cliente y el servidor
+    // acepta la vuelta en cualquier momento del día local de la ocurrencia (S4).
+    async undo(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const activity = await useCases.completeActivity.execute({
+          seniorId: seniorIdOf(req),
+          activityId: activityIdOf(req),
+          actorId: sessionCaregiverId(req),
+          actorRole: sessionRole(req),
+          // `DELETE` no define cuerpo: la marca la pone o la quita el servidor.
+          body: undefined,
+          direction: 'UNDO',
+        });
+        res.status(200).json({ activity: toActivityResponse(activity) });
       } catch (error: unknown) {
         next(error);
       }

@@ -68,10 +68,12 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
    * condicional no matchea. `null` es el camino normal.
    *
    * - `SAME` — el otro ganó con la MISMA dirección (confirmó, o ya deshizo);
+   * - `OPPOSITE` — la marca cambió de signo DOS veces: quedó como la pide este
+   *   pedido, que es el único desenlace que el contrato no enumera (S6);
    * - `RETIRE` — la retiraron mientras tanto;
    * - `REOPEN` — el cambio de cuidador de confianza la devolvió a por aprobar.
    */
-  completionRace: 'SAME' | 'RETIRE' | 'REOPEN' | null = null;
+  completionRace: 'SAME' | 'OPPOSITE' | 'RETIRE' | 'REOPEN' | null = null;
   /** HU-019: llamadas a `writeCompletion`; un 4xx no suma ninguna. */
   completionCalls = 0;
 
@@ -299,6 +301,20 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
           this.activities[index] = { ...current, deletedAt: write.now, deletedBy: write.seniorId };
         } else if (this.completionRace === 'REOPEN') {
           this.activities[index] = { ...current, status: 'PENDING_APPROVAL', updatedAt: write.now };
+        } else if (this.completionRace === 'OPPOSITE') {
+          // La marca cambió de signo dos veces: quedó EXACTAMENTE como este
+          // pedido la quiere, que es lo que deja al plan del dominio con algo que
+          // escribir otra vez (S6). Al confirmar, sin la clave; al deshacer, con
+          // la marca del que ganó.
+          const { completedAt: _ignored, ...sinMarca } = current;
+          this.activities[index] =
+            write.direction === 'CONFIRM'
+              ? { ...sinMarca, updatedAt: write.now }
+              : {
+                  ...current,
+                  completedAt: new Date(write.now.getTime() - 120_000),
+                  updatedAt: write.now,
+                };
         } else {
           // `SAME`: el que ganó escribió la misma dirección. Al confirmar selló
           // OTRO instante —el que la respuesta tiene que devolver (S5)—; al

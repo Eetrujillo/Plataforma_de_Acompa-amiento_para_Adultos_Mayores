@@ -9,6 +9,7 @@
  */
 import { Types } from 'mongoose';
 
+import { CompleteActivity } from './application/CompleteActivity.ts';
 import { CreateActivity } from './application/CreateActivity.ts';
 import { DecideActivity } from './application/DecideActivity.ts';
 import { ListRoutine } from './application/ListRoutine.ts';
@@ -25,6 +26,7 @@ export type {
   CreateActivityResponse,
 } from './application/CreateActivity.ts';
 export type { DecideActivityCommand } from './application/DecideActivity.ts';
+export type { CompleteActivityCommand } from './application/CompleteActivity.ts';
 export type { ListRoutineCommand, ListRoutineResult } from './application/ListRoutine.ts';
 export type {
   SeniorActor,
@@ -47,7 +49,10 @@ export type {
 export { ACTIVITY_STATUSES, SCHEDULED_IN_PAST } from './domain/activity.ts';
 export type { ApprovalDecision } from './domain/approval.ts';
 export { APPROVAL_DECISIONS } from './domain/approval.ts';
+export type { CompletionDirection } from './domain/completion.ts';
+export { COMPLETION_DIRECTIONS } from './domain/completion.ts';
 export { CreateActivity } from './application/CreateActivity.ts';
+export { CompleteActivity } from './application/CompleteActivity.ts';
 export { DecideActivity } from './application/DecideActivity.ts';
 export { ListRoutine } from './application/ListRoutine.ts';
 export { RetireActivity } from './application/RetireActivity.ts';
@@ -100,6 +105,7 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
   retireActivity: RetireActivity;
   decideActivity: DecideActivity;
   listRoutine: ListRoutine;
+  completeActivity: CompleteActivity;
 } {
   // HU-014/S12: el `seriesId` lo genera el borde del módulo, que es el único
   // lugar del slice que conoce Mongoose; `application` no lo importa. La
@@ -136,6 +142,14 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
     // HU-017/S14: la rutina. No escribe nada y no genera ids; el único reloj que
     // lee es el del «hoy» del perfil, y sólo cuando el pedido no trae `date`.
     listRoutine: new ListRoutine({
+      activities: deps.activities,
+      seniorActors: deps.seniorActors,
+      clock: deps.clock,
+    }),
+    // HU-019: confirmar y deshacer son el MISMO caso de uso. La autoridad no es
+    // la del vínculo sino la de la decisión (S7), y el reloj es el mismo del
+    // resto del slice: una sola lectura por pedido (S1).
+    completeActivity: new CompleteActivity({
       activities: deps.activities,
       seniorActors: deps.seniorActors,
       clock: deps.clock,
