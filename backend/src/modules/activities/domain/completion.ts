@@ -57,7 +57,13 @@ export type CompletionPlan =
  * 2. el ESTADO antes que el día: «por aprobar» o «rechazada» es una propiedad del
  *    registro, no del reloj, y el cliente merece el código que puede corregir
  *    (aprobar) y no el que ya no tiene vuelta («ya cerró»);
- * 3. el DÍA al final: es lo único que depende de `now`.
+ * 3. lo IDEMPOTENTE antes que el día: si la marca ya está como el pedido la
+ *    quiere, no hay nada que escribir y el día no tiene nada que cerrar. Al revés,
+ *    un reintento de red que cruza la medianoche del adulto mayor devolvía un
+ *    `409` visible por algo que ya había pasado — el defecto que encontró la
+ *    revisión de esta HU (R3-001);
+ * 4. el DÍA al final: es la frontera de lo que SÍ se va a escribir, y es lo único
+ *    que depende de `now`.
  *
  * `now` es el reloj del servidor ya leído por el caso de uso. El plan no lee el
  * reloj ni sella `updatedAt`: eso es del caso de uso, que tiene el mismo instante
@@ -71,6 +77,15 @@ export function planCompletion(
   if (current.deletedAt !== undefined) return { kind: 'RETIRED' };
   if (current.status !== 'APPROVED') return { kind: 'NOT_APPROVED' };
 
+  // S5: si ya está como se pidió, no hay escritura y el día no decide nada. Va
+  // ANTES de la frontera de día a propósito: la marca es evidencia y un reintento
+  // que cruza la medianoche tiene que responder por ella, no con un `409`.
+  const alreadyAsAsked =
+    direction === 'CONFIRM'
+      ? current.completedAt !== undefined
+      : current.completedAt === undefined;
+  if (alreadyAsAsked) return { kind: 'IDEMPOTENT' };
+
   // S4: el día de la ocurrencia y el de hoy, los dos en la zona QUE GUARDÓ la
   // ocurrencia. Un texto de fecha se compara como texto: `YYYY-MM-DD` ordena
   // igual que el calendario, y así el plan no arrastra un reloj de más.
@@ -78,14 +93,7 @@ export function planCompletion(
   const today = todayInZone(now, current.timezone);
   if (day !== today) return { kind: 'DAY_CLOSED' };
 
-  if (direction === 'CONFIRM') {
-    // S5: la primera marca es la que vale. Un segundo toque responde el registro
-    // con el instante del que llegó primero, sin escribir.
-    if (current.completedAt !== undefined) return { kind: 'IDEMPOTENT' };
-    return { kind: 'CONFIRM', completedAt: now };
-  }
-
-  // S2: deshacer borra la marca; si no hay marca no hay nada que borrar.
-  if (current.completedAt === undefined) return { kind: 'IDEMPOTENT' };
-  return { kind: 'CLEAR' };
+  // S1: el plan no lee el reloj ni sella `updatedAt`; eso es del caso de uso, que
+  // tiene el mismo instante para las dos cosas.
+  return direction === 'CONFIRM' ? { kind: 'CONFIRM', completedAt: now } : { kind: 'CLEAR' };
 }

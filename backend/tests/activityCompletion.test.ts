@@ -84,6 +84,23 @@ test('S5: deshacer una ocurrencia sin marca no escribe nada', () => {
   assert.equal(plan.kind, 'IDEMPOTENT');
 });
 
+/**
+ * S5 manda sobre S4 cuando no hay nada que escribir. Un reintento de red que
+ * cruza la medianoche del adulto mayor no puede convertirse en un `409`
+ * visible: la marca ya está como el pedido la quiere, así que se responde por
+ * ella. El día sigue mandando cuando de verdad hay algo que escribir.
+ */
+test('S5: un reintento que cruza la medianoche responde por lo que ya estaba', () => {
+  const marked = approved('a1', TODAY, { completedAt: new Date('2026-03-14T12:05:00.000Z') });
+  const tomorrow = new Date('2026-03-15T12:00:00.000Z');
+
+  assert.equal(planCompletion(marked, 'CONFIRM', tomorrow).kind, 'IDEMPOTENT');
+  assert.equal(planCompletion(approved('a1', TODAY), 'UNDO', tomorrow).kind, 'IDEMPOTENT');
+  // Y el día sigue cerrando la ocurrencia de ayer cuando SÍ hay algo que escribir.
+  assert.equal(planCompletion(approved('a1', TODAY), 'CONFIRM', tomorrow).kind, 'DAY_CLOSED');
+  assert.equal(planCompletion(marked, 'UNDO', tomorrow).kind, 'DAY_CLOSED');
+});
+
 /** S2: deshacer pide borrar la marca —la clave deja de existir—, no otra fecha. */
 test('S2: deshacer una ocurrencia confirmada pide borrar la marca', () => {
   const marked = approved('a1', TODAY, { completedAt: new Date('2026-03-14T12:05:00.000Z') });

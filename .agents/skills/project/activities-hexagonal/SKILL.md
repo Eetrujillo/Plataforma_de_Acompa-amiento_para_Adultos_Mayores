@@ -322,9 +322,11 @@ convertiría un reintento de red en un error visible.
 frontera se resuelve con la MISMA `todayInZone` de la rutina, para que no haya dos definiciones de
 «hoy». `PENDING_APPROVAL` y `REJECTED` son `409 ACTIVITY_NOT_APPROVED`; un día anterior es `409
 ACTIVITY_DAY_CLOSED`. Ninguno escribe. El orden de los rechazos es parte del contrato: retirada
-(`404`), estado, día.
+(`404`), estado, idempotencia, día — el día acota lo que se escribe, no lo que ya estaba.
 - La marca **no se reescribe**: confirmar lo confirmado y deshacer lo no confirmado son `200` con el
-registro tal como está y **sin escritura**. La marca es evidencia, igual que la decisión de HU-017.
+registro tal como está y **sin escritura**. Va antes de la frontera de día: un reintento que cruza la
+medianoche del adulto mayor no puede convertirse en un `409` visible por algo que ya había pasado, que
+es lo que encontró la revisión de esta HU (R3-001).
 - La escritura es **una y condicional** (`status: 'APPROVED'`, `deletedAt` ausente y la marca
 ausente/presente según la dirección). Un `null` **no** es un conflicto: se relee y se responde por lo
 que ganó —`200` si ganó la misma dirección, `404` si la retiraron, `409` si dejó de estar aprobada o el

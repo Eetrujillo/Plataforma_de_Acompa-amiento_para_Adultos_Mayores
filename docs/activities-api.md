@@ -889,13 +889,19 @@ la confirmación no lo toca en ningún sentido.
 
 El orden de los rechazos es parte del contrato: primero lo **retirado** (`404`, para la API ya no
 existe), después el **estado** (es una propiedad del registro, y el cliente merece el código que puede
-corregir), y al final el **día** (lo único que depende del reloj).
+corregir), después lo **idempotente** (si la marca ya está como el pedido la quiere no hay nada que
+escribir) y al final el **día**, que es la frontera de lo que sí se escribe y lo único que depende del
+reloj.
 
 ### Idempotencia, y el `null` que no es un conflicto
 
 - **Confirmar lo confirmado**: `200` con el `completedAt` que ya estaba. Sin segunda escritura y sin
   mover el instante del primer toque: la marca es evidencia, igual que la decisión de HU-017.
 - **Deshacer lo no confirmado**: `200` con la ocurrencia sin marca, también sin escribir.
+- Las dos respuestas idempotentes **no las alcanza la frontera de día**: si la marca ya está como el
+  pedido la quiere no hay escritura que cerrar, así que un reintento de red que cruza la medianoche
+  del adulto mayor sigue respondiendo `200` por lo que ya estaba. El `409 ACTIVITY_DAY_CLOSED` es
+  para lo que sí trae una escritura (confirmar lo no confirmado, deshacer lo confirmado).
 - **Carrera**: la escritura es una sola y condicional (`status: 'APPROVED'`, `deletedAt` ausente y la
   marca en el estado que la dirección pide). Si el filtro no matchea, el caso de uso **vuelve a leer**
   y responde por lo que ganó: `200` con el ganador si ganó la misma dirección, `404
