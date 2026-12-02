@@ -92,6 +92,15 @@ const activitySchema = new Schema(
      */
     approvedBy: { type: Schema.Types.ObjectId },
     approvedAt: { type: Date },
+    /**
+     * HU-019/S1: la marca de cumplimiento, escrita por el reloj del servidor
+     * cuando el adulto mayor confirma la ocurrencia, y borrada cuando deshace
+     * (S2). OPCIONAL y sin `default`: los documentos de HU-013 a HU-017 siguen
+     * siendo válidos sin ella, y `status` no la acompaña —aprobar es lo único
+     * que transita el estado—, así que una ocurrencia `APPROVED` puede no estar
+     * cumplida y una reabierta puede conservarla (S11).
+     */
+    completedAt: { type: Date },
   },
   { timestamps: true, collection: 'activities' },
 );

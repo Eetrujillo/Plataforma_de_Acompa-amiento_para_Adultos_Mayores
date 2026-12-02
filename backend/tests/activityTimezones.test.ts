@@ -77,6 +77,11 @@ class Repo implements ActivityRepositoryPort {
     return [];
   }
   async resetApproval(): Promise<void> {}
+  // HU-019/S1: este fixture no escribe marcas de cumplimiento; el método existe
+  // para satisfacer el puerto y la marca se pinea en `activityCompletion*.test.ts`.
+  async writeCompletion(): Promise<ActivityRecord | null> {
+    return null;
+  }
 }
 
 function port(tz: string, canonicalId = SENIOR_ID): AccessibleSeniorPort & { calls: string[] } {

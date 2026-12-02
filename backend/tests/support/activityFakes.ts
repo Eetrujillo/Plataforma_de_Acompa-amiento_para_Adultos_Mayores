@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { AccessibleSenior, AccessibleSeniorPort } from '../../src/modules/activities/application/AccessibleSeniorPort.ts';
 import type {
+  ActivityCompletionWrite,
   ActivityDecisionWrite,
   ActivityRepositoryPort,
   ActivityRetirement,
@@ -60,6 +61,19 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
   resetCalls = 0;
   /** HU-017/S14: lecturas de la rutina; un 400 de forma no llega hasta acá. */
   routineCalls = 0;
+  /**
+   * HU-019/S6: simula que OTRA sesión escribió entre la lectura y la escritura
+   * de la marca. `writeCompletion` aplica ese desenlace al documento antes de
+   * devolver `null`, que es lo que hace el adaptador real cuando el filtro
+   * condicional no matchea. `null` es el camino normal.
+   *
+   * - `SAME` — el otro ganó con la MISMA dirección (confirmó, o ya deshizo);
+   * - `RETIRE` — la retiraron mientras tanto;
+   * - `REOPEN` — el cambio de cuidador de confianza la devolvió a por aprobar.
+   */
+  completionRace: 'SAME' | 'RETIRE' | 'REOPEN' | null = null;
+  /** HU-019: llamadas a `writeCompletion`; un 4xx no suma ninguna. */
+  completionCalls = 0;
 
   async create(activity: ActivityDocument): Promise<ActivityRecord> {
     this.createCalls += 1;
@@ -252,8 +266,96 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
         ...(current.repeat === undefined ? {} : { repeat: current.repeat }),
         ...(current.deletedAt === undefined ? {} : { deletedAt: current.deletedAt }),
         ...(current.deletedBy === undefined ? {} : { deletedBy: current.deletedBy }),
+        // HU-019/S11: la reapertura reabre la DECISIÓN, no el hecho. El adaptador
+        // real hace `$unset` de `approvedBy`/`approvedAt` y no toca la marca; el
+        // doble reconstruye el documento campo por campo, así que sin esta línea
+        // el doble y el adaptador divergirían en silencio.
+        ...(current.completedAt === undefined ? {} : { completedAt: current.completedAt }),
       };
     }
+  }
+
+  /**
+   * HU-019/S1/S2/S5/S6: espeja la escritura CONDICIONAL del adaptador real.
+   * Matchea sólo si el id y el perfil coinciden, la ocurrencia sigue `APPROVED`,
+   * no está retirada y la marca está en el estado que la dirección pide —ausente
+   * al confirmar, presente al deshacer—; en cualquier otro caso devuelve `null`
+   * sin escribir, que es lo que hace que un reintento no mueva el instante del
+   * primer toque ni selle de más.
+   *
+   * Deshacer BORRA la clave del registro guardado, como el `$unset` real: no la
+   * deja en `undefined`, para que la ocurrencia vuelva a tener la forma de una
+   * que nunca se confirmó.
+   */
+  async writeCompletion(write: ActivityCompletionWrite): Promise<ActivityRecord | null> {
+    this.completionCalls += 1;
+    // La carrera inyectada se resuelve ANTES del match: el que pierde ve el
+    // estado que dejó el que ganó, igual que contra Mongo.
+    if (this.completionRace !== null) {
+      const index = this.activities.findIndex((activity) => activity.id === write.activityId);
+      const current = this.activities[index];
+      if (current !== undefined) {
+        if (this.completionRace === 'RETIRE') {
+          this.activities[index] = { ...current, deletedAt: write.now, deletedBy: write.seniorId };
+        } else if (this.completionRace === 'REOPEN') {
+          this.activities[index] = { ...current, status: 'PENDING_APPROVAL', updatedAt: write.now };
+        } else {
+          // `SAME`: el que ganó escribió la misma dirección. Al confirmar selló
+          // OTRO instante —el que la respuesta tiene que devolver (S5)—; al
+          // deshacer dejó la ocurrencia sin marca.
+          this.activities[index] = {
+            ...current,
+            ...(write.direction === 'CONFIRM'
+              ? { completedAt: new Date(write.now.getTime() - 60_000) }
+              : { completedAt: undefined }),
+            updatedAt: write.now,
+          };
+        }
+      }
+      return null;
+    }
+    const index = this.activities.findIndex(
+      (activity) =>
+        activity.id === write.activityId &&
+        activity.seniorId === write.seniorId &&
+        activity.status === 'APPROVED' &&
+        activity.deletedAt === undefined &&
+        (write.direction === 'CONFIRM'
+          ? activity.completedAt === undefined
+          : activity.completedAt !== undefined),
+    );
+    const current = this.activities[index];
+    if (current === undefined) return null;
+    if (write.direction === 'CONFIRM') {
+      const confirmed: ActivityRecord = {
+        ...current,
+        completedAt: write.now,
+        // Mismo criterio que el retiro: el sello lo fija el reloj del caso de uso.
+        updatedAt: write.now,
+      };
+      this.activities[index] = confirmed;
+      return confirmed;
+    }
+    // Deshacer reconstruye el registro SIN la clave, como el `$unset` real.
+    const undone: ActivityRecord = {
+      id: current.id,
+      seniorId: current.seniorId,
+      title: current.title,
+      scheduledAt: current.scheduledAt,
+      timezone: current.timezone,
+      status: current.status,
+      createdBy: current.createdBy,
+      createdAt: current.createdAt,
+      updatedAt: write.now,
+      ...(current.seriesId === undefined ? {} : { seriesId: current.seriesId }),
+      ...(current.repeat === undefined ? {} : { repeat: current.repeat }),
+      ...(current.deletedAt === undefined ? {} : { deletedAt: current.deletedAt }),
+      ...(current.deletedBy === undefined ? {} : { deletedBy: current.deletedBy }),
+      ...(current.approvedBy === undefined ? {} : { approvedBy: current.approvedBy }),
+      ...(current.approvedAt === undefined ? {} : { approvedAt: current.approvedAt }),
+    };
+    this.activities[index] = undone;
+    return undone;
   }
 
   /**
@@ -284,6 +386,11 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
     for (const id of write.deletions) {
       const index = this.activities.findIndex((activity) => activity.id === id);
       if (index === -1) continue;
+      // HU-019/S10: el guardián del borrado del adaptador real
+      // (`completedAt: { $exists: false }` en el `deleteMany`). Sin esta línea el
+      // doble borraría la ocurrencia confirmada y el pin del guardián viviría
+      // sólo en Mongo.
+      if (this.activities[index]?.completedAt !== undefined) continue;
       this.activities.splice(index, 1);
     }
     return created;
