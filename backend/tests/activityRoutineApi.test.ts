@@ -167,6 +167,8 @@ function seedOccurrence(
     status?: ActivityStatus;
     deletedAt?: Date;
     title?: string;
+    /** HU-019/S9: la marca de cumplimiento, si la ocurrencia ya se confirmó. */
+    completedAt?: Date;
   },
 ): string {
   const status = options.status ?? 'PENDING_APPROVAL';
@@ -184,6 +186,7 @@ function seedOccurrence(
     updatedAt: decided ? DECIDED_AT : FIXED_NOW,
     ...(decided ? { approvedBy: options.createdBy, approvedAt: DECIDED_AT } : {}),
     ...(options.deletedAt === undefined ? {} : { deletedAt: options.deletedAt }),
+    ...(options.completedAt === undefined ? {} : { completedAt: options.completedAt }),
   });
   return id;
 }
@@ -515,5 +518,49 @@ test('S14: un perfil sin actividades devuelve 200 con la agenda vacía', async (
     // S14: la agenda vacía no es un error — es un día sin rutina.
     assert.deepEqual(response.json, { date: '2026-03-14', activities: [] });
     assert.equal(harness.activityRepo.routineCalls, 1);
+  });
+});
+
+// HU-018/S2 — la agenda del día tiene que poder distinguir «Pendiente» de
+// «Completada» sin adivinar y sin una segunda lectura: la marca viaja en la
+// rutina por el mismo mapeo aditivo de HU-019/S9. Sin `completedAt` el cliente
+// sólo tendría el estado de aprobación, que dice si la actividad está permitida,
+// no si se hizo — y esa distinción es el criterio que la tarjeta del adulto mayor
+// tiene que mostrar con texto, ícono y forma, no sólo con color.
+test('HU-018/S2: la rutina distingue completada de pendiente por completedAt', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'agenda@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+    const COMPLETED_AT = new Date('2026-03-14T13:35:00.000Z');
+    const hecha = seedOccurrence(harness, {
+      seniorId,
+      createdBy: dueña.userId,
+      scheduledAt: instant('2026-03-14', '08:30'),
+      status: 'APPROVED',
+      title: 'Desayuno',
+      completedAt: COMPLETED_AT,
+    });
+    const pendiente = seedOccurrence(harness, {
+      seniorId,
+      createdBy: dueña.userId,
+      scheduledAt: instant('2026-03-14', '09:30'),
+      status: 'APPROVED',
+      title: 'Caminata matutina',
+    });
+
+    const response = await get(base, routinePath(seniorId, '2026-03-14'), auth(dueña.token));
+
+    assert.equal(response.status, 200, `cuerpo: ${response.text}`);
+    const body = response.json as RoutineBody;
+    // Las dos están aprobadas: lo único que las diferencia es la marca.
+    assert.deepEqual(idsOf(body), [hecha, pendiente]);
+    const [primera, segunda] = body.activities;
+    assert.ok(primera !== undefined && segunda !== undefined);
+    assert.equal(primera['completedAt'], COMPLETED_AT.toISOString());
+    // S9 aditivo: la pendiente no gana la clave ni con `null`.
+    assert.equal('completedAt' in segunda, false);
+    assert.equal(primera['status'], 'APPROVED');
+    assert.equal(segunda['status'], 'APPROVED');
   });
 });
