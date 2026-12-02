@@ -232,3 +232,34 @@ describe('PantallaRutina · la banda del permiso de alarmas (S5, RF-11.4)', () =
     expect(screen.queryByRole('button')).toBeNull();
   });
 });
+
+describe('PantallaRutina · la banda del SOS está reservada (S11)', () => {
+  const estados: Array<[string, EstadoRutina]> = [
+    ['cargando', { tipo: 'cargando' }],
+    ['vacío', { tipo: 'vacio', dia: '2024-03-15', desactualizada: false }],
+    ['error', { tipo: 'error' }],
+    [
+      'éxito',
+      {
+        tipo: 'lista',
+        dia: '2024-03-15',
+        desactualizada: false,
+        actividades: [actividadRutina({ id: 'a', title: 'Caminar 20 min' })],
+      },
+    ],
+  ];
+
+  it.each(estados)('en el estado %s el espacio reservado existe y no es un control', (_nombre, estado) => {
+    armar(estado);
+
+    // El botón es de P14: acá sólo se reserva el lugar, sin botón muerto.
+    // Se consulta incluyendo lo oculto a accesibilidad A PROPÓSITO: la banda es
+    // decorativa —por eso está marcada como oculta— y el pin verifica que el
+    // espacio existe sin anunciarse como control.
+    const banda = screen.getByTestId('banda-sos', { includeHiddenElements: true });
+    expect(banda).toBeTruthy();
+    expect(screen.queryAllByRole('button', { includeHiddenElements: true })).toHaveLength(
+      screen.queryAllByRole('button').length,
+    );
+  });
+});

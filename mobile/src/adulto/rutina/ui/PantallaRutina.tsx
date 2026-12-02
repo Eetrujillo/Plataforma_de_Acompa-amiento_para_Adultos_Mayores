@@ -117,6 +117,18 @@ export function PantallaRutina({
           </>
         ) : null}
       </ScrollView>
+
+      {/* S11: la banda del SOS se RESERVA en el layout desde ahora, aunque el
+       * botón sea de P14 (HU-024). Reservarla evita que el día que llegue el
+       * control se coma el contenido o empuje la lista: el espacio ya está y el
+       * adulto mayor no ve la agenda moverse. No es un control, así que no
+       * anuncia rol ni recibe foco. */}
+      <View
+        style={estilos.bandaSos}
+        testID="banda-sos"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      />
     </View>
   );
 }
@@ -269,6 +281,12 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.superficie,
+  },
+  bandaSos: {
+    // Alto del control más grande del binario (SN-2): si mañana el botón del SOS
+    // mide eso, entra sin tocar la lista.
+    minHeight: toque.boton,
+    marginTop: espaciado.sm,
   },
   banner: {
     backgroundColor: colores.avisoFondo,
