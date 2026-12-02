@@ -196,3 +196,45 @@ Todas con backend 🔴 todavía (Socket.IO, FCM, `sos_emergency` y jobs de purga
 Los puntos precondición de R4 (enlaces por correo en HU-002, HU-004 y HU-011) son los
 primeros cruces back↔front autorizados a resolver **con decisión del humano**: lo correcto
 no es que el front parche, es que se defina el scheme/App Link y se ajuste `APP_URL`.
+
+---
+
+## Requiere cambio de back (R4) — abiertos
+
+Entradas registradas por la sesión de front. **Ninguna se resuelve del lado cliente** (R4): se
+aprueban acá, las implementa una sesión de back en su rama propia, y recién entonces el criterio de
+pantalla puede cerrarse. El front no las parchea ni las da por cumplidas mientras tanto.
+
+### R4-1 · El contrato de actividades no puede portar el cumplimiento del adulto mayor
+
+- **Pantallas afectadas:** P11 (HU-018, rutina del día) y P12 (HU-019, confirmar cumplida).
+- **Qué falta, verificado contra el código y el contrato:** `docs/activities-api.md:33` fija la
+  enumeración `PENDING_APPROVAL | APPROVED | REJECTED`; `:322` y `:500` dicen que la rutina lee
+  **sólo** `status: 'APPROVED'`; no existe `completedAt` en el documento de ocurrencia (`:247`) ni
+  ruta que registre el cumplimiento. HU-019 no tiene backend.
+- **Consecuencia en el cliente:** RF-11.2 (Pendiente / Completada / Vencida) y todo RF-12.x quedan
+  **sin cerrar**. P11 muestra sólo los estados que el servidor puede afirmar (aprobada con hora
+  futura, y vencida por hora pasada) y P12 no se implementa.
+- **Criterio de desbloqueo:** el contrato expone un estado de cumplimiento con su marca de tiempo
+  (ocurrencia cumplida y cuándo), y una ruta del rol `SENIOR` que lo registre de forma idempotente.
+- **Decisión del humano (literal):** *"deja como deuda técnica par que lo resuelva la otras session
+  en la rpoxima mando arreglas eso aun que deja claro que antes de inicar eso se debe de arreglar
+  esa parte"*.
+
+### R4-2 · La ficha médica no es legible por el rol `SENIOR`
+
+- **Pantallas afectadas:** P15 (HU-025, tarjeta de auxilio médico) y P13 (HU-023, botón Llamar, que
+  toma el contacto de emergencia de esa ficha).
+- **Qué falta, verificado:** `backend/src/modules/seniors/infrastructure/seniorRoutes.ts:32` monta
+  `GET /:id/medical` con `requireCaregiver`, y `docs/seniors-api.md:9-11` lo dice explícito: *"Con
+  sesión de otro rol (por ejemplo `SENIOR`): `403 FORBIDDEN`"*.
+- **Consecuencia en el cliente:** el teléfono del adulto mayor no puede leer su propia ficha, así
+  que P15 y P13 quedan en 🔴 espera por R2. No se resuelve pidiendo credenciales: el adulto mayor no
+  escribe ninguna (L3, SN-5).
+- **Criterio de desbloqueo:** una ruta de lectura de la ficha crítica autorizada para el rol `SENIOR`
+  sobre su propio perfil, con el subconjunto de campos que el titular consintió compartir (RF-15.4).
+
+## Cómo se lee la marca 🔴
+
+Una pantalla marcada 🔴 **no se aprueba** aunque su UI exista: se demostró UI, no producto (R2). Su
+criterio queda abierto y se cierra recién cuando el bloqueo de arriba desaparece.
