@@ -46,13 +46,35 @@ estado "cumplida" (eso es HU-019, backend ❌). Consecuencia:
 
 | ID | Tarea | Specs | Ruta | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | Puerto + adaptador del contrato de rutina y cache local | S1 S6 | `mobile/src/adulto/rutina/datos/` | — |
-| T2 | Mapeo de estado de actividad (2 alcanzables + 1 declarado) | S3 + deuda | `mobile/src/adulto/rutina/dominio/` | — |
-| T3 | Pantalla con sus 4 estados y banda SOS reservada | S2 S7 S10 S11 | `mobile/src/adulto/rutina/ui/` | — |
-| T4 | Tarjeta de actividad accesible (48×48, roles, hints) | S8 S9 | `mobile/src/adulto/rutina/ui/` | — |
-| T5 | Recordatorios locales + permiso de alarmas exactas | S4 S5 | `mobile/src/adulto/rutina/recordatorios/` | — |
-| T6 | Tests de los criterios T1–T4 de P11 §4 | S1..S9 | `mobile/src/adulto/rutina/__tests__/` | — |
-| T7 | Veredicto criterio por criterio en este documento | S1..S12 | este archivo | — |
+| T1 | Puerto + adaptador del contrato de rutina y cache local | S1 S6 | `mobile/src/adulto/rutina/datos/` | `5ce92a1` |
+| T2 | Mapeo de estado de actividad (2 alcanzables + 1 declarado) | S3 + deuda | `mobile/src/adulto/rutina/dominio/` | `5ce92a1` |
+| T3 | Pantalla con sus 4 estados y banda SOS reservada | S2 S7 S10 S11 | `mobile/src/adulto/rutina/ui/` | `30d122a` |
+| T4 | Tarjeta de actividad accesible (48×48, roles, hints) | S8 S9 | `mobile/src/adulto/rutina/ui/` | `30d122a` |
+| T5 | Recordatorios locales + permiso de alarmas exactas | S4 S5 | `mobile/src/adulto/rutina/recordatorios/` | en curso |
+| T6 | Tests de los criterios T1–T4 de P11 §4 | S1..S9 | `mobile/src/adulto/rutina/__tests__/` | `30d122a` |
+| T7 | Veredicto criterio por criterio en este documento | S1..S12 | este archivo | pendiente |
+
+### Tramos y forma de entrega (revisión)
+
+La rama `chore/scaffold-rn-doble-binario` acumula ~6.600 líneas autoradas desde `origin/main`,
+repartidas en commits por unidad revisable. El andamiaje lo exige declarar el corte, porque una
+rama de ese tamaño no entra de una sola vez en el presupuesto de ninguna revisión:
+
+1. `6cc0b05` — andamiaje F2 + mitad compartida (almacén, HTTP, config, tema, esqueleto del familiar).
+2. `5ce92a1` — P11, mitad de datos y dominio + sus tests (S1, S3, S6, deuda R4-1).
+3. `30d122a` — P11, pantalla, navegador y composición + los tests de accesibilidad (S2, S7-S12).
+4. T5 (recordatorios) va en su propio commit cuando cierre.
+
+Forma de entrega: **PR encadenado**, uno por tramo, con `main` como base y sin incluir `backend/`.
+La rama no se pushea ni se abre el PR sin decisión explícita del humano (regla de publicación).
+
+Dos defectos de entorno que costaron el arranque y quedan registrados porque no son del producto:
+
+- `npm` prefiere IPv6 y la ruta IPv6 de esta máquina está caída: todo install necesita
+  `NODE_OPTIONS=--dns-result-order=ipv4first`, si no falla con `ENETUNREACH`.
+- `jest.setup.js` mockeaba `react-native/Libraries/Animated/NativeAnimatedHelper`, ruta que React
+  Native 0.88 ya no trae; con el resolver del preset eso tumbaba las 8 suites al cargar (`Tests: 0`).
+  Un mock de ruta de librería no es la forma de doblar un módulo nativo: se inyecta por puerto.
 
 ## Log
 

@@ -47,14 +47,14 @@ No entrega pantallas; entrega el esqueleto que las demás ramas heredan.
 
 | ID | Tarea | Specs | Ruta | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | Proyecto RN bare + TS estricto + metro/babel/jest + eslint | S1 S2 S5 S12 | `mobile/` | — |
-| T2 | Tema y tokens del adulto mayor derivados de los artboards | S8 S9 S10 | `mobile/src/adulto/tema/` | — |
-| T3 | Almacén cifrado MMKV (wrapper + tipos) | S6 | `mobile/src/compartido/almacen/` | — |
-| T4 | Cliente Axios + error del contrato + `APP_URL` | S11 | `mobile/src/compartido/http/` | — |
-| T5 | Navegador raíz del adulto + entry point + pantalla inicial | S2 S3 S4 | `mobile/src/adulto/` | — |
-| T6 | Regla de lint que prohíbe `adulto → familiar` | S3 | `mobile/.eslintrc` | — |
-| T7 | Dos `applicationId` y dos entry points en `android/` | S4 | `mobile/android/` | — |
-| T8 | README de build (requisitos de SDK, cómo sacar los dos APK) | S12 | `mobile/README.md` | — |
+| T1 | Proyecto RN bare + TS estricto + metro/babel/jest + eslint | S1 S2 S5 S12 | `mobile/` | `6cc0b05` |
+| T2 | Tema y tokens del adulto mayor derivados de los artboards | S8 S9 S10 | `mobile/src/adulto/tema/` | `6cc0b05` |
+| T3 | Almacén cifrado MMKV (wrapper + tipos) | S6 | `mobile/src/compartido/almacen/` | `6cc0b05` |
+| T4 | Cliente Axios + error del contrato + `APP_URL` | S11 | `mobile/src/compartido/http/` | `6cc0b05` |
+| T5 | Navegador raíz del adulto + entry point + pantalla inicial | S2 S3 S4 | `mobile/src/adulto/` | `30d122a` |
+| T6 | Regla de lint que prohíbe `adulto → familiar` | S3 | `mobile/.eslintrc` | `6cc0b05` |
+| T7 | Dos `applicationId` y dos entry points en `android/` | S4 | `mobile/android/` | `6cc0b05` |
+| T8 | README de build (requisitos de SDK, cómo sacar los dos APK) | S12 | `mobile/README.md` | `6cc0b05` |
 
 ## Log
 
