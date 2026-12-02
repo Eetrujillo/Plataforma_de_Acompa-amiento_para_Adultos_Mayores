@@ -174,3 +174,61 @@ describe('PantallaRutina · integración del gancho y la pantalla', () => {
     expect(screen.getByText('Caminar 20 min')).toBeTruthy();
   });
 });
+
+describe('PantallaRutina · la banda del permiso de alarmas (S5, RF-11.4)', () => {
+  const BANDA_ALARMAS = 'Activa las alarmas exactas para avisos.';
+  const BANDA_NOTIFICACIONES = 'Activa las notificaciones para avisos.';
+
+  function armarConAlarmas(
+    alarmas: { notificaciones: 'concedido' | 'noConcedido'; alarmasExactas: 'concedido' | 'noConcedido' | 'noRequerido' } | null,
+  ) {
+    const onActivarAlarmas = jest.fn();
+    render(
+      <PantallaRutina
+        estado={{ tipo: 'vacio', dia: '2024-03-15', desactualizada: false }}
+        onRecargar={jest.fn()}
+        ahora={Date.parse('2024-03-15T15:00:00.000Z')}
+        cumplidas={new Set()}
+        timezone="America/Bogota"
+        alarmas={alarmas}
+        onActivarAlarmas={onActivarAlarmas}
+      />,
+    );
+    return { onActivarAlarmas };
+  }
+
+  it('sin verificar (null) no declara nada: no hay banda ni control', () => {
+    armarConAlarmas(null);
+
+    expect(screen.queryByText(BANDA_ALARMAS)).toBeNull();
+    expect(screen.queryByText(BANDA_NOTIFICACIONES)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('alarmas exactas no concedidas: lo dice y la acción las activa', () => {
+    const { onActivarAlarmas } = armarConAlarmas({
+      notificaciones: 'concedido',
+      alarmasExactas: 'noConcedido',
+    });
+
+    expect(screen.getByText(BANDA_ALARMAS)).toBeTruthy();
+    const activar = screen.getByRole('button');
+    fireEvent.press(activar);
+    expect(onActivarAlarmas).toHaveBeenCalledTimes(1);
+  });
+
+  it('notificaciones no concedidas: nombra esa causa, no la de alarmas', () => {
+    armarConAlarmas({ notificaciones: 'noConcedido', alarmasExactas: 'noRequerido' });
+
+    expect(screen.getByText(BANDA_NOTIFICACIONES)).toBeTruthy();
+    expect(screen.queryByText(BANDA_ALARMAS)).toBeNull();
+  });
+
+  it('todo concedido: la banda desaparece y no queda un botón muerto', () => {
+    armarConAlarmas({ notificaciones: 'concedido', alarmasExactas: 'concedido' });
+
+    expect(screen.queryByText(BANDA_ALARMAS)).toBeNull();
+    expect(screen.queryByText(BANDA_NOTIFICACIONES)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});

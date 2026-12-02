@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
 import type { EstadoRutina } from './useRutina';
+import type { EstadoPermisos } from '../recordatorios/puertoNotificador';
 import { TarjetaActividad } from './TarjetaActividad';
 import { estadoVisible } from '../dominio/estadoActividad';
 import { formatearDia, formatearHora } from '../dominio/tiempo';
@@ -14,11 +15,41 @@ export interface PropsPantallaRutina {
   cumplidas: ReadonlySet<string>;
   /** Zona del perfil (RG-5): con ella se formatea el día que mandó el servidor. */
   timezone: string;
+  /**
+   * S5: estado del permiso de alarmas exactas VERIFICADO contra el sistema,
+   * no supuesto. `null` —dato no leído aún— no dibuja banda: la pantalla no
+   * declara de un estado que todavía no se verificó.
+   */
+  alarmas?: EstadoPermisos | null;
+  /** Acción visible y explícita: el permiso no se pide por su cuenta (S5). */
+  onActivarAlarmas?: () => void;
 }
 
 function diaDe(estado: EstadoRutina): string | null {
   return estado.tipo === 'lista' || estado.tipo === 'vacio' ? estado.dia : null;
 }
+
+/**
+ * S5: la banda REPORTA el estado verificado del permiso, no lo presupone. El
+ * permiso se pide sólo con la acción visible que vive en la propia banda.
+ */
+function motivoDeBanda(alarmas: EstadoPermisos | null): 'notificaciones' | 'alarmasExactas' | null {
+  if (alarmas === null) {
+    return null;
+  }
+  if (alarmas.notificaciones === 'noConcedido') {
+    return 'notificaciones';
+  }
+  if (alarmas.alarmasExactas === 'noConcedido') {
+    return 'alarmasExactas';
+  }
+  return null;
+}
+
+const COPIA_DE_BANDA = {
+  notificaciones: 'Activa las notificaciones para avisos.',
+  alarmasExactas: 'Activa las alarmas exactas para avisos.',
+} as const;
 
 /**
  * P11 · rutina del día. Primera pantalla del binario (SN-12).
@@ -30,8 +61,11 @@ export function PantallaRutina({
   ahora,
   cumplidas,
   timezone,
+  alarmas = null,
+  onActivarAlarmas,
 }: PropsPantallaRutina): ReactElement {
   const dia = diaDe(estado);
+  const motivo = motivoDeBanda(alarmas);
 
   return (
     <View style={estilos.pantalla}>
@@ -47,6 +81,10 @@ export function PantallaRutina({
       </View>
 
       <ScrollView contentContainerStyle={estilos.contenido}>
+        {motivo !== null && onActivarAlarmas !== undefined ? (
+          <BandaPermisos onActivar={onActivarAlarmas} motivo={motivo} />
+        ) : null}
+
         {estado.tipo === 'cargando' ? <EstadoCargando /> : null}
 
         {estado.tipo === 'error' ? <EstadoError onRecargar={onRecargar} /> : null}
@@ -133,6 +171,38 @@ function BannerSinConexion(): ReactElement {
       <Text style={estilos.bannerTexto} allowFontScaling>
         Sin conexión. Mostrando tu rutina.
       </Text>
+    </View>
+  );
+}
+
+/**
+ * S5 / RF-11.4: banda del permiso de alarmas exactas y notificaciones. Dice el
+ * qué (≤ 8 palabras, RG-1) y ofrece UNA salida visible; el permiso no se pide
+ * nunca en el arranque, sólo en el toque del botón.
+ */
+function BandaPermisos({
+  onActivar,
+  motivo,
+}: {
+  onActivar: () => void;
+  motivo: 'notificaciones' | 'alarmasExactas';
+}): ReactElement {
+  return (
+    <View style={estilos.banner} role="status">
+      <Text style={estilos.bannerTexto} allowFontScaling>
+        {COPIA_DE_BANDA[motivo]}
+      </Text>
+      <Pressable
+        onPress={onActivar}
+        accessibilityRole="button"
+        accessibilityLabel="Activar avisos"
+        accessibilityHint="Abre el permiso de avisos puntuales"
+        style={estilos.boton}
+      >
+        <Text style={estilos.botonTexto} allowFontScaling>
+          Activar avisos
+        </Text>
+      </Pressable>
     </View>
   );
 }

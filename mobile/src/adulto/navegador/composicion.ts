@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { Almacen, SesionSenior } from '../../compartido/almacen';
 import { crearAlmacen, leerSesion } from '../../compartido/almacen';
@@ -6,6 +6,9 @@ import { APP_URL } from '../../compartido/config';
 import { crearCliente } from '../../compartido/http/cliente';
 import { leerCumplidasLocales } from '../rutina/datos/almacenRutina';
 import { crearRepositorioRutina, type RepositorioRutina } from '../rutina/datos/repositorioRutina';
+import { planificarRecordatorios } from '../rutina/recordatorios/planificadorRecordatorios';
+import type { EstadoPermisos } from '../rutina/recordatorios/puertoNotificador';
+import { crearNotificadorRecordatorios } from '../rutina/recordatorios/adaptadorNotifee';
 import { useRutina, type EstadoRutina } from '../rutina/ui/useRutina';
 
 /**
@@ -49,7 +52,25 @@ export interface RutinaCompuesta {
   recargar: () => void;
   cumplidas: ReadonlySet<string>;
   timezone: string;
+  /** S5: estado del permiso de alarmas exactas verificado contra el sistema. */
+  alarmas: EstadoPermisos | null;
+  /** Acción explícita de la pantalla: pide permisos, abre ajustes si hacen falta. */
+  activarAlarmas: () => void;
 }
+
+/**
+ * Adaptador de notificaciones a nivel de módulo, como `almacen`: aquí es el
+ * único lugar que lo conoce; el planificador y la pantalla siguen puertos.
+ */
+const notificador = crearNotificadorRecordatorios();
+
+/**
+ * Fila de programación: cada reprogramación espera a la anterior antes de
+ * tocar las notificaciones. Sin esa fila, dos cargas espalda con espalda
+ * podrían quedar entrelazadas (cancelar → programar de la vieja tras la
+ * nueva) y dejar avisos cancelados o duplicados.
+ */
+let filaDeProgramacion: Promise<void> = Promise.resolve();
 
 /**
  * Hook de composición de P11. `cumplidas` sale del almacén local porque todavía
@@ -70,10 +91,86 @@ export function USE_RUTINA(): RutinaCompuesta {
 
   const { estado, recargar } = useRutina({ repositorio, almacen });
 
+  /**
+   * S5: al montar se LEE el estado del permiso de alarmas exactas, verificado
+   * contra el sistema —suponer no cuenta—. Aquí no se pide nada: pedir en el
+   * arranque, con el adulto en medio de su flujo, es un permiso perdido.
+   */
+  const [alarmas, setAlarmas] = useState<EstadoPermisos | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    notificador
+      .consultar()
+      .then(estadoLeido => {
+        if (vigente) {
+          setAlarmas(estadoLeido);
+        }
+      })
+      .catch(() => {
+        // Sin dato verificado no se reporta nada (`alarmas` sigue `null`) y la
+        // pantalla no dibuja la banda: declarar menos es declarar la verdad.
+      });
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
+  /**
+   * S4 / RF-11.3: tras cada carga resuelta del día (éxito red o vacío) se
+   * cancela todo y se vuelve a programar según lo que el servidor mandó. Un
+   * refresco es cancelar y reponer; funciona sin red porque son alarmas del
+   * dispositivo. Cualquier falla del sistema queda atrapada: nunca sube a la
+   * pantalla. Con sesión nula o estado de error no se toca nada.
+   */
+  useEffect(() => {
+    if (estado.tipo !== 'lista' && estado.tipo !== 'vacio') {
+      return;
+    }
+    const actividadesDeHoy = estado.tipo === 'lista' ? estado.actividades : [];
+
+    filaDeProgramacion = filaDeProgramacion.then(async () => {
+      const recordatorios = planificarRecordatorios({
+        actividades: actividadesDeHoy,
+        ahora: Date.now(),
+        cumplidas: leerCumplidasLocales(almacen),
+      });
+      try {
+        await notificador.cancelarTodo();
+        for (const recordatorio of recordatorios) {
+          await notificador.programar(recordatorio);
+        }
+      } catch {
+        // Sin recordatorios no se cae la pantalla: se vuelve a intentar en el
+        // próximo refresco. Aquí no hay reintentos invisibles (RG-4).
+      }
+    });
+  }, [estado]);
+
+  /**
+   * S5: acción EXPLÍCITA detrás del botón de la banda. Pide el permiso de
+   * notificaciones, verifica alarmas exactas y —sólo si la compuerta sigue
+   * cerrada— abre los ajustes donde el usuario la concede.
+   */
+  const activarAlarmas = useCallback(() => {
+    (async () => {
+      try {
+        const leido = await notificador.pedir();
+        if (leido.alarmasExactas === 'noConcedido') {
+          await notificador.abrirAjustesAlarma();
+        }
+        setAlarmas(await notificador.consultar());
+      } catch {
+        // El estado verificado anterior se queda: la banda sigue a la vista.
+      }
+    })();
+  }, []);
+
   return {
     estado,
     recargar,
     cumplidas: leerCumplidasLocales(almacen),
     timezone: sesion?.timezone ?? ZONA_POR_DEFECTO,
+    alarmas,
+    activarAlarmas,
   };
 }

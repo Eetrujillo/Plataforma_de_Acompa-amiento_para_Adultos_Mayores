@@ -17,7 +17,7 @@ import { USE_RUTINA, sesionActual } from './composicion';
 const Pila = createNativeStackNavigator();
 
 function Raiz(): ReactElement {
-  const { estado, recargar, cumplidas, timezone } = USE_RUTINA();
+  const { estado, recargar, cumplidas, timezone, alarmas, activarAlarmas } = USE_RUTINA();
 
   return (
     <PantallaRutina
@@ -26,6 +26,8 @@ function Raiz(): ReactElement {
       ahora={Date.now()}
       cumplidas={cumplidas}
       timezone={timezone}
+      alarmas={alarmas}
+      onActivarAlarmas={activarAlarmas}
     />
   );
 }
