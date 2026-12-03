@@ -32,32 +32,13 @@ export const CLAVES = {
   sesionSenior: 'sesion.senior.v1',
   rutinaDelDia: 'rutina.dia.v1',
   cumplidasLocales: 'rutina.cumplidas.v1',
+  /** S9 (HU-009): contador local de fallos del canje, por dispositivo. */
+  vinculoFallos: 'vinculo.fallos.v1',
 } as const;
 
-/** Sesión del adulto mayor: la emite el canje del QR (HU-009), no una pantalla. */
-export interface SesionSenior {
-  seniorId: string;
-  token: string;
-  timezone: string;
-}
-
-export function leerSesion(almacen: Almacen): SesionSenior | null {
-  const crudo = almacen.leer(CLAVES.sesionSenior);
-  if (crudo === null) {
-    return null;
-  }
-  try {
-    const sesion = JSON.parse(crudo) as Partial<SesionSenior>;
-    if (!sesion.seniorId || !sesion.token || !sesion.timezone) {
-      return null;
-    }
-    return { seniorId: sesion.seniorId, token: sesion.token, timezone: sesion.timezone };
-  } catch {
-    // Un valor corrupto no puede tumbar el arranque: se trata como sin sesión.
-    return null;
-  }
-}
-
-export function guardarSesion(almacen: Almacen, sesion: SesionSenior): void {
-  almacen.escribir(CLAVES.sesionSenior, JSON.stringify(sesion));
-}
+/**
+ * Sesión del adulto mayor: desde HU-009 vive en `compartido/sesion` (S5).
+ * El token va al Keystore —react-native-keychain— y aquí no queda copia:
+ * bajo `CLAVES.sesionSenior` sólo se guarda el metadato no sensible
+ * (`seniorId`, `timezone`).
+ */

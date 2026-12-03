@@ -88,18 +88,16 @@ descarta; el token no se imprime, no se registra y no aparece en ningún mensaje
 
 ## Tasks
 
-| ID | Qué | Specs | Ruta |
-| --- | --- | --- | --- |
-| T1 | Validación local del sobre del QR, pura y testeable | S1, S9, S10 | `mobile/src/adulto/vinculo/dominio/` |
-| T2 | Cliente del canje + traducción de los errores por `code` | S3, S4 | `mobile/src/adulto/vinculo/datos/` |
-| T3 | Almacén del JWT respaldado por Keystore + arranque asíncrono de la sesión | S5 | `mobile/src/compartido/sesion/` |
-| T4 | Pantalla de escaneo con sus cuatro estados, consentimiento y permiso | S2, S6, S7, S8 | `mobile/src/adulto/vinculo/ui/` |
-| T5 | Navegador: arranque → sin vínculo o rutina; el canje navega | S5, S7 | `mobile/src/adulto/navegador/` |
-| T6 | Tests de S1-S4 y S9 (validación, mapeo de errores, sin reintento) | S1..S4, S9 | `mobile/src/adulto/vinculo/__tests__/` |
+| ID | Qué | Specs | Ruta | Estado (L4) |
+| --- | --- | --- | --- | --- |
+| T1 | Validación local del sobre del QR, pura y testeable | S1, S9, S10 | `mobile/src/adulto/vinculo/dominio/` | ✅ `sobreQr.ts` + 6 pruebas |
+| T2 | Cliente del canje + traducción de los errores por `code` | S3, S4 | `mobile/src/adulto/vinculo/datos/` | ✅ `canjeador.ts`, `situaciones.ts`, frases en `mensajes.ts` |
+| T3 | Almacén del JWT respaldado por Keystore + arranque asíncrono de la sesión | S5 | `mobile/src/compartido/sesion/` | ✅ puerto + adaptador keychain + arranque del navegador |
+| T4 | Pantalla de escaneo con sus cuatro estados, consentimiento y permiso | S2, S6, S7, S8 | `mobile/src/adulto/vinculo/ui/` | ✅ `PantallaVinculo` + `useVinculo` (probados con dobles) + adaptador real `vinculo/adaptadorVisionCamera.tsx` sobre VisionCamera **v4.7.3** (`useCodeScanner`); el visor entra por la prop `visor`, que en el runner es un doble |
+| T5 | Navegador: arranque → sin vínculo o rutina; el canje navega | S5, S7 | `mobile/src/adulto/navegador/` | ✅ arranque asíncrono (`cargando` intacto) y `PantallaVinculoMontada` montada en `RaizAdulto` para `sinVinculo` (el texto provisional se retiró); el éxito cambia a `conSesion` con la sesión canjeada |
+| T6 | Tests de S1-S4 y S9 (validación, mapeo de errores, sin reintento) | S1..S4, S9 | `mobile/src/adulto/vinculo/__tests__/` | ✅ 5 suites, 62 pruebas nuevas; runner total 193 verdes |
 
-Dependencia externa declarada: el escaneo necesita una librería de cámara/QR (`vision-camera` o la
-que se elija). Elegirla **no** es una decisión libre: agrega una dependencia nativa que esta máquina
-no puede compilar (no hay Java ni Android SDK). Se decide con el humano antes de instalarla.
+Dependencia externa decidida: el escaneo corre sobre **react-native-vision-camera v4.7.3**, fijada por el humano (ver L4). Compilar el APK con esa dependencia nativa sigue necesitando Java y Android SDK, que esta máquina no tiene: ese paso queda de la verificación en hardware.
 
 ---
 
@@ -114,3 +112,70 @@ no puede compilar (no hay Java ni Android SDK). Se decide con el humano antes de
 guarda con respaldo del Keystore y su lectura es asíncrona, así que el navegador necesita un estado
 de arranque. Se elige eso antes que dejar el token en MMKV sin cifrado real, porque S6 y RG-3 piden
 cero credenciales y un token en claro en el disco del teléfono es exactamente lo que no puede pasar.
+
+**L3** — verificación de la dependencia de escaneo y su deuda (implementación T4/T5 de este round):
+
+- La skill de proveedor (`.agents/skills/vendor/mobile-camera-vision-camera/SKILL.md`) documenta
+  VisionCamera **v4** (`useCodeScanner` + flag Gradle `VisionCamera_enableCodeScanner`). El paquete
+  instalado es **5.2.5** y su API es otra: el escaneo va por
+  `useObjectOutput({ types: ['qr'], onObjectsScanned })` → `ScannedObject[]` (narrowing con
+  `isScannedCode()`, valor en `ScannedCode.value`), entregado a un `Camera` que lo recibe por su
+  prop `outputs`; el permiso sigue en `useCameraPermission`. Fuentes: `src/hooks/useObjectOutput.ts`,
+  `src/isScannedObject.ts`, `src/views/Camera.tsx` y `src/hooks/usePermission.ts` del propio paquete.
+- **El object output está documentado sólo iOS** (`@platform iOS` en `CameraObjectOutput.nitro.ts`,
+  `ScannedObject.nitro.ts` y `ScannedCode`) y `android/src` del paquete no tiene implementación de
+  escaneo ni detector de tipo alguno: en Android este escaneo **no existe** en v5.2.5.
+- La bandera `VisionCamera_enableCodeScanner=true` que tenía `android/gradle.properties` es de la
+  v4 y en el build.gradle de la v5 no significa nada (no lee ningún flag de pipeline). Se retiró el
+  valor activo y quedó comentado allí el porqué.
+- Además faltan los peers que la v5 requiere en runtime (`react-native-nitro-modules`, y el `Camera`
+  importa tipos de `react-native-reanimated`): ni siquiera compilar un adaptador era posible sin
+  instalar dependencias, y esa decisión es del humano (la tarea no delega la instalación).
+- Consecuencia: los puertos (`PuertoCamaraVinculo`, canje, secretos) y la pantalla quedan completos
+  y probados con dobles; el **adaptador de escaneo real** no se escribió y la pantalla no se monta
+  aún en la composición, para no fingir un escaneo que no existe en Android. Candidatos a decidir
+  con el humano: (a) instalar los peers de la v5 y ver si hay vía de decodificar frames en Android,
+  (b) otra librería con escaneo Android (`react-native-camera-kit` o similar), (c) volver a la v4
+  documentada por la skill (con sus peers propios).
+- Deudas declaradas en el código: `adaptadorKeychain.ts` no tiene pruebas del runner (el runner no
+  lee el Keystore; verificación pendiente en hardware); el visor de `PantallaVinculo` es un marco
+  provisional hasta que exista el adaptador.
+
+**L4** — decisión del humano sobre la dependencia de escaneo, y T4/T5 cerrados con ella:
+
+- El humano fixó `react-native-vision-camera` en **v4.7.3** (el `package.json` ya venía pinneado
+  así; este round no corrió `npm install`). El porqué: en v5 el escaneo es de objetos (`@platform
+  iOS`) y `android/src` no implementa nada; en v4 el escaneo Android existe
+  (`android/src/main/java/com/mrousavy/camera/core/CodeScannerOptions.kt`) y su pipeline se activa
+  con el flag `VisionCamera_enableCodeScanner=true`, que está en `android/gradle.properties`
+  exactamente una vez (lo lee `android/build.gradle:90` de la v4, default `false`). El piso de
+  minSdk de la v4 es 21, así que el `24` de la app se queda como está.
+- El API lo firman los tipos del paquete instalado v4.7.3: `useCameraDevice('back')`
+  (`src/hooks/useCameraDevice.ts`), `useCodeScanner({ codeTypes, onCodeScanned })` con callback
+  `(codes: Code[], frame: CodeScannerFrame) => void` y el valor crudo en `Code.value`
+  (`src/types/CodeScanner.ts`), el prop `codeScanner` del `Camera` con `device` e `isActive`
+  obligatorios (`src/types/CameraProps.ts`), y `Camera.requestCameraPermission() -> 'granted'|
+  'denied'` como estático (`src/Camera.tsx`). El adaptador vive en
+  `vinculo/adaptadorVisionCamera.tsx`, delgado, con la misma deuda declarada que `adaptadorNotifee`
+  y `adaptadorKeychain`: no se unit-testea en el runner porque importa el módulo nativo. Sin
+  cámara en el dispositivo (`device === undefined`) la pantalla dice «Cámara no disponible.» en
+  tinta; no existe el camino que pida escribir nada (S6).
+- Puente puerto ↔ cámara: el puerto de `useVinculo` es imperativo (`iniciarEscaneo(onCodigo)` /
+  `detenerEscaneo()`) y la cámara es declarativa; el puente es un ref. `iniciarEscaneo` cuelga el
+  callback del gancho, el escáner nativo entrega el crudo de cada código, y el ref cerrado suelta
+  los códigos que lleguen después de `detenerEscaneo` (S10: el crudo vive sólo en la llamada en
+  vuelo). El visor se desmonta al salir de `escaneando`, así que la cámara no queda viviendo
+  detrás del consentimiento (S7).
+- Montaje (T5): la rama `sinVinculo` de `RaizAdulto` monta `PantallaVinculoMontada`, que une
+  pantalla (`PantallaVinculo`, presentacional), gancho (`useVinculo`) y cámara viva. El texto
+  provisional «Pídele el código a tu familiar.» se retiró y el arranque `cargando` quedó intacto.
+  Las pruebas del runner nunca importan la librería: la cámara entra a la pantalla por la prop
+  `visor`, doble en el runner y `VisorVisionCamera` en producción. La composición
+  (`navegador/composicion.ts`) exportó `almacen`, `secretos` y `CANJE_VINCULO` (cliente del redeem
+  sin sesión), que es lo único que ató fuera del módulo nativo.
+- Pruebas: 2 nuevas en `PantallaVinculo.test.tsx` (el visor doble se monta en `escaneando` y no en
+  los demás estados). Runner: 14 suites, **193** pruebas verdes; `npm run typecheck` y
+  `npm run lint` limpios.
+- Sigue sin verificarse acá (no hay Java, Android SDK ni dispositivo): el APK con VisionCamera
+  compilada (el flag Gradle lo activa a nivel nativo), el escaneo real de un QR frente a la
+  cámara, el canje contra un servidor vivo y el Keychain de ida y vuelta en hardware.

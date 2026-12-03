@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { Almacen, SesionSenior } from '../../compartido/almacen';
-import { crearAlmacen, leerSesion } from '../../compartido/almacen';
+import type { Almacen } from '../../compartido/almacen';
+import { crearAlmacen } from '../../compartido/almacen';
+import { servirSesion, type SesionSenior } from '../../compartido/sesion/sesion';
+import { crearBovedaKeychain } from '../../compartido/sesion/adaptadorKeychain';
 import { APP_URL } from '../../compartido/config';
 import { crearCliente } from '../../compartido/http/cliente';
 import { crearRepositorioRutina, type RepositorioRutina } from '../rutina/datos/repositorioRutina';
 import { planificarRecordatorios } from '../rutina/recordatorios/planificadorRecordatorios';
 import type { EstadoPermisos } from '../rutina/recordatorios/puertoNotificador';
 import { crearNotificadorRecordatorios } from '../rutina/recordatorios/adaptadorNotifee';
+import { crearCanjeador, type Canjeador } from '../vinculo/datos/canjeador';
 import { useRutina, type EstadoRutina } from '../rutina/ui/useRutina';
 
 /**
@@ -19,6 +22,7 @@ import { useRutina, type EstadoRutina } from '../rutina/ui/useRutina';
  * importa módulos nativos, que es lo que la hace testeable en el runner.
  */
 const almacen: Almacen = crearAlmacen();
+export { almacen };
 
 /**
  * La zona por la que se rinde el día cuando todavía no hay perfil. No es una
@@ -29,12 +33,25 @@ const ZONA_POR_DEFECTO = 'America/Bogota';
 
 /**
  * La sesión la escribe el canje del QR (P10, HU-009), nunca una pantalla: el
- * adulto mayor no tipea credenciales. Mientras P10 no exista esto devuelve
- * `null` y el navegador muestra la pantalla de «pedile a tu familiar que te
- * vincule», en vez de una rutina vacía que mienta.
+ * adulto mayor no tipea credenciales. La lectura es ASÍNCRONA y ocurre una
+ * sola vez al abrir la app (S5): el token vive en el Keystore (react-native
+ * keychain) y el metadato en MMKV. Mientras la lectura corre, el navegador
+ * muestra el arranque — no decide «sin vínculo» antes de tiempo.
  */
-export function sesionActual(): SesionSenior | null {
-  return leerSesion(almacen);
+const secretos = crearBovedaKeychain();
+export { secretos };
+
+/**
+ * P10 (HU-009): cliente del canje público `POST /api/pairing/redeem`, sin
+ * sesión — el token del QR es la credencial. El cuerpo y el sobre los firma
+ * `datos/canjeador.ts`; acá sólo se ata al Axios por composición.
+ */
+export const CANJE_VINCULO: Canjeador = crearCanjeador(
+  crearCliente({ baseURL: APP_URL, sesion: () => null }),
+);
+
+export function cargarSesion(): Promise<SesionSenior | null> {
+  return servirSesion(almacen, secretos);
 }
 
 /**
@@ -82,9 +99,7 @@ let filaDeProgramacion: Promise<void> = Promise.resolve();
  * Las marcas optimistas ya no salen del almacén (S7): son estado en memoria del
  * gancho, y la verdad del cumplimiento es el `completedAt` del servidor.
  */
-export function USE_RUTINA(): RutinaCompuesta {
-  const sesion = sesionActual();
-
+export function USE_RUTINA(sesion: SesionSenior | null): RutinaCompuesta {
   const repositorio = useMemo<RepositorioRutina>(() => {
     if (sesion === null) {
       return REPOSITORIO_SIN_SESION;
