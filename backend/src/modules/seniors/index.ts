@@ -30,6 +30,13 @@ import {
 import type {
   LogEntryRepositoryPort,
 } from '../logbook/index.ts';
+import {
+  buildSosUseCases,
+  createSosController,
+} from '../sos/index.ts';
+import type {
+  SosAlertRepositoryPort,
+} from '../sos/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
 import type { LoginIpLimitPort } from '../auth/application/Login.ts';
@@ -146,6 +153,18 @@ export interface SeniorsDependencies {
    * arranque, no aparecer como un `500` en el primer pedido.
    */
   logEntryRepository: LogEntryRepositoryPort;
+
+  // ─── HU-024: alerta SOS del perfil ───────────────────────────────────────
+
+  /**
+   * HU-024: colección `sosalerts` del slice sos. **Obligatorio**, por el
+   * mismo motivo que `activityRepository` y `logEntryRepository`: el adaptador
+   * se instancia en el composition root (`server.ts`) y no acá. Una
+   * composición a la que se le olvide pasarlo no puede recibir ni leer una
+   * alerta, y ese olvido tiene que romper el arranque, no aparecer como un
+   * `500` en el primer pedido.
+   */
+  sosAlertRepository: SosAlertRepositoryPort;
 }
 
 /**
@@ -171,6 +190,12 @@ function composeSeniorsUseCases(deps: SeniorsDependencies): SeniorsUseCases {
     getSeniorProfile: new GetSeniorProfile({ seniorRepository: deps.seniorRepository }),
     getSeniorMedicalRecord: new GetSeniorMedicalRecord({
       seniorRepository: deps.seniorRepository,
+      // R3/F2: la autorización fina es del caso de uso y tiene UNA regla por
+      // rama de rol (`SENIOR` → propio id; `CAREGIVER` → vínculo `ACTIVE`).
+      // No consume el puerto `SeniorActorPort` de la rutina y la decisión:
+      // verificar el vínculo dos veces era guardar la misma regla en dos
+      // lugares, y el review R3 la refutó por mutación (borrar cualquiera de
+      // las dos comprobaciones no rompía ninguna prueba).
     }),
     listSeniorCaregivers: new ListSeniorCaregivers({ seniorRepository: deps.seniorRepository }),
     // S24: los límites de la invitación son propios del slice; comparten el
@@ -255,6 +280,15 @@ export function buildSeniorsRouter(
     routines: deps.activityRepository,
     clock: { now: deps.clock },
   });
+  // HU-024: activar y leer la alerta SOS (S2-S5). El puerto de autoridad es
+  // la MISMA instancia `seniorActor` de arriba: una sola definición de las
+  // tres relaciones (la escritura exige `SENIOR_SELF`; la lectura las abre
+  // todas), y nada nuevo obligatorio además del repositorio de la colección.
+  const sosUseCases = buildSosUseCases({
+    sosAlerts: deps.sosAlertRepository,
+    seniorActors: deps.seniorActor,
+    clock: { now: deps.clock },
+  });
   return createSeniorRoutes(
     composeSeniorsUseCases(deps),
     deps.requireSession,
@@ -269,6 +303,11 @@ export function buildSeniorsRouter(
     // dos lecturas de HU-022 van en el mismo controlador con el guard de
     // lectura (`requireActivityActor`), que es el que también abre la rutina.
     createLogbookController(logbookUseCases),
+    // HU-024: las dos rutas del SOS, con el guard de los dos roles
+    // (`requireActivityActor`): la autorización fina — sólo `SENIOR_SELF`
+    // activa; las tres relaciones leen — la resuelve el caso de uso con el
+    // `404` o el `403 SOS_SENIOR_ONLY` del contrato.
+    createSosController(sosUseCases),
   );
 }
 

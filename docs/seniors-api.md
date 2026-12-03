@@ -5,10 +5,12 @@ un `User` con `role: SENIOR`; no tiene correo propio ni contraseña y **no hay P
 escaneando el QR que genera su familiar (HU-009). La propiedad del perfil no vive en el
 documento: vive en la colección `seniorlinks` (ver «Propiedad por vínculos»).
 
-Todas las rutas exigen `Authorization: Bearer <jwt>` de un usuario con rol `CAREGIVER`.
-Sin token: `401 UNAUTHORIZED`. Con sesión de otro rol (por ejemplo `SENIOR`): `403 FORBIDDEN`.
-El guard de rol es `requireRole('CAREGIVER')`
-(`backend/src/shared/middlewares/requireRole.ts`) y va siempre después del guard de sesión.
+Todas las rutas exigen `Authorization: Bearer <jwt>` de una sesión `CAREGIVER`, salvo
+`GET /api/seniors/:id/medical`, que desde R3 también admite la sesión del propio adulto mayor
+(ver esa sección). Sin token: `401 UNAUTHORIZED`. Con sesión de un rol que la ruta no admite:
+`403 FORBIDDEN`. El guard de rol es `requireRole('CAREGIVER')` —o `requireAnyRole([...])` en la
+excepción de arriba— (`backend/src/shared/middlewares/requireRole.ts`) y va siempre después del
+guard de sesión.
 
 ## Propiedad por vínculos
 
@@ -131,9 +133,27 @@ de propiedad evita.
 Esta ruta existe para que «la proyección pública excluye los campos médicos sensibles salvo para
 el familiar vinculado» sea observable por HTTP no solo un deseo: el detalle
 `GET /api/seniors/:id` queda intacto (el mismo objeto del alta, sin ficha), y la ficha médica se
-lee por una ruta y una proyección propias (`toSeniorMedicalRecord`). Responde `200` solo para un
-familiar vinculado; en cualquier otro caso responde el mismo `404 SENIOR_NOT_FOUND` que el
-detalle: ajeno, inexistente, mal formado o el `id` de un `CAREGIVER`.
+lee por una ruta y una proyección propias (`toSeniorMedicalRecord`): exactamente los mismos cinco
+campos, ni uno más — abrir la lectura a otro rol no abre campos nuevos.
+
+**Quién puede leer (R3)**: la ficha la lee quien es dueño del perfil o quien está vinculado a él.
+
+- sesión `CAREGIVER` → cualquier vínculo `ACTIVE` con el perfil, como siempre. La etiqueta `OWNER`
+  **no** hace falta: leer la ficha no es decidir.
+- sesión `SENIOR` → sólo su propio perfil (`id` de la sesión = `seniorId`).
+- rol que el guard compuesto no admite (ni `CAREGIVER` ni `SENIOR`) → `403 FORBIDDEN`, ANTES de
+  llegar al caso de uso: no consulta nada, no responde el `404` de la regla fina.
+
+Cualquier otro caso de autorización fina — una sesión `SENIOR` sobre el perfil de otro, un `id`
+inexistente o mal formado (no son 24 caracteres hexadecimales), o un familiar sin vínculo `ACTIVE`
+— responde el mismo `404 SENIOR_NOT_FOUND`:
+
+```http
+404      → { "error": { "code": "SENIOR_NOT_FOUND", "message": "No encontramos ese perfil" } }
+```
+
+byte a byte en todos los casos: un `404` que se distinga del otro confirmaría que el perfil existe,
+y eso es exactamente la filtración que la regla de propiedad evita.
 
 ## GET /api/seniors/:id/caregivers — HU-005
 
