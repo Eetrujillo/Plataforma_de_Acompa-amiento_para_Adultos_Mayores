@@ -45,12 +45,12 @@ abajo son el HEAD del repo de origen al momento de copiar.
 | Empaquetar y desplegar | `infra-ci-cd-docker` | deploy |
 | Formato de skills nuevas | `skill-creator` | proyecto |
 
-## project/ — 13 reglas propias
+## project/ — 14 reglas propias
 
 Salen de las HU y de `docs/`; ninguna skill genérica las cubre. Ocho son recuperadas de
-`25672da:skills/` — el código se borró en el reset, las decisiones no — y cinco se escribieron desde
+`25672da:skills/` — el código se borró en el reset, las decisiones no — y seis se escribieron desde
 cero porque nunca existieron: `pairing-link`, `senior-ui-wcag`, `activities-hexagonal`,
-`activities-scheduler` y `soft-delete`.
+`activities-scheduler`, `soft-delete` y `bitacora-hexagonal` (HU-021).
 
 | Skill | Origen | Estado |
 | --- | --- | --- |
@@ -66,7 +66,8 @@ cero porque nunca existieron: `pairing-link`, `senior-ui-wcag`, `activities-hexa
 | `senior-ui-wcag` | nueva | 20pt, 48x48, WCAG 2.2 AA |
 | `activities-hexagonal` | nueva | creación de actividades: vínculo `ACTIVE`, zona horaria resuelta por el servidor, estado por aprobar |
 | `activities-scheduler` | nueva | repetición de actividades: regla validada al crear, ocurrencias materializadas con `seriesId`, hora de pared día por día, fin o tope obligatorio |
-| `soft-delete` | nueva | retiro suave de actividades (HU-016): cuándo se retira y cuándo se borra en duro, `deletedAt` / `deletedBy`, la frontera de día, qué lecturas filtran y el `204` idempotente |
+| `soft-delete` | nueva | cuándo se retira y cuándo se borra en duro, `deletedAt` / `deletedBy`, la frontera de día y el `204` idempotente |
+| `bitacora-hexagonal` | nueva | escritura de notas de bitácora (HU-021): colección `logentries` propia, guard de rol + vínculo `ACTIVE` (el adulto mayor no escribe), hora y autor del servidor, contenido normalizado contado en puntos de código (1..1000), día local como texto con snapshot de zona y `POST` que agrega |
 
 > `bcrypt-pin` se retiró: el anteproyecto prohíbe credenciales para el adulto mayor (decisión L3 de
 > `docs/backlog.md`). No la reintroduzcas sin reabrir esa decisión.
