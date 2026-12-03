@@ -164,3 +164,32 @@ y responde `400 INVALID_LOCATION` con `details.field: "location"`. El pin no est
 edición de esta unidad: corrección propuesta al padre — quitar `'location'` del array del loop (una
 línea), ya cubierto por los 9 casos `INVALID_LOCATION` de `tests/sosLocation.test.ts`.
 `node scripts/drop-chk-dbs.mjs` corrido después: 0 bases chk- sobrevivieron.
+
+**L7** — T3+T4 implementados (test-first). RED observado antes de la implementación: las 11 pruebas de
+`tests/locationConsent.test.ts` fallaban con `404 NOT_FOUND` (las rutas `…/location-consent` no
+existían), `tests/locationPoints.test.ts` no compilaba por la ausencia de `LOCATION_CONSENT_REQUIRED`
+en `locationMessages.ts`, `tests/locationPointRepository.mongo.test.ts` fallaba con `repo
+.deletePointsOfSenior is not a function` y `tests/purgeLocationPoints.test.ts` con
+`ERR_MODULE_NOT_FOUND` (`PurgeLocationPoints.ts` no existía). Implementación: el consentimiento es un
+subdocumento opcional del perfil (`shared/models/User.ts`, sin default; ausente/`null` = nunca
+otorgado), con puerto propio del slice (`LocationConsentPort`) y adaptador sobre `users`
+(`SeniorLocationConsentAdapter.ts`, mismo guard hex que el repositorio de seniors); dos rutas con la
+MISMA autoridad del punto (S3), idempotentes por lectura y sin escritura en el 403/404; `POST` conserva
+el `grantedAt` original o lo fija nuevo tras revocar (limpiando `revokedAt`), `DELETE` borra los puntos
+de SÓLO ese perfil (nuevo puerto `deletePointsOfSenior` en el adaptador y en el doble del arnés) y
+nunca toca vínculo/actividades/bitácora/alertas (pin por snapshot byte-idéntico de `sosalerts` con su
+`location`, C8); un DELETE sobre «nunca otorgado» responde `{ grantedAt: null, revokedAt: null }` sin
+escribir (decisión propia, pineada). `RecordLocation` exige consentimiento VIGENTE después de la
+autoridad y antes del reloj (`403 LOCATION_CONSENT_REQUIRED`, código único, nada escrito). S5: la
+retención vive en `domain/locationRetention.ts` (`LOCATION_RETENTION_DAYS = 30`, UNA definición que
+comparten la purga y la ventana del punto); `PurgeLocationPoints` con reloj inyectado, corte estricto
+(un punto EXACTAMENTE a 30 días sobrevive, el mismo borde que hace válido el punto en S3 y lo pinea el
+test con el doble); `backend/scripts/purge-location-points.mjs` con forma de `drop-chk-dbs.mjs`,
+exige `MONGO_URL`, lista el plan por defecto y sólo borra con `--apply` (más `--force` para host no
+local), función exportada ejercitada por el pin — sin proceso hijo — y sin scheduler ni TTL (D1).
+Verificación: `npx tsc -p tsconfig.json --noEmit` limpio; los cuatro archivos del unit en verde (32
+tests) con `MONGO_URL='mongodb://127.0.0.1:4301/chk-hu027?directConnection=true'`; suite completa
+`MONGO_URL='mongodb://127.0.0.1:4301/chk-hu027?directConnection=true' npm test` = **772 tests: 772
+pass, 0 fail** (base antes del unit: 753 pass, 0 fail — 19 pruebas nuevas, y el pin de `sosApi` que
+L6 dejaba pendiente ya llegó corregido en el commit de T2); `node scripts/drop-chk-dbs.mjs` después:
+0 bases chk- sobrevivieron. El pin del secuenciador del texto de consentimiento (S6) queda para T5.
