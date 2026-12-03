@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
-import type { PuertoPerfiles } from '../perfiles/datos/puertoPerfiles';
+import type { PerfilSenior, PuertoPerfiles } from '../perfiles/datos/puertoPerfiles';
 import { usePanelPerfiles } from '../perfiles/ui/usePanelPerfiles';
 import { PantallaPanelFamiliar } from '../perfiles/ui/PantallaPanelFamiliar';
 import { useAltaPerfil } from '../perfiles/ui/useAltaPerfil';
@@ -17,9 +17,11 @@ export interface PropsFlujoPanelFamiliar {
   perfiles: PuertoPerfiles;
   /** S12: limpia la bóveda del cuidador y vuelve al login. */
   alSesionVencida(): void | Promise<void>;
+  /** P7/T3: el panel avisa qué perfil se quiere vincular; el navegador raíz abre el QR. */
+  alEmitirQr?(perfil: PerfilSenior): void;
 }
 
-export function FlujoPanelFamiliar({ perfiles, alSesionVencida }: PropsFlujoPanelFamiliar): ReactElement {
+export function FlujoPanelFamiliar({ perfiles, alSesionVencida, alEmitirQr }: PropsFlujoPanelFamiliar): ReactElement {
   const [vista, setVista] = useState<'panel' | 'alta'>('panel');
 
   if (vista === 'alta') {
@@ -37,6 +39,7 @@ export function FlujoPanelFamiliar({ perfiles, alSesionVencida }: PropsFlujoPane
       perfiles={perfiles}
       alSesionVencida={alSesionVencida}
       alCrearPerfil={() => setVista('alta')}
+      {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
     />
   );
 }
@@ -45,9 +48,10 @@ interface PropsPanelQueLista {
   perfiles: PuertoPerfiles;
   alSesionVencida(): void | Promise<void>;
   alCrearPerfil(): void;
+  alEmitirQr?(perfil: PerfilSenior): void;
 }
 
-function PanelQueLista({ perfiles, alSesionVencida, alCrearPerfil }: PropsPanelQueLista): ReactElement | null {
+function PanelQueLista({ perfiles, alSesionVencida, alCrearPerfil, alEmitirQr }: PropsPanelQueLista): ReactElement | null {
   const { estado, recargar, refrescarPerfil } = usePanelPerfiles({
     listar: perfiles.listar,
     obtener: perfiles.obtener,
@@ -65,6 +69,7 @@ function PanelQueLista({ perfiles, alSesionVencida, alCrearPerfil }: PropsPanelQ
       alReintentar={recargar}
       alRefrescarPerfil={refrescarPerfil}
       alCrearPerfil={alCrearPerfil}
+      {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
     />
   );
 }

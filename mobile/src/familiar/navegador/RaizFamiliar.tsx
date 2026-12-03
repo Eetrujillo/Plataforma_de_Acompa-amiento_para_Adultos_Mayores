@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useArranqueFamiliar } from './useArranqueFamiliar';
 import {
   AUTENTICACION,
+  PAIRING,
   PERFILES,
   PROGRAMADOR,
   RELOJ,
@@ -16,6 +17,8 @@ import {
   leerSesion,
 } from './composicion';
 import { FlujoPanelFamiliar } from './FlujoPanelFamiliar';
+import { FlujoQrVinculacion } from './FlujoQrVinculacion';
+import type { PerfilSenior } from '../perfiles/datos/puertoPerfiles';
 import { PantallaLoginFamiliar } from '../auth/ui/PantallaLoginFamiliar';
 import { PantallaRegistroFamiliar } from '../auth/ui/PantallaRegistroFamiliar';
 import { PantallaPendienteVerificacion } from '../auth/ui/PantallaPendienteVerificacion';
@@ -48,6 +51,13 @@ export function RaizFamiliar(): ReactElement {
   const [correoDeRegistro, setCorreoDeRegistro] = useState('');
   const [claveDeRegistro, setClaveDeRegistro] = useState('');
   const [aceptaRegistro, setAceptaRegistro] = useState(false);
+  /**
+   * P7/T3: el perfil cuyo QR se está mostrando. Mientras esté puesto, el panel
+   * cede el lugar al flujo del QR; al volver se limpia y el panel recalcula su
+   * lista (no se guarda nada del código emitido: el QR vive sólo en memoria de
+   * la pantalla, S5/S7).
+   */
+  const [perfilAVincular, setPerfilAVincular] = useState<PerfilSenior | null>(null);
 
   if (arranque.tipo === 'arrancando') {
     return (
@@ -82,10 +92,26 @@ export function RaizFamiliar(): ReactElement {
   }
 
   if (arranque.tipo === 'panel') {
+    if (perfilAVincular !== null) {
+      return (
+        <Envolvente>
+          <FlujoQrVinculacion
+            perfil={perfilAVincular}
+            pairing={PAIRING}
+            alSesionVencida={cerrarSesionYVolverAlLogin}
+            alRegresar={() => setPerfilAVincular(null)}
+          />
+        </Envolvente>
+      );
+    }
     // Tramo B: el panel real (P5) con su alta P6, dentro del navegador del flujo.
     return (
       <Envolvente>
-        <FlujoPanelFamiliar perfiles={PERFILES} alSesionVencida={cerrarSesionYVolverAlLogin} />
+        <FlujoPanelFamiliar
+          perfiles={PERFILES}
+          alSesionVencida={cerrarSesionYVolverAlLogin}
+          alEmitirQr={setPerfilAVincular}
+        />
       </Envolvente>
     );
   }

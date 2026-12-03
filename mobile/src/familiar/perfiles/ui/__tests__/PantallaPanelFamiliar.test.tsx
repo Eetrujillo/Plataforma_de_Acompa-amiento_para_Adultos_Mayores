@@ -175,3 +175,44 @@ describe('accesibilidad del panel (RG-6, S11)', () => {
     expect(cumpleAA(colores.tinta, colores.fondo)).toBe(true);
   });
 });
+
+/**
+ * P7/T3: la entrada a la emisión del QR sólo existe para un perfil que todavía
+ * puede vincularse. A un perfil ya vinculado no se le dibuja un control que el
+ * servidor va a rechazar con 409 (S4 del tramo C).
+ */
+describe('la entrada al QR (P7/T3, S4 del tramo C)', () => {
+  it('ofrece emitir el QR del perfil pendiente, y el toque avisa con ESE perfil', () => {
+    const alEmitirQr = jest.fn();
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [ROSA] })}
+        alEmitirQr={alEmitirQr}
+      />,
+    );
+
+    const emitir = screen.getByRole('button', { name: 'Emitir el código QR de Rosa Pérez' });
+    fireEvent.press(emitir);
+
+    expect(alEmitirQr).toHaveBeenCalledTimes(1);
+    expect(alEmitirQr).toHaveBeenCalledWith(ROSA);
+  });
+
+  it('no dibuja el control en un perfil ya vinculado', () => {
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [PEDRO] })}
+        alEmitirQr={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /Emitir el código QR/ })).toBeNull();
+    expect(screen.getByText('Vinculado')).toBeTruthy();
+  });
+
+  it('sin la prop no aparece ningún control de QR: el panel no promete lo que no cablea', () => {
+    render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.queryByRole('button', { name: /Emitir el código QR/ })).toBeNull();
+  });
+});
