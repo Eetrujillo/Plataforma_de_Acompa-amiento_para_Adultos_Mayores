@@ -141,7 +141,7 @@ backend/src/modules/logbook/
   application/RoutineReaderPort.ts     HU-022: la AGENDA (listRoutine del slice activities) que el
   │                                    avance reusa, con su definición guardada de «aparece en la rutina»
   application/LogEntryRepositoryPort.ts puerto de persistencia: create (HU-021) y las dos lecturas
-  │                                    de HU-022 (listByDay, listByWindow)
+  │                                    de HU-022 (listByDay)
   application/logbookMessages.ts       los mensajes de error, en un solo lugar (propios, sin import
   │                                    application de activities): INVALID_NOTE, INVALID_DATE,
   │                                    INVALID_PERIOD, INVALID_BODY

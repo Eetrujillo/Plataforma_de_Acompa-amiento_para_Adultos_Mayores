@@ -1,18 +1,16 @@
 /**
- * HU-022/T2 — pines de persistencia de las DOS LECTURAS nuevas de la bitácora
- * contra MongoDB real (S1, S3, S5).
+ * HU-022/T2 — el pin de persistencia de la lectura del día de la bitácora
+ * contra MongoDB real (S1).
  *
  * El doble en memoria de `logbookFakes.ts` filtra y ordena como el caso de uso
- * le pide; este archivo prueba lo que sólo el adaptador Mongoose decide:
+ * le pide; este archivo prueba lo que sólo el adaptador Mongoose decide: la
+ * lectura del día filtra por el día EXACTO guardado como texto y ordena por
+ * `createdAt` ascendente —el orden en que el familiar escribió—, y no por el
+ * orden de inserción: se siembran en desorden a propósito.
  *
- * - S1: la lectura del día usa el índice `{ seniorId, date, createdAt }` — filtra
- *   por el día EXACTO guardado como texto y ordena por `createdAt` ascendente,
- *   el orden en que el familiar escribió. No es el orden de inserción: se
- *   siembran en desorden a propósito.
- * - S5: la lectura de RANGO es por ventana UTC SEMIABIERTA `[from, to)` — la
- *   misma forma de `listRoutine` de HU-017. La ventana la resuelve el caso de
- *   uso con `dayWindow` y el repositorio sólo la recibe: una nota creada
- *   exactamente en `from` entra, una en `to` sale, y sin copiar la regla acá.
+ * La lectura de RANGO no tiene pin acá porque no existe: el avance de HU-022
+ * lee la agenda por el puerto de actividades (`RoutineReaderPort`), así que el
+ * puerto de la bitácora sólo declara `listByDay`.
  *
  * Reglas del arnés (las mismas de `logEntryRepository.mongo.test.ts`):
  * - Sin `MONGO_URL` se SALTEA entero: `npm test` sigue siendo verde sin Mongo.

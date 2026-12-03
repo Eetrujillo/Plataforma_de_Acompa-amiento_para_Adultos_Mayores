@@ -22,7 +22,7 @@ HU-017, así que no se duplica.
 **S3**.
 **C3** — «Excluye las tareas Vencidas del conteo de completadas.» → **S4**.
 **C4** — «Despliega resúmenes semanales y mensuales de cumplimiento acumulado.» → **S2**, **S5**.
-**C5** — «Permite seleccionar cualquier día pasado y ver el detalle de sus actividades.» → **S8**.
+**C5** — «Permite seleccionar cualquier día pasado y ver el detalle de sus actividades.» → **S7**.
 
 ### Del contrato (lo que decide este round)
 
@@ -100,3 +100,31 @@ sola ruta de avance para día, semana y mes con `period` cerrado (S2); cifras de
 (S3); la vencida fuera de completadas y de pendientes (S4); rangos calculados por el servidor, sin
 `from`/`to` libres (S5); lectura para los dos roles —la R2 del front— (S6); el detalle del día pasado
 se reusa de la rutina y se pinea (S7); las notas siguen sin edición ni retiro (S8).
+
+**L3** — revisión nativa (linaje `review-82f68689595d7b27`, `baseRef` `ec97177` completo,
+`committedOnly: true`, lentes `risk`, `readability`, `reliability`, 2202 líneas, tier `medium`,
+presupuesto de corrección 200).
+
+- **Fallo de generación del relay** en el primer intento de grupo: la lente de confiabilidad agotó su
+  presupuesto de salida razonando (56 909 tokens, `stopReason: length`) sin emitir veredicto. No es un
+  hallazgo: `prepared_reviewers` quedó en 0 y nada se admitió. La salida fue STATUS fresco y **un slot
+  por llamada** (`gentle_review_capture`, un binding exacto), que funcionó para las tres lentes.
+- **R3-001 (CRITICAL, inferencial, del candidato) — refutado con evidencia, no con prosa.** La lente de
+  confiabilidad afirmó que `GetProgress` puede responder `400 INVALID_DATE` a un rango válido porque un
+  perfil con zona IANA válida puede tener un día local sin 00:00. **Es falso**: `dayWindow` resuelve el
+  hueco del cambio de horario al PRIMER instante del día con `fromZonedTime` —lo documenta en su propio
+  contrato— y sólo devuelve `null` para una fecha que no es de calendario (ya validada) o una zona que
+  el runtime no conoce. Comprobado a mano contra `America/Santiago 2026-09-06`, `America/Havana
+  2026-03-08`, `Asia/Beirut 2026-03-29` y `Pacific/Apia 2011-12-30`: las cuatro devuelven ventana. El
+  refutador corroboró el hallazgo y el plan de corrección se pagó en **`9746b3d`** con lo que sí faltaba:
+  un pin que ejercita las tres fronteras (semana que termina en el día del salto, mes que lo contiene y
+  el día suelto, donde el `from` ES el día sin 00:00) y un comentario que cita el contrato de
+  `dayWindow` en vez de afirmarlo. El validador dirigido aprobó la corrección.
+- **Aprobada y quemada** (`gentle-ai.review-acknowledged/v1`) sin corrección pendiente, con cuatro
+  advisories de lectura pagados en un commit posterior: la skill anunciaba `listByWindow` (método que se
+  quitó por no tener consumidor), `resolvePeriod` prometía lanzar por día de calendario y sólo valida la
+  forma, el header del pin Mongo anunciaba una lectura de rango inexistente, y la tabla del backlog
+  mandaba C5 a S8 cuando el detalle de un día pasado es S7.
+
+**L4** — verificación final del round: `typecheck` limpio; suite completa con replica set **667/667**,
+0 fail, 0 skip (658 antes de esta HU); cero bases `chk-*` residuo.

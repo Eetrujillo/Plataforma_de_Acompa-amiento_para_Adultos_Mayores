@@ -84,9 +84,11 @@ function shiftCalendarDay(day: string, days: number): string {
  * - `month`: el MES calendario completo del día, del 1 al último (2016 y 2024
  *   son bisiestos por aritmética de `Date`, no por una tabla a mano).
  *
- * Lanza sólo si `day` no es un día de calendario: es un bug del caller, que ya
- * lo validó con `isCalendarDay` antes de la autoridad. La aritmética de los
- * otros dos casos no puede salir del calendario.
+ * Sólo comprueba la FORMA `YYYY-MM-DD` y lanza si no la tiene: es una guarda
+ * contra un bug del caller, no la validación del contrato. Un día que tiene la
+ * forma pero no existe (`2026-02-30`) no lo juzga acá: lo rechaza el caso de uso
+ * con `isCalendarDay` ANTES de la autoridad, y `resolvePeriod` se limita a
+ * aritmética de calendario sobre un día que ya se validó.
  */
 export function resolvePeriod(period: ProgressPeriod, day: string): ProgressRange {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
