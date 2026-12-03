@@ -198,30 +198,30 @@ Un adulto mayor puede estar vinculado a más de un familiar, y cualquiera de ell
 
 ### HU-013 · Crear una actividad · `repo 012`
 **Skills:** `activities-hexagonal`, `web-utilities-date-fns`
-- [ ] Guarda la actividad ajustada a la zona horaria del adulto mayor.
-- [ ] Rechaza títulos vacíos o de más de 60 caracteres.
-- [ ] Avisa al familiar si la fecha u hora agendada ya pasó.
-- [ ] Asocia la actividad a un perfil del cual el familiar es dueño; un perfil ajeno responde 404.
-- [ ] La actividad nace en estado "por aprobar" y no aparece en la rutina del adulto mayor hasta la aprobación de HU-017.
+- [x] Guarda la actividad ajustada a la zona horaria del adulto mayor.
+- [x] Rechaza títulos vacíos o de más de 60 caracteres.
+- [x] Avisa al familiar si la fecha u hora agendada ya pasó.
+- [x] Asocia la actividad a un perfil del cual el familiar es dueño; un perfil ajeno responde 404.
+- [x] La actividad nace en estado "por aprobar" y no aparece en la rutina del adulto mayor hasta la aprobación de HU-017.
 
 ### HU-014 · Repetir una actividad · `repo 013`
 **Skills:** `activities-scheduler`
-- [ ] Permite "Una sola vez", "Todos los días" o días específicos de la semana.
-- [ ] Exige marcar al menos un día al elegir la opción por días.
-- [ ] Genera las ocurrencias en la rutina del adulto mayor en los días elegidos.
-- [ ] La repetición exige fecha de fin o cantidad máxima de ocurrencias: no se generan ocurrencias indefinidas.
+- [x] Permite "Una sola vez", "Todos los días" o días específicos de la semana.
+- [x] Exige marcar al menos un día al elegir la opción por días.
+- [x] Genera las ocurrencias en la rutina del adulto mayor en los días elegidos.
+- [x] La repetición exige fecha de fin o cantidad máxima de ocurrencias: no se generan ocurrencias indefinidas.
 
 ### HU-015 · Editar una actividad · `repo 014`
 **Skills:** `activities-hexagonal`, `timezone-bogota`
-- [ ] Actualiza la información para las ocurrencias presentes y futuras.
-- [ ] Preserva intacto el historial de cumplimiento de días pasados.
-- [ ] Mantiene el estado "Completada" si la tarea de hoy ya estaba marcada.
+- [x] Actualiza la información para las ocurrencias presentes y futuras.
+- [x] Preserva intacto el historial de cumplimiento de días pasados.
+- [x] Mantiene el estado "Completada" si la tarea de hoy ya estaba marcada.
 
 ### HU-016 · Eliminar una actividad · `repo 015`
 **Skills:** `soft-delete`
 - [ ] Solicita confirmación antes de eliminar.
 - [ ] La retira de la rutina y cancela los recordatorios futuros.
-- [ ] Conserva los registros históricos pasados para auditoría.
+- [x] Conserva los registros históricos pasados para auditoría.
 
 ### HU-017 · Aprobar la actividad y cuidador de confianza · `nueva`
 El anteproyecto introduce la aprobación por parte del adulto mayor o de un cuidador de confianza.
@@ -246,32 +246,32 @@ El anteproyecto introduce la aprobación por parte del adulto mayor o de un cuid
 **Skills:** `senior-ui-wcag`, `mobile-storage-mmkv`
 - [ ] Cambia visualmente la tarjeta a "Completada" de inmediato al tocar, antes de la respuesta del servidor.
 - [ ] Habilita "Deshacer" durante 10 segundos.
-- [ ] Registra la marca de tiempo exacta (`completedAt`) del toque.
+- [x] Registra la marca de tiempo exacta (`completedAt`) del toque.
 - [ ] El control cumple 48x48 CSS px y tiene etiqueta de accesibilidad.
 
 ### HU-020 · Alerta de omisión a los 30 minutos · `repo 028 + repo 020`
 **Skills:** `web-realtime-socket-io`, `mobile-notifications-push`
 - [ ] Clasifica cada tarea como Pendiente, Completada o Vencida.
-- [ ] Marca "Vencida" automáticamente si pasan 30 minutos sin confirmación.
+- [x] Marca "Vencida" automáticamente si pasan 30 minutos sin confirmación.
 - [ ] Emite un único aviso al familiar por cada actividad vencida.
-- [ ] Anula el aviso si una confirmación tardía (offline) demuestra que sí se realizó a tiempo.
+- [x] Anula el aviso si una confirmación tardía (offline) demuestra que sí se realizó a tiempo.
 - [ ] El panel se actualiza en menos de 10 segundos tras recibir una confirmación.
 
 ### HU-021 · Registrar una nota en la bitácora · `nueva`
 **Skills:** `caregiver-ui`, `timezone-bogota`
-- [ ] Registra una nota de texto del familiar asociada al adulto mayor y a una fecha.
-- [ ] La hora se asigna automáticamente en el servidor: el cliente no la puede imponer.
-- [ ] Rechaza notas vacías y por encima del límite de caracteres definido.
-- [ ] El límite de la nota es de 1000 caracteres, validado en el servidor y no solo en el cliente.
-- [ ] Solo los familiares vinculados pueden escribir en la bitácora de ese adulto.
+- [x] Registra una nota de texto del familiar asociada al adulto mayor y a una fecha.
+- [x] La hora se asigna automáticamente en el servidor: el cliente no la puede imponer.
+- [x] Rechaza notas vacías y por encima del límite de caracteres definido.
+- [x] El límite de la nota es de 1000 caracteres, validado en el servidor y no solo en el cliente.
+- [x] Solo los familiares vinculados pueden escribir en la bitácora de ese adulto.
 
 ### HU-022 · Ver la bitácora del día con avance e historial · `nueva + repo 021 + repo 022`
 **Skills:** `caregiver-ui`, `senior-ui-wcag`, `history-analytics`
-- [ ] Muestra las notas del día, visibles también para el adulto mayor.
+- [x] Muestra las notas del día, visibles también para el adulto mayor.
 - [ ] Muestra el avance del día como barra e indicador numérico ("3 de 5 completadas").
-- [ ] Excluye las tareas Vencidas del conteo de completadas.
-- [ ] Despliega resúmenes semanales y mensuales de cumplimiento acumulado.
-- [ ] Permite seleccionar cualquier día pasado y ver el detalle de sus actividades.
+- [x] Excluye las tareas Vencidas del conteo de completadas.
+- [x] Despliega resúmenes semanales y mensuales de cumplimiento acumulado.
+- [x] Permite seleccionar cualquier día pasado y ver el detalle de sus actividades.
 
 ### HU-029 · Cola local de actividades confirmadas sin red · `repo 019`
 **Skills:** `mobile-storage-sqlite-powersync`, `senior-ui-wcag`
@@ -364,3 +364,59 @@ El anteproyecto introduce la aprobación por parte del adulto mayor o de un cuid
    datos del adulto mayor (HU-009) ni el de ubicación (HU-027).
 5. **`linkStatus`** sigue siendo dato, no vista: un perfil sin vínculo activo no recibe actividades ni
    recolección de datos.
+
+
+---
+
+## Anexo — criterios marcados y su prueba (corte `8c1c272`)
+
+**Leyenda.** Desde este corte, una casilla marcada (`- [x]`) significa **criterio verificado del lado
+servidor y señalado por una prueba concreta** de `backend/tests/`; no significa «pantalla terminada».
+Los criterios de pantalla, accesibilidad, notificaciones locales, almacenamiento del dispositivo y
+colas offline siguen sin marcar: son del binario React Native, que corre en otra sesión. Un criterio
+compuesto —mitad servidor, mitad pantalla— **no se marca** aunque la mitad del servidor esté probada; se
+lista abajo como pendiente con su motivo.
+
+| HU | Criterio | Prueba que lo nombra |
+| --- | --- | --- |
+| HU-013 | Zona horaria del adulto mayor | `activityTimezones.test.ts` · «Criterio 1/S1: el mismo localDateTime da instantes distintos según la zona del perfil» |
+| HU-013 | Títulos vacíos o de más de 60 | `createActivity.test.ts` · «S9: título ausente, no textual, vacío o de 61 es el MISMO INVALID_TITLE» |
+| HU-013 | Aviso de fecha pasada | `createActivity.test.ts` · «S10: una fecha pasada se crea igual y trae SCHEDULED_IN_PAST» |
+| HU-013 | Perfil propio; ajeno 404 | `createActivity.test.ts` · «S6/S11: ajeno, inexistente y mal formado son el MISMO 404 sin escribir» |
+| HU-013 | Nace por aprobar y no aparece en la rutina | `activitiesApi.test.ts` · «Criterio 5/S17: la actividad nace PENDING_APPROVAL y la rutina no la enumera» |
+| HU-014 | Tres modos de repetición | `activityRepeat.test.ts` · «S5: los tres tipos y el tope de ocurrencias son constantes del dominio» |
+| HU-014 | Exige al menos un día | `activityRepeat.test.ts` · «S6: WEEKLY exige daysOfWeek no vacío» |
+| HU-014 | Ocurrencias en los días elegidos | `activityOccurrences.test.ts` · «S11: WEEKLY genera sólo los días elegidos»; `activityRoutineApi.test.ts` · «S3/S14: la rutina devuelve sólo las APPROVED del día, en orden de hora» |
+| HU-014 | Fin o tope obligatorio | `activityRepeat.test.ts` · «S7: DAILY y WEEKLY exigen exactamente uno de endsAt o maxOccurrences» |
+| HU-015 | Presentes y futuras | `activitiesEditApi.test.ts` · «Criterio 1/S1/S15: la edición devuelve sólo las ocurrencias de hoy en adelante, en orden» |
+| HU-015 | Historial de días pasados intacto | `activitiesEditApi.test.ts` · «Criterio 2/S2: los documentos de días pasados no cambian ni un campo» |
+| HU-015 | Conserva «Completada» de hoy | `activitiesEditApi.test.ts` · «Criterio 3/S3/S10: la ocurrencia de hoy conserva su id y su estado APPROVED»; `activitySeriesEdit.test.ts` · «S9: mover una actividad de día conserva su documento» — la marca de HU-019 cuelga del documento, que se actualiza en su lugar y nunca se reemplaza |
+| HU-016 | Conserva los registros históricos | `retireActivity.test.ts` · «S6: retira de hoy en adelante y no destruye ni reescribe el pasado»; `activitiesRetirementApi.test.ts` · «S3: el retiro no destruye ningún documento y el pasado sigue en su lugar» |
+| HU-019 | Marca exacta `completedAt` | `activityCompletionApi.test.ts` · «S1/S8/S9: el cuidador de confianza confirma y la marca es del servidor» |
+| HU-020 | «Vencida» a los 30 minutos | `activityOmissionsApi.test.ts` · «S3: el borde de los 30 minutos es inclusivo: con 29 minutos pendiente, con 30 vencida» |
+| HU-020 | Anula el aviso con confirmación tardía | `activityOmissionsApi.test.ts` · «S5: confirmar la omitida por PUT …/completion la saca del conjunto en la lectura siguiente» |
+| HU-021 | Nota asociada al adulto y a una fecha | `logbookNoteApi.test.ts` · «S2/S3: 201 con el sobre exacto, createdAt del reloj y createdBy de la sesión» |
+| HU-021 | Hora la pone el servidor | `logbookNoteApi.test.ts` · «S3: createdAt, createdBy, seniorId e id en el cuerpo son 400 INVALID_BODY con details.field» |
+| HU-021 | Rechaza vacías y pasadas de límite | `logbookNoteApi.test.ts` · «S4: vacío y de 1001 son INVALID_NOTE; 1000 entra y el contenido vuelve normalizado» |
+| HU-021 | Límite de 1000 en el servidor | `logbookNoteApi.test.ts` · «S4: vacío y de 1001 son INVALID_NOTE; 1000 entra y el contenido vuelve normalizado» |
+| HU-021 | Sólo familiares vinculados escriben | `logbookNoteApi.test.ts` · «S5: ajeno, inexistente y mal formado devuelven el mismo cuerpo serializado» y «S5: sin sesión es 401 y con rol SENIOR es 403, sin crear nada» |
+| HU-022 | Notas del día, también para el adulto mayor | `logbookRead.test.ts` · «S6: el adulto mayor y cualquier familiar vinculado LEEN logbook y progress; el resto 404; sin sesión 401» |
+| HU-022 | Vencidas fuera del conteo de completadas | `logbookRead.test.ts` · «S3/S4: el invariante completed + expired + pending = total, con la vencida fuera de los dos conjuntos» |
+| HU-022 | Resúmenes semanales y mensuales | `logbookRead.test.ts` · «S2: los tres period con sus from/to: el día, la semana ISO y el mes calendario» |
+| HU-022 | Detalle de cualquier día pasado | `logbookRead.test.ts` · «S7: el detalle de la agenda del día y las cifras del avance cuentan lo mismo»; `activityRoutineApi.test.ts` · «S14: sin date la rutina es el hoy del perfil, y date explícito devuelve ese día» |
+
+**Criterios que quedan sin marcar, y por qué:**
+
+| HU | Criterio | Motivo |
+| --- | --- | --- |
+| HU-016 | «Solicita confirmación antes de eliminar» | es de pantalla: no hay nada que el servidor pueda probar |
+| HU-016 | «La retira de la rutina y cancela los recordatorios futuros» | mitad servidor probada (`S2/S5/S6: retirar una ocurrencia futura marca hoy y adelante`), pero los recordatorios son locales al dispositivo: criterio compuesto |
+| HU-018 | Los tres primeros (listar hoy, distinguir Pendiente/Completada, «Hoy no tienes actividades») | la mitad del servidor está probada —`S3/S14` de la rutina, `HU-018/S2` para `completedAt`, `S14: un perfil sin actividades devuelve 200 con la agenda vacía`—, pero cada criterio pide la pantalla: fuentes ≥ 20 pt, texto/ícono/forma, mensaje vacío |
+| HU-018 | Los cuatro de recordatorios y el permiso de alarmas exactas | son del dispositivo, por diseño (HU-018 los programa localmente) |
+| HU-019 | «Cambia visualmente al tocar, antes de la respuesta» | pantalla |
+| HU-019 | «Deshacer durante 10 segundos» | pantalla; el servidor acepta la vuelta y es idempotente, pero la ventana es del cliente |
+| HU-019 | «48x48 y etiqueta de accesibilidad» | pantalla |
+| HU-020 | «Clasifica cada tarea como Pendiente, Completada o Vencida» | el servidor expone las piezas probadas (la marca, `S3` de omisiones, `S3/S4` del avance), pero la clasificación es de la tarjeta |
+| HU-020 | «Emite un único aviso al familiar» | la unicidad está probada del lado del servidor (`S4: dos lecturas seguidas devuelven el mismo conjunto`), pero **el envío** del aviso es de la entrega de alertas: el servidor no emite push ni abre socket |
+| HU-020 | «El panel se actualiza en menos de 10 segundos» | del cliente: el servidor entrega la lectura, no el canal |
+| HU-022 | «El avance como barra e indicador numérico» | el servidor da las cifras probadas (`S3/S4`), la barra es de pantalla |
