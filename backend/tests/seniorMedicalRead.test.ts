@@ -16,6 +16,11 @@
  * Cada pin captura el EFECTO OBSERVABLE COMPLETO: status, cuerpo serializado
  * y que la lectura no escribió nada — se compara una instantánea profunda del
  * repositorio de seniors antes y después de cada caso (S6 pin 8).
+ *
+ * El gemelo `seniorMedicalRead.mongo.test.ts` pina lo mismo contra el modelo
+ * Mongoose REAL: el documento persistido (`updatedAt`, `linkStatus`,
+ * `sessionVersion` incluidos) y `findSeniorProfileById`, la única lectura de
+ * producción de una sesión `SENIOR`.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -246,6 +251,44 @@ test('S6-5/S6-8: familiar sin vínculo recibe el mismo 404 byte a byte', async (
   });
 });
 
+/**
+ * R3-F7 — el 404 no distingue roles tampoco ENTRE roles. Los pines de arriba
+ * comparan cuerpos dentro de cada rol; la comparación que faltaba es la de un
+ * `SENIOR` contra un `CAREGIVER`: el contrato promete el mismo cuerpo byte a
+ * byte en todos los casos, así que un mensaje por rol (o un `details` por
+ * rol) tiene que romper esta suite.
+ */
+test('R3-F7: el 404 de un SENIOR y el de un CAREGIVER son el mismo cuerpo byte a byte', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña-entre-roles@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+    const otro = await createSenior(base, dueña.token, 'Marta Gómez');
+    const ajena = await seedCaregiver(harness, base, 'caregiver-ajena@example.com');
+    const seniorToken = seniorSession(harness, seniorId, 'senior-ajeno@example.com');
+    const antes = snapshotOf(harness);
+
+    // El 404 de un SENIOR (perfil ajeno REAL) y el de un CAREGIVER sin vínculo
+    // (perfil real): los dos la misma respuesta, byte a byte.
+    const seniorAjeno = await get(base, `${SENIORS}/${otro}/medical`, auth(seniorToken));
+    const caregiverAjeno = await get(base, `${SENIORS}/${seniorId}/medical`, auth(ajena.token));
+
+    assert.equal(seniorAjeno.status, 404, `cuerpo: ${seniorAjeno.text}`);
+    assert.equal(caregiverAjeno.status, 404, `cuerpo: ${caregiverAjeno.text}`);
+    const seniorEnvelope = errorEnvelope(seniorAjeno.json);
+    const caregiverEnvelope = errorEnvelope(caregiverAjeno.json);
+    assert.equal(seniorEnvelope.code, 'SENIOR_NOT_FOUND');
+    assert.equal(caregiverEnvelope.code, 'SENIOR_NOT_FOUND');
+    assert.equal(seniorEnvelope.details, undefined);
+    assert.equal(caregiverEnvelope.details, undefined);
+    // La comparación ENTRE roles: si un rol recibiera su propio mensaje, esta
+    // igualdad se rompe y con ella la promesa de no filtrar la existencia.
+    assert.equal(seniorAjeno.text, caregiverAjeno.text);
+
+    assert.deepEqual(snapshotOf(harness), antes);
+  });
+});
+
 test('S6-6/S6-7/S6-8: sin sesión 401; otro rol 403 del guard, sin llegar al caso de uso', async () => {
   const rolAjenoEmail = 'rol-ajeno@example.com';
   // El lector con rol ajeno entra por `repository`, antes de armar la app.
@@ -265,7 +308,9 @@ test('S6-6/S6-7/S6-8: sin sesión 401; otro rol 403 del guard, sin llegar al cas
 
     // S6-7: la cuenta real existe, pero la sesión la resuelve con un rol que
     // no es ni CAREGIVER ni SENIOR → 403 FORBIDDEN con SU mensaje. Si el caso
-    // de uso respondiera, sería un 404, no este cuerpo.
+    // de uso respondiera, sería un 404, no este cuerpo — y el pin de abajo lo
+    // PRUEBA en vez de asumirlo: el caso de uso tendría que consultar el
+    // vínculo/repo, y `findRoleCalls` seguiría en 0.
     alienRepo.users.set(rolAjenoEmail, {
       id: 'rol-ajeno-00000000001',
       email: rolAjenoEmail,
@@ -286,6 +331,11 @@ test('S6-6/S6-7/S6-8: sin sesión 401; otro rol 403 del guard, sin llegar al cas
       'La ruta no está disponible para el rol de la sesión',
     );
     assert.equal(otroRolEnvelope.details, undefined);
+    // R3-F5: «el caso de uso nunca corrió» se demuestra, no se asume. El doble
+    // cuenta las lecturas de rol (el camino del puerto de actors, hoy retirado
+    // de este caso de uso): cero significa que el guard cortó ANTES de
+    // consumir nada del slice.
+    assert.equal(harness.seniorRepo.findRoleCalls, 0);
 
     assert.deepEqual(snapshotOf(harness), antes);
   });

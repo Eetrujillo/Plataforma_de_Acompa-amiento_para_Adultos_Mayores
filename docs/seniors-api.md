@@ -141,11 +141,12 @@ campos, ni uno más — abrir la lectura a otro rol no abre campos nuevos.
 - sesión `CAREGIVER` → cualquier vínculo `ACTIVE` con el perfil, como siempre. La etiqueta `OWNER`
   **no** hace falta: leer la ficha no es decidir.
 - sesión `SENIOR` → sólo su propio perfil (`id` de la sesión = `seniorId`).
+- rol que el guard compuesto no admite (ni `CAREGIVER` ni `SENIOR`) → `403 FORBIDDEN`, ANTES de
+  llegar al caso de uso: no consulta nada, no responde el `404` de la regla fina.
 
-Cualquier otro caso — una sesión `SENIOR` sobre el perfil de otro, un `id` inexistente o mal
-formado (no son 24 caracteres hexadecimales), un familiar sin vínculo `ACTIVE`, o un rol que el
-guard no admite (`403` del guard, antes de llegar al caso de uso) — responde el mismo
-`404 SENIOR_NOT_FOUND`:
+Cualquier otro caso de autorización fina — una sesión `SENIOR` sobre el perfil de otro, un `id`
+inexistente o mal formado (no son 24 caracteres hexadecimales), o un familiar sin vínculo `ACTIVE`
+— responde el mismo `404 SENIOR_NOT_FOUND`:
 
 ```http
 404      → { "error": { "code": "SENIOR_NOT_FOUND", "message": "No encontramos ese perfil" } }

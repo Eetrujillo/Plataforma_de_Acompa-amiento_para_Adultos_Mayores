@@ -171,9 +171,12 @@ function composeSeniorsUseCases(deps: SeniorsDependencies): SeniorsUseCases {
     getSeniorProfile: new GetSeniorProfile({ seniorRepository: deps.seniorRepository }),
     getSeniorMedicalRecord: new GetSeniorMedicalRecord({
       seniorRepository: deps.seniorRepository,
-      // R3/S4: la relación fina la resuelve el puerto del slice — el mismo
-      // adaptador que la rutina y la decisión, sin regla duplicada.
-      seniorActors: deps.seniorActor,
+      // R3/F2: la autorización fina es del caso de uso y tiene UNA regla por
+      // rama de rol (`SENIOR` → propio id; `CAREGIVER` → vínculo `ACTIVE`).
+      // No consume el puerto `SeniorActorPort` de la rutina y la decisión:
+      // verificar el vínculo dos veces era guardar la misma regla en dos
+      // lugares, y el review R3 la refutó por mutación (borrar cualquiera de
+      // las dos comprobaciones no rompía ninguna prueba).
     }),
     listSeniorCaregivers: new ListSeniorCaregivers({ seniorRepository: deps.seniorRepository }),
     // S24: los límites de la invitación son propios del slice; comparten el
