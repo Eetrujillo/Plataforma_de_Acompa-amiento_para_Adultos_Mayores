@@ -36,3 +36,16 @@ export const INVALID_DATE_MESSAGE =
 export function invalidDateError(): AppError {
   return new AppError(400, 'INVALID_DATE', INVALID_DATE_MESSAGE, { field: 'date' });
 }
+
+/**
+ * S2: `period` que no es `day`, `week` ni `month`. El mensaje nombra la
+ * enumeración y nada más — el código es nuevo de HU-022 y vive en
+ * `docs/error-handling.md`—, y se juzga en UN constructor por la misma razón
+ * que `invalidDateError`: la misma query no puede fallar de dos formas.
+ */
+export const INVALID_PERIOD_MESSAGE = 'El período del avance no es válido: usá day, week o month';
+
+/** S2: el `400` del período, con `details.field: "period"` como el contrato. */
+export function invalidPeriodError(): AppError {
+  return new AppError(400, 'INVALID_PERIOD', INVALID_PERIOD_MESSAGE, { field: 'period' });
+}

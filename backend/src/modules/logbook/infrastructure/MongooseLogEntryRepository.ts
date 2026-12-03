@@ -2,6 +2,9 @@ import { LogEntryModel } from '../../../shared/models/LogEntry.ts';
 import type { LogEntryDocument, LogEntryRecord } from '../domain/logEntry.ts';
 import type { LogEntryRepositoryPort } from '../application/LogEntryRepositoryPort.ts';
 
+/** La forma del ObjectId en hex: lo que no matchea no consulta, sin 500. */
+const HEX_OBJECT_ID = /^[0-9a-fA-F]{24}$/;
+
 /** Documento leído de la colección `logentries` con la forma que el mapeo necesita. */
 interface PersistedLogEntry {
   _id: { toString(): string };
@@ -61,5 +64,19 @@ export function createMongooseLogEntryRepository(): LogEntryRepositoryPort {
       const created = await LogEntryModel.create(toPersisted(entry));
       return mapLogEntry(created.toObject() as PersistedLogEntry);
     },
+
+    // HU-022/S1 — la lectura del día: perfil + día como TEXTO, ordenada por
+    // `createdAt` ascendente. Es la consulta exacta del índice compuesto
+    // `{ seniorId, date, createdAt }`: el año NO garantiza orden sin `sort`
+    // (R3-001), y el orden de inserción no es el de escritura (una nota puede
+    // venir del POST con reloj descolgado y este orden los distingue).
+    async listByDay(seniorId: string, date: string): Promise<readonly LogEntryRecord[]> {
+      // Misma forma de guard que la rutina: lo que no es un ObjectId no tiene
+      // bitácora y no se consulta, para no ganar un 500 por el cast del driver.
+      if (!HEX_OBJECT_ID.test(seniorId)) return [];
+      const docs = await LogEntryModel.find({ seniorId, date }).sort({ createdAt: 1 });
+      return docs.map((doc) => mapLogEntry(doc.toObject() as PersistedLogEntry));
+    },
+
   };
 }
