@@ -30,6 +30,13 @@ export function crearAlmacenEnMemoria(inicial: Record<string, string> = {}): Alm
 /** Claves del almacén, en un solo lugar para que no se escriban a mano. */
 export const CLAVES = {
   sesionSenior: 'sesion.senior.v1',
+  /**
+   * S1 (binario familiar): metadato de la sesión del cuidador. Llave PROPIA,
+   * separada de `sesionSenior`: dos binarios, dos sesiones. El token del
+   * cuidador NUNCA vive acá — va a la bóveda de
+   * `acompanamiento.sesion-familiar` (compartido/sesion/adaptadorKeychain.ts).
+   */
+  sesionFamiliar: 'sesion.familiar.v1',
   rutinaDelDia: 'rutina.dia.v1',
   cumplidasLocales: 'rutina.cumplidas.v1',
   /** S9 (HU-009): contador local de fallos del canje, por dispositivo. */

@@ -1,0 +1,69 @@
+import { crearAlmacen } from '../../compartido/almacen';
+import type { Almacen } from '../../compartido/almacen/almacen';
+import { crearBovedaFamiliar } from '../../compartido/sesion/adaptadorKeychain';
+import type { AlmacenSecretos } from '../../compartido/sesion/puertoSecretos';
+import {
+  fijarSesionFamiliar,
+  quitarSesionFamiliar,
+  servirSesionFamiliar,
+  type SesionFamiliar,
+} from '../../compartido/sesion/sesionFamiliar';
+import { APP_URL } from '../../compartido/config';
+import { crearCliente } from '../../compartido/http/cliente';
+import { crearAutenticacion, type PuertoAutenticacion } from '../auth/datos/autenticacionApi';
+import type { Programador, Reloj } from '../auth/ui/useCuentaRegresiva';
+
+/**
+ * Composición del binario FAMILIAR: el único lugar donde se atan los
+ * adaptadores (MMKV, Keychain del cuidador, Axios) con el arranque. Los
+ * componentes no eligen implementaciones, las reciben — por eso este módulo
+ * importa los paquetes nativos y ningún test lo toca.
+ *
+ * S1: la sesión del cuidador usa SU bóveda (`acompanamiento.sesion-familiar`)
+ * y SU llave de metadato (`CLAVES.sesionFamiliar`); comparte con el senior
+ * la implementación del adaptador, jamás las llaves.
+ */
+const almacenFamiliar: Almacen = crearAlmacen();
+const bovedaFamiliar: AlmacenSecretos = crearBovedaFamiliar();
+
+/**
+ * La sesión que el cliente HTTP inyecta en cada pedido. El arranque la
+ * carga antes de preguntar al servidor (`me`), el login la fija al entrar y
+ * el cierre por `sv` inválido (S2) la deja en nada.
+ */
+let sesionActual: SesionFamiliar | null = null;
+
+function sesionParaCliente(): { token: string } | null {
+  return sesionActual === null ? null : { token: sesionActual.token };
+}
+
+export async function leerSesion(): Promise<SesionFamiliar | null> {
+  sesionActual = await servirSesionFamiliar(almacenFamiliar, bovedaFamiliar);
+  return sesionActual;
+}
+
+export async function guardarSesion(sesion: SesionFamiliar): Promise<void> {
+  await fijarSesionFamiliar(almacenFamiliar, bovedaFamiliar, sesion);
+  sesionActual = sesion;
+}
+
+/** S3: cerrar sesión es del cliente — bóveda y metadato, sin endpoint. */
+export async function borrarSesion(): Promise<void> {
+  await quitarSesionFamiliar(almacenFamiliar, bovedaFamiliar);
+  sesionActual = null;
+}
+
+const cliente = crearCliente({ baseURL: APP_URL, sesion: sesionParaCliente });
+
+export const AUTENTICACION: PuertoAutenticacion = crearAutenticacion(cliente);
+
+/** Los dos tics del estado bloqueado (S8): sistema en producción, dobles en test. */
+export const RELOJ: Reloj = { ahora: () => Date.now() };
+export const PROGRAMADOR: Programador = {
+  programar(ms, alVencer) {
+    const id = setTimeout(alVencer, ms);
+    return () => {
+      clearTimeout(id);
+    };
+  },
+};

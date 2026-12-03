@@ -1,26 +1,189 @@
+import { useState } from 'react';
 import type { ReactElement } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { useArranqueFamiliar } from './useArranqueFamiliar';
+import {
+  AUTENTICACION,
+  PROGRAMADOR,
+  RELOJ,
+  borrarSesion,
+  guardarSesion,
+  leerSesion,
+} from './composicion';
+import { PantallaLoginFamiliar } from '../auth/ui/PantallaLoginFamiliar';
+import { PantallaRegistroFamiliar } from '../auth/ui/PantallaRegistroFamiliar';
+import { PantallaPendienteVerificacion } from '../auth/ui/PantallaPendienteVerificacion';
+import { colores, espaciado, tipografia } from '../tema';
 
 /**
- * Navegador raíz del binario FAMILIAR. Es un esqueleto: las pantallas del panel
- * son otro trabajo y NO comparten componentes ni tema con el binario del adulto
- * mayor (F2). Por eso estiliza acá y no importa `src/adulto/`.
+ * Navegador raíz del binario FAMILIAR (T6). S2/S13: decide login o panel con
+ * el arranque asíncrono de la bóveda del cuidador y la pregunta real al
+ * servidor (`me`); un `sv` inválido limpia la sesión y vuelve acá (S2) —
+ * sin bucle. S5: el 201 del registro aterriza en la pantalla pendiente.
+ * El panel es el tramo B: con sesión válida se muestra el esqueleto
+ * declarado en el repo, sin inventar pantallas. Nada de este binario
+ * importa `src/adulto/` (S15).
  */
+const Pila = createNativeStackNavigator();
+
 export function RaizFamiliar(): ReactElement {
+  const { arranque, login, registro, pendiente, reintentarArranque } = useArranqueFamiliar({
+    leerSesion,
+    guardarSesion,
+    borrarSesion,
+    autenticacion: AUTENTICACION,
+    reloj: RELOJ,
+    programador: PROGRAMADOR,
+  });
+
+  const [correoDeLogin, setCorreoDeLogin] = useState('');
+  const [claveDeLogin, setClaveDeLogin] = useState('');
+  const [nombreDeRegistro, setNombreDeRegistro] = useState('');
+  const [correoDeRegistro, setCorreoDeRegistro] = useState('');
+  const [claveDeRegistro, setClaveDeRegistro] = useState('');
+  const [aceptaRegistro, setAceptaRegistro] = useState(false);
+
+  if (arranque.tipo === 'arrancando') {
+    return (
+      <Envolvente>
+        <Text style={estilos.texto} allowFontScaling>
+          Leyendo tu sesión...
+        </Text>
+      </Envolvente>
+    );
+  }
+
+  if (arranque.tipo === 'errorArranque') {
+    // RG-4: el arranque tiene su error con UNA salida; la bóveda no se toca.
+    return (
+      <Envolvente>
+        <Text style={estilos.texto} allowFontScaling>
+          No pudimos mirar tu sesión.
+        </Text>
+        <Pressable
+          style={estilos.boton}
+          accessibilityRole="button"
+          accessibilityLabel="Volver a intentar"
+          accessibilityHint="Repone la revisión de la sesión al abrir la app"
+          onPress={reintentarArranque}
+        >
+          <Text style={estilos.textoBoton} allowFontScaling>
+            Volver a intentar
+          </Text>
+        </Pressable>
+      </Envolvente>
+    );
+  }
+
+  if (arranque.tipo === 'panel') {
+    // El panel del familiar es el tramo B (P5): sesqueleto declarado, sin espectáculo.
+    return (
+      <Envolvente>
+        <Text style={estilos.texto} allowFontScaling>
+          Panel del familiar
+        </Text>
+      </Envolvente>
+    );
+  }
+
+  if (arranque.tipo === 'pendiente') {
+    return (
+      <Envolvente>
+        <PantallaPendienteVerificacion
+          estado={pendiente.estado}
+          correo={arranque.correo}
+          restante={pendiente.restante}
+          alPedirOtroEnlace={pendiente.pedirOtroEnlace}
+          alEntrar={pendiente.entrar}
+        />
+      </Envolvente>
+    );
+  }
+
+  if (arranque.tipo === 'registro') {
+    return (
+      <Envolvente>
+        <PantallaRegistroFamiliar
+          estado={registro.estado}
+          nombre={nombreDeRegistro}
+          correo={correoDeRegistro}
+          clave={claveDeRegistro}
+          acepta={aceptaRegistro}
+          alCambiarNombre={setNombreDeRegistro}
+          alCambiarCorreo={setCorreoDeRegistro}
+          alCambiarClave={setClaveDeRegistro}
+          alCambiarAcepta={() => { setAceptaRegistro(v => !v); }}
+          alCrearCuenta={() => {
+            registro.enviar(nombreDeRegistro, correoDeRegistro, claveDeRegistro, aceptaRegistro);
+          }}
+        />
+      </Envolvente>
+    );
+  }
+
   return (
-    <View style={estilos.centro}>
-      <Text style={estilos.texto} allowFontScaling>
-        Panel del familiar
-      </Text>
-    </View>
+    <Envolvente>
+      <PantallaLoginFamiliar
+        estado={login.estado}
+        restante={login.restante}
+        correo={correoDeLogin}
+        clave={claveDeLogin}
+        alCambiarCorreo={setCorreoDeLogin}
+        alCambiarClave={setClaveDeLogin}
+        alEntrar={() => { login.enviar(correoDeLogin, claveDeLogin); }}
+        alIrACrearCuenta={login.irACrearCuenta}
+        alIrAVerificarCorreo={login.irAVerificarCorreo}
+      />
+    </Envolvente>
+  );
+}
+
+/**
+ * El navegador raíz: una pila de una pantalla cuyo contenido cambia con el
+ * arranque (igual que el binario del adulto mayor); react-navigation vive
+ * acá y ninguna pantalla lo conoce.
+ */
+function Envolvente({ children }: { children: React.ReactNode }): ReactElement {
+  return (
+    <SafeAreaProvider>
+      <NavigationContainer>
+        <Pila.Navigator screenOptions={{ headerShown: false }}>
+          <Pila.Screen name="Arranque">{() => children}</Pila.Screen>
+        </Pila.Navigator>
+      </NavigationContainer>
+    </SafeAreaProvider>
   );
 }
 
 const estilos = StyleSheet.create({
   centro: {
     flex: 1,
+    backgroundColor: colores.fondo,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: espaciado.xxl,
   },
-  texto: { fontSize: 20 },
+  texto: {
+    fontSize: tipografia.cuerpo,
+    color: colores.tinta,
+    textAlign: 'center',
+    lineHeight: tipografia.cuerpo * tipografia.interlineado,
+  },
+  boton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+    backgroundColor: colores.tinta,
+    paddingHorizontal: espaciado.xl,
+    marginTop: espaciado.lg,
+  },
+  textoBoton: {
+    fontSize: tipografia.cuerpo,
+    color: colores.fondo,
+  },
 });

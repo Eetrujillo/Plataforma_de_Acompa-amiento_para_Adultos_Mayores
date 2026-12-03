@@ -5,4 +5,4 @@
  */
 export * from './puertoSecretos';
 export * from './sesion';
-export { crearBovedaKeychain, SERVICIO_SESION_SENIOR } from './adaptadorKeychain';
+export { crearBovedaKeychain, crearBovedaFamiliar, SERVICIO_SESION_SENIOR, SERVICIO_SESION_FAMILIAR } from './adaptadorKeychain';
