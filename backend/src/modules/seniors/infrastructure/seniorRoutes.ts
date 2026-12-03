@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import { Router } from 'express';
 import type { ActivitiesController } from '../../activities/infrastructure/ActivityController.ts';
+import type { LogbookController } from '../../logbook/index.ts';
 import { createSeniorController } from './SeniorController.ts';
 import type { SeniorsUseCases } from './SeniorController.ts';
 
@@ -21,6 +22,7 @@ export function createSeniorRoutes(
   requireCaregiver: RequestHandler,
   activityController: ActivitiesController,
   requireActivityActor: RequestHandler,
+  logEntryController: LogbookController,
 ): Router {
   const controller = createSeniorController(useCases);
   const router = Router();
@@ -89,6 +91,12 @@ export function createSeniorRoutes(
     requireActivityActor,
     activityController.omissions,
   );
+  // HU-021/S2: la nota de la bitácora es un sub-recurso del PERFIL, igual que
+  // la actividad: se declara acá y no con un `app.use` propio. Los mismos dos
+  // guards de la creación (`requireSession` + `requireCaregiver`): una sesión
+  // `SENIOR` no escribe la bitácora de nadie (S5), y la autorización fina —
+  // el vínculo `ACTIVE`— la resuelve el caso de uso con el `404` del slice.
+  router.post('/:id/logbook', requireSession, requireCaregiver, logEntryController.create);
   // HU-015: editar la serie de una actividad (`docs/activities-api.md`, «Editar
   // una actividad»). `:activityId` puede ser cualquier ocurrencia: la unidad que
   // se edita es la serie y el alcance lo decide el caso de uso (S4).

@@ -23,6 +23,13 @@ import type {
   ActivityRepositoryPort,
   SeniorActorPort,
 } from '../activities/index.ts';
+import {
+  buildLogbookUseCases,
+  createLogEntryController,
+} from '../logbook/index.ts';
+import type {
+  LogEntryRepositoryPort,
+} from '../logbook/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
 import type { LoginIpLimitPort } from '../auth/application/Login.ts';
@@ -128,6 +135,17 @@ export interface SeniorsDependencies {
    * romper el arranque, no aparecer como un estado a medias.
    */
   activityApprovals: ActivityApprovalResetPort;
+
+  // ─── HU-021: bitácora del perfil ──────────────────────────────────────────
+
+  /**
+   * HU-021: colección `logentries` del slice logbook. **Obligatorio**, por el
+   * mismo motivo que `activityRepository`: el adaptador se instancia en el
+   * composition root (`server.ts`) y no acá. Una composición a la que se le
+   * olvide pasarlo no puede escribir notas, y ese olvido tiene que romper el
+   * arranque, no aparecer como un `500` en el primer pedido.
+   */
+  logEntryRepository: LogEntryRepositoryPort;
 }
 
 /**
@@ -216,6 +234,19 @@ export function buildSeniorsRouter(
     seniorActors: deps.seniorActor,
     clock: { now: deps.clock },
   });
+  // HU-021: el caso de uso de la bitácora entra por acá, igual que el de
+  // actividades: `POST /api/seniors/:id/logbook` es sub-recurso del perfil y
+  // se declara en `seniorRoutes.ts` con los mismos dos guards. El puerto de
+  // autorización es la MISMA instancia `accessibleSenior` de arriba: una sola
+  // definición de «puede escribir en este perfil» (Hu-005).
+  const logbookUseCases = buildLogbookUseCases({
+    logEntries: deps.logEntryRepository,
+    // Los dos puertos son estructuralmente idénticos (perfil + timezone), así
+    // que la misma instancia del adaptador de seniors satisface a los dos
+    // slices sin `any` ni cast.
+    accessibleSeniors: deps.accessibleSenior,
+    clock: { now: deps.clock },
+  });
   return createSeniorRoutes(
     composeSeniorsUseCases(deps),
     deps.requireSession,
@@ -226,6 +257,8 @@ export function buildSeniorsRouter(
     // admite los dos roles. La autorización fina (vínculo y etiqueta) es del
     // caso de uso, que responde 404 o 403 con el cuerpo del contrato.
     requireAnyRole(['CAREGIVER', 'SENIOR']),
+    // HU-021: la creación de notas, con los mismos dos guards del alta.
+    createLogEntryController(logbookUseCases),
   );
 }
 

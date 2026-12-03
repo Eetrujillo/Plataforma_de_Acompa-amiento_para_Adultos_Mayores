@@ -25,6 +25,7 @@ import { createSeniorActorAdapter } from '../../src/modules/seniors/index.ts';
 import { createActivityApprovalResetAdapter } from '../../src/modules/activities/index.ts';
 import { InMemoryCaregiverInvitationRepository } from './caregiverInvitationFakes.ts';
 import { InMemoryActivityRepository } from './activityFakes.ts';
+import { InMemoryLogEntryRepository } from './logbookFakes.ts';
 import type {
   ConsentEvidence,
   UserEntity,
@@ -449,6 +450,8 @@ export interface Harness {
   invitationRepo: InMemoryCaregiverInvitationRepository;
   /** HU-013: doble del repositorio de actividades, compartido con la app. */
   activityRepo: InMemoryActivityRepository;
+  /** HU-021: doble del repositorio de la bitácora, compartido con la app. */
+  logEntryRepo: InMemoryLogEntryRepository;
   hasher: PasswordHasherPort;
   sender: FakeEmailSender;
   logger: CapturingLogger;
@@ -476,6 +479,8 @@ export interface HarnessOptions {
   caregiverInvitationRepository?: InMemoryCaregiverInvitationRepository;
   /** HU-013: repositorio de actividades compartido con la app (contar altas). */
   activityRepository?: InMemoryActivityRepository;
+  /** HU-021: repositorio de la bitácora compartido con la app (contar altas). */
+  logEntryRepository?: InMemoryLogEntryRepository;
   /** HU-011: INVITE_TOKEN_TTL_MINUTES (S2, default = la constante del dominio). */
   inviteTokenTtlMinutes?: number;
   /** HU-011: límite por cuidador invitador (S24). */
@@ -540,6 +545,9 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
   const invitationRepository =
     options.caregiverInvitationRepository ?? new InMemoryCaregiverInvitationRepository();
   const activityRepository = options.activityRepository ?? new InMemoryActivityRepository();
+  // HU-021: la bitácora vive en su propia colección; su adaptador es el doble
+  // en memoria del slice, acá.
+  const logEntryRepository = options.logEntryRepository ?? new InMemoryLogEntryRepository();
   const app = buildApp(
     {
       userRepository: repo,
@@ -605,6 +613,10 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       // ejercitan el camino canónico de propiedad, no un doble que devuelve lo
       // que el test quiera.
       activityRepository,
+      // HU-021: la bitácora comparte la MISMA instancia del adaptador REAL de
+      // autorización (abajo, `accessibleSenior`): los pines HTTP ejercitan el
+      // mismo camino canónico de propiedad que producción.
+      logEntryRepository,
       accessibleSenior: createAccessibleSeniorAdapter(seniorRepository),
       // HU-017/S7: la decisión usa el adaptador REAL del puerto de autoridad,
       // por el mismo motivo que el de arriba: el HTTP pinea el camino canónico
@@ -629,6 +641,7 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     qrEncoder,
     invitationRepo: invitationRepository,
     activityRepo: activityRepository,
+    logEntryRepo: logEntryRepository,
     hasher,
     sender,
     logger,
