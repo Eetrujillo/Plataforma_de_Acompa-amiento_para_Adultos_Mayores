@@ -12,6 +12,7 @@ import { Types } from 'mongoose';
 import { CompleteActivity } from './application/CompleteActivity.ts';
 import { CreateActivity } from './application/CreateActivity.ts';
 import { DecideActivity } from './application/DecideActivity.ts';
+import { ListOmissions } from './application/ListOmissions.ts';
 import { ListRoutine } from './application/ListRoutine.ts';
 import { RetireActivity } from './application/RetireActivity.ts';
 import { UpdateActivity } from './application/UpdateActivity.ts';
@@ -28,6 +29,7 @@ export type {
 export type { DecideActivityCommand } from './application/DecideActivity.ts';
 export type { CompleteActivityCommand } from './application/CompleteActivity.ts';
 export type { ListRoutineCommand, ListRoutineResult } from './application/ListRoutine.ts';
+export type { ListOmissionsCommand, ListOmissionsResult } from './application/ListOmissions.ts';
 export type {
   SeniorActor,
   SeniorActorPort,
@@ -54,9 +56,11 @@ export { COMPLETION_DIRECTIONS } from './domain/completion.ts';
 export { CreateActivity } from './application/CreateActivity.ts';
 export { CompleteActivity } from './application/CompleteActivity.ts';
 export { DecideActivity } from './application/DecideActivity.ts';
+export { ListOmissions } from './application/ListOmissions.ts';
 export { ListRoutine } from './application/ListRoutine.ts';
 export { RetireActivity } from './application/RetireActivity.ts';
 export { UpdateActivity } from './application/UpdateActivity.ts';
+export { OMISSION_GRACE_MINUTES, isOmitted, planOmissions } from './domain/omission.ts';
 export {
   createActivityController,
   toActivityResponse,
@@ -105,6 +109,8 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
   retireActivity: RetireActivity;
   decideActivity: DecideActivity;
   listRoutine: ListRoutine;
+  /** HU-020/S2: la lectura derivada de omisiones, espejo de la rutina. */
+  listOmissions: ListOmissions;
   completeActivity: CompleteActivity;
 } {
   // HU-014/S12: el `seriesId` lo genera el borde del módulo, que es el único
@@ -142,6 +148,15 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
     // HU-017/S14: la rutina. No escribe nada y no genera ids; el único reloj que
     // lee es el del «hoy» del perfil, y sólo cuando el pedido no trae `date`.
     listRoutine: new ListRoutine({
+      activities: deps.activities,
+      seniorActors: deps.seniorActors,
+      clock: deps.clock,
+    }),
+    // HU-020/S1/S7: las omisiones. Es el espejo de la rutina: la misma ventana
+    // `dayWindow`, la misma lectura `listRoutine` y UNA sola lectura del reloj
+    // por pedido. No escribe nada y no agrega canales: la fuente del aviso es
+    // esta lectura (D1/D2/D3).
+    listOmissions: new ListOmissions({
       activities: deps.activities,
       seniorActors: deps.seniorActors,
       clock: deps.clock,

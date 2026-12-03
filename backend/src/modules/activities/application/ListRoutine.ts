@@ -37,7 +37,7 @@ import { dayWindow, isCalendarDay, todayInZone } from '../domain/routine.ts';
 import type { ActivityRecord } from '../domain/activity.ts';
 import type { ActivityRepositoryPort } from './ActivityRepositoryPort.ts';
 import type { SeniorActorPort } from './SeniorActorPort.ts';
-import { INVALID_DATE_MESSAGE } from './activityMessages.ts';
+import { invalidDateError } from './activityMessages.ts';
 
 export interface ListRoutineCommand {
   /** El `:id` del path: el perfil cuya rutina se lee. */
@@ -58,10 +58,12 @@ export interface ListRoutineResult {
   readonly activities: readonly ActivityRecord[];
 }
 
-/** S14: `?date` que no es un día de calendario `YYYY-MM-DD`. */
-function invalidDateError(): AppError {
-  return new AppError(400, 'INVALID_DATE', INVALID_DATE_MESSAGE, { field: 'date' });
-}
+/**
+ * S14: `?date` que no es un día de calendario `YYYY-MM-DD`. El constructor del
+ * `400` es el compartido de `activityMessages.ts`: desde HU-020 la misma query
+ * la valida también la lectura de omisiones, y dos copias del mismo `AppError`
+ * terminan divergiendo en el código o en el `details`.
+ */
 
 export class ListRoutine {
   private readonly activities: ActivityRepositoryPort;
