@@ -52,7 +52,12 @@ import {
 import type { SosAlertRecord } from '../domain/sosAlert.ts';
 import type { SeniorActorPort } from './SeniorActorPort.ts';
 import type { SosAlertRepositoryPort } from './SosAlertRepositoryPort.ts';
-import { invalidActivatedAtError, invalidBodyError, SOS_SENIOR_ONLY_MESSAGE } from './sosMessages.ts';
+import {
+  invalidActivatedAtError,
+  invalidBodyError,
+  SOS_CONFLICT_MESSAGE,
+  SOS_SENIOR_ONLY_MESSAGE,
+} from './sosMessages.ts';
 
 /** S2: el único campo que esta HU define en el cuerpo del pedido. */
 const REQUEST_FIELDS: readonly string[] = ['activatedAt'];
@@ -185,6 +190,23 @@ export class ReportSos {
       activatedAt,
       reportedAt: now,
     });
-    return { alert: await this.sosAlerts.create(alert), created: true };
+    const created = await this.sosAlerts.create(alert);
+    if (created !== null) return { alert: created, created: true };
+
+    // S4: el índice único rechazó la inserción porque OTRA primera pulsación
+    // simultánea creó la alerta entre la lectura y esta escritura. Se relee y se
+    // responde por la que ganó, con `200`, como el reenvío.
+    const winner = await this.sosAlerts.findOpen(senior.id);
+    if (winner !== null) return { alert: winner, created: false };
+    // Si la que ganó ya se atendió (HU-026) entre la inserción fallida y la
+    // relectura, la emergencia de este pedido sigue siendo real: se reintenta la
+    // creación UNA vez; el índice vuelve a arbitrar y no hay bucle.
+    const retried = await this.sosAlerts.create(alert);
+    if (retried === null) {
+      const last = await this.sosAlerts.findOpen(senior.id);
+      if (last !== null) return { alert: last, created: false };
+      throw new AppError(409, 'SOS_CONFLICT', SOS_CONFLICT_MESSAGE);
+    }
+    return { alert: retried, created: true };
   }
 }

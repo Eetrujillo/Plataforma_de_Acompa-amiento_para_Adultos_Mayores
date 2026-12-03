@@ -53,4 +53,12 @@ const sosAlertSchema = new Schema(
 // cada `GET …/sos` escanearía la colección.
 sosAlertSchema.index({ seniorId: 1, status: 1, activatedAt: -1 });
 
+// S4: **una sola alerta `ACTIVE` por perfil**, garantizado por el motor. Sin
+// este índice, dos primeras pulsaciones simultáneas insertan dos filas ACTIVAS,
+// `findOpen` devuelve una y la otra queda invisible.
+sosAlertSchema.index(
+  { seniorId: 1, status: 1 },
+  { unique: true, partialFilterExpression: { status: 'ACTIVE' } },
+);
+
 export const SosAlertModel = model('SosAlert', sosAlertSchema);

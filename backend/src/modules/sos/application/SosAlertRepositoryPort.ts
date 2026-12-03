@@ -21,7 +21,7 @@ export interface SosAlertRepositoryPort {
    * la persistencia. El resto del documento no se toca: lo que la fábrica
    * decidió es lo que queda guardado.
    */
-  create(alert: SosAlertDocument): Promise<SosAlertRecord>;
+  create(alert: SosAlertDocument): Promise<SosAlertRecord | null>;
 
   /**
    * S5: la alerta abierta del perfil — la `ACTIVE`, y la más reciente primero

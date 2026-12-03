@@ -5,6 +5,19 @@ import type { SosAlertRepositoryPort } from '../application/SosAlertRepositoryPo
 /** La forma del ObjectId en hex: lo que no matchea no consulta, sin 500. */
 const HEX_OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
+/**
+ * S4: el error del índice único parcial cuando ya hay una alerta `ACTIVE` para
+ * el perfil. Se comprueba por `code` y no por el texto del mensaje, que cambia
+ * entre versiones del driver.
+ */
+function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 11_000
+  );
+}
+
 /** Documento leído de la colección `sosalerts` con la forma que el mapeo necesita. */
 interface PersistedSosAlert {
   _id: { toString(): string };
@@ -62,9 +75,18 @@ function mapSosAlert(doc: PersistedSosAlert): SosAlertRecord {
  */
 export function createMongooseSosAlertRepository(): SosAlertRepositoryPort {
   return {
-    async create(alert: SosAlertDocument): Promise<SosAlertRecord> {
-      const created = await SosAlertModel.create(toPersisted(alert));
-      return mapSosAlert(created.toObject() as PersistedSosAlert);
+    async create(alert: SosAlertDocument): Promise<SosAlertRecord | null> {
+      try {
+        const created = await SosAlertModel.create(toPersisted(alert));
+        return mapSosAlert(created.toObject() as PersistedSosAlert);
+      } catch (error: unknown) {
+        // S4: el índice único parcial rechaza la SEGUNDA alerta abierta del
+        // perfil. Es la carrera de dos primeras pulsaciones simultáneas, y no un
+        // fallo: `null` deja que el caso de uso relea y responda por la que
+        // ganó. Cualquier otro error sigue subiendo.
+        if (isDuplicateKeyError(error)) return null;
+        throw error;
+      }
     },
 
     // S5 — la alerta abierta del perfil: estado `ACTIVE` y la más reciente

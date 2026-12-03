@@ -37,8 +37,29 @@ export class InMemorySosAlertRepository implements SosAlertRepositoryPort {
    */
   raceWinnerActivatedAt: Date | null = null;
 
-  async create(alert: SosAlertDocument): Promise<SosAlertRecord> {
+  /**
+   * S4: cuando no es `null`, la PRÓXIMA creación la rechaza el índice único
+   * parcial —espeja el E11000 del adaptador real— y el caso de uso tiene que
+   * releer y responder por la alerta que ganó. Se apaga en la misma llamada: es
+   * una carrera de una sola vez, como la de la base.
+   */
+  rejectNextCreateWithOpenAlert: Date | null = null;
+
+  async create(alert: SosAlertDocument): Promise<SosAlertRecord | null> {
     this.createCalls += 1;
+    if (this.rejectNextCreateWithOpenAlert !== null) {
+      // El ganador ya había insertado su alerta abierta: queda guardada y el
+      // perdedor recibe `null`, igual que el E11000 del índice real.
+      const winnerAt = this.rejectNextCreateWithOpenAlert;
+      this.rejectNextCreateWithOpenAlert = null;
+      const winner: SosAlertRecord = {
+        id: fakeObjectIdHex(),
+        ...alert,
+        activatedAt: winnerAt,
+      };
+      this.alerts.push(winner);
+      return null;
+    }
     const record: SosAlertRecord = { id: fakeObjectIdHex(), ...alert };
     this.alerts.push(record);
     return record;

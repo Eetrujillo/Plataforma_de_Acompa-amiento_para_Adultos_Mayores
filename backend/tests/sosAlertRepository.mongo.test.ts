@@ -16,6 +16,10 @@ import { connect, type Mongoose } from 'mongoose';
 
 import { createMongooseSosAlertRepository } from '../src/modules/sos/infrastructure/MongooseSosAlertRepository.ts';
 import { createSosAlert } from '../src/modules/sos/domain/sosAlert.ts';
+import type {
+  SosAlertDocument,
+  SosAlertRecord,
+} from '../src/modules/sos/domain/sosAlert.ts';
 import { SosAlertModel } from '../src/shared/models/SosAlert.ts';
 import { guardAcceptsUrl, isolatedUrl, teardownTestDb, testDbSegment } from './support/mongoTestDb.ts';
 
@@ -62,6 +66,20 @@ function db(): Promise<Mongoose> {
   return connecting;
 }
 
+/**
+ * S4: `create` devuelve `null` cuando el índice único parcial rechaza una
+ * segunda alerta `ACTIVE` del perfil. En los pines que esperan crearla, un
+ * `null` es un fallo del test y tiene que verse acá.
+ */
+async function createdAlert(
+  repo: ReturnType<typeof createMongooseSosAlertRepository>,
+  alert: SosAlertDocument,
+): Promise<SosAlertRecord> {
+  const created = await repo.create(alert);
+  assert.ok(created !== null, 'la alerta debería haberse creado');
+  return created;
+}
+
 async function clean(): Promise<void> {
   await db();
   await SosAlertModel.deleteMany({});
@@ -101,7 +119,7 @@ mongoTest('create persiste la alerta con su status ACTIVE y sin timestamps de Mo
   await clean();
   const repo = createMongooseSosAlertRepository();
 
-  const created = await repo.create(alertFor());
+  const created = await createdAlert(repo, alertFor());
 
   assert.equal(created.seniorId, SENIOR_ID);
   assert.equal(created.status, 'ACTIVE');
@@ -125,7 +143,7 @@ mongoTest('create persiste la alerta con su status ACTIVE y sin timestamps de Mo
 mongoTest('findOpen ignora las ATTENDED y vuelve la ACTIVE del perfil', async () => {
   await clean();
   const repo = createMongooseSosAlertRepository();
-  const abierta = await repo.create(alertFor({ activatedAt: LATER, reportedAt: LATER }));
+  const abierta = await createdAlert(repo, alertFor({ activatedAt: LATER, reportedAt: LATER }));
   // La semilla de una alerta ATENDIDA habla de un estado que esta HU no
   // escribe: es el pin de la consulta de HU-026, sembrado por el modelo.
   await SosAlertModel.create({
@@ -141,20 +159,22 @@ mongoTest('findOpen ignora las ATTENDED y vuelve la ACTIVE del perfil', async ()
   assert.equal(open.status, 'ACTIVE');
 });
 
-// S5 — la alerta abierta del perfil es LA MÁS RECIENTE, no la primera que
-// entró: se siembran dos ACTIVE en desorden a propósito.
-mongoTest('findOpen vuelve la alerta ACTIVE más reciente del perfil', async () => {
+// S5 — la consulta de la alerta abierta es del PERFIL y del estado: la de otro
+// perfil no aparece. «Dos ACTIVE del mismo perfil» ya no es un caso posible: el
+// índice único parcial lo prohíbe (S4), así que el desempate por la más
+// reciente dejó de ser alcanzable y se retiró su pin — su lugar lo ocupa el pin
+// del índice.
+mongoTest('findOpen es del perfil: la alerta abierta de otro perfil no aparece', async () => {
   await clean();
   const repo = createMongooseSosAlertRepository();
-  const vieja = await repo.create(alertFor());
-  const reciente = await repo.create(
-    alertFor({ activatedAt: LATER, reportedAt: LATER }),
-  );
-  assert.notEqual(vieja.id, reciente.id);
+  const ajena = await createdAlert(repo, { ...alertFor(), seniorId: OTHER_SENIOR_ID });
 
+  assert.equal(await repo.findOpen(SENIOR_ID), null);
+  const propia = await createdAlert(repo, alertFor({ activatedAt: LATER, reportedAt: LATER }));
   const open = await repo.findOpen(SENIOR_ID);
   assert.ok(open !== null);
-  assert.equal(open.id, reciente.id);
+  assert.equal(open.id, propia.id);
+  assert.notEqual(open.id, ajena.id);
 });
 
 // S4 — la escritura de actualización es CONDICIONAL: sobre la ACTIVE del
@@ -162,7 +182,7 @@ mongoTest('findOpen vuelve la alerta ACTIVE más reciente del perfil', async () 
 mongoTest('touchActivatedAt mueve la hora de la alerta ACTIVE y no toca reportedAt ni status', async () => {
   await clean();
   const repo = createMongooseSosAlertRepository();
-  const created = await repo.create(alertFor());
+  const created = await createdAlert(repo, alertFor());
 
   const touched = await repo.touchActivatedAt(SENIOR_ID, LATER);
   assert.ok(touched !== null);
@@ -183,7 +203,7 @@ mongoTest('touchActivatedAt mueve la hora de la alerta ACTIVE y no toca reported
 mongoTest('touchActivatedAt es condicional: una hora más vieja no matchea y no retrocede', async () => {
   await clean();
   const repo = createMongooseSosAlertRepository();
-  const created = await repo.create(
+  const created = await createdAlert(repo, 
     alertFor({ activatedAt: LATER, reportedAt: LATER }),
   );
 
@@ -203,7 +223,7 @@ mongoTest('touchActivatedAt es condicional: una hora más vieja no matchea y no 
 mongoTest('touchActivatedAt no toca las alertas de otro perfil', async () => {
   await clean();
   const repo = createMongooseSosAlertRepository();
-  const ajena = await repo.create({ ...alertFor(), seniorId: OTHER_SENIOR_ID });
+  const ajena = await createdAlert(repo, { ...alertFor(), seniorId: OTHER_SENIOR_ID });
 
   const perdida = await repo.touchActivatedAt(SENIOR_ID, LATER);
   assert.equal(perdida, null);
@@ -231,4 +251,29 @@ mongoTest('la colección sosalerts tiene el índice seniorId + status + activate
     ['status', 1],
     ['activatedAt', -1],
   ]);
+});
+
+// S4 — el invariante «una sola alerta abierta por perfil» lo garantiza el
+// MOTOR, no el orden de las lecturas: sin el índice único parcial, dos primeras
+// pulsaciones simultáneas pueden insertar dos filas ACTIVAS y `findOpen`
+// devuelve una dejando la otra invisible (advisory R3-001 de la revisión).
+mongoTest('S4: el índice único parcial rechaza una segunda alerta abierta del perfil', async () => {
+  await clean();
+  const repo = createMongooseSosAlertRepository();
+
+  const primera = await createdAlert(repo, alertFor());
+  // La segunda inserción la rechaza el índice: el adaptador traduce el E11000 a
+  // `null` y el caso de uso relee y responde la que ganó.
+  assert.equal(await repo.create(alertFor({ activatedAt: LATER, reportedAt: LATER })), null);
+
+  // Una sola fila ACTIVA, y es la primera.
+  const abierta = await repo.findOpen(SENIOR_ID);
+  assert.ok(abierta !== null);
+  assert.equal(abierta.id, primera.id);
+
+  // Y el índice no estorba a una alerta atendida (HU-026): el parcial sólo
+  // cubre `status: 'ACTIVE'`, así que convivir con una cerrada es posible.
+  await SosAlertModel.updateOne({ _id: primera.id }, { $set: { status: 'ATTENDED' } });
+  const otra = await repo.create(alertFor({ activatedAt: LATER, reportedAt: LATER }));
+  assert.ok(otra !== null, 'con la anterior atendida, una nueva alerta abierta entra');
 });

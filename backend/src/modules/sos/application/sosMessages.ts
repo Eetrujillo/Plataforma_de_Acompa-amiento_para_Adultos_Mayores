@@ -57,3 +57,12 @@ export function invalidBodyError(field?: string): AppError {
     field === undefined ? undefined : { field },
   );
 }
+
+/**
+ * S4: dos primeras pulsaciones simultáneas se resuelven con el índice único: la
+ * que pierde relee y responde la que ganó. Este código es el residuo imposible
+ * —la que ganó desapareció entre el rechazo de la inserción y la relectura,
+ * porque HU-026 la atendió—, y se responde `409` en vez de reintentar sin fin.
+ */
+export const SOS_CONFLICT_MESSAGE =
+  'Otra activación del SOS ganó la carrera: volvé a intentar';

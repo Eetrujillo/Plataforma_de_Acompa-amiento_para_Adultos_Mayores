@@ -417,6 +417,35 @@ test('S4: si la escritura condicional pierde la carrera, relee y responde la ale
   });
 });
 
+test('S4: si el índice rechaza la inserción simultánea, responde la alerta que ganó', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+    const tokenAdulto = seniorSession(harness, seniorId, 'adulto2@manual.test');
+
+    // Dos primeras pulsaciones a la vez: las dos leyeron «no hay alerta
+    // abierta» y las dos intentaron insertar. El índice único parcial deja
+    // pasar a una; a la otra el adaptador le devuelve `null` (E11000) y el caso
+    // de uso RELEE y responde por la ganadora — sin un segundo documento
+    // ACTIVO, que es lo que el índice garantiza (advisory R3-001).
+    harness.sosAlertRepo.rejectNextCreateWithOpenAlert = new Date('2026-01-01T00:00:40.000Z');
+    const perdedor = await post(
+      base,
+      sosPath(seniorId),
+      { activatedAt: '2026-01-01T00:00:10Z' },
+      auth(tokenAdulto),
+    );
+
+    assert.equal(perdedor.status, 200, `cuerpo: ${perdedor.text}`);
+    const alerta = alertOf(perdedor);
+    assert.equal(alerta.activatedAt, '2026-01-01T00:00:40.000Z', 'la hora de la que ganó');
+    // Una sola fila ACTIVA en la colección: la invariante de S4 no se rompió.
+    assert.equal(harness.sosAlertRepo.alerts.length, 1);
+    assert.equal(harness.sosAlertRepo.createCalls, 1);
+  });
+});
+
 // ─── S5: la lectura de la alerta abierta ──────────────────────────────────
 
 test('S5: GET devuelve la alerta abierta o null; el adulto y toda la red de cuidadores leen', async () => {
