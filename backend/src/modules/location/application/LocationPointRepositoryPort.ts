@@ -33,4 +33,15 @@ export interface LocationPointRepositoryPort {
    * Mongo.
    */
   deletePointsCapturedBefore(cutoff: Date): Promise<number>;
+
+  /**
+   * HU-027/S4: borra TODOS los puntos del perfil, sin mirar la fecha — la
+   * revocación del consentimiento elimina el dato porque su finalidad
+   * desapareció (C6), no porque venció la retención (a éso responde el
+   * método de arriba, S5). Devuelve el conteo exacto de lo borrado y jamás
+   * toca los puntos de otro perfil: el corte por perfil lo compone la
+   * revocación, y `sosalerts` queda entero (C8) — la ubicación de una
+   * alerta no es un punto de seguimiento.
+   */
+  deletePointsOfSenior(seniorId: string): Promise<number>;
 }

@@ -15,7 +15,11 @@
  *   punto fuera de la ventana (más de 60 s al futuro, más de 30 días al
  *   pasado) también, y NADA de eso escribe;
  * - S3: el rastreo es agregado — dos envíos guardan dos puntos, nunca un
- *   update.
+ *   update;
+ * - S4 (T3): el punto exige un consentimiento VIGENTE (`POST
+ *   …/location-consent`): sin él `403 LOCATION_CONSENT_REQUIRED` y NADA se
+ *   guarda; después de revocar (`DELETE`) vuelve el `403`; la autoridad
+ *   (S3) se juzga ANTES del consentimiento.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,12 +28,14 @@ import jwt from 'jsonwebtoken';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../src/modules/seniors/application/loadAccessibleSenior.ts';
 import {
   INVALID_BODY_MESSAGE,
+  LOCATION_CONSENT_REQUIRED_MESSAGE,
   LOCATION_SENIOR_ONLY_MESSAGE,
 } from '../src/modules/location/application/locationMessages.ts';
 import {
   FIXED_NOW,
   TEST_JWT_SECRET,
   VALID_BODY,
+  del,
   errorEnvelope,
   makeHarness,
   post,
@@ -111,6 +117,17 @@ function locationPath(seniorId: string): string {
   return `${SENIORS}/${seniorId}/location`;
 }
 
+/** HU-027/S4: el consentimiento se otorga por la MISMA vía HTTP que usa el teléfono. */
+function consentPath(seniorId: string): string {
+  return `${SENIORS}/${seniorId}/location-consent`;
+}
+
+/** S4: otorga el consentimiento (y falla ruidosamente si la ruta no lo responde). */
+async function grantConsent(base: string, seniorId: string, seniorToken: string): Promise<void> {
+  const granted = await post(base, consentPath(seniorId), {}, auth(seniorToken));
+  assert.equal(granted.status, 200, `cuerpo: ${granted.text}`);
+}
+
 /** S3: una medición GPS plausible, 60 s antes del reloj del arnés. */
 function validBody(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -128,6 +145,9 @@ test('S3: el adulto mayor envía su punto y queda con recordedAt del reloj del s
     const caregiver = await seedCaregiver(harness, base, 'punto-ok@example.com');
     const seniorId = await createSenior(base, caregiver.token);
     const seniorToken = seniorSession(harness, seniorId, 'rosa-punto@example.com');
+    // S4: el consentimiento vigente del perfil es un requisito del punto
+    // (T3); el arnés lo otorga por la ruta real antes del envío.
+    await grantConsent(base, seniorId, seniorToken);
 
     const recorded = await post(base, locationPath(seniorId), validBody(), auth(seniorToken));
 
@@ -158,7 +178,7 @@ test('S3: el adulto mayor envía su punto y queda con recordedAt del reloj del s
   });
 });
 
-test('S3: un familiar vinculado no escribe puntos — 403 LOCATION_SENIOR_ONLY y nada guardado', async () => {
+test('S3: un familiar vinculado no escribe puntos — 403 LOCATION_SENIOR_ONLY y nada guardado (aún sin consentimiento: la autoridad va ANTES del consentimiento)', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
     const caregiver = await seedCaregiver(harness, base, 'familiar-punto@example.com');
@@ -263,6 +283,10 @@ async function assertRejected(
     const caregiver = await seedCaregiver(harness, base, 'punto-rechazado@example.com');
     const seniorId = await createSenior(base, caregiver.token);
     const seniorToken = seniorSession(harness, seniorId, 'rosa-rechazado@example.com');
+    // S4: la forma rota del punto se juzga sólo con el consentimiento
+    // vigente; una forma rota sin consentimiento respondería el `403` del
+    // consentimiento, y este pin exige el `400` del punto.
+    await grantConsent(base, seniorId, seniorToken);
 
     const recorded = await post(base, locationPath(seniorId), body, auth(seniorToken));
 
@@ -284,6 +308,7 @@ test('S3: dos envíos guardan dos puntos — rastrear es agregar, nunca actualiz
     const caregiver = await seedCaregiver(harness, base, 'dos-puntos@example.com');
     const seniorId = await createSenior(base, caregiver.token);
     const seniorToken = seniorSession(harness, seniorId, 'rosa-dos@example.com');
+    await grantConsent(base, seniorId, seniorToken);
 
     const first = await post(base, locationPath(seniorId), validBody(), auth(seniorToken));
     assert.equal(first.status, 201, `cuerpo: ${first.text}`);
@@ -308,6 +333,108 @@ test('S3: dos envíos guardan dos puntos — rastrear es agregar, nunca actualiz
     assert.equal(
       (second.json as { location: { recordedAt: string } }).location.recordedAt,
       new Date(FIXED_NOW.getTime() + 60_000).toISOString(),
+    );
+  });
+});
+
+// ─── HU-027/S4 (T3): el consentimiento vigente bloquea el punto ──────────────
+
+test('S4: sin consentimiento el punto es 403 LOCATION_CONSENT_REQUIRED y no se guarda', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const caregiver = await seedCaregiver(harness, base, 'punto-sin-consente@example.com');
+    const seniorId = await createSenior(base, caregiver.token);
+    const seniorToken = seniorSession(harness, seniorId, 'rosa-sin-consente@example.com');
+
+    const recorded = await post(base, locationPath(seniorId), validBody(), auth(seniorToken));
+
+    assert.equal(recorded.status, 403, `cuerpo: ${recorded.text}`);
+    const envelope = errorEnvelope(recorded.json);
+    assert.equal(envelope.code, 'LOCATION_CONSENT_REQUIRED');
+    assert.equal(envelope.message, LOCATION_CONSENT_REQUIRED_MESSAGE);
+    // El 403 no confirma detalles: nada se escribió (S4: el punto no entra
+    // sin la finalidad consentida).
+    assert.equal(envelope.details, undefined);
+    assert.equal(harness.locationPointRepo.points.length, 0);
+    assert.equal(harness.locationPointRepo.createCalls, 0);
+  });
+});
+
+test('S4: después de otorgar el consentimiento el MISMO punto se guarda', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const caregiver = await seedCaregiver(harness, base, 'punto-consentido@example.com');
+    const seniorId = await createSenior(base, caregiver.token);
+    const seniorToken = seniorSession(harness, seniorId, 'rosa-consentido@example.com');
+    const antes = await post(base, locationPath(seniorId), validBody(), auth(seniorToken));
+    assert.equal(antes.status, 403, `cuerpo: ${antes.text}`);
+
+    // La ruta real de S4 abre el grifo: el MISMO cuerpo que el `403`
+    // rechazó ahora se guarda con el `201` del contrato (S3), sin reenvíos
+    // del teléfono que cambien una coma.
+    await grantConsent(base, seniorId, seniorToken);
+    const despues = await post(base, locationPath(seniorId), validBody(), auth(seniorToken));
+
+    assert.equal(despues.status, 201, `cuerpo: ${despues.text}`);
+    assert.equal(harness.locationPointRepo.points.length, 1);
+    assert.equal(harness.locationPointRepo.createCalls, 1);
+    assert.equal(
+      (despues.json as { location: { recordedAt: string } }).location.recordedAt,
+      FIXED_NOW.toISOString(),
+    );
+  });
+});
+
+test('S4: después de revocar el consentimiento el punto es 403 de nuevo', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const caregiver = await seedCaregiver(harness, base, 'punto-rerevocado@example.com');
+    const seniorId = await createSenior(base, caregiver.token);
+    const seniorToken = seniorSession(harness, seniorId, 'rosa-rerevocado@example.com');
+    await grantConsent(base, seniorId, seniorToken);
+
+    // S4/C6: la finalidad desapareció con la revocación — enviar otro punto
+    // con la sesión intacta vuelve al `403 LOCATION_CONSENT_REQUIRED`.
+    const granted = await del(base, consentPath(seniorId), auth(seniorToken));
+    assert.equal(granted.status, 200, `cuerpo: ${granted.text}`);
+    const despues = await post(
+      base,
+      locationPath(seniorId),
+      validBody({ capturedAt: new Date(FIXED_NOW.getTime() - 90_000).toISOString() }),
+      auth(seniorToken),
+    );
+
+    assert.equal(despues.status, 403, `cuerpo: ${despues.text}`);
+    assert.equal(errorEnvelope(despues.json).code, 'LOCATION_CONSENT_REQUIRED');
+    assert.equal(harness.locationPointRepo.points.length, 0);
+    assert.equal(harness.locationPointRepo.createCalls, 0);
+  });
+});
+
+test('S3: reenviar el MISMO punto con sesión activa guarda un segundo documento — nunca un update', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const caregiver = await seedCaregiver(harness, base, 'punto-reenvio@example.com');
+    const seniorId = await createSenior(base, caregiver.token);
+    const seniorToken = seniorSession(harness, seniorId, 'rosa-reenvio@example.com');
+    await grantConsent(base, seniorId, seniorToken);
+    const body = validBody();
+
+    const primero = await post(base, locationPath(seniorId), body, auth(seniorToken));
+    assert.equal(primero.status, 201, `cuerpo: ${primero.text}`);
+    const segundo = await post(base, locationPath(seniorId), body, auth(seniorToken));
+    assert.equal(segundo.status, 201, `cuerpo: ${segundo.text}`);
+
+    // Append puro: dos envíos idénticos son DOS puntos con `id` distinto —
+    // el rastreo es historia, el upsert no existe (S3).
+    assert.equal(harness.locationPointRepo.points.length, 2);
+    assert.notEqual(
+      harness.locationPointRepo.points[0]?.id,
+      harness.locationPointRepo.points[1]?.id,
+    );
+    assert.notEqual(
+      (primero.json as { location: { id: string } }).location.id,
+      (segundo.json as { location: { id: string } }).location.id,
     );
   });
 });

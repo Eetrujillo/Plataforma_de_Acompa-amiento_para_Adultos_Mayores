@@ -151,6 +151,24 @@ export function createSeniorRoutes(
   // adulto y el dato es SUYO: por eso un cuidador vinculado tampoco manda
   // puntos.
   router.post('/:id/location', requireSession, requireActivityActor, locationController.record);
+  // HU-027/S4 (T3): las rutas del consentimiento, juntas del punto y con los
+  // MISMOS dos guards `requireSession` + `requireActivityActor`: la
+  // autoridad fina — sólo `SENIOR_SELF` otorga y revoca, C4/C6 — la
+  // resuelve el caso de uso (que no escribe por 403 ni inventa instantes).
+  // `POST` es idempotente conservando el `grantedAt` original y `DELETE`
+  // borra los puntos del perfil en el mismo acto, con `200` siempre.
+  router.post(
+    '/:id/location-consent',
+    requireSession,
+    requireActivityActor,
+    locationController.grantConsent,
+  );
+  router.delete(
+    '/:id/location-consent',
+    requireSession,
+    requireActivityActor,
+    locationController.revokeConsent,
+  );
   // HU-015: editar la serie de una actividad (`docs/activities-api.md`, «Editar
   // una actividad»). `:activityId` puede ser cualquier ocurrencia: la unidad que
   // se edita es la serie y el alcance lo decide el caso de uso (S4).

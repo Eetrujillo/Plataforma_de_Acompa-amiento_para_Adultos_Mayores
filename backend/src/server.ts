@@ -20,7 +20,10 @@ import { createActivityApprovalResetAdapter } from './modules/activities/index.t
 import { createMongooseLogEntryRepository } from './modules/logbook/index.ts';
 import { createMongooseSosAlertRepository } from './modules/sos/index.ts';
 import { createSafeSosNotifier, createSosRealtime } from './modules/sos/index.ts';
-import { createMongooseLocationPointRepository } from './modules/location/index.ts';
+import {
+  createMongooseLocationPointRepository,
+  createSeniorLocationConsentAdapter,
+} from './modules/location/index.ts';
 import {
   createMongoosePairingSeniorReader,
   createMongoosePairingTokenRepository,
@@ -86,6 +89,9 @@ async function main(): Promise<void> {
   // `seniorActor` de abajo — sólo el adulto mayor envía puntos (S3) — y la
   // purga a 30 días es de la fecha de captura (S5), con los índices del modelo.
   const locationPointRepository = createMongooseLocationPointRepository();
+  // HU-027/S4: el consentimiento de ubicación vive EN el documento User del
+  // perfil; el adaptador lo toca a través del puerto del slice location.
+  const seniorLocationConsents = createSeniorLocationConsentAdapter();
   // HU-017/S7: decidir una actividad no lo autoriza el vínculo sino la relación
   // con el perfil, así que es un puerto aparte sobre el mismo repositorio: una
   // sola definición de quién es el cuidador de confianza (S6).
@@ -171,6 +177,11 @@ async function main(): Promise<void> {
       // igual que el del SOS: el adaptador se instancia acá y el router no
       // arma ninguno por su cuenta, así que un olvido rompe el arranque.
       locationPointRepository,
+      // HU-027/S4: otorgar/revocar el consentimiento y bloquear el punto sin
+      // él. Puerto OBLIGATORIO, como el de los puntos: el adaptador se
+      // instancia acá y el router no arma ninguno por su cuenta, así que un
+      // olvido rompe el arranque, no el primer pedido.
+      locationConsents: seniorLocationConsents,
       // HU-026/S6: el notificador del canal envuelto en el seguro — un canal
       // caído deja un `warn` y nunca rompe el `201`/`200` de la alerta.
       sosNotifier: createSafeSosNotifier(sosRealtime.notifier, logger),

@@ -43,6 +43,7 @@ import {
   createLocationController,
 } from '../location/index.ts';
 import type {
+  LocationConsentPort,
   LocationPointRepositoryPort,
 } from '../location/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
@@ -195,6 +196,16 @@ export interface SeniorsDependencies {
    * como un `500` en el primer pedido.
    */
   locationPointRepository: LocationPointRepositoryPort;
+  /**
+   * HU-027/S4 (T3): el puerto del CONSENTIMIENTO de ubicación del perfil.
+   * **Puerto OBLIGATORIO**, por el mismo motivo que `locationPointRepository`:
+   * en producción es `createSeniorLocationConsentAdapter()` (maneja la
+   * colección `users`, que es del slice seniors) y se instancia en el
+   * composition root (`server.ts`). Una composición sin él no otorga ni
+   * revoca consentimiento y no bloquea el punto sin consentimiento — el
+   * olvido tiene que romper el arranque, no aparecer en el primer pedido.
+   */
+  locationConsents: LocationConsentPort;
 }
 
 /**
@@ -326,6 +337,10 @@ export function buildSeniorsRouter(
   // del repositorio de la colección.
   const locationUseCases = buildLocationUseCases({
     locationPoints: deps.locationPointRepository,
+    // HU-027/S4: el consentimiento es la MISMA regla de autoridad (sólo
+    // `SENIOR_SELF`): los TRES casos de uso del slice location comparten la
+    // instancia `seniorActor` de arriba y este puerto de consentimiento.
+    consents: deps.locationConsents,
     seniorActors: deps.seniorActor,
     clock: { now: deps.clock },
   });

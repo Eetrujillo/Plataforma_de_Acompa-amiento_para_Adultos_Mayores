@@ -206,3 +206,40 @@ mongoTest('deletePointsCapturedBefore borra sólo lo anterior al corte y no toca
   const guardado = await LocationPointModel.findById(exacto.id).lean();
   assert.ok(guardado !== null);
 });
+
+// HU-027/S4 (T3) — la revocación del consentimiento borra los puntos DEL
+// PERFIL, sin mirar la fecha (la finalidad desapareció, C6), deja a los otros
+// perfiles intactos y JAMÁS toca `sosalerts`: el `location` de una alerta no
+// es un punto de seguimiento (C8).
+mongoTest('deletePointsOfSenior borra sólo los puntos de ese perfil y deja sosalerts intacto', async () => {
+  await clean();
+  const repo = createMongooseLocationPointRepository();
+  const HOY = new Date(CAPTURED); 
+  await repo.create(pointFor({ capturedAt: HOY }));
+  await repo.create(pointFor({ capturedAt: RECORDED }));
+  await repo.create({ ...pointFor({ capturedAt: HOY }), seniorId: OTHER_SENIOR_ID });
+  await SosAlertModel.create({
+    seniorId: SENIOR_ID,
+    status: 'ACTIVE',
+    activatedAt: HOY,
+    reportedAt: HOY,
+    location: { lat: 4.711, lng: -74.0721, accuracy: 8, capturedAt: HOY },
+  });
+
+  const borrados = await repo.deletePointsOfSenior(SENIOR_ID);
+  assert.equal(borrados, 2, 'los dos puntos del perfil, cualquiera sea su fecha');
+
+  const restantes = await LocationPointModel.find().lean<PersistedLocationPoint[]>();
+  assert.equal(restantes.length, 1);
+  assert.equal(restantes[0]?.seniorId.toString(), OTHER_SENIOR_ID);
+
+  const alerts = await SosAlertModel.find().lean();
+  assert.equal(alerts.length, 1, 'C8: el `location` de la alerta no es un punto de seguimiento');
+  const alerta = alerts[0];
+  assert.ok(alerta !== null && alerta !== undefined);
+  const storedAlert = alerta as unknown as { location?: { lat?: number } };
+  assert.equal(storedAlert.location?.lat, 4.711, 'la ubicación de la alerta queda');
+
+  // Idempotente: borrar lo ya borrado devuelve 0, no un error.
+  assert.equal(await repo.deletePointsOfSenior(SENIOR_ID), 0);
+});

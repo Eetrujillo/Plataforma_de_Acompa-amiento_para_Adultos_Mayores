@@ -1,5 +1,6 @@
 /**
- * HU-027 — los mensajes que el cliente ve en la ruta del punto de seguimiento.
+ * HU-027 — los mensajes que el cliente ve en las rutas del slice location.
+ * Desde T3 son las del punto de seguimiento (S3) Y del consentimiento (S4).
  *
  * DECISIÓN DE FRONTERA (la misma de `sosMessages.ts` y `logbookMessages.ts`):
  * este slice NO importa mensajes de otro slice. Los códigos
@@ -35,6 +36,21 @@ export function locationSeniorOnlyError(): AppError {
 
 /** S3: un campo que esta HU no define se rechaza; el mensaje no nombra cuál. */
 export const INVALID_BODY_MESSAGE = 'El cuerpo del pedido no tiene el formato esperado';
+/**
+ * S4: el consentimiento vigente es un requisito del punto (C4/C6). El
+ * mensaje nombra lo que falta, no quién lo pide — la misma brevedad del
+ * resto de los códigos del slice.
+ */
+export const LOCATION_CONSENT_REQUIRED_MESSAGE =
+  'El adulto mayor no tiene un consentimiento de ubicación vigente';
+
+/**
+ * S4: el `403` de un punto de seguimiento sin la finalidad consentida —
+ * respuesta UNICA para nunca-otorgado y revocado, en UN constructor.
+ */
+export function locationConsentRequiredError(): AppError {
+  return new AppError(403, 'LOCATION_CONSENT_REQUIRED', LOCATION_CONSENT_REQUIRED_MESSAGE);
+}
 
 /**
  * S3: el `400` del cuerpo, con `details.field` cuando hay campo que marcar.

@@ -15,7 +15,11 @@
  *      teléfono del adulto, y un familiar vinculado —también el de
  *      confianza— recibe `403 LOCATION_SENIOR_ONLY` SIN escribir: la
  *      ubicación del adulto no es un dato que la red pida a un cuidador.
- *      // HU-027/S4 (T3): el consentimiento bloquea este endpoint
+ *   2b. CONSENTIMIENTO (S4, T3): DESPUÉS de la autoridad va el
+ *       consentimiento vigente del perfil — otorgado y no revocado —, en UN
+ *       código `403 LOCATION_CONSENT_REQUIRED`; si falta, nada se escribe
+ *       ni el reloj se consume (S3).
+ *
  *   3. RELOJ (S3): UNA sola lectura, DESPUÉS de la autoridad — un `404` no
  *      la consume. El mismo instante sella `recordedAt` y juzga la ventana.
  *   4. PUNTO (S3): `parseGeoPoint` con la VENTANA de la retención (60 s al
@@ -38,17 +42,22 @@ import {
   createLocationPoint,
 } from '../domain/locationPoint.ts';
 import type { LocationPointRecord } from '../domain/locationPoint.ts';
+import { LOCATION_RETENTION_MS } from '../domain/locationRetention.ts';
+import type { LocationConsentPort } from './LocationConsentPort.ts';
 import type { LocationPointRepositoryPort } from './LocationPointRepositoryPort.ts';
 import type { SeniorActorPort } from './SeniorActorPort.ts';
-import { invalidBodyError, locationSeniorOnlyError } from './locationMessages.ts';
+import {
+  invalidBodyError,
+  locationConsentRequiredError,
+  locationSeniorOnlyError,
+} from './locationMessages.ts';
 
-/**
- * S3: la ventana de la retención. 60 segundos al FUTURO (la tolerancia del
- * validador) y 30 días al PASADO: es el MISMO plazo de la purga de S5, de
- * modo que un punto que se acepte siempre sobreviva su primer corte y la
- * purga jamás borre enseguida lo que acabamos de guardar.
- */
-const LOCATION_POINT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+// S3: la ventana es la MISMA retención de la purga, en UNA sola definición
+// del dominio (locationRetention): 60 segundos al FUTURO (la tolerancia del
+// validador) y 30 días al PASADO, de modo que un punto que se acepte siempre
+// sobreviva su primer corte y la purga jamás borre enseguida lo que acabamos
+// de guardar. Renombrado local que conserva el nombre del caller.
+const LOCATION_POINT_MAX_AGE_MS = LOCATION_RETENTION_MS;
 
 /** S3: los únicos campos que esta HU define EN EL CUERPO entero (es el punto). */
 const REQUEST_FIELDS: readonly string[] = ['lat', 'lng', 'accuracy', 'capturedAt'];
@@ -88,15 +97,19 @@ function requestShape(body: unknown): void {
 
 export class RecordLocation {
   private readonly locationPoints: LocationPointRepositoryPort;
+  /** HU-027/T3: el consentimiento vigente del perfil, del puerto propio del slice. */
+  private readonly consents: LocationConsentPort;
   private readonly seniorActors: SeniorActorPort;
   private readonly clock: { now(): Date };
 
   constructor(deps: {
     locationPoints: LocationPointRepositoryPort;
+    consents: LocationConsentPort;
     seniorActors: SeniorActorPort;
     clock: { now(): Date };
   }) {
     this.locationPoints = deps.locationPoints;
+    this.consents = deps.consents;
     this.seniorActors = deps.seniorActors;
     this.clock = deps.clock;
   }
@@ -122,7 +135,20 @@ export class RecordLocation {
       throw locationSeniorOnlyError();
     }
 
-    // HU-027/S4 (T3): el consentimiento bloquea este endpoint
+    // HU-027/S4 (T3): el punto exige un consentimiento VIGENTE del perfil —
+    // otorgado y no revocado. Nunca otorgado o revocado responde el MISMO
+    // `403 LOCATION_CONSENT_REQUIRED` y NO escribe (C4/C6): el rastreo sin
+    // la finalidad consentida sería el dato que la Ley 1581 no admite
+    // conservar. El caso de uso lee el consentimiento por el puerto propio
+    // del slice; la revocación de `RevokeLocationConsent` deja este estado
+    // exactamente en «revocado», así que el mismo acto que borra los puntos
+    // vuelve a cerrar el grifo. Va DESPUÉS de la autoridad (el 404/403 de
+    // relación manda primero) y ANTES de la única lectura del reloj: un 403
+    // de consentimiento no consume nada que la ventana necesite.
+    const consent = await this.consents.findConsent(senior.id);
+    if (consent === null || consent.grantedAt === null || consent.revokedAt !== null) {
+      throw locationConsentRequiredError();
+    }
 
     // S3: UNA sola lectura del reloj por pedido, después de la autoridad: el
     // mismo instante sella `recordedAt` y juzga la ventana del punto.

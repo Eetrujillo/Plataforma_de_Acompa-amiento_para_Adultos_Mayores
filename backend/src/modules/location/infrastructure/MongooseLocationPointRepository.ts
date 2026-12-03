@@ -1,6 +1,7 @@
 import { LocationPointModel } from '../../../shared/models/LocationPoint.ts';
 import type { LocationPointDocument, LocationPointRecord } from '../domain/locationPoint.ts';
 import type { LocationPointRepositoryPort } from '../application/LocationPointRepositoryPort.ts';
+import { isObjectIdHex } from '../../seniors/domain/seniorLink.ts';
 
 /** Documento leído de la colección `locationpoints` con la forma que el mapeo necesita. */
 interface PersistedLocationPoint {
@@ -80,6 +81,16 @@ export function createMongooseLocationPointRepository(): LocationPointRepository
       const result = await LocationPointModel.deleteMany({
         capturedAt: { $lt: cutoff },
       });
+      return result.deletedCount ?? 0;
+    },
+
+    // HU-027/S4: el corte POR PERFIL de la revocación — sin fecha, de una
+    // sola pasada y jamás tocando otros perfiles. Un id mal formado no llega
+    // al driver (un ObjectId inválido en el filtro sería un `500`): no hay
+    // puntos de un perfil mal formado y el conteo honesto es 0.
+    async deletePointsOfSenior(seniorId: string): Promise<number> {
+      if (!isObjectIdHex(seniorId)) return 0;
+      const result = await LocationPointModel.deleteMany({ seniorId });
       return result.deletedCount ?? 0;
     },
   };
