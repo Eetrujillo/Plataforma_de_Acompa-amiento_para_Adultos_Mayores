@@ -297,8 +297,9 @@ test('S3: los bordes de la ventana son inclusivos y un offset explícito vale', 
     );
     assert.equal(pasado.status, 201, `cuerpo: ${pasado.text}`);
     assert.equal(alertOf(pasado).activatedAt, '2025-12-31T00:00:00.000Z');
-    // El offset expresado en hora local de Bogotá es el que SÍ conserva la
-    // hora real del toque (HU-029): el servidor lo guarda sin redisolverlo.
+    // Un offset explícito denota el MISMO instante y se acepta; lo que se
+    // conserva es el instante del toque (HU-029), no la forma de escribirlo: la
+    // respuesta lo devuelve en UTC `Z`, como todo el contrato.
     const offset = await post(
       base,
       sosPath(madrid),

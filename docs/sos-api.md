@@ -61,7 +61,11 @@ sólo por eso, este campo viene del cliente; **todo lo demás que parece hora lo
 - `reportedAt` es **siempre** del servidor: el instante del reloj leído **una sola vez** por
   pedido. La diferencia entre `reportedAt` y `activatedAt` es la que después deja ver cuánto
   tardó en llegar la alerta.
-- La hora se guarda tal como el cliente la expresó (`Z` u offset): el servidor no la redisuelve.
+- El cliente puede expresar el instante con `Z` o con **cualquier offset** (`-05:00`): los dos son el
+  mismo instante y se guarda **el instante**, no el texto. La respuesta lo devuelve siempre en **UTC
+  `Z`**, como el resto del contrato: el offset es una forma de escribir la hora, no un dato que la
+  alerta conserve. Lo que se preserva —y es lo que HU-029 exige— es la **hora real del toque**: un
+  `2025-12-30T19:00:00-05:00` vuelve como `2025-12-31T00:00:00.000Z`, que es el mismo momento.
 
 Validación de `activatedAt` (S3), un solo código para todo:
 
