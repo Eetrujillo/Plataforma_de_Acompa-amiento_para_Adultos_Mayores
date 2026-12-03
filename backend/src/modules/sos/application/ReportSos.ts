@@ -1,0 +1,190 @@
+/**
+ * HU-024/T3 — caso de uso: activar el SOS por presión sostenida (S2-S4, S8).
+ *
+ * Recibe el `seniorId` del path y el ACTOR de la sesión —id y rol, nunca del
+ * cuerpo— y el cuerpo crudo. El orden de los pasos es el del contrato y
+ * ninguno escribe antes de tiempo:
+ *
+ *   1. FORMA del cuerpo: `activatedAt` OPCIONAL, y nada más. Un campo que la
+ *      HU no define es `400 INVALID_BODY` con `details.field` en vez de
+ *      ignorarse (S2): un `status`, un `reportedAt` o un `id` en el cuerpo
+ *      harían creer que la alerta quedó con el estado o la hora que mandó.
+ *   2. FORMA de la hora (S3): si viene, tiene que ser un instante ISO-8601 con
+ *      zona. Se juzga ANTES de la autoridad — igual que la `date` de la
+ *      bitácora, un pedido mal formado no consulta la base ni la relación. La
+ *      VENTANA (60 s de futuro, 24 h de pasado) no se puede juzgar acá porque
+ *      depende del reloj: va en el paso 5, con la UNICA lectura.
+ *   3. AUTORIDAD (S2): el puerto de RELACIÓN devuelve el perfil con la
+ *      relación del actor. `null` es ajeno, inexistente o mal formado: el
+ *      MISMO `404 SENIOR_NOT_FOUND` del slice, sin `details`. Cualquier
+ *      familiar vinculado —también el de confianza— recibe `403
+ *      SOS_SENIOR_ONLY`: la presión sostenida es del adulto, y un cuidador no
+ *      puede disparar una alarma en un teléfono ajeno. Sin escribir nada.
+ *   4. RELOJ (S3): UNA sola lectura, DESPUÉS de la autoridad — un `404` no la
+ *      consume. El mismo instante sella `reportedAt` y da el `activatedAt`
+ *      por defecto cuando el cuerpo no trajo hora.
+ *   5. VENTANA (S3): la hora recibida se juzga contra ese `now`; fuera de la
+ *      ventana es `400 INVALID_ACTIVATED_AT` — el MISMO código y el mismo
+ *      campo que la forma rota, en UN solo constructor.
+ *   6. ALERTA ABIERTA (S4): si ya hay una `ACTIVE` para el perfil, el plan
+ *      puro del dominio decide si hay que mover la hora:
+ *      - `KEEP` — la más vieja no retrocede y el empate no reescribe: se
+ *        responde la MISMA alerta, `200`, sin tocar la base;
+ *      - `MOVE` — una sola escritura condicional sobre la `ACTIVE`. Si matchea,
+ *        `200` con la alerta movida. Si NO matchea (otro pedido movió la hora
+ *        primero), se RELEE: el perdedor responde por la alerta que ganó —el
+ *        mismo criterio de HU-017/HU-019, no se asume conflicto por un `null`—.
+ *   7. ALERTA NUEVA (S2): si no hay ninguna abierta, la fábrica arma el
+ *      documento y el puerto lo guarda: `201` con el sobre `{ alert }`.
+ *
+ * La hora la manda el cliente por una sola razón (S3): conservar la hora real
+ * de un toque encolado sin red (HU-029). `reportedAt` SIEMPRE es del servidor,
+ * y la diferencia entre los dos deja ver cuánto tardó en llegar la alerta.
+ */
+import { AppError } from '../../../shared/errors/AppError.ts';
+import { SENIOR_NOT_FOUND_MESSAGE } from '../../seniors/application/loadAccessibleSenior.ts';
+import {
+  createSosAlert,
+  isActivationInstant,
+  isWithinActivationWindow,
+  planActivatedAtMove,
+} from '../domain/sosAlert.ts';
+import type { SosAlertRecord } from '../domain/sosAlert.ts';
+import type { SeniorActorPort } from './SeniorActorPort.ts';
+import type { SosAlertRepositoryPort } from './SosAlertRepositoryPort.ts';
+import { invalidActivatedAtError, invalidBodyError, SOS_SENIOR_ONLY_MESSAGE } from './sosMessages.ts';
+
+/** S2: el único campo que esta HU define en el cuerpo del pedido. */
+const REQUEST_FIELDS: readonly string[] = ['activatedAt'];
+
+export interface ReportSosCommand {
+  /** El `:id` del path: el perfil del adulto mayor que activó la alarma. */
+  readonly seniorId: string;
+  /** La sesión, nunca el cuerpo: id y rol del actor. */
+  readonly actorId: string;
+  /** S2: `CAREGIVER` o `SENIOR`; el puerto resuelve qué relación tiene. */
+  readonly actorRole: string;
+  /** El cuerpo crudo del pedido: la forma se valida acá, en un solo lugar. */
+  readonly body: unknown;
+}
+
+/** S2/S4: el sobre de la respuesta, con la bandera del 201/200. */
+export interface ReportSosResult {
+  /** La alerta que LA RESPUESTA entrega: la recién creada o la que ganó. */
+  readonly alert: SosAlertRecord;
+  /** `true` cuando el pedido la creó (`201`); `false` cuando ya había una (`200`). */
+  readonly created: boolean;
+}
+
+/**
+ * S2: la forma del cuerpo, en un solo lugar. Un cuerpo vacío (`{}`) es el
+ * pedido sin hora: el reloj del servidor la fija en el paso 4.
+ */
+function requestActivatedAt(body: unknown): { readonly activatedAt?: string } {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw invalidBodyError();
+  }
+  const raw = body as Record<string, unknown>;
+  for (const field of Object.keys(raw)) {
+    if (REQUEST_FIELDS.includes(field)) continue;
+    throw invalidBodyError(field);
+  }
+  return { activatedAt: raw['activatedAt'] as string | undefined };
+}
+
+export class ReportSos {
+  private readonly sosAlerts: SosAlertRepositoryPort;
+  private readonly seniorActors: SeniorActorPort;
+  private readonly clock: { now(): Date };
+
+  constructor(deps: {
+    sosAlerts: SosAlertRepositoryPort;
+    seniorActors: SeniorActorPort;
+    clock: { now(): Date };
+  }) {
+    this.sosAlerts = deps.sosAlerts;
+    this.seniorActors = deps.seniorActors;
+    this.clock = deps.clock;
+  }
+
+  async execute(command: ReportSosCommand): Promise<ReportSosResult> {
+    const request = requestActivatedAt(command.body);
+
+    // S3: la FORMA de la hora se juzga ANTES de la autoridad, con el mismo
+    // criterio de la `date` de la bitácora: un pedido mal formado no consulta
+    // la colección ni la relación. La ventana llega en el paso 5.
+    if (
+      request.activatedAt !== undefined &&
+      !isActivationInstant(request.activatedAt)
+    ) {
+      throw invalidActivatedAtError();
+    }
+
+    // S2: la autoridad es la de RELACIÓN, la misma del resto de los slices.
+    // `null` es ajeno, inexistente o mal formado: el 404 uniforme del slice.
+    const senior = await this.seniorActors.resolveSeniorActor(command.seniorId, {
+      id: command.actorId,
+      role: command.actorRole,
+    });
+    if (senior === null) {
+      throw new AppError(404, 'SENIOR_NOT_FOUND', SENIOR_NOT_FOUND_MESSAGE);
+    }
+    // S2: sólo el adulto sobre SU perfil activa el SOS. Un vinculado —también
+    // el de confianza— recibe 403, no 404: quien pide ya sabe que el perfil
+    // existe, porque está en su red. Nada se escribió.
+    if (senior.relation !== 'SENIOR_SELF') {
+      throw new AppError(403, 'SOS_SENIOR_ONLY', SOS_SENIOR_ONLY_MESSAGE);
+    }
+
+    // S3: UNA sola lectura del reloj por pedido, después de la autoridad: el
+    // mismo instante sella `reportedAt` y da el `activatedAt` por defecto.
+    const now = this.clock.now();
+
+    // S3: la VENTANA se juzga contra ese `now`, con el mismo código y el mismo
+    // campo que la forma rota.
+    if (
+      request.activatedAt !== undefined &&
+      !isWithinActivationWindow(new Date(request.activatedAt), now)
+    ) {
+      throw invalidActivatedAtError();
+    }
+    const activatedAt =
+      request.activatedAt !== undefined ? new Date(request.activatedAt) : now;
+
+    // S4: una sola alerta abierta por perfil. Si ya hay una, el plan del
+    // dominio decide si hay algo que escribir; reenviar no duplica.
+    const open = await this.sosAlerts.findOpen(senior.id);
+    if (open !== null) {
+      const plan = planActivatedAtMove(activatedAt, open.activatedAt);
+      if (plan.kind === 'KEEP') {
+        // La más vieja no retrocede y el empate no reescribe: la alerta que ya
+        // estaba, sin una sola escritura.
+        return { alert: open, created: false };
+      }
+      const touched = await this.sosAlerts.touchActivatedAt(senior.id, plan.activatedAt);
+      if (touched !== null) {
+        return { alert: touched, created: false };
+      }
+      // La escritura condicional no matcheó: otro pedido movió la hora entre
+      // la lectura y la escritura. Qué contestar depende de lo que ganó y no
+      // del `null`, así que se vuelve a leer en vez de asumir conflicto:
+      // el perdedor responde la alerta del ganador (S4).
+      const winner = await this.sosAlerts.findOpen(senior.id);
+      if (winner !== null) {
+        return { alert: winner, created: false };
+      }
+      // Sólo alcanzable cuando una escritura de HU-026 cerró la alerta entre
+      // la lectura y la relectura: el toque de este pedido es una emergencia
+      // nueva y legítima, y nace con su propia fila.
+    }
+
+    // S2: la fábrica del dominio arma el documento (status ACTIVE, los dos
+    // instantes ya fijados) y el puerto lo agrega a la colección.
+    const alert = createSosAlert({
+      seniorId: senior.id,
+      activatedAt,
+      reportedAt: now,
+    });
+    return { alert: await this.sosAlerts.create(alert), created: true };
+  }
+}

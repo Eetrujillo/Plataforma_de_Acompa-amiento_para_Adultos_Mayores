@@ -1,0 +1,109 @@
+import { SosAlertModel } from '../../../shared/models/SosAlert.ts';
+import type { SosAlertDocument, SosAlertRecord } from '../domain/sosAlert.ts';
+import type { SosAlertRepositoryPort } from '../application/SosAlertRepositoryPort.ts';
+
+/** La forma del ObjectId en hex: lo que no matchea no consulta, sin 500. */
+const HEX_OBJECT_ID = /^[0-9a-fA-F]{24}$/;
+
+/** Documento leído de la colección `sosalerts` con la forma que el mapeo necesita. */
+interface PersistedSosAlert {
+  _id: { toString(): string };
+  seniorId: { toString(): string };
+  status: string;
+  activatedAt: Date;
+  reportedAt: Date;
+  attendedBy?: { toString(): string };
+  attendedAt?: Date;
+}
+
+/**
+ * Lo que se escribe en la colección: los campos del dominio, campo por campo.
+ * Los dos instantes van EXPLÍCITOS —los fijó el reloj del caso de uso, no el
+ * `timestamps` del modelo, que no existe—, y esta HU no escribe los campos
+ * attendidos (S1: son de HU-026).
+ */
+function toPersisted(alert: SosAlertDocument) {
+  return {
+    seniorId: alert.seniorId,
+    status: alert.status,
+    activatedAt: alert.activatedAt,
+    reportedAt: alert.reportedAt,
+  };
+}
+
+/**
+ * El mapeo de vuelta es field-à-field: el `id` vuelve como texto y los
+ * ObjectId del perfil y del atendido vuelven como texto, igual que en todos
+ * los adaptadores del repo. Los campos attendidos se mapean SÓLO cuando
+ * existen (S6: el JSON no inventa claves que la base no tiene).
+ */
+function mapSosAlert(doc: PersistedSosAlert): SosAlertRecord {
+  const base: SosAlertRecord = {
+    id: doc._id.toString(),
+    seniorId: doc.seniorId.toString(),
+    status: doc.status,
+    activatedAt: doc.activatedAt,
+    reportedAt: doc.reportedAt,
+  };
+  if (doc.attendedBy === undefined || doc.attendedAt === undefined) return base;
+  return {
+    ...base,
+    attendedBy: doc.attendedBy.toString(),
+    attendedAt: doc.attendedAt,
+  };
+}
+
+/**
+ * Adaptador Mongoose del slice sos (colección `sosalerts`, S1).
+ *
+ * Los dos instantes se escriben explícitos porque los fija el reloj del
+ * dominio, no el `timestamps` del modelo —que el modelo no tiene, y eso está
+ * pineado en `sosAlertRepository.mongo.test.ts`—.
+ */
+export function createMongooseSosAlertRepository(): SosAlertRepositoryPort {
+  return {
+    async create(alert: SosAlertDocument): Promise<SosAlertRecord> {
+      const created = await SosAlertModel.create(toPersisted(alert));
+      return mapSosAlert(created.toObject() as PersistedSosAlert);
+    },
+
+    // S5 — la alerta abierta del perfil: estado `ACTIVE` y la más reciente
+    // primero. Es la consulta exacta del índice compuesto
+    // `{ seniorId: 1, status: 1, activatedAt: -1 }`: el orden de inserción no
+    // es el de activación (una alerta encolada sin red puede llegar después
+    // con la hora real del toque, S3), así que el `sort` es explícito.
+    async findOpen(seniorId: string): Promise<SosAlertRecord | null> {
+      // Misma forma de guard que la rutina: lo que no es un ObjectId no tiene
+      // alerta y no se consulta, para no ganar un 500 por el cast del driver.
+      if (!HEX_OBJECT_ID.test(seniorId)) return null;
+      const doc = await SosAlertModel.findOne({ seniorId, status: 'ACTIVE' }).sort({
+        activatedAt: -1,
+      });
+      return doc === null ? null : mapSosAlert(doc.toObject() as PersistedSosAlert);
+    },
+
+    // S4 — la escritura de actualización es UNA y CONDICIONAL: el filtro exige
+    // la alerta `ACTIVE` del perfil y una `activatedAt` guardada estrictamente
+    // ANTERIOR a la hora nueva — la más vieja no retrocede, el empate no
+    // reescribe, y una carrera la gana el toque que aterrizó primero. Devuelve
+    // la alerta ya movida, o `null` cuando el filtro no matcheó: el caso de
+    // uso es quien relee y responde por la alerta que ganó (S4).
+    async touchActivatedAt(seniorId: string, activatedAt: Date): Promise<SosAlertRecord | null> {
+      if (!HEX_OBJECT_ID.test(seniorId)) return null;
+      const doc = await SosAlertModel.findOneAndUpdate(
+        {
+          seniorId,
+          status: 'ACTIVE',
+          activatedAt: { $lt: activatedAt },
+        },
+        {
+          // Sólo la hora de activación: `reportedAt` queda del pedido que
+          // CREÓ la alerta — es la hora de llegada, no del toque (S3).
+          $set: { activatedAt },
+        },
+        { new: true },
+      );
+      return doc === null ? null : mapSosAlert(doc.toObject() as PersistedSosAlert);
+    },
+  };
+}

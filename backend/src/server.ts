@@ -16,6 +16,7 @@ import { createSeniorActorAdapter } from './modules/seniors/index.ts';
 import { createMongooseActivityRepository } from './modules/activities/index.ts';
 import { createActivityApprovalResetAdapter } from './modules/activities/index.ts';
 import { createMongooseLogEntryRepository } from './modules/logbook/index.ts';
+import { createMongooseSosAlertRepository } from './modules/sos/index.ts';
 import {
   createMongoosePairingSeniorReader,
   createMongoosePairingTokenRepository,
@@ -72,6 +73,10 @@ async function main(): Promise<void> {
   // autorización reusa la MISMA instancia del camino canónico de propiedad
   // (`accessibleSenior` de arriba), igual que el slice activities.
   const logEntryRepository = createMongooseLogEntryRepository();
+  // HU-024: la alerta SOS vive en su propia colección (`sosalerts`); la
+  // autoridad por RELACIÓN reusa la MISMA instancia `seniorActor` de abajo —
+  // una sola definición de las tres relaciones entre los tres slices.
+  const sosAlertRepository = createMongooseSosAlertRepository();
   // HU-017/S7: decidir una actividad no lo autoriza el vínculo sino la relación
   // con el perfil, así que es un puerto aparte sobre el mismo repositorio: una
   // sola definición de quién es el cuidador de confianza (S6).
@@ -134,6 +139,11 @@ async function main(): Promise<void> {
       // el de actividades: el adaptador se instancia acá y el router no arma
       // ninguno por su cuenta, así que un olvido rompe el arranque.
       logEntryRepository,
+      // HU-024: activar y leer la alerta SOS. Puerto OBLIGATORIO, igual que
+      // el de actividades y el de la bitácora: el adaptador se instancia acá
+      // y el router no arma ninguno por su cuenta, así que un olvido rompe el
+      // arranque, no el primer pedido.
+      sosAlertRepository,
       // HU-017/S15: reabrir al reasignar el cuidador de confianza. Es el mismo
       // adaptador que se compone una sola vez para el repo de actividades.
       activityApprovals,
