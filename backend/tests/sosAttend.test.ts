@@ -22,6 +22,7 @@ import jwt from 'jsonwebtoken';
 
 import { SENIOR_NOT_FOUND_MESSAGE } from '../src/modules/seniors/application/loadAccessibleSenior.ts';
 import { INVALID_BODY_MESSAGE } from '../src/modules/sos/application/sosMessages.ts';
+import { RecordingSosNotifier } from './support/sosFakes.ts';
 import {
   FIXED_NOW,
   TEST_JWT_SECRET,
@@ -363,5 +364,31 @@ test('S7: atender no toca vínculos, actividades ni bitácora', async () => {
     assert.equal(JSON.stringify(harness.seniorRepo.links), linksBefore);
     assert.equal(harness.activityRepo.createCalls, 0);
     assert.equal(harness.logEntryRepo.createCalls, 0);
+  });
+});
+
+test('S6: un canal caído no cambia el 201 ni el 200 del pedido', async () => {
+  // El controlador espera el publish ANTES de responder: si el canal se cae, la
+  // respuesta no puede convertirse en un `500` — la alerta ya está persistida y
+  // el panel la ve por el `GET` (S6). La caída es del canal, no del pedido.
+  const notifier = new RecordingSosNotifier();
+  const harness = makeHarness({ sosNotifier: notifier });
+  await withServer(harness, async (base) => {
+    const caregiver = await seedCaregiver(harness, base, 'canal-caido@example.com');
+    const seniorId = await createSenior(base, caregiver.token);
+    linkCaregiver(harness, seniorId, caregiver, 'FAMILY');
+    const seniorToken = seniorSession(harness, seniorId, 'canal-senior@example.com');
+
+    notifier.failNext = true;
+    const reported = await post(base, sosPath(seniorId), {}, auth(seniorToken));
+    assert.equal(reported.status, 201, `cuerpo: ${reported.text}`);
+    assert.equal((reported.json as { alert: { status: string } }).alert.status, 'ACTIVE');
+    assert.equal(notifier.events.length, 0, 'la entrega se cayó y el pedido respondió igual');
+
+    notifier.failNext = true;
+    const attended = await post(base, attendPath(seniorId), undefined, auth(caregiver.token));
+    assert.equal(attended.status, 200, `cuerpo: ${attended.text}`);
+    assert.equal((attended.json as { alert: { status: string } }).alert.status, 'ATTENDED');
+    assert.equal(notifier.events.length, 0);
   });
 });

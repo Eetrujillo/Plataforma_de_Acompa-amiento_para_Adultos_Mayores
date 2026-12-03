@@ -51,8 +51,10 @@ sola escritura condicional sobre la alerta `ACTIVE` del perfil: `status: 'ATTEND
 sola vez**. Responde `200 { alert }` con la alerta ya atendida (los dos campos incluidos). Si no hay
 alerta abierta —porque ya la atendió otro, o porque nunca hubo— responde `200 { alert: null }`: es
 la misma forma de «no hay emergencia» que el `GET`, no un error, y no escribe nada. Un `null` de la
-escritura condicional **no es conflicto**: se relee y se responde por lo que hay (la trampa de
-HU-017/HU-019).
+escritura condicional **no es conflicto y no se relee**: la alerta cerrada deja de ser «la abierta del
+perfil», así que la respuesta del que llega segundo es `null` en los dos desenlaces —«atendida por
+otro» y «nunca hubo»— y no hay respuesta perdida que recuperar (la diferencia con HU-017/HU-019, donde
+el perdedor tenía que devolver la decisión del ganador).
 
 **S3** — **Quién atiende: las TRES relaciones** (`SENIOR_SELF`, `TRUSTED_CAREGIVER`, `CAREGIVER`), la
 misma autoridad que la lectura de HU-024 y por la misma razón: atender una emergencia exige verla, y
@@ -100,7 +102,7 @@ completa para esta HU.
 
 | ID | Qué | Specs | Ruta | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | Dominio + puerto + adaptador del «Atendida»: `ATTENDED`, la escritura condicional, la relectura | S2, S4 | `modules/sos/{domain,application,infrastructure}` | 1 |
+| T1 | Dominio + puerto + adaptador del «Atendida»: `ATTENDED`, la escritura condicional y su `null` sin relectura | S2, S4 | `modules/sos/{domain,application,infrastructure}` | 1 |
 | T2 | Caso de uso `AttendSos`, controlador y ruta `POST /:id/sos/attend` + pins HTTP y Mongo | S2, S3, S4, S7 | `modules/sos`, `modules/seniors/infrastructure/seniorRoutes.ts` | 1 |
 | T3 | Canal realtime: verificación de sesión compartida con el guard, audiencia por vínculos, servidor Socket.IO y puerto del notificador + pins de socket | S5, S6 | `shared/middlewares`, `modules/seniors/infrastructure`, `modules/sos/infrastructure`, `server.ts`, `app.ts` | 2 |
 | T4 | Contrato `docs/sos-api.md`, `docs/error-handling.md`, skill `sos-hexagonal` y anexo del backlog | S1-S7, D1-D3 | `docs/`, `.agents/skills/project/sos-hexagonal/` | 3 |

@@ -114,9 +114,13 @@ export function createSosRealtime(deps: {
             );
             socket.data['userId'] = user.id;
             next();
-          } catch {
-            // S5: un solo desenlace para cualquier falla de sesión — la misma
-            // regla de un solo error para credenciales inválidas del guard.
+          } catch (error: unknown) {
+            // R4-002 de la revisión del round: el rechazo es UNO para el cliente
+            // —la misma regla de un solo error de credenciales inválidas—, pero el
+            // servidor no puede confundir «token viejo» con «el backend de
+            // sesión se cayó»: el motivo real queda en el log, sin el token.
+            const message = error instanceof Error ? error.message : String(error);
+            deps.logger.warn(`sos realtime: handshake rechazado: ${message}`);
             next(new Error('UNAUTHORIZED'));
           }
         })();

@@ -6,8 +6,10 @@
  * consumen un puerto `SosNotifierPort` que NUNCA rechaza; `createSafeSosNotifier`
  * es el único lugar que traduce un canal caído en un `warn`. Un criterio por
  * test: el envoltorio no rechaza y avisa, y entrega el evento cuando el canal
- * está arriba. El pin HTTP (el `201` sale con el notificador caído) vive acá también:
- * el controlador espera el publish ANTES de responder y AUN ASÍ responde.
+ * está arriba, y un canal colgado no retiene la respuesta más allá del tope
+ * (R4-001). El pin HTTP —el `201`/`200` sale igual con el canal caído— vive en
+ * `sosAttend.test.ts`, donde el pedido se ejerce por su ruta real (R2-002/R3-003
+ * de la revisión del round: acá sólo se ejerce el envoltorio).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,4 +70,22 @@ test('S6: el envoltorio avisa una vez por entrega caída, no encadena warns viej
   await notifier.publish({ kind: 'activated', alert: alert('a3') });
   await notifier.publish({ kind: 'attended', alert: alert('a3') });
   assert.equal(logger.warns.length, 2);
+});
+
+test('S6: un canal colgado no retiene la publicación más allá del tope (R4-001)', async () => {
+  const logger = new CapturingLogger();
+  // Un canal que nunca responde: el escenario de una lectura de Mongo colgada
+  // detrás del `publish`. Sin tope, el `201` del adulto mayor esperaría para siempre.
+  const hanging: SosNotifierPort = {
+    publish: () => new Promise<void>(() => undefined),
+  };
+  const safe = createSafeSosNotifier(hanging, logger, 20);
+
+  const started = Date.now();
+  await safe.publish({ kind: 'activated', alert: alert('alert-colgada') });
+  const elapsed = Date.now() - started;
+
+  assert.ok(elapsed >= 15, `el tope se respetó (${elapsed}ms)`);
+  assert.equal(logger.warns.length, 1);
+  assert.match(logger.warns[0] ?? '', /no respondió en 20ms/);
 });

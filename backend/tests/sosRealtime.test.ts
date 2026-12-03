@@ -328,7 +328,10 @@ test('S5: un familiar de OTRO adulto conectado a la vez no recibe NADA', async (
     const payload = await received;
     assert.equal(payload.alert.seniorId, seniorId);
     // S5: ninguna alerta de un adulto llega a un cuidador ajeno (C7). El
-    // barrier del evento del vinculado garantiza que la publicación YA ocurrió.
+    // barrier del evento del vinculado garantiza que la publicación YA ocurrió, y
+    // una ventana de silencio propia cubre lo que pudiera venir en vuelo
+    // (R3-002 de la revisión del round).
+    await expectNoEvent(outsider, 'activated', 200);
     assert.equal(outsiderEvents.length, 0);
   } finally {
     await context.cleanup();
