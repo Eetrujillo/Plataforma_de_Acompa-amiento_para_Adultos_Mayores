@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { Router } from 'express';
 import type { ActivitiesController } from '../../activities/infrastructure/ActivityController.ts';
 import type { LogbookController } from '../../logbook/index.ts';
+import type { SosController } from '../../sos/index.ts';
 import { createSeniorController } from './SeniorController.ts';
 import type { SeniorsUseCases } from './SeniorController.ts';
 
@@ -23,6 +24,7 @@ export function createSeniorRoutes(
   activityController: ActivitiesController,
   requireActivityActor: RequestHandler,
   logEntryController: LogbookController,
+  sosController: SosController,
 ): Router {
   const controller = createSeniorController(useCases);
   const router = Router();
@@ -116,6 +118,20 @@ export function createSeniorRoutes(
   // arriba): una sesión `SENIOR` no escribe notas, pero sí las lee.
   router.get('/:id/logbook', requireSession, requireActivityActor, logEntryController.list);
   router.get('/:id/progress', requireSession, requireActivityActor, logEntryController.progress);
+  // HU-024/S2: la activación del SOS es un sub-recurso del PERFIL, igual que
+  // la actividad y la nota. NO lleva `requireCaregiver` a propósito: el adulto
+  // mayor activa SU alarma con su propia sesión, sin credenciales (L3), así
+  // que el guard admite los dos roles y la autorización fina — sólo
+  // `SENIOR_SELF` activa; un familiar vinculado recibe `403 SOS_SENIOR_ONLY`
+  // y un perfil ajeno el `404 SENIOR_NOT_FOUND` uniforme — la resuelve el
+  // caso de uso, que nunca escribe por un 403.
+  router.post('/:id/sos', requireSession, requireActivityActor, sosController.report);
+  // HU-024/S5: la lectura de la alerta abierta, con los MISMOS guards que la
+  // rutina y la bitácora: las TRES relaciones leen — el adulto mayor y toda la
+  // red de cuidadores, porque atender una emergencia exige verla. Sin canal
+  // realtime todavía (D2), el panel la descubre consultando; «sin emergencia»
+  // es `200 { alert: null }`, no un error.
+  router.get('/:id/sos', requireSession, requireActivityActor, sosController.get);
   // HU-015: editar la serie de una actividad (`docs/activities-api.md`, «Editar
   // una actividad»). `:activityId` puede ser cualquier ocurrencia: la unidad que
   // se edita es la serie y el alcance lo decide el caso de uso (S4).

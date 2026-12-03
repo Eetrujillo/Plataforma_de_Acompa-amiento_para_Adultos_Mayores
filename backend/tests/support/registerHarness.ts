@@ -26,6 +26,7 @@ import { createActivityApprovalResetAdapter } from '../../src/modules/activities
 import { InMemoryCaregiverInvitationRepository } from './caregiverInvitationFakes.ts';
 import { InMemoryActivityRepository } from './activityFakes.ts';
 import { InMemoryLogEntryRepository } from './logbookFakes.ts';
+import { InMemorySosAlertRepository } from './sosFakes.ts';
 import type {
   ConsentEvidence,
   UserEntity,
@@ -452,6 +453,8 @@ export interface Harness {
   activityRepo: InMemoryActivityRepository;
   /** HU-021: doble del repositorio de la bitácora, compartido con la app. */
   logEntryRepo: InMemoryLogEntryRepository;
+  /** HU-024: doble del repositorio de la alerta SOS, compartido con la app. */
+  sosAlertRepo: InMemorySosAlertRepository;
   hasher: PasswordHasherPort;
   sender: FakeEmailSender;
   logger: CapturingLogger;
@@ -481,6 +484,8 @@ export interface HarnessOptions {
   activityRepository?: InMemoryActivityRepository;
   /** HU-021: repositorio de la bitácora compartido con la app (contar altas). */
   logEntryRepository?: InMemoryLogEntryRepository;
+  /** HU-024: repositorio de la alerta SOS compartido con la app (carrera S4). */
+  sosAlertRepository?: InMemorySosAlertRepository;
   /** HU-011: INVITE_TOKEN_TTL_MINUTES (S2, default = la constante del dominio). */
   inviteTokenTtlMinutes?: number;
   /** HU-011: límite por cuidador invitador (S24). */
@@ -548,6 +553,9 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
   // HU-021: la bitácora vive en su propia colección; su adaptador es el doble
   // en memoria del slice, acá.
   const logEntryRepository = options.logEntryRepository ?? new InMemoryLogEntryRepository();
+  // HU-024: la alerta SOS vive en su propia colección; su adaptador es el
+  // doble en memoria del slice, acá.
+  const sosAlertRepository = options.sosAlertRepository ?? new InMemorySosAlertRepository();
   const app = buildApp(
     {
       userRepository: repo,
@@ -617,6 +625,10 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       // autorización (abajo, `accessibleSenior`): los pines HTTP ejercitan el
       // mismo camino canónico de propiedad que producción.
       logEntryRepository,
+      // HU-024: la alerta SOS comparte la MISMA instancia del adaptador REAL
+      // de autoridad (abajo, `seniorActor`): el HTTP pinea el camino canónico
+      // de las tres relaciones que producción.
+      sosAlertRepository,
       accessibleSenior: createAccessibleSeniorAdapter(seniorRepository),
       // HU-017/S7: la decisión usa el adaptador REAL del puerto de autoridad,
       // por el mismo motivo que el de arriba: el HTTP pinea el camino canónico
@@ -642,6 +654,7 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     invitationRepo: invitationRepository,
     activityRepo: activityRepository,
     logEntryRepo: logEntryRepository,
+    sosAlertRepo: sosAlertRepository,
     hasher,
     sender,
     logger,
