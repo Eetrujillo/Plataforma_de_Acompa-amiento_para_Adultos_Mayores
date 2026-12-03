@@ -124,9 +124,16 @@ export class GetProgress {
 
     // S5: la frontera de día es la del slice: `[from, to)` en instantes UTC,
     // resuelta contra la zona del perfil —el último día hasta las 00:00
-    // locales del SIGUIENTE—. Un `null` acá sólo puede venir de una zona que
-    // no resuelve las 00:00 —imposible: se validó al crear el perfil—, así
-    // que responde el mismo 400 de la bitácora antes que un `500`.
+    // locales del SIGUIENTE—.
+    //
+    // Un día con cambio de horario que se come las 00:00 NO devuelve `null`:
+    // `dayWindow` resuelve ese hueco al PRIMER instante del día con
+    // `fromZonedTime` y lo documenta en su propio contrato (América/Santiago
+    // 2026-09-06, América/Habana 2026-03-08, Asia/Beirut 2026-03-29 dan ventana,
+    // y hay un pin que lo prueba). `null` es sólo una fecha que no es de
+    // calendario —la validó el paso 1— o una zona que el runtime no conoce, que
+    // no puede venir de un perfil ya validado. Se conserva como guarda defensiva
+    // para no ganar un `500` si eso cambiara, no porque el `null` sea esperable.
     const start = dayWindow(range.from, senior.timezone);
     const end = dayWindow(nextCalendarDay(range.to), senior.timezone);
     if (start === null || end === null) throw invalidDateError();

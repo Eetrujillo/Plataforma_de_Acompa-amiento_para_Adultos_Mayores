@@ -910,3 +910,52 @@ test('S7: el detalle de la agenda del día y las cifras del avance cuentan lo mi
     assert.equal(harness.logEntryRepo.createCalls, 0);
   });
 });
+
+// S5 — la frontera de día tolera el cambio de horario que se come las 00:00.
+// `dayWindow` resuelve ese hueco al primer instante del día (`fromZonedTime`), así
+// que un rango que empieza o termina en un día así tiene que responder `200` y no
+// el `400 INVALID_DATE` de la guarda defensiva (`review-82f68689595d7b27`,
+// R3-001: se afirma que la suposición «el perfil validado nunca da `null`» es
+// falsa; este pin la ejercita contra las zonas reales donde el reloj salta a
+// medianoche y documenta que la guarda nunca se alcanza por esa vía).
+test('S5: un día con cambio de horario a medianoche no rompe el rango', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'santiago@example.com');
+    // América/Santiago: el 2026-09-06 el reloj salta de 00:00 a 01:00.
+    const seniorId = await createSenior(base, dueña.token, 'America/Santiago');
+
+    // Las tres fronteras que puede tocar un día así. El 2026-09-06 es domingo,
+    // así que su semana ISO EMPIEZA el lunes 08-31 y TERMINA en el día del
+    // salto: la frontera de cierre se resuelve con el día siguiente (09-07).
+    const semana = await get(
+      base,
+      progressPath(seniorId, { period: 'week', date: '2026-09-06' }),
+      auth(dueña.token),
+    );
+    assert.equal(semana.status, 200, `cuerpo: ${semana.text}`);
+    const semanaBody = semana.json as ProgressBody;
+    assert.equal(semanaBody.from, '2026-08-31');
+    assert.equal(semanaBody.to, '2026-09-06');
+
+    const mes = await get(
+      base,
+      progressPath(seniorId, { period: 'month', date: '2026-09-06' }),
+      auth(dueña.token),
+    );
+    assert.equal(mes.status, 200, `cuerpo: ${mes.text}`);
+    assert.equal((mes.json as ProgressBody).from, '2026-09-01');
+    assert.equal((mes.json as ProgressBody).to, '2026-09-30');
+
+    // Y el día suelto del salto: acá la frontera `from` ES el día sin 00:00,
+    // que es exactamente lo que `dayWindow` resuelve al primer instante del día.
+    const dia = await get(
+      base,
+      progressPath(seniorId, { period: 'day', date: '2026-09-06' }),
+      auth(dueña.token),
+    );
+    assert.equal(dia.status, 200, `cuerpo: ${dia.text}`);
+    assert.equal((dia.json as ProgressBody).from, '2026-09-06');
+    assert.equal((dia.json as ProgressBody).to, '2026-09-06');
+  });
+});
