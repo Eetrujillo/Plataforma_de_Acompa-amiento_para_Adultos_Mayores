@@ -502,6 +502,11 @@ Authorization: Bearer <jwt>
   rutina. Las retiradas por HU-016 quedan fuera por su marca (`deletedAt` ausente en la consulta).
 - El orden es la hora (`scheduledAt`), no el orden de inserción, y lo sirve el índice
   `{ seniorId: 1, status: 1, scheduledAt: 1 }` del modelo.
+- Cada ocurrencia se serializa con el **mismo** mapeo aditivo del resto del slice: desde HU-019 eso
+  incluye `completedAt` cuando existe. Es lo que le permite a la agenda del día (HU-018) diferenciar
+  **«Pendiente» de «Completada»** sin una segunda lectura y sin mirar el reloj: la ocurrencia
+  confirmada viaja con su marca y la pendiente no gana la clave —ni con `null`—. `status` sigue
+  diciendo si la actividad está aprobada, que no es lo mismo que haberse hecho.
 
 Errores:
 
@@ -800,6 +805,165 @@ una serie (HU-015), que elimina la ocurrencia que deja de pertenecer al plan por
 nunca ocurrió. La decisión se escribe en la HU, no se improvisa por tabla; la regla vive en la skill
 `soft-delete`.
 
+## Confirmar una actividad cumplida — HU-019
+
+`PUT` y `DELETE /api/seniors/:id/activities/:activityId/completion` escriben y borran la **marca de
+cumplimiento** (`completedAt`) de **una** ocurrencia. `PUT` confirma, `DELETE` deshace; las dos son
+idempotentes sobre el sub-recurso «marca de cumplimiento», igual que `PUT …/approval` lo es sobre la
+decisión.
+
+```http
+PUT /api/seniors/507f1f77bcf86cd799439011/activities/6710f2a41b2c3d4e5f607182/completion
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{}
+```
+
+```http
+200 OK
+
+{
+  "activity": {
+    "id": "6710f2a41b2c3d4e5f607182",
+    "seniorId": "507f1f77bcf86cd799439011",
+    "title": "Caminata matutina",
+    "scheduledAt": "2026-03-14T13:30:00.000Z",
+    "timezone": "America/Bogota",
+    "status": "APPROVED",
+    "createdBy": "507f1f77bcf86cd799439012",
+    "createdAt": "2026-11-05T20:41:00.000Z",
+    "updatedAt": "2026-03-14T13:32:07.000Z",
+    "approvedBy": "507f1f77bcf86cd799439011",
+    "approvedAt": "2026-11-07T09:12:00.000Z",
+    "completedAt": "2026-03-14T13:32:07.000Z"
+  }
+}
+```
+
+El sobre es `{ "activity": … }` en las **dos** respuestas, incluido el `DELETE`: el recurso no sale de
+la API —sigue en la rutina— y el cliente necesita la verdad del servidor después de deshacer. Es la
+diferencia con el `204` del retiro (HU-016), donde el recurso sí deja de ser visible.
+
+### La marca la pone el servidor, y se sella con el mismo instante
+
+El cuerpo de `PUT` está **vacío** (`{}` o sin cuerpo): la ruta no define ningún campo, y uno de más es
+`400 INVALID_BODY` con `details.field`. El caso que importa es `completedAt`: mandarlo en el cuerpo es
+`400 INVALID_BODY` con `details.field: "completedAt"` y no se escribe nada.
+
+El motivo es que el reloj del teléfono no es una fuente de verdad: una marca que el cliente elige no
+es evidencia, y el «toque» que el servidor puede certificar es el instante en que llegó el pedido. El
+reloj se lee **una sola vez** por pedido y ese mismo instante sella `completedAt` y `updatedAt` —nunca
+`timestamps` de Mongoose—, igual que el resto del slice.
+
+La consecuencia se asume y queda escrita: la **confirmación tardía offline** que necesita la app del
+adulto mayor va a requerir su propia regla —una ventana declarada y validada por el servidor—, y esta
+HU no la anticipa aceptando el campo. «Registra la marca de tiempo exacta del toque» se cumple del lado
+del servidor con la hora de llegada; el cliente, mientras tanto, pinta «Completada» al instante y no
+espera la respuesta.
+
+### Deshacer es una escritura, no una ventana
+
+`DELETE` de la misma ruta **borra** la marca: `$unset`, la clave deja de existir y la ocurrencia vuelve
+a tener la forma de una que nunca se confirmó —no queda en `null`—. Sella `updatedAt` y no toca
+`status` ni `approvedBy`/`approvedAt`: deshacer deshace el hecho, no la decisión.
+
+La ventana de 10 segundos del «Deshacer» es **política del cliente** y el servidor no la valida. El
+motivo es doble: el contrato no puede depender de un reloj de interfaz, y una ventana de servidor de
+10 s convertiría un reintento de red en un error visible. Lo que el servidor sí acota es el **día**
+(siguiente sección).
+
+### La frontera es el día local, y sólo el de hoy
+
+Se confirma y se deshace únicamente la ocurrencia cuyo **día local** —`scheduledAt` leído en el
+`timezone` que la ocurrencia guardó al crearse— coincide con el día local de `now` en esa misma zona.
+Un día anterior responde `409 ACTIVITY_DAY_CLOSED` sin escribir, y el borde cuenta: a las 23:59:59 del
+adulto mayor la ocurrencia de su día todavía se confirma, y a las 00:00:01 ya no.
+
+Es la misma frontera que ya usan la edición (HU-015), el retiro (HU-016), la reapertura (HU-017) y la
+rutina, resuelta con la **misma** función `todayInZone`: una sola definición de «hoy» en todo el
+slice. El pasado es el historial que el retiro suave protege, y reescribirlo dejaría a HU-020
+(«Vencida» a los 30 minutos) sin forma de clasificar lo viejo.
+
+### Sólo lo aprobado se confirma
+
+`PENDING_APPROVAL` y `REJECTED` responden `409 ACTIVITY_NOT_APPROVED` y no escriben. La rutina sólo
+sirve `APPROVED`, así que el cliente no puede tocar lo que no vio; y confirmar lo rechazado
+contradiría la auditoría de la decisión (HU-017). Aprobar sigue siendo lo único que transita `status`:
+la confirmación no lo toca en ningún sentido.
+
+El orden de los rechazos es parte del contrato: primero lo **retirado** (`404`, para la API ya no
+existe), después el **estado** (es una propiedad del registro, y el cliente merece el código que puede
+corregir), después lo **idempotente** (si la marca ya está como el pedido la quiere no hay nada que
+escribir) y al final el **día**, que es la frontera de lo que sí se escribe y lo único que depende del
+reloj.
+
+### Idempotencia, y el `null` que no es un conflicto
+
+- **Confirmar lo confirmado**: `200` con el `completedAt` que ya estaba. Sin segunda escritura y sin
+  mover el instante del primer toque: la marca es evidencia, igual que la decisión de HU-017.
+- **Deshacer lo no confirmado**: `200` con la ocurrencia sin marca, también sin escribir.
+- Las dos respuestas idempotentes **no las alcanza la frontera de día**: si la marca ya está como el
+  pedido la quiere no hay escritura que cerrar, así que un reintento de red que cruza la medianoche
+  del adulto mayor sigue respondiendo `200` por lo que ya estaba. El `409 ACTIVITY_DAY_CLOSED` es
+  para lo que sí trae una escritura (confirmar lo no confirmado, deshacer lo confirmado).
+- **Carrera**: la escritura es una sola y condicional (`status: 'APPROVED'`, `deletedAt` ausente y la
+  marca en el estado que la dirección pide). Si el filtro no matchea, el caso de uso **vuelve a leer**
+  y responde por lo que ganó: `200` con el ganador si ganó la misma dirección, `404
+  ACTIVITY_NOT_FOUND` si la retiraron, `409 ACTIVITY_NOT_APPROVED` si dejó de estar aprobada y `409
+  ACTIVITY_DAY_CLOSED` si el día cerró. Un `null` de la escritura condicional **no** se traduce en
+  conflicto: es el defecto que encontró la revisión de HU-017 y que acá se evita con la misma
+  estructura.
+- Si la marca cambió de signo **dos** veces entre la lectura y la escritura — el único desenlace que
+  no está en la lista — la respuesta es `409 ACTIVITY_COMPLETION_CONFLICT` y el cliente repite: las
+  dos operaciones son idempotentes.
+
+### Quién confirma
+
+Los mismos dos actores de la decisión, con el mismo puerto angosto (`SeniorActorPort`): **el adulto
+mayor**, con su sesión, sobre su propio perfil, o **el cuidador de confianza** (`role: 'OWNER'` en
+`seniorlinks`). Un familiar vinculado sin la etiqueta recibe `403 NOT_TRUSTED_CAREGIVER` —no `404`:
+quien pide ya sabe que el perfil existe—, y un perfil ajeno, inexistente o mal formado sigue siendo el
+`404 SENIOR_NOT_FOUND` de siempre. Una ocurrencia inexistente, mal formada, de otro perfil o retirada
+es el mismo `404 ACTIVITY_NOT_FOUND` byte a byte que el de la edición.
+
+Los guards de las dos rutas son `requireSession` + `requireActivityActor`: los dos roles reales, y la
+autorización fina en el caso de uso.
+
+### La serialización sigue siendo aditiva
+
+Una ocurrencia sin confirmar serializa exactamente los campos que ya tenía —nueve si está por aprobar,
+once si está decidida—. Confirmada **suma** uno: `completedAt`. Deshacer lo quita del documento, así
+que la ocurrencia vuelve a la forma anterior sin ninguna clave con `null`.
+
+Errores:
+
+| Status | `error.code` | Cuándo |
+| --- | --- | --- |
+| `400` | `INVALID_BODY` | el cuerpo de `PUT` trae un campo que la ruta no define —`completedAt` incluido, y `status`—; `details.field` marca cuál |
+| `401` | `UNAUTHORIZED` | no hay sesión, o el token no sirve |
+| `403` | `FORBIDDEN` | la sesión no es de rol `CAREGIVER` ni `SENIOR` |
+| `403` | `NOT_TRUSTED_CAREGIVER` | el familiar está vinculado pero no es el cuidador de confianza. No se escribe nada |
+| `404` | `SENIOR_NOT_FOUND` | el perfil es ajeno, no existe, el id está mal formado, es el de un `CAREGIVER`, o la sesión `SENIOR` no es la del perfil: mismo cuerpo en todos los casos |
+| `404` | `ACTIVITY_NOT_FOUND` | `:activityId` mal formado, inexistente, de otro perfil o **retirado**: mismo cuerpo en los cuatro casos |
+| `409` | `ACTIVITY_NOT_APPROVED` | la ocurrencia está `PENDING_APPROVAL` o `REJECTED`. No se escribe nada |
+| `409` | `ACTIVITY_DAY_CLOSED` | la ocurrencia no es del día local de hoy en su propia zona. No se escribe nada |
+| `409` | `ACTIVITY_COMPLETION_CONFLICT` | la marca cambió de signo dos veces entre la lectura y la escritura; se responde honesto y el cliente repite |
+
+### Lo que la confirmación no cambia
+
+- `status`, `approvedBy` ni `approvedAt`: confirmar no aprueba ni desaprueba.
+- Ninguna otra ocurrencia de la serie, ni `deletedAt`, ni el título.
+- La **reapertura** por cambio de cuidador de confianza (HU-017) devuelve `status` a
+  `PENDING_APPROVAL` y **conserva** `completedAt`: lo que se reabre es la decisión, no el hecho de que
+  la actividad se hizo.
+- Límite declarado: la **edición de la serie** todavía reprograma una ocurrencia confirmada de hoy y
+  conserva su `completedAt`. Es el advisory abierto de HU-016 —el guardián del borrado no cubre las
+  actualizaciones—, no un defecto de esta HU. Lo que sí cambia desde acá es el **borrado**: el filtro
+  `completedAt: { $exists: false }` de `applySeriesEdit` existía desde HU-016 y hasta hoy no
+descartaba nada porque el campo no existía; desde esta HU descarta, y una ocurrencia confirmada deja de
+poder borrarse al editar su serie.
+
 ## Persistencia
 
 - Colección `activities`, modelo `backend/src/shared/models/Activity.ts`.
@@ -818,6 +982,11 @@ nunca ocurrió. La decisión se escribe en la HU, no se improvisa por tabla; la 
   misma razón: una ocurrencia por aprobar no tiene decisión que registrar, y ningún documento
   anterior necesita migración ni backfill. `status` sigue siendo la fuente de verdad del estado; los
   dos campos son su auditoría.
+- La marca de cumplimiento (HU-019) agrega `completedAt` opcional, sin `default` y con el mismo
+  criterio: deshacer la **borra** con `$unset`, así que «sin confirmar» es la ausencia de la clave y no
+  un `null`. Ningún documento anterior necesita migración, y la escritura es condicional a que la
+  clave esté ausente o presente según la dirección, que es lo que hace idempotentes a las dos
+  operaciones.
 - Crear una actividad no escribe `linkStatus`, no toca `seniorlinks`, no toca el consentimiento del
   titular ni la ficha médica. Un perfil `PENDING` puede tener actividades esperando: el criterio pide
   que el familiar sea dueño del perfil, no que el teléfono ya esté vinculado.

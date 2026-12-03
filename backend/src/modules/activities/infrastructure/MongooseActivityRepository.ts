@@ -6,6 +6,7 @@ import type {
   ActivityStatus,
 } from '../domain/activity.ts';
 import type {
+  ActivityCompletionWrite,
   ActivityDecisionWrite,
   ActivityRepositoryPort,
   ActivityRetirement,
@@ -33,6 +34,8 @@ interface PersistedActivity {
   /** HU-017/S9: ausentes mientras la ocurrencia está `PENDING_APPROVAL`. */
   approvedBy?: { toString(): string };
   approvedAt?: Date;
+  /** HU-019/S1: ausente mientras la ocurrencia no está confirmada. */
+  completedAt?: Date;
 }
 
 /** La forma de un ObjectId como texto; lo que no la cumple no se consulta. */
@@ -112,6 +115,9 @@ function mapActivity(doc: PersistedActivity): ActivityRecord {
     // SÓLO cuando existe: una ocurrencia por aprobar no gana claves con `null`.
     ...(doc.approvedBy === undefined ? {} : { approvedBy: doc.approvedBy.toString() }),
     ...(doc.approvedAt === undefined ? {} : { approvedAt: doc.approvedAt }),
+    // HU-019/S9: la marca de cumplimiento viaja al dominio —y de ahí al JSON—
+    // SÓLO cuando existe, igual que el registro de la decisión.
+    ...(doc.completedAt === undefined ? {} : { completedAt: doc.completedAt }),
   };
 }
 
@@ -327,6 +333,45 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
           },
         },
         // `timestamps: false` porque el reloj es el del caso de uso, no Mongoose.
+        { new: true, timestamps: false },
+      );
+      return doc === null ? null : mapActivity(doc.toObject() as PersistedActivity);
+    },
+
+    // HU-019/S1-S6 — la marca de cumplimiento es UNA escritura condicional, con
+    // el mismo criterio de `decide`: el filtro exige `APPROVED` y no retirada
+    // —aunque el plan del dominio ya lo haya decidido, el adaptador no escribe
+    // sobre un estado que no eligió— y agrega la condición de la dirección:
+    // confirmar no pisa una marca existente (S5: el primer toque es la
+    // evidencia) y deshacer no escribe sobre lo que no está marcado (S6: el
+    // reintento del `DELETE` es un no-op, no una escritura vacía).
+    //
+    // `$unset` y no `$set: null` al deshacer: la clave deja de existir, igual que
+    // en una ocurrencia que nunca se confirmó, así el JSON vuelve a tener los
+    // nueve campos de HU-013 sin claves vacías.
+    async writeCompletion(write: ActivityCompletionWrite): Promise<ActivityRecord | null> {
+      // Misma validación de forma que `findById`: lo que no es un ObjectId no
+      // llega al driver (sería un `500` por el cast) y no hay nada que marcar.
+      if (!HEX_OBJECT_ID.test(write.activityId)) return null;
+      const confirm = write.direction === 'CONFIRM';
+      const doc = await ActivityModel.findOneAndUpdate(
+        {
+          _id: write.activityId,
+          seniorId: write.seniorId,
+          status: 'APPROVED',
+          deletedAt: { $exists: false },
+          completedAt: confirm ? { $exists: false } : { $exists: true },
+        },
+        {
+          $set: {
+            ...(confirm ? { completedAt: write.now } : {}),
+            // Mismo criterio que el retiro y la decisión: el sello lo fija el
+            // reloj inyectado, no Mongoose.
+            updatedAt: write.now,
+          },
+          ...(confirm ? {} : { $unset: { completedAt: '' } }),
+        },
+        // `timestamps: false` porque el reloj es el del caso de uso.
         { new: true, timestamps: false },
       );
       return doc === null ? null : mapActivity(doc.toObject() as PersistedActivity);
