@@ -171,6 +171,9 @@ function composeSeniorsUseCases(deps: SeniorsDependencies): SeniorsUseCases {
     getSeniorProfile: new GetSeniorProfile({ seniorRepository: deps.seniorRepository }),
     getSeniorMedicalRecord: new GetSeniorMedicalRecord({
       seniorRepository: deps.seniorRepository,
+      // R3/S4: la relación fina la resuelve el puerto del slice — el mismo
+      // adaptador que la rutina y la decisión, sin regla duplicada.
+      seniorActors: deps.seniorActor,
     }),
     listSeniorCaregivers: new ListSeniorCaregivers({ seniorRepository: deps.seniorRepository }),
     // S24: los límites de la invitación son propios del slice; comparten el
