@@ -97,6 +97,19 @@ export function createSeniorRoutes(
   // `SENIOR` no escribe la bitácora de nadie (S5), y la autorización fina —
   // el vínculo `ACTIVE`— la resuelve el caso de uso con el `404` del slice.
   router.post('/:id/logbook', requireSession, requireCaregiver, logEntryController.create);
+  // HU-022/S1/S6: la lectura del día de la bitácora, y el avance de los tres
+  // alcances al lado (S2/S6). NO llevan `requireCaregiver` a propósito — es la
+  // corrección de la R2 de la sesión del front: el adulto mayor LEE la bitácora
+  // de su perfil con su propia sesión, sin credenciales, y cualquier familiar
+  // vinculado también (mirar no decide). Los guards son los mismos de la
+  // rutina (`requireSession` + `requireActivityActor`) y la autorización fina —
+  // la RELACIÓN con el perfil la resuelve el caso de uso con el puerto
+  // `SeniorActorPort`, que responde el `404 SENIOR_NOT_FOUND` uniforme para
+  // ajeno, inexistente, mal formado y para una sesión `SENIOR` que no es la
+  // suya. La escritura conserva SU par de guards (el `requireCaregiver` de
+  // arriba): una sesión `SENIOR` no escribe notas, pero sí las lee.
+  router.get('/:id/logbook', requireSession, requireActivityActor, logEntryController.list);
+  router.get('/:id/progress', requireSession, requireActivityActor, logEntryController.progress);
   // HU-015: editar la serie de una actividad (`docs/activities-api.md`, «Editar
   // una actividad»). `:activityId` puede ser cualquier ocurrencia: la unidad que
   // se edita es la serie y el alcance lo decide el caso de uso (S4).

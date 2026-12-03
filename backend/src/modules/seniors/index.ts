@@ -25,7 +25,7 @@ import type {
 } from '../activities/index.ts';
 import {
   buildLogbookUseCases,
-  createLogEntryController,
+  createLogbookController,
 } from '../logbook/index.ts';
 import type {
   LogEntryRepositoryPort,
@@ -234,17 +234,25 @@ export function buildSeniorsRouter(
     seniorActors: deps.seniorActor,
     clock: { now: deps.clock },
   });
-  // HU-021: el caso de uso de la bitácora entra por acá, igual que el de
-  // actividades: `POST /api/seniors/:id/logbook` es sub-recurso del perfil y
-  // se declara en `seniorRoutes.ts` con los mismos dos guards. El puerto de
+  // HU-021: escribir una nota de bitácora (S1-S7 de HU-021). El puerto de
   // autorización es la MISMA instancia `accessibleSenior` de arriba: una sola
-  // definición de «puede escribir en este perfil» (Hu-005).
+  // definición de «puede escribir en este perfil» (HU-005).
+  // HU-022: las dos LECTURAS usan los dos puertos de RELACIÓN/AGENDA que la
+  // rutina de HU-017 ya resuelve — `seniorActor` y `activityRepository` son la
+  // MISMA instancia de arriba: una sola definición de «puede leer» y de «aparece
+  // en la rutina». Nada nuevo obligatorio: son las dependencias del slice.
   const logbookUseCases = buildLogbookUseCases({
     logEntries: deps.logEntryRepository,
     // Los dos puertos son estructuralmente idénticos (perfil + timezone), así
     // que la misma instancia del adaptador de seniors satisface a los dos
     // slices sin `any` ni cast.
     accessibleSeniors: deps.accessibleSenior,
+    // HU-022/S6: la lectura por RELACIÓN con el MISMO adaptador de seniors que
+    // la decisión de HU-17: una sola definición de las tres relaciones.
+    seniorActors: deps.seniorActor,
+    // HU-022/S3: la agenda de la rutina, la MISMA instancia del repositorio de
+    // activities; el avance reusa su definición de «aparece en la rutina».
+    routines: deps.activityRepository,
     clock: { now: deps.clock },
   });
   return createSeniorRoutes(
@@ -257,8 +265,10 @@ export function buildSeniorsRouter(
     // admite los dos roles. La autorización fina (vínculo y etiqueta) es del
     // caso de uso, que responde 404 o 403 con el cuerpo del contrato.
     requireAnyRole(['CAREGIVER', 'SENIOR']),
-    // HU-021: la creación de notas, con los mismos dos guards del alta.
-    createLogEntryController(logbookUseCases),
+    // HU-021: la creación de notas, con los mismos dos guards del alta; las
+    // dos lecturas de HU-022 van en el mismo controlador con el guard de
+    // lectura (`requireActivityActor`), que es el que también abre la rutina.
+    createLogbookController(logbookUseCases),
   );
 }
 
