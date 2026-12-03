@@ -58,13 +58,22 @@ function textList(raw: Record<string, unknown>, field: string): string[] {
   return value as string[];
 }
 
-function sessionCaregiverId(req: Request): string {
-  // S14: el caregiverId sale de la sesión, nunca del cuerpo del pedido.
+/**
+ * El actor de la SESIÓN: id y rol, las dos cosas que una ruta multi-rol necesita
+ * pasarle al caso de uso. El `401` del sin-sesión vive UNA sola vez, acá — los
+ * helpers de rol único delegan en él (R3-F6).
+ */
+function sessionActor(req: Request): { id: string; role: string } {
   const user = req.sessionUser;
   if (user === undefined) {
     throw new AppError(401, 'UNAUTHORIZED', INVALID_SESSION_MESSAGE);
   }
-  return user.id;
+  return { id: user.id, role: user.role };
+}
+
+function sessionCaregiverId(req: Request): string {
+  // S14: el caregiverId sale de la sesión, nunca del cuerpo del pedido.
+  return sessionActor(req).id;
 }
 
 /** S17: la aceptación usa la cuenta de la SESIÓN, incluido su correo. */
@@ -186,11 +195,21 @@ export function createSeniorController(useCases: SeniorsUseCases) {
       }
     },
 
+    /**
+     * R3/S2: la ficha médica se lee con sesión de los DOS roles — el guard
+     * compuesto de la rutina y la decisión (`requireActivityActor`) admite
+     * `CAREGIVER` y `SENIOR`. La autorización fina —el propio adulto mayor lee
+     * su perfil, el familiar vinculado lee por vínculo— la resuelve el CASO DE
+     * USO, que responde el mismo `404 SENIOR_NOT_FOUND` de siempre (S3): el
+     * controlador sólo pasa el actor de la sesión, id y rol, nunca del cuerpo.
+     */
     async medical(req: Request, res: Response, next: NextFunction): Promise<void> {
       try {
+        const user = sessionActor(req);
         const record = await useCases.getSeniorMedicalRecord.execute({
           seniorId: seniorIdOf(req),
-          caregiverId: sessionCaregiverId(req),
+          actorId: user.id,
+          actorRole: user.role,
         });
         res.status(200).json(record);
       } catch (error: unknown) {

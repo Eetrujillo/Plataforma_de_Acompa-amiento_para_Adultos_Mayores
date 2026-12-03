@@ -31,7 +31,13 @@ export function createSeniorRoutes(
   router.get('/:id', requireSession, requireCaregiver, controller.get);
   // D3: la ficha médica vive en una ruta propia; el detalle público queda
   // igual al objeto del alta y S11 (excluir médicos) se vuelve observable.
-  router.get('/:id/medical', requireSession, requireCaregiver, controller.medical);
+  // R3/S2: ya NO lleva `requireCaregiver` a propósito — el adulto mayor lee su
+  // propia ficha con su sesión, sin credenciales, y también entra el familiar
+  // vinculado. El guard compuesto (`requireActivityActor`) admite los DOS roles
+  // y la autorización fina —dueño o vínculo ACTIVE, nunca un `403` que
+  // confirme que el id existe— la resuelve el caso de uso con el `404` del
+  // slice (S3), igual que en la rutina y la lectura de la bitácora.
+  router.get('/:id/medical', requireSession, requireActivityActor, controller.medical);
   router.get('/:id/caregivers', requireSession, requireCaregiver, controller.caregivers);
   // HU-011: la red de cuidadores por invitación. Las cuatro cuelgan del perfil
   // porque exigen el vínculo de quien pide; aceptar vive aparte (S17).
