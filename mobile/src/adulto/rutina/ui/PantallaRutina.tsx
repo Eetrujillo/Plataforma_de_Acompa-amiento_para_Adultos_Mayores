@@ -38,6 +38,12 @@ export interface PropsPantallaRutina {
   alarmas?: EstadoPermisos | null;
   /** Acción visible y explícita: el permiso no se pide por su cuenta (S5). */
   onActivarAlarmas?: () => void;
+  /**
+   * P14 (HU-024): el botón SOS ya montado por quien compone. Si existe, la
+   * banda deja de ser el hueco decorativo-oculto y se vuelve el control
+   * anunciado que siempre se ve (S1, S10).
+   */
+  botonSos?: ReactElement;
 }
 
 function diaDe(estado: EstadoRutina): string | null {
@@ -94,6 +100,7 @@ export function PantallaRutina({
   timezone,
   alarmas = null,
   onActivarAlarmas,
+  botonSos,
 }: PropsPantallaRutina): ReactElement {
   const dia = diaDe(estado);
   const motivo = motivoDeBanda(alarmas);
@@ -179,17 +186,22 @@ export function PantallaRutina({
         ) : null}
       </ScrollView>
 
-      {/* S11: la banda del SOS se RESERVA en el layout desde ahora, aunque el
-       * botón sea de P14 (HU-024). Reservarla evita que el día que llegue el
-       * control se coma el contenido o empuje la lista: el espacio ya está y el
-       * adulto mayor no ve la agenda moverse. No es un control, así que no
-       * anuncia rol ni recibe foco. */}
-      <View
-        style={estilos.bandaSos}
-        testID="banda-sos"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      />
+      {/* S11 (HU-018) + S1/S10 (HU-024): la banda reservada. Sin botón queda
+       * el hueco decorativo-oculto de la reserva; cuando lo sostiene, es el
+       * control real del binario: es lo único que se ve sin scroll, sin menú y
+       * sin depender de navegación, y por eso el foco y el anuncio entran. */}
+      {botonSos === undefined ? (
+        <View
+          style={estilos.bandaSos}
+          testID="banda-sos"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+      ) : (
+        <View style={estilos.bandaSos} testID="banda-sos">
+          {botonSos}
+        </View>
+      )}
     </View>
   );
 }

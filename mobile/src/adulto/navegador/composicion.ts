@@ -12,6 +12,8 @@ import type { EstadoPermisos } from '../rutina/recordatorios/puertoNotificador';
 import { crearNotificadorRecordatorios } from '../rutina/recordatorios/adaptadorNotifee';
 import { crearCanjeador, type Canjeador } from '../vinculo/datos/canjeador';
 import { useRutina, type EstadoRutina } from '../rutina/ui/useRutina';
+import { crearRepositorioSos, type PuertoSos } from '../sos/datos/repositorioSos';
+import { useSos, type EstadoSos } from '../sos/ui/useSos';
 
 /**
  * Composición del binario ADULTO MAYOR: el único lugar donde se atan los
@@ -78,6 +80,8 @@ export interface RutinaCompuesta {
   alarmas: EstadoPermisos | null;
   /** Acción explícita de la pantalla: pide permisos, abre ajustes si hacen falta. */
   activarAlarmas: () => void;
+  /** P14: estado y prensa del botón SOS, para que la banda lo sostenga. */
+  sos: { estado: EstadoSos; iniciarPresion: () => void; soltarPresion: () => void };
 }
 
 /**
@@ -112,6 +116,24 @@ export function USE_RUTINA(sesion: SesionSenior | null): RutinaCompuesta {
     repositorio,
     almacen,
   });
+
+  /**
+   * P14: puerto del SOS, atado a la misma sesión y al mismo almacén que la
+   * rutina. Sin sesión el puerto no falsea una activación: los intentos
+   * fallan limpio y la cola NO se descarta (S11).
+   */
+  const puertoSos = useMemo<PuertoSos>(() => {
+    if (sesion === null) {
+      return {
+        activar: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+        leerAlerta: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+      };
+    }
+    const cliente = crearCliente({ baseURL: APP_URL, sesion: () => sesion });
+    return crearRepositorioSos(cliente, sesion.seniorId);
+  }, [sesion]);
+
+  const sos = useSos({ sos: puertoSos, almacen });
 
   /**
    * S5: al montar se LEE el estado del permiso de alarmas exactas, verificado
@@ -214,5 +236,6 @@ export function USE_RUTINA(sesion: SesionSenior | null): RutinaCompuesta {
     timezone: sesion?.timezone ?? ZONA_POR_DEFECTO,
     alarmas,
     activarAlarmas,
+    sos,
   };
 }

@@ -6,6 +6,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PantallaRutina } from '../rutina/ui/PantallaRutina';
+import { BotonSos } from '../sos/ui/BotonSos';
 import type { SesionSenior } from '../../compartido/sesion/sesion';
 import { colores, espaciado, tipografia } from '../tema';
 import { USE_RUTINA, CANJE_VINCULO, almacen, cargarSesion, secretos } from './composicion';
@@ -47,6 +48,7 @@ function RutinaViva({ sesion }: { sesion: SesionSenior }): ReactElement {
     timezone,
     alarmas,
     activarAlarmas,
+    sos,
   } = USE_RUTINA(sesion);
 
   return (
@@ -62,6 +64,15 @@ function RutinaViva({ sesion }: { sesion: SesionSenior }): ReactElement {
       timezone={timezone}
       alarmas={alarmas}
       onActivarAlarmas={activarAlarmas}
+      /* P14: el control más crítico del producto ve desde el arranque de la
+       * rutina — siempre visible, dentro de la banda reservada (S1). */
+      botonSos={
+        <BotonSos
+          estado={sos.estado}
+          iniciarPresion={sos.iniciarPresion}
+          soltarPresion={sos.soltarPresion}
+        />
+      }
     />
   );
 }

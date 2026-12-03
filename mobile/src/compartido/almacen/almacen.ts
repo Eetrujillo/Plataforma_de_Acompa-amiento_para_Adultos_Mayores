@@ -41,6 +41,12 @@ export const CLAVES = {
   cumplidasLocales: 'rutina.cumplidas.v1',
   /** S9 (HU-009): contador local de fallos del canje, por dispositivo. */
   vinculoFallos: 'vinculo.fallos.v1',
+  /**
+   * S5 (HU-024): alerta SOS pendiente de envío — el instante del toque
+   * capturado UNA vez (S4). Queda hasta que el servidor la confirme; ni un
+   * 401, ni un sin conexión, ni una ventana vencida la descartan (S11).
+   */
+  sosPendiente: 'sos.pendiente.v1',
 } as const;
 
 /**
