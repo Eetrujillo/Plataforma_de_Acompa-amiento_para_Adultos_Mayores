@@ -44,6 +44,12 @@ export interface PropsPantallaRutina {
    * anunciado que siempre se ve (S1, S10).
    */
   botonSos?: ReactElement;
+  /**
+   * P15 S3: la entrada a la tarjeta médica, a un toque desde la rutina. La
+   * acción la compone el navegador; sin ficha por navegar, el control no se
+   * dibuja: nunca hay botón muerto en el árbol (P13 R2).
+   */
+  onAbrirFicha?: () => void;
 }
 
 function diaDe(estado: EstadoRutina): string | null {
@@ -101,6 +107,7 @@ export function PantallaRutina({
   alarmas = null,
   onActivarAlarmas,
   botonSos,
+  onAbrirFicha,
 }: PropsPantallaRutina): ReactElement {
   const dia = diaDe(estado);
   const motivo = motivoDeBanda(alarmas);
@@ -117,6 +124,8 @@ export function PantallaRutina({
           </Text>
         )}
       </View>
+
+      {onAbrirFicha !== undefined ? <EntradaFicha onAbrir={onAbrirFicha} /> : null}
 
       <ScrollView contentContainerStyle={estilos.contenido}>
         {motivo !== null && onActivarAlarmas !== undefined ? (
@@ -203,6 +212,27 @@ export function PantallaRutina({
         </View>
       )}
     </View>
+  );
+}
+
+/**
+ * P15 S3 / T4: la entrada a la ficha, a UN toque desde la rutina, en el flujo
+ * del contenido — nunca en lugar de la banda del SOS (S1 de P14 rige).
+ */
+function EntradaFicha({ onAbrir }: { onAbrir: () => void }): ReactElement {
+  return (
+    <Pressable
+      onPress={onAbrir}
+      accessibilityRole="button"
+      accessibilityLabel="Mi tarjeta médica"
+      accessibilityHint="Muestra tu ficha para una emergencia"
+      style={estilos.entradaFicha}
+      testID="entrada-ficha"
+    >
+      <Text style={estilos.entradaFichaTexto} allowFontScaling>
+        Mi tarjeta médica
+      </Text>
+    </Pressable>
   );
 }
 
@@ -316,6 +346,21 @@ const estilos = StyleSheet.create({
   },
   contenido: {
     paddingBottom: espaciado.xxl,
+  },
+  entradaFicha: {
+    minHeight: toque.botonAuxiliar,
+    borderRadius: radio.medio,
+    backgroundColor: colores.superficie,
+    borderWidth: 2,
+    borderColor: colores.linea,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: espaciado.md,
+  },
+  entradaFichaTexto: {
+    fontSize: tipografia.cuerpoGrande,
+    fontWeight: '700',
+    color: colores.tinta,
   },
   cargando: {
     fontSize: tipografia.cuerpo,

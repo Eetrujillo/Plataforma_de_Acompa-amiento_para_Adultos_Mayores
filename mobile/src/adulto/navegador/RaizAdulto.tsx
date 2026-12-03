@@ -2,21 +2,29 @@ import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PantallaRutina } from '../rutina/ui/PantallaRutina';
+import { PantallaFichaMedica } from '../medico/ui/PantallaFichaMedica';
 import { BotonSos } from '../sos/ui/BotonSos';
+import type { EstadoSos } from '../sos/ui/useSos';
 import type { SesionSenior } from '../../compartido/sesion/sesion';
 import { colores, espaciado, tipografia } from '../tema';
-import { USE_RUTINA, CANJE_VINCULO, almacen, cargarSesion, secretos } from './composicion';
+import { USE_RUTINA, USE_FICHA, CANJE_VINCULO, almacen, cargarSesion, secretos } from './composicion';
 import { PantallaVinculoMontada } from '../vinculo/adaptadorVisionCamera';
 
 /**
  * Navegador raíz del binario ADULTO MAYOR. Uno solo por binario (F2): este
  * archivo no importa nada de `src/familiar` y una regla de eslint lo impide.
  *
- * SN-12: la rutina es la pantalla inicial y ninguna otra se abre sola.
+ * SN-12: la rutina es la pantalla inicial y ninguna otra se abre sola. La
+ * única excepción, ahora presente, es la tarjeta médica (P15): se abre SOLO
+ * con el toque de la entrada de la rutina y su vuelta regresa a la rutina (T4).
+ *
+ * P14 S1 (SN-10): el SOS nunca queda detrás de otra pantalla del binario — la
+ * tarjeta médica también reserva su banda y la sostiene con el mismo estado
+ * del SOS que vive en la cabecera del navegador.
  *
  * S5 (HU-009): la sesión se lee de forma asíncrona —el token vive en el
  * Keystore— y ocurre UNA vez al abrir la app. Mientras corre, este
@@ -25,18 +33,27 @@ import { PantallaVinculoMontada } from '../vinculo/adaptadorVisionCamera';
  * acá en `sinVinculo`: pantalla + adaptador de escaneo v4
  * (`vinculo/adaptadorVisionCamera.tsx`), y el éxito navega a la rutina.
  */
-const Pila = createNativeStackNavigator();
+const Pila = createNativeStackNavigator<Pantallas>();
+
+interface Pantallas {
+  Arranque: undefined;
+  Rutina: undefined;
+  Ficha: undefined;
+  [clave: string]: undefined;
+}
 
 type Arranque =
   | { tipo: 'cargando' }
   | { tipo: 'sinVinculo' }
   | { tipo: 'conSesion'; sesion: SesionSenior };
 
+type NavegacionDeLaPila = NativeStackNavigationProp<Pantallas>;
+
 /**
  * Componente separado para llamar el gancho con la sesión ya resuelta: las
  * reglas de los ganchos no permiten condicionar la llamada.
  */
-function RutinaViva({ sesion }: { sesion: SesionSenior }): ReactElement {
+function TableroVivo({ sesion }: { sesion: SesionSenior }): ReactElement {
   const {
     estado,
     recargar,
@@ -52,20 +69,72 @@ function RutinaViva({ sesion }: { sesion: SesionSenior }): ReactElement {
   } = USE_RUTINA(sesion);
 
   return (
-    <PantallaRutina
-      estado={estado}
-      onRecargar={recargar}
-      ahora={Date.now()}
-      sobreescrituras={sobreescrituras}
-      ventanas={ventanas}
-      onConfirmar={confirmar}
-      onDeshacer={deshacer}
-      aviso={aviso}
-      timezone={timezone}
-      alarmas={alarmas}
-      onActivarAlarmas={activarAlarmas}
-      /* P14: el control más crítico del producto ve desde el arranque de la
-       * rutina — siempre visible, dentro de la banda reservada (S1). */
+    <Pila.Navigator screenOptions={{ headerShown: false }}>
+      <Pila.Screen name="Rutina">
+        {({ navigation }: { navigation: NavegacionDeLaPila }) => (
+          <PantallaRutina
+            estado={estado}
+            onRecargar={recargar}
+            ahora={Date.now()}
+            sobreescrituras={sobreescrituras}
+            ventanas={ventanas}
+            onConfirmar={confirmar}
+            onDeshacer={deshacer}
+            aviso={aviso}
+            timezone={timezone}
+            alarmas={alarmas}
+            onActivarAlarmas={activarAlarmas}
+            /* P15 S3: la ficha queda a un toque, sin menús ni pasos. */
+            onAbrirFicha={() => {
+              navigation.navigate('Ficha');
+            }}
+            botonSos={
+              <BotonSos
+                estado={sos.estado}
+                iniciarPresion={sos.iniciarPresion}
+                soltarPresion={sos.soltarPresion}
+              />
+            }
+          />
+        )}
+      </Pila.Screen>
+      <Pila.Screen name="Ficha">
+        {({ navigation }: { navigation: NavegacionDeLaPila }) => (
+          <TarjetaViva sesion={sesion} sos={sos} volver={() => navigation.goBack()} />
+        )}
+      </Pila.Screen>
+    </Pila.Navigator>
+  );
+}
+
+interface SosMontado {
+  estado: EstadoSos;
+  iniciarPresion: () => void;
+  soltarPresion: () => void;
+}
+
+/**
+ * P15: la tarjeta médica. Se monta SÓLO al llegar por la entrada de la
+ * rutina — la ficha se lee en el viaje, no en el arranque (S3) — y su SOS
+ * comparte la prensa del binario: la misma emergencia, la misma cola.
+ */
+function TarjetaViva({
+  sesion,
+  sos,
+  volver,
+}: {
+  sesion: SesionSenior;
+  sos: SosMontado;
+  volver: () => void;
+}): ReactElement {
+  const ficha = USE_FICHA(sesion);
+
+  return (
+    <PantallaFichaMedica
+      estado={ficha.estado}
+      reintentar={ficha.reintentar}
+      volver={volver}
+      abrirMarcador={ficha.abrirMarcador}
       botonSos={
         <BotonSos
           estado={sos.estado}
@@ -108,28 +177,30 @@ export function RaizAdulto(): ReactElement {
 
   const Componente =
     arranque.tipo === 'cargando' ? (
-      <Arrancando />
+      <Pila.Screen name="Arrancando">{() => <Arrancando />}</Pila.Screen>
     ) : arranque.tipo === 'sinVinculo' ? (
-      <PantallaVinculoMontada
-        canje={CANJE_VINCULO}
-        secretos={secretos}
-        almacen={almacen}
-        /* S5: el canje navega — la sesión queda guardada por el gancho,
-           acá entra con el token ya en el Keystore. */
-        alVincular={sesionCanjeada =>
-          setArranque({ tipo: 'conSesion', sesion: sesionCanjeada })
-        }
-      />
+      <Pila.Screen name="Arranque">
+        {() => (
+          <PantallaVinculoMontada
+            canje={CANJE_VINCULO}
+            secretos={secretos}
+            almacen={almacen}
+            /* S5: el canje navega — la sesión queda guardada por el gancho,
+               acá entra con el token ya en el Keystore. */
+            alVincular={sesionCanjeada =>
+              setArranque({ tipo: 'conSesion', sesion: sesionCanjeada })
+            }
+          />
+        )}
+      </Pila.Screen>
     ) : (
-      <RutinaViva sesion={arranque.sesion} />
+      <TableroVivo sesion={arranque.sesion} />
     );
 
   return (
     <SafeAreaProvider>
       <NavigationContainer>
-        <Pila.Navigator screenOptions={{ headerShown: false }}>
-          <Pila.Screen name="Arranque">{() => Componente}</Pila.Screen>
-        </Pila.Navigator>
+        <Pila.Navigator screenOptions={{ headerShown: false }}>{Componente}</Pila.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>
   );

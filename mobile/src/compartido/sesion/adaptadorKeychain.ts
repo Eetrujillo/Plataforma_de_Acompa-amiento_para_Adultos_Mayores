@@ -21,6 +21,12 @@ import type { AlmacenSecretos } from './puertoSecretos';
 
 export const SERVICIO_SESION_SENIOR = 'acompanamiento.sesion-senior';
 export const SERVICIO_SESION_FAMILIAR = 'acompanamiento.sesion-familiar';
+/**
+ * HU-025 S4: llave PROPIA de la ficha médica cacheada. Un dato de salud no
+ * comparte servicio con el token de la sesión: se borra con el vínculo, pero
+ * por la llave del dato, no por la de la credencial.
+ */
+export const SERVICIO_FICHA_MEDICA = 'acompanamiento.ficha-medica';
 
 function crearBoveda(servicio: string, dueño: string): AlmacenSecretos {
   return {
@@ -60,4 +66,13 @@ export function crearBovedaKeychain(): AlmacenSecretos {
  */
 export function crearBovedaFamiliar(): AlmacenSecretos {
   return crearBoveda(SERVICIO_SESION_FAMILIAR, 'familiar');
+}
+
+/**
+ * P15 S4: bóveda de la ficha médica cacheada. Comparte la implementación
+ * pero SU servicio: las alergias, condiciones y medicación de una persona no
+ * viven ni con el token del adulto ni en el MMKV a secas.
+ */
+export function crearBovedaFichaMedica(): AlmacenSecretos {
+  return crearBoveda(SERVICIO_FICHA_MEDICA, 'ficha-medica');
 }

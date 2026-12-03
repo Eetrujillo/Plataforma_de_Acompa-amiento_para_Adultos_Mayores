@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Linking } from 'react-native';
 
 import type { Almacen } from '../../compartido/almacen';
 import { crearAlmacen } from '../../compartido/almacen';
@@ -14,6 +15,10 @@ import { crearCanjeador, type Canjeador } from '../vinculo/datos/canjeador';
 import { useRutina, type EstadoRutina } from '../rutina/ui/useRutina';
 import { crearRepositorioSos, type PuertoSos } from '../sos/datos/repositorioSos';
 import { useSos, type EstadoSos } from '../sos/ui/useSos';
+import { crearRepositorioFichaMedica, type PuertoFichaMedica } from '../medico/datos/repositorioFichaMedica';
+import { crearCopiaFichaMedica } from '../medico/datos/almacenFicha';
+import { useFichaMedica, type EstadoFicha } from '../medico/ui/useFichaMedica';
+import { crearBovedaFichaMedica } from '../../compartido/sesion/adaptadorKeychain';
 
 /**
  * Composición del binario ADULTO MAYOR: el único lugar donde se atan los
@@ -44,6 +49,17 @@ const secretos = crearBovedaKeychain();
 export { secretos };
 
 /**
+ * P15 S4: la bóveda PROPIA de la ficha médica — su servicio del Keystore.
+ * La copia de la ficha vive acá, nunca en MMKV: carga y muere con el
+ * vínculo (cargarSesion/quitarSesion la limpian junto con la sesión).
+ */
+const bovedaFicha = crearBovedaFichaMedica();
+export { bovedaFicha };
+
+/** Copia de la ficha sobre la bóveda: única para todo el binario. */
+const COPIA_FICHA = crearCopiaFichaMedica(bovedaFicha);
+
+/**
  * P10 (HU-009): cliente del canje público `POST /api/pairing/redeem`, sin
  * sesión — el token del QR es la credencial. El cuerpo y el sobre los firma
  * `datos/canjeador.ts`; acá sólo se ata al Axios por composición.
@@ -53,7 +69,9 @@ export const CANJE_VINCULO: Canjeador = crearCanjeador(
 );
 
 export function cargarSesion(): Promise<SesionSenior | null> {
-  return servirSesion(almacen, secretos);
+  // S4: la ficha médica cacheada viaja CON EL VÍNCULO — sin sesión, se borra
+  // de la bóveda en el mismo tirón.
+  return servirSesion(almacen, secretos, [bovedaFicha]);
 }
 
 /**
@@ -82,6 +100,46 @@ export interface RutinaCompuesta {
   activarAlarmas: () => void;
   /** P14: estado y prensa del botón SOS, para que la banda lo sostenga. */
   sos: { estado: EstadoSos; iniciarPresion: () => void; soltarPresion: () => void };
+}
+
+/**
+ * P15 · composición de la tarjeta. La lectura va con la sesión del propio
+ * adulto (S3); la copia vive en la bóveda del Keystore (S4); el intent del
+ * marcador sale por la frontera, sin que `ui/` conozca a `Linking` (S6).
+ */
+export interface FichaCompuesta {
+  estado: EstadoFicha;
+  reintentar: () => void;
+  /** P13 (S6, S8): el navegador del sistema; el número viaja EXACTO. */
+  abrirMarcador: (url: string) => void;
+}
+
+const FICHA_SIN_SESION: PuertoFichaMedica = {
+  leer: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+};
+
+export function USE_FICHA(sesion: SesionSenior | null): FichaCompuesta {
+  const puertoFicha = useMemo<PuertoFichaMedica>(() => {
+    if (sesion === null) {
+      return FICHA_SIN_SESION;
+    }
+    const cliente = crearCliente({ baseURL: APP_URL, sesion: () => sesion });
+    return crearRepositorioFichaMedica(cliente, sesion.seniorId);
+  }, [sesion]);
+
+  const ficha = useFichaMedica({ ficha: puertoFicha, copia: COPIA_FICHA });
+
+  // S6/S8: la app no llama; abre el marcador del sistema con la URL tal cual
+  // la armó el intent `tel:<número>` del contrato. Un teléfono sin marcador
+  // no rompe la pantalla: el fallo queda atrapado (RG-4).
+  const abrirMarcador = useCallback((url: string) => {
+    Linking.openURL(url).catch(() => {
+      // El intent es la única vía del P13; sin marcador no hay segunda y no
+      // hay ficción que mostrar.
+    });
+  }, []);
+
+  return { ...ficha, abrirMarcador };
 }
 
 /**

@@ -2,6 +2,19 @@ import { CLAVES, type Almacen } from '../almacen/almacen';
 import type { AlmacenSecretos } from './puertoSecretos';
 
 /**
+ * Bóveda anexa (P15 S4): un almacén cuyo contenido vive y muere con el
+ * vínculo (p.ej. la ficha médica cacheada). Al quedar sin sesión se limpia
+ * junto con la sesión: nunca queda huérfana.
+ */
+export type BovedaAnexa = AlmacenSecretos;
+
+async function limpiarAnexas(anexas: ReadonlyArray<AlmacenSecretos>): Promise<void> {
+  for (const anexa of anexas) {
+    await anexa.borrar();
+  }
+}
+
+/**
  * Sesión del adulto mayor (S5): el **token** va al almacén de secretos
  * respaldado por el Keystore —nunca a MMKV a secas, que es la deuda que HU-018
  * declaró y esta tarea paga—. El metadato no sensible (`seniorId`,
@@ -72,26 +85,33 @@ export async function fijarSesion(
 /**
  * Lectura única del arranque (S5). Devuelve la sesión compuesta, o `null`
  * cuando no hay vínculo —o cuando el par token/metadato quedó a medias, que
- * entonces limpia lo que le sobra para no dejar nada colgado—.
+ * entonces limpia lo que le sobra para no dejar nada colgado—. Las bóvedas
+ * anexas cargan y mueren con el vínculo: sin sesión, se limpian (P15 S4).
  */
 export async function servirSesion(
   almacen: Almacen,
   secretos: AlmacenSecretos,
+  anexas: ReadonlyArray<AlmacenSecretos> = [],
 ): Promise<SesionSenior | null> {
   const metadato = metaDe(almacen.leer(CLAVES.sesionSenior));
   if (metadato === null) {
     // Sin metadato válido no hay sesión. Se limpia el par entero: así nada
     // queda colgando (un token huérfano, o un metadato de la era sin Keystore
-    // que guardaba el token en claro junto al metadato).
-    if ((await secretos.leer()) !== null) {
+    // que guardaba el token en claro junto al metadato), y con él cualquier
+    // dato que dependía del vínculo (la ficha médica cacheada, S4).
+    const tokenHuerfano = await secretos.leer();
+    if (tokenHuerfano !== null) {
       await secretos.borrar();
     }
+    await limpiarAnexas(anexas);
     almacen.borrar(CLAVES.sesionSenior);
     return null;
   }
   const token = await secretos.leer();
   if (token === null) {
-    // Metadato sin token: media sesión. No se sirve: se limpia.
+    // Metadato sin token: media sesión. No se sirve: se limpia, y con ella
+    // no queda nada del vínculo colgando (incluida la ficha médica, S4).
+    await limpiarAnexas(anexas);
     almacen.borrar(CLAVES.sesionSenior);
     return null;
   }
@@ -102,7 +122,9 @@ export async function servirSesion(
 export async function quitarSesion(
   almacen: Almacen,
   secretos: AlmacenSecretos,
+  anexas: ReadonlyArray<AlmacenSecretos> = [],
 ): Promise<void> {
   await secretos.borrar();
+  await limpiarAnexas(anexas);
   almacen.borrar(CLAVES.sesionSenior);
 }
