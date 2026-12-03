@@ -142,3 +142,7 @@ commit posterior, nunca re-revisando la candidata:
 
 Verificación del tramo: `typecheck` limpio; `node --test` de las tres suites del slice 33/33; suite
 completa con replica set **636/636**, 0 skip; cero bases `chk-*`.
+
+**Estado**: cerrada del lado servidor, revisión nativa aprobada y quemada. Lo que queda fuera y está
+declarado en D1-D4: el envío del aviso (push/centro de alertas), el canal realtime y el refresco del
+panel.
