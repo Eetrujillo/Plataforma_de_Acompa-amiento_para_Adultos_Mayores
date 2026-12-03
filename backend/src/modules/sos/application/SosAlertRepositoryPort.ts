@@ -40,4 +40,20 @@ export interface SosAlertRepositoryPort {
    * relee.
    */
   touchActivatedAt(seniorId: string, activatedAt: Date): Promise<SosAlertRecord | null>;
+
+  /**
+   * HU-026/S2: el «Atendida», en UNA sola escritura condicional sobre la
+   * alerta `ACTIVE` del perfil: `status` a `ATTENDED`, `attendedBy` y
+   * `attendedAt` en la misma operación, para que no exista el estado
+   * intermedio «atendida sin quién». Devuelve la alerta ya cerrada, o `null`
+   * cuando no había ninguna abierta —«ya la atendió otro» o «nunca hubo»—:
+   * el contrato responde `{ alert: null }` en los dos casos (S2) y no hay
+   * respuesta perdida que releer, porque la alerta atendida ya no es la
+   * abierta del perfil.
+   */
+  attend(
+    seniorId: string,
+    actorId: string,
+    attendedAt: Date,
+  ): Promise<SosAlertRecord | null>;
 }

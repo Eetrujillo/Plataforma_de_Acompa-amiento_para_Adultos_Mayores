@@ -10,6 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { SOS_STATUS_ATTENDED } from '../../src/modules/sos/domain/sosAlert.ts';
 import type { SosAlertRepositoryPort } from '../../src/modules/sos/application/SosAlertRepositoryPort.ts';
 import type { SosAlertDocument, SosAlertRecord } from '../../src/modules/sos/domain/sosAlert.ts';
 
@@ -27,6 +28,8 @@ export class InMemorySosAlertRepository implements SosAlertRepositoryPort {
   findOpenCalls = 0;
   /** Llamadas a `touchActivatedAt`; el plan KEEP no llega hasta acá. */
   touchCalls = 0;
+  /** HU-026: llamadas a `attend`; un 400/401/404 del caso de uso no suma ninguna. */
+  attendCalls = 0;
 
   /**
    * Carrera inyectada para el pin de relectura (S4): cuando no es `null`,
@@ -87,6 +90,30 @@ export class InMemorySosAlertRepository implements SosAlertRepositoryPort {
     const touched: SosAlertRecord = { ...current, activatedAt };
     this.replace(current, touched);
     return touched;
+  }
+
+  /**
+   * HU-026/S2: el «Atendida» con el filtro EXACTO del puerto —el perfil y la
+   * alerta `ACTIVE`—, estado, quién y cuándo en la MISMA reescritura, igual que
+   * el `findOneAndUpdate` condicional del adaptador. `null` cuando no había
+   * ninguna abierta: no se inventa una escritura que la base no haría.
+   */
+  async attend(
+    seniorId: string,
+    actorId: string,
+    attendedAt: Date,
+  ): Promise<SosAlertRecord | null> {
+    this.attendCalls += 1;
+    const open = this.mostRecentOpen(seniorId);
+    if (open === undefined) return null;
+    const attended: SosAlertRecord = {
+      ...open,
+      status: SOS_STATUS_ATTENDED,
+      attendedBy: actorId,
+      attendedAt,
+    };
+    this.replace(open, attended);
+    return attended;
   }
 
   /** Helper de test: la alerta abierta del perfil, la más reciente primero. */

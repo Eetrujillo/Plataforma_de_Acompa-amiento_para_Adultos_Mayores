@@ -19,12 +19,15 @@ import { AppError } from '../../../shared/errors/AppError.ts';
 import { INVALID_SESSION_MESSAGE } from '../../../shared/middlewares/authMiddleware.ts';
 import type { GetOpenSos } from '../application/GetOpenSos.ts';
 import type { ReportSos } from '../application/ReportSos.ts';
+import type { AttendSos } from '../application/AttendSos.ts';
 import type { SosAlertRecord } from '../domain/sosAlert.ts';
 
 export interface SosUseCases {
   reportSos: ReportSos;
   /** S5: el `GET` del perfil; la alerta abierta, o `null` si no la hay. */
   getOpenSos: GetOpenSos;
+  /** HU-026/S2: el «Atendida»; la alerta cerrada, o `null` si no había ninguna. */
+  attendSos: AttendSos;
 }
 
 /**
@@ -75,9 +78,9 @@ function sessionActor(req: Request): { id: string; role: string } {
 }
 
 /**
- * Controlador HTTP del slice sos: la activación (S2-S4) y la lectura de la
- * alerta abierta (S5). NO se inventa el «Atendida» (HU-026) ni las
- * coordenadas (HU-027, D3): ninguna HU de este round lo pide.
+ * Controlador HTTP del slice sos: la activación (S2-S4), la lectura de la
+ * alerta abierta (S5) y el «Atendida» (HU-026/S2). NO se inventan las
+ * coordenadas (HU-027, D3): ninguna HU de este round las pide acá.
  */
 export function createSosController(useCases: SosUseCases) {
   return {
@@ -113,6 +116,27 @@ export function createSosController(useCases: SosUseCases) {
           seniorId: seniorIdOf(req),
           actorId: actor.id,
           actorRole: actor.role,
+        });
+        res
+          .status(200)
+          .json({ alert: result.alert === null ? null : toSosAlertResponse(result.alert) });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    // HU-026/S2: el «Atendida». `200` con la alerta ya cerrada —con `attendedBy`
+    // y `attendedAt`— o con `null` cuando no había ninguna abierta: es el mismo
+    // estado normal que el `GET` de HU-024 representa con `null`, no un error y
+    // no un `409`. El cuerpo tiene que venir vacío.
+    async attend(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const actor = sessionActor(req);
+        const result = await useCases.attendSos.execute({
+          seniorId: seniorIdOf(req),
+          actorId: actor.id,
+          actorRole: actor.role,
+          body: req.body,
         });
         res
           .status(200)

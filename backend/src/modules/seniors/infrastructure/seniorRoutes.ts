@@ -132,6 +132,12 @@ export function createSeniorRoutes(
   // realtime todavía (D2), el panel la descubre consultando; «sin emergencia»
   // es `200 { alert: null }`, no un error.
   router.get('/:id/sos', requireSession, requireActivityActor, sosController.get);
+  // HU-026/S2: el «Atendida», con los MISMOS guards de la lectura. Las TRES
+  // relaciones atienden —atender una emergencia exige verla, y la etiqueta
+  // `OWNER` no cambia autorizaciones (L14)— y la autorización fina la resuelve
+  // el caso de uso con el `404 SENIOR_NOT_FOUND` uniforme. `200 { alert: null }`
+  // cuando no había ninguna abierta: es el mismo estado normal del `GET`.
+  router.post('/:id/sos/attend', requireSession, requireActivityActor, sosController.attend);
   // HU-015: editar la serie de una actividad (`docs/activities-api.md`, «Editar
   // una actividad»). `:activityId` puede ser cualquier ocurrencia: la unidad que
   // se edita es la serie y el alcance lo decide el caso de uso (S4).
