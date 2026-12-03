@@ -174,7 +174,8 @@ mongoTest('la colección logentries tiene el índice compuesto seniorId + date +
   ]);
 });
 
-// S6 — el adaptador escribe SOLO por su adaptador; nada más escribe la nota (S7).
+// S6 — el índice compuesto es el que HU-022 va a usar para leer un día; acá se
+// prueba que las notas de un perfil quedan ordenables por hora de creación.
 mongoTest('las notas de un perfil quedan listas por día en orden de createdAt', async () => {
   await clean();
   const repo = createMongooseLogEntryRepository();
@@ -184,13 +185,18 @@ mongoTest('las notas de un perfil quedan listas por día en orden de createdAt',
     content('mañana', { createdAt: new Date('2026-11-05T12:00:00.000Z') }),
   );
 
-  const stored = await LogEntryModel.find({ seniorId: SENIOR_ID }).lean<PersistedLogEntry[]>();
+  // El `sort` es explícito: Mongo NO garantiza el orden de una consulta sin
+  // orden, así que sin él esta aserción dependería del plan de consulta
+  // (advisory R3-001). Ordenado por `createdAt` es, además, el orden que HU-022
+  // va a pedir.
+  const stored = await LogEntryModel.find({ seniorId: SENIOR_ID })
+    .sort({ createdAt: 1 })
+    .lean<PersistedLogEntry[]>();
   assert.deepEqual(
     stored.map((doc) => doc._id.toString()),
     [mañana.id, tarde.id],
   );
-  // La orden por createdAt del índice es la que HU-022 va a pedir; acá el pin
-  // sólo confirma que los dos documentos comparten el día y difieren en hora.
+  // Los dos documentos comparten el día local guardado y difieren en la hora.
   assert.equal(stored[0]?.date, '2026-03-14');
   assert.equal(stored[1]?.date, '2026-03-14');
 });

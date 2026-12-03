@@ -13,9 +13,6 @@ interface PersistedLogEntry {
   createdAt: Date;
 }
 
-/** La forma de un ObjectId como texto; lo que no la cumple no se consulta. */
-const HEX_OBJECT_ID = /^[0-9a-fA-F]{24}$/;
-
 /**
  * Lo que se escribe en la colección: los campos del dominio, campo por campo.
  * El `createdAt` va EXPLÍCITO —lo fijó el reloj del caso de uso, no el
@@ -66,6 +63,3 @@ export function createMongooseLogEntryRepository(): LogEntryRepositoryPort {
     },
   };
 }
-
-/** Exportado para los futuros lectores de la colección (HU-022) y como util interna. */
-export const LOG_ENTRY_ID_PATTERN = HEX_OBJECT_ID;

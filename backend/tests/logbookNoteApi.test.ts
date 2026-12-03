@@ -328,8 +328,11 @@ test('S6: date inválida es INVALID_DATE con details.field date y sin consultar 
       assert.deepEqual(envelope.details, { field: 'date' }, `date: ${date}`);
     }
 
-    // Un perfil AGENO con una date inválida: el 400 sale igual, sin que la
-    // autoridad llegue a resolver el vínculo (S6: juzgada antes).
+    // Un perfil AGENO con una date inválida: el 400 sale igual. Esto es lo que
+    // prueba que la fecha se juzga ANTES de la autoridad, y no sólo que no se
+    // escribió nada: la intrusa NO tiene vínculo con el perfil, así que una
+    // validación que corriera después de resolver la autoridad devolvería el
+    // `404 SENIOR_NOT_FOUND` del slice en vez de este 400.
     const intrusa = await seedCaregiver(harness, base, 'intrusa@example.com');
     const ajeno = await post(
       base,
@@ -340,9 +343,7 @@ test('S6: date inválida es INVALID_DATE con details.field date y sin consultar 
     assert.equal(ajeno.status, 400, `cuerpo: ${ajeno.text}`);
     assert.equal(errorEnvelope(ajeno.json).code, 'INVALID_DATE');
 
-    // La fecha inválida no escribió ni consultó la autoridad: el puerto de
-    // seniors del arnés no tiene contador, pero SÍ cuenta que NINGUNA nota
-    // entró a la colección.
+    // Y por si acaso: ninguna nota entró a la colección.
     assert.equal(harness.logEntryRepo.createCalls, 0);
   });
 });
@@ -479,9 +480,11 @@ test('S7: la nota no toca el perfil, ni seniorlinks, ni actividades, ni el conse
     const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
     const seniorId = await createSenior(base, dueña.token);
 
-    // Foto ANTES de escribir la nota.
-    const perfilAntes = harness.seniorRepo.profiles.get(seniorId);
-    const linksAntes = [...harness.seniorRepo.links];
+    // Foto ANTES de escribir la nota: CLON PROFUNDO, no la referencia, porque
+    // una mutación en sitio del perfil o de un vínculo dejaría las dos fotos
+    // iguales y el `deepEqual` pasaría sin probar nada (advisory R3-002).
+    const perfilAntes = structuredClone(harness.seniorRepo.profiles.get(seniorId));
+    const linksAntes = structuredClone(harness.seniorRepo.links);
     const activitiesAntes = harness.activityRepo.activities.length;
     const createCallsAntes = harness.activityRepo.createCalls;
 

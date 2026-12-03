@@ -121,3 +121,28 @@ admite la relación del adulto mayor con su propio perfil.
 
 **R3** — `GET /api/seniors/:id/medical` **no** se toca en esta HU y no queda en su alcance: abrirlo al
 rol `SENIOR` lo asume la sesión del front.
+
+**L3** — revisión nativa (linaje `review-fada4a54f083330f`, `baseRef` `2d8a568` completo,
+`committedOnly: true`, lentes `risk`, `readability`, `reliability`, 2031 líneas, tier `medium`,
+presupuesto de corrección 200). **Aprobada y quemada** sin corrección obligatoria, con siete
+advisories que se pagaron en un commit posterior:
+
+- **R2-001** — `LOG_ENTRY_ID_PATTERN` y su `HEX_OBJECT_ID` no los usaba nadie: el comentario prometía
+  una validación de id que el adaptador no hace. Eliminados.
+- **R2-002** — el pin de S6 «probaba» el orden fecha-antes-de-autoridad sólo contando que no se
+  escribió nada. **Refutado con evidencia**: la intrusa del test NO está vinculada al perfil, así que
+  si la validación corriera después de la autoridad la respuesta sería `404 SENIOR_NOT_FOUND`, no el
+  `400` que el test afirma; el pin sí lo prueba. Lo que sí se corrigió es el comentario, que decía lo
+  contrario y sembraba la duda.
+- **R2-003 / R3-001** — el pin de orden en Mongo hacía `find({ seniorId })` sin `sort` y afirmaba un
+  orden: Mongo no lo garantiza. Ahora ordena por `createdAt` explícito, que además es lo que HU-022
+  va a pedir.
+- **R3-002** — el pin de S7 tomaba el perfil y los vínculos por referencia, así que una mutación en
+  sitio habría dejado las dos fotos iguales. Ahora captura con `structuredClone`.
+- **R2-004** — la fila de `INVALID_BODY` decía «los cuatro campos» donde la implementación rechaza
+  **cualquier** campo fuera del contrato. Reescrita.
+- **R2-005** — la fila de `soft-delete` en `.agents/skills/README.md` había perdido la referencia a
+  HU-016 y el «qué lecturas filtran». Restituidas.
+
+Verificación: `typecheck` limpio; suite completa con replica set **658/658**, 0 skip; cero bases
+`chk-*`.
