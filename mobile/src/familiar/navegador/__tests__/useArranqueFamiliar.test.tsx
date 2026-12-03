@@ -214,3 +214,26 @@ describe('useArranqueFamiliar · registro y 403 navegan a la pendiente (S5, S12)
     );
   });
 });
+
+describe('useArranqueFamiliar · el 401 del panel cierra la sesión y vuelve al login (S12, tramo B)', () => {
+  it('el cierre limpia la bóveda del cuidador y aterriza en login, no vuelve al panel', async () => {
+    const n = nudo(true);
+    memoria.responder('GET /api/auth/me', 200, {
+      user: { id: 'u1', email: 'ana@x.com', fullName: 'Ana María', role: 'CAREGIVER' },
+    });
+    // Con sesión, la bóveda guarda el JWT antes de arrancar.
+    const { result } = renderHook(() => useArranqueFamiliar(n.opciones));
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('panel'));
+
+    // La bóveda tiene la sesión guardada: el cierre debe vaciarla entera.
+    const antes = await servirSesionFamiliar(n.bodega.almacen, n.bodega.secretos);
+    expect(antes).not.toBeNull();
+
+    await act(async () => {
+      await result.current.cerrarSesionYVolverAlLogin();
+    });
+
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('login'));
+    expect(await servirSesionFamiliar(n.bodega.almacen, n.bodega.secretos)).toBeNull();
+  });
+});

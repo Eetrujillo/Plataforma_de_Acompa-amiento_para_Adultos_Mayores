@@ -62,6 +62,8 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
     entrar(): void;
   };
   reintentarArranque(): void;
+  /** S12: el 401 del panel cierra la sesión (bóveda incluida) y vuelve al login. */
+  cerrarSesionYVolverAlLogin(): Promise<void>;
 } {
   const [arranque, setArranque] = useState<RespuestaArranque>({ tipo: 'arrancando' });
   const [intentos, setIntentos] = useState(0);
@@ -192,6 +194,16 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
     setIntentos(actual => actual + 1);
   }, []);
 
+  /**
+   * S12: un 401 adentro del panel (la sesión dejó de valer) cierra la
+   * sesión la bóveda entera y vuelve al login — nunca deja el panel
+   * mostrando una lista vacía que parezca «no tenés adultos mayores».
+   */
+  const cerrarSesionYVolverAlLogin = useCallback(async (): Promise<void> => {
+    await puertos.borrarSesion();
+    setArranque({ tipo: 'login' });
+  }, [puertos]);
+
   return {
     arranque,
     login: {
@@ -213,6 +225,7 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
       entrar: pendiente.entrar,
     },
     reintentarArranque,
+    cerrarSesionYVolverAlLogin,
   };
 }
 

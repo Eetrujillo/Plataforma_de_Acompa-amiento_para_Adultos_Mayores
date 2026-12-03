@@ -8,12 +8,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useArranqueFamiliar } from './useArranqueFamiliar';
 import {
   AUTENTICACION,
+  PERFILES,
   PROGRAMADOR,
   RELOJ,
   borrarSesion,
   guardarSesion,
   leerSesion,
 } from './composicion';
+import { FlujoPanelFamiliar } from './FlujoPanelFamiliar';
 import { PantallaLoginFamiliar } from '../auth/ui/PantallaLoginFamiliar';
 import { PantallaRegistroFamiliar } from '../auth/ui/PantallaRegistroFamiliar';
 import { PantallaPendienteVerificacion } from '../auth/ui/PantallaPendienteVerificacion';
@@ -31,7 +33,7 @@ import { colores, espaciado, tipografia } from '../tema';
 const Pila = createNativeStackNavigator();
 
 export function RaizFamiliar(): ReactElement {
-  const { arranque, login, registro, pendiente, reintentarArranque } = useArranqueFamiliar({
+  const { arranque, login, registro, pendiente, reintentarArranque, cerrarSesionYVolverAlLogin } = useArranqueFamiliar({
     leerSesion,
     guardarSesion,
     borrarSesion,
@@ -80,12 +82,10 @@ export function RaizFamiliar(): ReactElement {
   }
 
   if (arranque.tipo === 'panel') {
-    // El panel del familiar es el tramo B (P5): sesqueleto declarado, sin espectáculo.
+    // Tramo B: el panel real (P5) con su alta P6, dentro del navegador del flujo.
     return (
       <Envolvente>
-        <Text style={estilos.texto} allowFontScaling>
-          Panel del familiar
-        </Text>
+        <FlujoPanelFamiliar perfiles={PERFILES} alSesionVencida={cerrarSesionYVolverAlLogin} />
       </Envolvente>
     );
   }

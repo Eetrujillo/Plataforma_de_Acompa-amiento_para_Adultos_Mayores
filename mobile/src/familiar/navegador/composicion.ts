@@ -11,6 +11,7 @@ import {
 import { APP_URL } from '../../compartido/config';
 import { crearCliente } from '../../compartido/http/cliente';
 import { crearAutenticacion, type PuertoAutenticacion } from '../auth/datos/autenticacionApi';
+import { crearPerfiles, type PuertoPerfiles } from '../perfiles/datos/perfilesApi';
 import type { Programador, Reloj } from '../auth/ui/useCuentaRegresiva';
 
 /**
@@ -56,6 +57,9 @@ export async function borrarSesion(): Promise<void> {
 const cliente = crearCliente({ baseURL: APP_URL, sesion: sesionParaCliente });
 
 export const AUTENTICACION: PuertoAutenticacion = crearAutenticacion(cliente);
+
+/** Tramo B · T1: el puerto de perfiles usa el MISMO cliente con el Bearer de la sesión. */
+export const PERFILES: PuertoPerfiles = crearPerfiles(cliente);
 
 /** Los dos tics del estado bloqueado (S8): sistema en producción, dobles en test. */
 export const RELOJ: Reloj = { ahora: () => Date.now() };
