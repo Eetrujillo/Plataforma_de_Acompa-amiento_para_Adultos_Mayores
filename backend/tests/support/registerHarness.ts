@@ -26,7 +26,9 @@ import { createActivityApprovalResetAdapter } from '../../src/modules/activities
 import { InMemoryCaregiverInvitationRepository } from './caregiverInvitationFakes.ts';
 import { InMemoryActivityRepository } from './activityFakes.ts';
 import { InMemoryLogEntryRepository } from './logbookFakes.ts';
-import { InMemorySosAlertRepository } from './sosFakes.ts';
+import { InMemorySosAlertRepository, RecordingSosNotifier } from './sosFakes.ts';
+import type { SosEvent } from '../../src/modules/sos/application/SosNotifierPort.ts';
+import type { SosNotifierPort } from '../../src/modules/sos/application/SosNotifierPort.ts';
 import type {
   ConsentEvidence,
   UserEntity,
@@ -455,6 +457,10 @@ export interface Harness {
   logEntryRepo: InMemoryLogEntryRepository;
   /** HU-024: doble del repositorio de la alerta SOS, compartido con la app. */
   sosAlertRepo: InMemorySosAlertRepository;
+  /** HU-026/T3: notificador del canal realtime, compartido con la app. */
+  sosNotifier: SosNotifierPort;
+  /** HU-026/T3: los eventos que el notificador grabó, en orden. */
+  readonly sosEvents: SosEvent[];
   hasher: PasswordHasherPort;
   sender: FakeEmailSender;
   logger: CapturingLogger;
@@ -486,6 +492,8 @@ export interface HarnessOptions {
   logEntryRepository?: InMemoryLogEntryRepository;
   /** HU-024: repositorio de la alerta SOS compartido con la app (carrera S4). */
   sosAlertRepository?: InMemorySosAlertRepository;
+  /** HU-026/T3: notificador del canal realtime compartido con la app (el realtime del test). */
+  sosNotifier?: SosNotifierPort;
   /** HU-011: INVITE_TOKEN_TTL_MINUTES (S2, default = la constante del dominio). */
   inviteTokenTtlMinutes?: number;
   /** HU-011: límite por cuidador invitador (S24). */
@@ -556,6 +564,10 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
   // HU-024: la alerta SOS vive en su propia colección; su adaptador es el
   // doble en memoria del slice, acá.
   const sosAlertRepository = options.sosAlertRepository ?? new InMemorySosAlertRepository();
+  // HU-026/T3: el notificador del canal realtime es OBLIGATORIO para el slice
+  // seniors (S5): el default del arnés grava los eventos, y un test de socket
+  // inyecta el que delega en `createSosRealtime().notifier`.
+  const sosNotifier = options.sosNotifier ?? new RecordingSosNotifier();
   const app = buildApp(
     {
       userRepository: repo,
@@ -629,6 +641,10 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       // de autoridad (abajo, `seniorActor`): el HTTP pinea el camino canónico
       // de las tres relaciones que producción.
       sosAlertRepository,
+      // HU-026/S5: la entrega del evento va con el MISMO sobre y en el MISMO
+      // punto del controlador que producción; los tests inyectan el objeto
+      // que delega en `createSosRealtime().notifier`.
+      sosNotifier,
       accessibleSenior: createAccessibleSeniorAdapter(seniorRepository),
       // HU-017/S7: la decisión usa el adaptador REAL del puerto de autoridad,
       // por el mismo motivo que el de arriba: el HTTP pinea el camino canónico
@@ -655,6 +671,10 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     activityRepo: activityRepository,
     logEntryRepo: logEntryRepository,
     sosAlertRepo: sosAlertRepository,
+    sosNotifier,
+    // HU-026/T3: la lista que graba el notificador default; con un notificador
+    // inyectado, los tests observan sus propias entregas.
+    sosEvents: sosNotifier instanceof RecordingSosNotifier ? sosNotifier.events : [],
     hasher,
     sender,
     logger,

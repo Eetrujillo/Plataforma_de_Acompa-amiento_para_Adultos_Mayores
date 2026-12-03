@@ -28,6 +28,15 @@ export type {
   ReportSosResult,
 } from './application/ReportSos.ts';
 export type { SosAlertDocument, SosAlertRecord } from './domain/sosAlert.ts';
+export type { SosEvent, SosEventKind, SosNotifierPort } from './application/SosNotifierPort.ts';
+export type { SeniorSosAudiencePort } from './application/SeniorSosAudiencePort.ts';
+export {
+  SOS_EVENT,
+  createSosRealtime,
+  userRoom,
+} from './infrastructure/SosRealtime.ts';
+export type { SosRealtime } from './infrastructure/SosRealtime.ts';
+export { createSafeSosNotifier } from './infrastructure/SafeSosNotifier.ts';
 export {
   SOS_ACTIVATED_AT_FUTURE_SKEW_SECONDS,
   SOS_ACTIVATED_AT_MAX_AGE_HOURS,

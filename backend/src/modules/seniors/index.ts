@@ -36,6 +36,7 @@ import {
 } from '../sos/index.ts';
 import type {
   SosAlertRepositoryPort,
+  SosNotifierPort,
 } from '../sos/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
@@ -62,6 +63,7 @@ export { createMongooseSeniorRepository };
 export { createMongooseCaregiverInvitationRepository };
 export { createAccessibleSeniorAdapter } from './infrastructure/AccessibleSeniorAdapter.ts';
 export { createSeniorActorAdapter } from './infrastructure/SeniorActorAdapter.ts';
+export { createSeniorSosAudienceAdapter } from './infrastructure/SeniorSosAudienceAdapter.ts';
 export { requireRole, requireAnyRole } from '../../shared/middlewares/requireRole.ts';
 
 /** Dependencias del slice seniors, como el resto de los módulos (D6). */
@@ -165,6 +167,15 @@ export interface SeniorsDependencies {
    * `500` en el primer pedido.
    */
   sosAlertRepository: SosAlertRepositoryPort;
+  /**
+   * HU-026/T3: puerto del canal realtime (S5/S6). **Obligatorio**, por el
+   * mismo motivo que los de arriba: en producción es `createSafeSosNotifier`
+   * sobre el notifier del realtime y se instancia en el composition root
+   * (`server.ts`). Una composición sin él no puede avisar al panel del
+   * cuidador — y ese olvido tiene que romper el arranque, no silenciar la
+   * primera emergencia.
+   */
+  sosNotifier: SosNotifierPort;
 }
 
 /**
@@ -306,8 +317,10 @@ export function buildSeniorsRouter(
     // HU-024: las dos rutas del SOS, con el guard de los dos roles
     // (`requireActivityActor`): la autorización fina — sólo `SENIOR_SELF`
     // activa; las tres relaciones leen — la resuelve el caso de uso con el
-    // `404` o el `403 SOS_SENIOR_ONLY` del contrato.
-    createSosController(sosUseCases),
+    // `404` o el `403 SOS_SENIOR_ONLY` del contrato. HU-026/S5-S6: el
+    // notificador del canal llega armado (obligatorio arriba): la entrega se
+    // hace por el MISMO puerto y el MISMO mapeo en producción y en tests.
+    createSosController(sosUseCases, deps.sosNotifier),
   );
 }
 

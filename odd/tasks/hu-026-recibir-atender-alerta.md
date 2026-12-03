@@ -146,3 +146,26 @@ suscripciones del cliente porque el criterio C7 es justamente que el cliente no 
 alerta ajena.
 
 **L6** — evidencia pendiente al cierre de los tres commits (se completa en T4).
+
+**L7** — evidencia de T3 (canal realtime, S5/S6), rama `hu-026-sos-recibir-atender-alerta`, sin
+commit (revisión pendiente):
+- **RED** observado antes de implementar: `node --test tests/sosRealtime.test.ts
+  tests/sosNotifier.test.ts` cae con `ERR_MODULE_NOT_FOUND` en los cinco módulos nuevos
+  (`SosNotifierPort`, `SeniorSosAudiencePort`, `SosRealtime`, `SafeSosNotifier`,
+  `SeniorSosAudienceAdapter`) — 2/2 archivos del round en fallo.
+- **GREEN** focal: `node --test tests/sosRealtime.test.ts tests/sosNotifier.test.ts` →
+  **8/8 pass, 0 fail** (pines: handshake sin token → `CONNECT_ERROR UNAUTHORIZED`; el vinculado
+  recibe `kind: 'activated'` con la MISMA envoltura del `GET`; el familiar de OTRO adulto
+  conectado a la vez no recibe nada; tras `POST …/sos/attend` llega `kind: 'attended'` con
+  `attendedBy` de la sesión y `attendedAt` igual al del HTTP; tras la revocación del vínculo el
+  siguiente evento ya no llega y el exvinculado responde `404` al atender).
+- Intermedio: `node --test tests/sosAttend.test.ts tests/sosApi.test.ts tests/authLogin.test.ts`
+  (los pines que comparten el guard refactorizado y el mapeo) → **48/48 pass, 0 fail**.
+- Suite completa: `MONGO_URL='mongodb://127.0.0.1:4301/chk-hu026?directConnection=true' npm test`
+  → **725 pass, 0 fail, 0 skipped** (base HU-024 en `main` = 707 + pines ya commiteados de
+  T1/T2 [4fd7b95] + 8 nuevos de esta unidad; sin `MONGO_URL` la misma suite da 602 pass y 123
+  skipped, que es la forma en que se corrió la base histórica).
+- `npx tsc -p tsconfig.json --noEmit` → **limpio** (exit 0).
+- Cierre: `MONGO_URL='mongodb://127.0.0.1:4301/chk-hu026?directConnection=true'
+  node scripts/drop-chk-dbs.mjs` → "0 bases en el plan. Nada se borró" — no quedó ninguna `chk-*`.
+- No se tocó ningún archivo fuera de las superficies listadas; sin `git add`/commit alguno.

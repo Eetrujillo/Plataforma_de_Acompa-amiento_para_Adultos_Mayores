@@ -21,6 +21,7 @@ import type { GetOpenSos } from '../application/GetOpenSos.ts';
 import type { ReportSos } from '../application/ReportSos.ts';
 import type { AttendSos } from '../application/AttendSos.ts';
 import type { SosAlertRecord } from '../domain/sosAlert.ts';
+import type { SosEvent, SosNotifierPort } from '../application/SosNotifierPort.ts';
 
 export interface SosUseCases {
   reportSos: ReportSos;
@@ -81,8 +82,26 @@ function sessionActor(req: Request): { id: string; role: string } {
  * Controlador HTTP del slice sos: la activación (S2-S4), la lectura de la
  * alerta abierta (S5) y el «Atendida» (HU-026/S2). NO se inventan las
  * coordenadas (HU-027, D3): ninguna HU de este round las pide acá.
+ *
+ * HU-026/S5-S6: después de una escritura exitosa publica el evento del canal
+ * realtime — `{ kind, alert }` con el MISMO mapeo de serialización de arriba y
+ * a través del MISMO puerto que producción —, esperado ANTES de responder para
+ * que «el evento llega en el momento de la escritura, no por sondeo» (C1).
+ * El caso de uso no conoce sockets (S6): la entrega es del transporte.
  */
-export function createSosController(useCases: SosUseCases) {
+export function createSosController(useCases: SosUseCases, notifier: SosNotifierPort) {
+  // S6: la entrega del canal NO rompe la respuesta — la alerta ya está
+  // persistida y el panel la sigue viendo por `GET`. El `warn` del canal lo
+  // pone el envoltorio seguro (`createSafeSosNotifier`) que compone
+  // `server.ts`; con un puerto que cumple su contrato (nunca rechaza) este
+  // cinturón jamás entra.
+  const publishAfter = async (event: SosEvent): Promise<void> => {
+    try {
+      await notifier.publish(event);
+    } catch {
+      // S6: la entrega caída no alcanza al errorHandler; el `201`/`200` sale igual.
+    }
+  };
   return {
     // Express 4 no propaga los rechazos de handlers async: se capturan y se
     // delegan al errorHandler explícitamente, como el resto del repo.
@@ -95,6 +114,9 @@ export function createSosController(useCases: SosUseCases) {
           actorRole: actor.role,
           body: req.body,
         });
+        // HU-026/S5: la alerta ya está persistida; el panel se entera por el
+        // canal, con el mismo sobre que devolverá la respuesta de abajo (S6).
+        await publishAfter({ kind: 'activated', alert: result.alert });
         // S2/S4: el sobre es `{ alert }` en los dos desenlaces; el status
         // distingue lo que el pedido acabó de crear (`201`) del reenvío que
         // encontró la alerta ya abierta (`200`).
@@ -138,6 +160,11 @@ export function createSosController(useCases: SosUseCases) {
           actorRole: actor.role,
           body: req.body,
         });
+        // HU-026/S5: sólo si hubo alerta atendida viaja el evento; el `null` de
+        // «no había nada que atender» no es una escritura y no notifica nada.
+        if (result.alert !== null) {
+          await publishAfter({ kind: 'attended', alert: result.alert });
+        }
         res
           .status(200)
           .json({ alert: result.alert === null ? null : toSosAlertResponse(result.alert) });

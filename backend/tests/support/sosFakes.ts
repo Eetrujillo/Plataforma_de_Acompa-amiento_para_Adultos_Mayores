@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { SOS_STATUS_ATTENDED } from '../../src/modules/sos/domain/sosAlert.ts';
 import type { SosAlertRepositoryPort } from '../../src/modules/sos/application/SosAlertRepositoryPort.ts';
 import type { SosAlertDocument, SosAlertRecord } from '../../src/modules/sos/domain/sosAlert.ts';
+import type { SosEvent, SosNotifierPort } from '../../src/modules/sos/application/SosNotifierPort.ts';
 
 /** Id con la forma de los ObjectId de Mongo (24 hex), como el adaptador real. */
 function fakeObjectIdHex(): string {
@@ -126,5 +127,29 @@ export class InMemorySosAlertRepository implements SosAlertRepositoryPort {
   private replace(old: SosAlertRecord, next: SosAlertRecord): void {
     const index = this.alerts.indexOf(old);
     if (index !== -1) this.alerts[index] = next;
+  }
+}
+
+/**
+ * HU-026/T3 — doble del puerto del notificador (S5/S6).
+ *
+ * Guarda los eventos publicados en el orden en que el controlador los mandó,
+ * para que los pines de HTTP (`sosApi`, `sosAttend`) sigan sosteniéndose con el
+ * default del arnés. `failNext` simula un canal caído: la PRÓXIMA entrega
+ * rechaza y se apaga en la misma llamada — el pin de S6 es que el `201`/`200`
+ * sale IGUAL aunque el canal rechace (la entrega no rompe la respuesta).
+ */
+export class RecordingSosNotifier implements SosNotifierPort {
+  /** Eventos publicados, en orden; un canal que rechaza no graba. */
+  readonly events: SosEvent[] = [];
+  /** S6: la próxima entrega rechaza (canal caído). Queda apagada en la misma llamada. */
+  failNext = false;
+
+  async publish(event: SosEvent): Promise<void> {
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('canal sos caído');
+    }
+    this.events.push(event);
   }
 }
