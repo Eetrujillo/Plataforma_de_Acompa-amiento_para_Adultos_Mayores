@@ -4,7 +4,6 @@ import type { Almacen, SesionSenior } from '../../compartido/almacen';
 import { crearAlmacen, leerSesion } from '../../compartido/almacen';
 import { APP_URL } from '../../compartido/config';
 import { crearCliente } from '../../compartido/http/cliente';
-import { leerCumplidasLocales } from '../rutina/datos/almacenRutina';
 import { crearRepositorioRutina, type RepositorioRutina } from '../rutina/datos/repositorioRutina';
 import { planificarRecordatorios } from '../rutina/recordatorios/planificadorRecordatorios';
 import type { EstadoPermisos } from '../rutina/recordatorios/puertoNotificador';
@@ -45,12 +44,18 @@ export function sesionActual(): SesionSenior | null {
  */
 const REPOSITORIO_SIN_SESION: RepositorioRutina = {
   obtenerDelDia: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+  confirmarCumplimiento: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+  deshacerCumplimiento: () => Promise.reject(new Error('sin sesión de adulto mayor')),
 };
 
 export interface RutinaCompuesta {
   estado: EstadoRutina;
   recargar: () => void;
-  cumplidas: ReadonlySet<string>;
+  confirmar: (actividadId: string) => void;
+  deshacer: (actividadId: string) => void;
+  sobreescrituras: ReadonlyMap<string, boolean>;
+  ventanas: ReadonlyMap<string, number>;
+  aviso: string | null;
   timezone: string;
   /** S5: estado del permiso de alarmas exactas verificado contra el sistema. */
   alarmas: EstadoPermisos | null;
@@ -73,10 +78,9 @@ const notificador = crearNotificadorRecordatorios();
 let filaDeProgramacion: Promise<void> = Promise.resolve();
 
 /**
- * Hook de composición de P11. `cumplidas` sale del almacén local porque todavía
- * no hay backend donde escribir la marca (deuda R4-1): el backend de HU-019 la
- * expone como `completedAt` y ese día esta lectura se reemplaza por el campo del
- * contrato, sin cambiar la pantalla.
+ * Hook de composición de P11 y, desde HU-019, del toque de confirmación (P12).
+ * Las marcas optimistas ya no salen del almacén (S7): son estado en memoria del
+ * gancho, y la verdad del cumplimiento es el `completedAt` del servidor.
  */
 export function USE_RUTINA(): RutinaCompuesta {
   const sesion = sesionActual();
@@ -89,7 +93,10 @@ export function USE_RUTINA(): RutinaCompuesta {
     return crearRepositorioRutina(cliente, sesion.seniorId);
   }, [sesion]);
 
-  const { estado, recargar } = useRutina({ repositorio, almacen });
+  const { estado, recargar, confirmar, deshacer, sobreescrituras, ventanas, aviso } = useRutina({
+    repositorio,
+    almacen,
+  });
 
   /**
    * S5: al montar se LEE el estado del permiso de alarmas exactas, verificado
@@ -128,11 +135,27 @@ export function USE_RUTINA(): RutinaCompuesta {
     }
     const actividadesDeHoy = estado.tipo === 'lista' ? estado.actividades : [];
 
+    /**
+     * S7: las marcas de cumplimiento que retiran avisos son las del servidor
+     * (`completedAt`) y las optimistas del toque en memoria. Nada se lee ya del
+     * almacén: una marca local que contradijera al servidor sería mentira.
+     */
+    const confirmadas = new Set<string>(
+      actividadesDeHoy
+        .filter(actividad => actividad.completedAt !== undefined)
+        .map(actividad => actividad.id),
+    );
+    sobreescrituras.forEach((marca, actividadId) => {
+      if (marca) {
+        confirmadas.add(actividadId);
+      }
+    });
+
     filaDeProgramacion = filaDeProgramacion.then(async () => {
       const recordatorios = planificarRecordatorios({
         actividades: actividadesDeHoy,
         ahora: Date.now(),
-        cumplidas: leerCumplidasLocales(almacen),
+        cumplidas: confirmadas,
       });
       try {
         await notificador.cancelarTodo();
@@ -144,7 +167,7 @@ export function USE_RUTINA(): RutinaCompuesta {
         // próximo refresco. Aquí no hay reintentos invisibles (RG-4).
       }
     });
-  }, [estado]);
+  }, [estado, sobreescrituras]);
 
   /**
    * S5: acción EXPLÍCITA detrás del botón de la banda. Pide el permiso de
@@ -168,7 +191,11 @@ export function USE_RUTINA(): RutinaCompuesta {
   return {
     estado,
     recargar,
-    cumplidas: leerCumplidasLocales(almacen),
+    confirmar,
+    deshacer,
+    sobreescrituras,
+    ventanas,
+    aviso,
     timezone: sesion?.timezone ?? ZONA_POR_DEFECTO,
     alarmas,
     activarAlarmas,

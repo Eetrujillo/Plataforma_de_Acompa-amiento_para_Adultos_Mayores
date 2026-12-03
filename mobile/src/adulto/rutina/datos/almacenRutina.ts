@@ -27,16 +27,9 @@ export function guardarRutina(almacen: Almacen, rutina: RespuestaRutina): void {
   almacen.escribir(CLAVES.rutinaDelDia, JSON.stringify(rutina));
 }
 
-/** Marcas locales de cumplimiento: hoy no hay backend donde escribirlas (R4-1). */
-export function leerCumplidasLocales(almacen: Almacen): ReadonlySet<string> {
-  const crudo = almacen.leer(CLAVES.cumplidasLocales);
-  if (crudo === null) {
-    return new Set();
-  }
-  try {
-    const ids = JSON.parse(crudo) as unknown;
-    return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []);
-  } catch {
-    return new Set();
-  }
-}
+/**
+ * S7: las marcas locales de cumplimiento ALMACENADAS se retiró: la verdad es
+ * el `completedAt` del servidor y la marca optimista del toque vive en memoria
+ * (`useRutina`), nunca en el almacén. Un cache local que dijera «cumplida»
+ * cuando el servidor no la confirmó sería una mentira.
+ */

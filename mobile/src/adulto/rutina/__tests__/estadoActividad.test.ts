@@ -8,10 +8,11 @@ import {
   estadoVisible,
 } from '../dominio/estadoActividad';
 
-/** S3 y la deuda declarada R4-1: dos estados alcanzables, uno declarado. */
+/** S3 y S7: los tres estados, ahora todos alcanzables con la verdad del servidor. */
+
+const AHORA = Date.parse('2024-03-15T15:00:00.000Z');
 
 describe('estadoVisible · qué estado ve el adulto mayor (S3)', () => {
-  const AHORA = Date.parse('2024-03-15T15:00:00.000Z');
 
   function entrar(parcial: Partial<Actividad> & { scheduledAt: string }): Parameters<typeof estadoVisible>[0] {
     return {
@@ -62,24 +63,74 @@ describe('estadoVisible · qué estado ve el adulto mayor (S3)', () => {
   });
 });
 
-describe('deuda declarada R4-1: CUMPLIDA no es alcanzable', () => {
-  it('CUMPLIMIENTO_DISPONIBLE está false mientras el backend no porte cumplimiento', () => {
-    expect(CUMPLIMIENTO_DISPONIBLE).toBe(false);
+describe('cumplimiento · CUMPLIDA es alcanzable (S3, S7, RF-11.2)', () => {
+  it('CUMPLIMIENTO_DISPONIBLE pasó a true: el contrato ya porta completedAt', () => {
+    expect(CUMPLIMIENTO_DISPONIBLE).toBe(true);
   });
 
-  it('aun con marcadaCumplida, APPROVED futuro o pasado no cae en CUMPLIDA', () => {
+  it('APPROVED con completedAt del servidor es CUMPLIDA, pasado lo que diga su hora', () => {
+    for (const scheduledAt of [
+      '2024-03-15T15:30:00.000Z',
+      '2024-03-15T14:00:00.000Z',
+    ]) {
+      const estado = estadoVisible({
+        actividad: actividadRutina({
+          scheduledAt,
+          completedAt: '2024-03-15T15:32:07.000Z',
+        }),
+        ahora: AHORA,
+        marcadaCumplida: undefined, // sin toque en vuelo: la verdad es del server
+      });
+      expect(estado).toBe('CUMPLIDA');
+    }
+  });
+
+  it('la marca optimista en memoria también alcanza CUMPLIDA antes de la respuesta (S1)', () => {
+    const estado = estadoVisible({
+      actividad: actividadRutina({ scheduledAt: '2024-03-15T15:30:00.000Z' }),
+      ahora: AHORA,
+      marcadaCumplida: true,
+    });
+
+    expect(estado).toBe('CUMPLIDA');
+  });
+
+  it('sin completedAt del servidor ni marca optimista, no hay CUMPLIDA (S7: la verdad es del servidor)', () => {
     for (const scheduledAt of [
       '2024-03-15T15:30:00.000Z',
       '2024-03-15T14:00:00.000Z',
     ]) {
       const estado = estadoVisible({
         actividad: actividadRutina({ scheduledAt }),
-        ahora: Date.parse('2024-03-15T15:00:00.000Z'),
-        marcadaCumplida: true,
+        ahora: AHORA,
+        marcadaCumplida: false,
       });
       expect(['PARA_HOY', 'VENCIDA']).toContain(estado);
       expect(estado).not.toBe('CUMPLIDA');
     }
+  });
+
+  it('la sobreescritura falsa del deshacer tapa la marca del servidor mientras el DELETE vuela (S1, S9)', () => {
+    const estado = estadoVisible({
+      actividad: actividadRutina({
+        scheduledAt: '2024-03-15T14:00:00.000Z',
+        completedAt: '2024-03-15T15:32:07.000Z',
+      }),
+      ahora: AHORA,
+      marcadaCumplida: false,
+    });
+
+    expect(estado).toBe('VENCIDA');
+  });
+
+  it('un completedAt que no puede ser fecha marca CUMPLIDA igual: el cliente no lo interpreta', () => {
+    // El valor lo selló el servidor; el cliente no valida su contenido.
+    const estado = estadoVisible({
+      actividad: actividadRutina({ completedAt: 'no es una fecha' }),
+      ahora: AHORA,
+      marcadaCumplida: undefined,
+    });
+    expect(estado).toBe('CUMPLIDA');
   });
 
   it('los portadores de CUMPLIDA existen y existen iguales: la etiqueta, la forma y el color', () => {

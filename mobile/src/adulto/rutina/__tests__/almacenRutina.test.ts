@@ -1,11 +1,8 @@
 import { crearAlmacenEnMemoria, CLAVES } from '../../../compartido/almacen/almacen';
 import type { RespuestaRutina } from '../dominio/Actividad';
 import { actividadRutina } from './fabricas';
-import {
-  guardarRutina,
-  leerCumplidasLocales,
-  leerRutinaGuardada,
-} from '../datos/almacenRutina';
+import { guardarRutina, leerRutinaGuardada } from '../datos/almacenRutina';
+import * as almacenRutina from '../datos/almacenRutina';
 
 /** S6 / SN-13: abrir del almacen local y revalidar después, sin tumbarse. */
 
@@ -59,34 +56,12 @@ describe('almacenRutina · cache local de la rutina (S6, SN-13)', () => {
     });
   });
 
-  describe('marcas locales de cumplimiento (R4-1)', () => {
-    it('va y vuelve: sólo los ids que se marcaron, como conjunto', () => {
-      const almacen = crearAlmacenEnMemoria();
-
-      almacen.escribir(
-        CLAVES.cumplidasLocales,
-        JSON.stringify(['a-1', 'a-2']),
-      );
-
-      const cumplidas = leerCumplidasLocales(almacen);
-      expect([...cumplidas].sort()).toEqual(['a-1', 'a-2']);
-    });
-
-    it('sin marcas guardadas responde un conjunto vacío', () => {
-      const almacen = crearAlmacenEnMemoria();
-
-      expect(leerCumplidasLocales(almacen).size).toBe(0);
-    });
-
-    it('las marcas corruptas se descartan, no tumban', () => {
-      const almacen = crearAlmacenEnMemoria({ [CLAVES.cumplidasLocales]: '{(' });
-      expect(leerCumplidasLocales(almacen).size).toBe(0);
-
-      const conBasura = crearAlmacenEnMemoria({
-        [CLAVES.cumplidasLocales]: JSON.stringify(['a-1', 7, { id: 'x' }, 'a-2']),
-      });
-      const filtradas = leerCumplidasLocales(conBasura);
-      expect([...filtradas].sort()).toEqual(['a-1', 'a-2']);
+  describe('las marcas locales almacenadas se retiraron (S7)', () => {
+    it('el módulo ya no expone ningún lector de cumplidas locales', () => {
+      // La clave puede sobrevivir en el almacén físico de una instalación
+      // vieja, pero ya no hay función que la lea: el estado cumplido es en
+      // memoria y del servidor, no del almacén.
+      expect(almacenRutina).not.toHaveProperty('leerCumplidasLocales');
     });
   });
 });

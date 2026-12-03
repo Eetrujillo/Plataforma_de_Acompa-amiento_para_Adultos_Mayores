@@ -1,9 +1,11 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
-import type { EstadoRutina } from './useRutina';
 import type { EstadoPermisos } from '../recordatorios/puertoNotificador';
 import { TarjetaActividad } from './TarjetaActividad';
+import type { Actividad } from '../dominio/Actividad';
+import type { EstadoVisible } from '../dominio/estadoActividad';
 import { estadoVisible } from '../dominio/estadoActividad';
+import type { EstadoRutina } from './useRutina';
 import { formatearDia, formatearHora } from '../dominio/tiempo';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
@@ -12,7 +14,20 @@ export interface PropsPantallaRutina {
   onRecargar: () => void;
   /** Epoch en milisegundos, inyectado: el componente no lee el reloj solo. */
   ahora: number;
-  cumplidas: ReadonlySet<string>;
+  /**
+   * HU-019 / S7: las marcas optimistas EN MEMORIA del toque — `true` al
+   * confirmar, `false` al deshacer — hasta que el servidor contesta. Nunca
+   * salen del almacén.
+   */
+  sobreescrituras?: ReadonlyMap<string, boolean>;
+  /** S2/S8: id → expiración de la ventana de Deshacer, en epoch ms. */
+  ventanas?: ReadonlyMap<string, number>;
+  /** S1/S4: confirmar es tocar la tarjeta; el id identifica la ocurrencia. */
+  onConfirmar?: (actividadId: string) => void;
+  /** S2: deshacer dentro de la ventana. */
+  onDeshacer?: (actividadId: string) => void;
+  /** S1/S6: la frase del último rechazo, del sobre del servidor. */
+  aviso?: string | null;
   /** Zona del perfil (RG-5): con ella se formatea el día que mandó el servidor. */
   timezone: string;
   /**
@@ -27,6 +42,18 @@ export interface PropsPantallaRutina {
 
 function diaDe(estado: EstadoRutina): string | null {
   return estado.tipo === 'lista' || estado.tipo === 'vacio' ? estado.dia : null;
+}
+
+/**
+ * S3: la hora mostrada para «Completada» es la que selló el servidor
+ * (`completedAt`), leída en la zona de la ocurrencia (RG-5). Sin marca del
+ * servidor —el PUT en vuelo— la tarjeta no inventa una.
+ */
+function formatearHoraCompleta(actividad: Actividad, visible: EstadoVisible): string | undefined {
+  if (visible !== 'CUMPLIDA' || actividad.completedAt === undefined) {
+    return undefined;
+  }
+  return formatearHora(actividad.completedAt, actividad.timezone);
 }
 
 /**
@@ -59,7 +86,11 @@ export function PantallaRutina({
   estado,
   onRecargar,
   ahora,
-  cumplidas,
+  sobreescrituras = new Map(),
+  ventanas = new Map(),
+  onConfirmar,
+  onDeshacer,
+  aviso,
   timezone,
   alarmas = null,
   onActivarAlarmas,
@@ -85,6 +116,14 @@ export function PantallaRutina({
           <BandaPermisos onActivar={onActivarAlarmas} motivo={motivo} />
         ) : null}
 
+        {aviso !== null && aviso !== undefined ? (
+          <View style={estilos.banner} role="status">
+            <Text style={estilos.bannerTexto} allowFontScaling>
+              {aviso}
+            </Text>
+          </View>
+        ) : null}
+
         {estado.tipo === 'cargando' ? <EstadoCargando /> : null}
 
         {estado.tipo === 'error' ? <EstadoError onRecargar={onRecargar} /> : null}
@@ -100,17 +139,39 @@ export function PantallaRutina({
           <>
             {estado.desactualizada ? <BannerSinConexion /> : null}
             {estado.actividades.map(actividad => {
+              // S7: el toque en memoria manda mientras el servidor no contesta;
+              // sin toque, la verdad es el `completedAt` del servidor.
+              const sobreescrita = sobreescrituras.get(actividad.id);
+              const cumplida =
+                sobreescrita ?? actividad.completedAt !== undefined;
               const visible = estadoVisible({
                 actividad,
                 ahora,
-                marcadaCumplida: cumplidas.has(actividad.id),
+                marcadaCumplida: cumplida,
               });
-              return visible === null ? null : (
+              if (visible === null) {
+                return null;
+              }
+              const hasta = ventanas.get(actividad.id);
+              const ventanaAbierta = hasta !== undefined && hasta > ahora;
+              return (
                 <TarjetaActividad
                   key={actividad.id}
+                  idPrueba={`actividad-${actividad.id}`}
                   hora={formatearHora(actividad.scheduledAt, actividad.timezone)}
                   titulo={actividad.title}
                   estado={visible}
+                  horaCompletada={formatearHoraCompleta(actividad, visible)}
+                  onConfirmar={
+                    onConfirmar === undefined
+                      ? undefined
+                      : () => onConfirmar(actividad.id)
+                  }
+                  onDeshacer={
+                    visible === 'CUMPLIDA' && ventanaAbierta && onDeshacer !== undefined
+                      ? () => onDeshacer(actividad.id)
+                      : undefined
+                  }
                 />
               );
             })}

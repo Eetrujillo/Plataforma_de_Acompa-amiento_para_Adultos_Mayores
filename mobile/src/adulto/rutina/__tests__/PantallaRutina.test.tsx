@@ -11,15 +11,15 @@ import { repositorioConPromesasPendientes } from './soporte';
 
 const TEXTO_VACIO = 'Hoy no tienes actividades';
 
-function armar(estado: EstadoRutina) {
+function armar(estado: EstadoRutina, extra: Partial<Parameters<typeof PantallaRutina>[0]> = {}) {
   const onRecargar = jest.fn();
   const pantalla = render(
     <PantallaRutina
       estado={estado}
       onRecargar={onRecargar}
       ahora={Date.parse('2024-03-15T15:00:00.000Z')}
-      cumplidas={new Set()}
       timezone="America/Bogota"
+      {...extra}
     />,
   );
   return { onRecargar, ...pantalla };
@@ -66,14 +66,13 @@ describe('PantallaRutina · los cuatro estados (S2, S7, RG-4)', () => {
       },
     );
 
-    const tarjetas = screen.queryAllByTestId(/actividad-/);
+    const tarjetas = screen.queryAllByTestId(/^actividad-/);
     expect(tarjetas).toHaveLength(3);
     const etiqueta = (tarjeta: { props: { accessibilityLabel?: string } }) =>
       String(tarjeta.props.accessibilityLabel);
     expect(etiqueta(tarjetas[0]!)).toContain('Caminar 20 min');
     expect(etiqueta(tarjetas[1]!)).toContain('Jugar cartas');
     expect(etiqueta(tarjetas[2]!)).toContain('Tomar vitamina');
-    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('éxito: una ocurrencia no aprobada no se dibuja, las demás sí', () => {
@@ -146,7 +145,6 @@ describe('PantallaRutina · integración del gancho y la pantalla', () => {
         estado={estado}
         onRecargar={recargar}
         ahora={Date.parse('2024-03-15T15:00:00.000Z')}
-        cumplidas={new Set()}
         timezone="America/Bogota"
       />
     );
@@ -188,7 +186,6 @@ describe('PantallaRutina · la banda del permiso de alarmas (S5, RF-11.4)', () =
         estado={{ tipo: 'vacio', dia: '2024-03-15', desactualizada: false }}
         onRecargar={jest.fn()}
         ahora={Date.parse('2024-03-15T15:00:00.000Z')}
-        cumplidas={new Set()}
         timezone="America/Bogota"
         alarmas={alarmas}
         onActivarAlarmas={onActivarAlarmas}
@@ -261,5 +258,79 @@ describe('PantallaRutina · la banda del SOS está reservada (S11)', () => {
     expect(screen.queryAllByRole('button', { includeHiddenElements: true })).toHaveLength(
       screen.queryAllByRole('button').length,
     );
+  });
+});
+
+describe('PantallaRutina · la tarjeta es el control de confirmar (S1, S3, S4, S6, S8)', () => {
+  const AHORA = Date.parse('2024-03-15T15:00:00.000Z');
+
+  function listaCon(extra: Partial<Parameters<typeof actividadRutina>[0]> = {}): EstadoRutina {
+    return {
+      tipo: 'lista',
+      dia: '2024-03-15',
+      desactualizada: false,
+      actividades: [actividadRutina({ id: 'a-1', title: 'Caminar 20 min', ...extra })],
+    };
+  }
+
+  it('al tocar la tarjeta se confirma la ocurrencia con su id', () => {
+    const onConfirmar = jest.fn();
+    armar(listaCon(), { onConfirmar });
+
+    fireEvent.press(screen.getByLabelText('10:00, Caminar 20 min, Vencida'));
+
+    expect(onConfirmar).toHaveBeenCalledWith('a-1');
+  });
+
+  it('la tarjeta es un botón con etiqueta y pista que nombran la actividad, no «este botón»', () => {
+    armar(listaCon(), { onConfirmar: jest.fn() });
+
+    expect(screen.getByRole('button', { name: '10:00, Caminar 20 min, Vencida' })).toBeTruthy();
+    expect(screen.getByA11yHint('Marca que ya hiciste Caminar 20 min')).toBeTruthy();
+  });
+
+  it('la hora de la marca es la del servidor y sólo aparece cuando el servidor la trajo (S3)', () => {
+    // Optimista: el PUT no volvió, la tarjeta no inventa una hora.
+    armar(listaCon(), { onConfirmar: jest.fn() });
+    expect(screen.queryByText('Hecha a las 10:32')).toBeNull();
+
+    // El servidor respondió con su completedAt: 15:32 UTC son 10:32 en Bogotá.
+    armar(listaCon({ completedAt: '2024-03-15T15:32:07.000Z' }));
+    expect(screen.getByText('Hecha a las 10:32')).toBeTruthy();
+  });
+
+  it('Deshacer vive sólo mientras la ventana está abierta, y su toque deshace (S2, S8)', () => {
+    const onDeshacer = jest.fn();
+    armar(listaCon({ completedAt: '2024-03-15T15:32:07.000Z' }), {
+      onConfirmar: jest.fn(),
+      onDeshacer,
+      ventanas: new Map([['a-1', AHORA + 5_000]]),
+    });
+
+    const chip = screen.getByRole('button', { name: 'Deshacer Caminar 20 min' });
+    expect(screen.getByA11yHint('Quita la marca de Caminar 20 min')).toBeTruthy();
+    fireEvent.press(chip);
+    expect(onDeshacer).toHaveBeenCalledWith('a-1');
+
+    // Ventana vencida: el control desaparece, no queda un botón muerto.
+    armar(listaCon({ completedAt: '2024-03-15T15:32:07.000Z' }), {
+      onConfirmar: jest.fn(),
+      onDeshacer,
+      ventanas: new Map([['a-1', AHORA - 1]]),
+    });
+    expect(screen.queryByRole('button', { name: 'Deshacer Caminar 20 min' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '10:00, Caminar 20 min, Completada' })).toBeNull();
+  });
+
+  it('el aviso del rechazo se muestra tal como lo manda el servidor (S1, S6)', () => {
+    armar(listaCon(), { onConfirmar: jest.fn(), aviso: 'La actividad no está aprobada.' });
+
+    expect(screen.getByText('La actividad no está aprobada.')).toBeTruthy();
+  });
+
+  it('sin aviso no hay banda inventada', () => {
+    armar(listaCon(), { onConfirmar: jest.fn() });
+
+    expect(screen.queryByText('La actividad no está aprobada.')).toBeNull();
   });
 });

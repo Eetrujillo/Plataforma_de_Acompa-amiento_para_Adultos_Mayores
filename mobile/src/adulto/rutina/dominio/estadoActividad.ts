@@ -4,21 +4,19 @@ import type { Actividad } from './Actividad';
 /**
  * Los tres estados que RF-11.2 pide distinguir por texto + ícono + forma (SN-4).
  *
- * Deuda técnica declarada (R4-1 de docs/backlog-front.md): el contrato todavía
- * no puede portar el cumplimiento. La rutina devuelve solo `status: 'APPROVED'`
- * y no existe `completedAt` ni estado «cumplida». Por eso:
- *   - alcanzables hoy: PARA_HOY y VENCIDA;
- *   - CUMPLIDA está declarada —sus portadores existen y se testean— pero no se
- *     alcanza en ejecución hasta que el backend exponga el cumplimiento.
- * RF-11.2 NO se cierra con esto: ver el veredicto en odd/tasks/hu-018-rutina-dia.md.
+ * Desde la HU-019 el contrato porta el cumplimiento
+ * (docs/activities-api.md, "Confirmar el cumplimiento"): la ocurrencia trae su
+ * `completedAt` del servidor y `CUMPLIDA` dejó de ser deuda R4-1. La marca
+ * optimista en memoria —estado del toque, nunca del almacén— también
+ * alcanza CUMPLIDA hasta que el servidor contesta (S1).
  */
 export type EstadoVisible = 'PARA_HOY' | 'CUMPLIDA' | 'VENCIDA';
 
 /**
- * Se declara como `boolean` a propósito: si el día que el backend publique el
- * cumplimiento esto pasa a `true`, el resto del cliente no cambia una línea.
+ * Llega a `true` con la HU-019: el contrato ya porta `completedAt` y
+ * CUMPLIDA es un estado real de la rutina.
  */
-export const CUMPLIMIENTO_DISPONIBLE: boolean = false;
+export const CUMPLIMIENTO_DISPONIBLE: boolean = true;
 
 export interface Portadores {
   /** Lo que se lee. */
@@ -58,19 +56,34 @@ export interface EntradaDeEstado {
   actividad: Actividad;
   /** Epoch en milisegundos. Se inyecta para poder testear con reloj fijo. */
   ahora: number;
-  marcadaCumplida: boolean;
+  /**
+   * Marca optimista EN MEMORIA del toque (S1, S7, S9): el estado del toque,
+   * nunca algo leído del almacén. `true` es «se pidió confirmar», `false` es
+   * «se pidió deshacer» — y tapa la marca del servidor hasta que el DELETE
+   * contesta —, y `undefined` es «no hay toque en vuelo»: la verdad es la que
+   * trae la ocurrencia (su `completedAt`).
+   */
+  marcadaCumplida?: boolean | undefined;
 }
 
 /**
  * Devuelve `null` cuando la ocurrencia no pertenece a la rutina del adulto
  * mayor. El contrato ya filtra por `APPROVED`, así que hoy esto no debería
  * ocurrir: si ocurre, la tarjeta no se dibuja en vez de mentir con un estado.
+ *
+ * La verdad del cumplimiento es la del servidor (S7): la ocurrencia con
+ * `completedAt` es CUMPLIDA, y la alcanza también quien lleva la marca
+ * optimista del toque (S1). Nada del almacén entra por acá.
  */
 export function estadoVisible(entrada: EntradaDeEstado): EstadoVisible | null {
   if (entrada.actividad.status !== 'APPROVED') {
     return null;
   }
-  if (CUMPLIMIENTO_DISPONIBLE && entrada.marcadaCumplida) {
+  const toqueEnVuelo = CUMPLIMIENTO_DISPONIBLE && entrada.marcadaCumplida !== undefined;
+  if (
+    (toqueEnVuelo && entrada.marcadaCumplida === true) ||
+    (!toqueEnVuelo && CUMPLIMIENTO_DISPONIBLE && entrada.actividad.completedAt !== undefined)
+  ) {
     return 'CUMPLIDA';
   }
   const programadaPara = Date.parse(entrada.actividad.scheduledAt);

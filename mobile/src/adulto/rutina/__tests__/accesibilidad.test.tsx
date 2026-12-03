@@ -31,7 +31,7 @@ function propsPantalla(estado: EstadoRutina) {
     estado,
     onRecargar: jest.fn(),
     ahora: Date.parse('2024-03-15T15:00:00.000Z'),
-    cumplidas: new Set<string>(),
+    sobreescrituras: new Map<string, boolean>(),
     timezone: 'America/Bogota',
   };
 }
@@ -145,10 +145,33 @@ describe('accesibilidad · roles, etiquetas y ayudas (S8, RG-6)', () => {
     expect(screen.getByLabelText('10:00, Jugar cartas, Pendiente')).toBeTruthy();
   });
 
-  it('la tarjeta es una vista resumen, no un botón muerto (R4-1, hoy no hay acción)', () => {
+  it('la tarjeta sin acción es un resumen, no un botón muerto', () => {
     render(<TarjetaActividad hora="10:00" titulo="Jugar cartas" estado="VENCIDA" />);
     expect(screen.getByRole('summary', { name: '10:00, Jugar cartas, Vencida' })).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('la tarjeta de confirmar es botón: rol, etiqueta y pista nombran la actividad (S4)', () => {
+    render(
+      <TarjetaActividad hora="10:00" titulo="Jugar cartas" estado="VENCIDA" onConfirmar={jest.fn()} />,
+    );
+
+    expect(screen.getByRole('button', { name: '10:00, Jugar cartas, Vencida' })).toBeTruthy();
+    expect(screen.getByA11yHint('Marca que ya hiciste Jugar cartas')).toBeTruthy();
+  });
+
+  it('Deshacer es un botón propio que nombra la actividad, no «este botón» (S2, S4)', () => {
+    render(
+      <TarjetaActividad
+        hora="10:00"
+        titulo="Jugar cartas"
+        estado="CUMPLIDA"
+        onDeshacer={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Deshacer Jugar cartas' })).toBeTruthy();
+    expect(screen.getByA11yHint('Quita la marca de Jugar cartas')).toBeTruthy();
   });
 
   it('la silueta del estado no entra en el recorrido de TalkBack', () => {
