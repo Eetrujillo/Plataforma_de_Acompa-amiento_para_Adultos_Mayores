@@ -145,7 +145,14 @@ autorizaciones (L14); la audiencia se calcula en el servidor al publicar en vez 
 suscripciones del cliente porque el criterio C7 es justamente que el cliente no pueda pedir una
 alerta ajena.
 
-**L6** — evidencia pendiente al cierre de los tres commits (se completa en T4).
+**L6** — evidencia del cierre de los tres commits: `npx tsc -p tsconfig.json --noEmit` limpio; suite
+completa con replica set local (`chk-hu026`) **725/725, 0 fail, 0 skip** (base HU-024 en `main` = 707 +
+los pines nuevos); `node scripts/drop-chk-dbs.mjs` sin bases `chk-*` en el plan; sin `location`, sin FCM
+(D1) y sin tocar archivos de otros worktrees (`design/`, `docs/backlog-front.md`,
+`docs/pantallas-front.md`, `mockup-de-adulto-mayor/`). Tramos: `4fd7b95` (Atendida), `39a8686` (canal
+realtime) y el tramo de contrato/skill/backlog. El tamaño del round (≈1700 líneas) supera el corte de
+~400 líneas por revisión: la frontera entre tramos está en los tres commits, y la revisión nativa se
+pide por rango `committedOnly` sobre `main`.
 
 **L7** — evidencia de T3 (canal realtime, S5/S6), rama `hu-026-sos-recibir-atender-alerta`, sin
 commit (revisión pendiente):

@@ -22,8 +22,9 @@ sobre Express 4 + MongoDB/Mongoose, con arquitectura Vertical Slicing sobre Hexa
 de prueba** y **667 casos automatizados**, todos pasando en la última corrida real con MongoDB:
 667/667, 0 fallas, 0 saltados.
 
-**Lo que no hay:** ninguna aplicación cliente. Ni React Native, ni Expo, ni un APK. Tampoco
-Socket.IO, Firebase Cloud Messaging, `react-native-maps` ni el panel web del cuidador. El contenedor
+**Lo que no hay:** ninguna aplicación cliente. Ni React Native, ni Expo, ni un APK — tampoco nadie
+que consuma el canal realtime del backend, que vive en el servidor desde HU-026 —. Ni Firebase
+Cloud Messaging, ni `react-native-maps` ni el panel web del cuidador. El contenedor
 `frontend/` fue retirado y la carpeta quedó vacía (sólo `node_modules` residual).
 
 **Cifras del rewrite** (desde la reducción del repo en `b3a6b0a` hasta `8c1c272`):
@@ -162,7 +163,8 @@ son locales y manuales.
 | --- | --- | --- |
 | Prisma ORM | **Mongoose 8** | Prisma v7 no tiene conector para MongoDB |
 | Panel web (SPA) en `3201` | Sin aplicación web | La entrega son dos APK |
-| Socket.IO 4, FCM, `react-native-maps` | **Nada de eso** | No hay cliente que los consuma todavía |
+| Socket.IO 4 | **En el backend, sí**: canal realtime de la alerta SOS (HU-026), Socket.IO sobre el mismo `http.Server` | En el navegador no hay cliente que lo consuma: es la app del familiar (APK) |
+| FCM, `react-native-maps` | Nada de eso | No hay cliente que los consuma todavía |
 
 ---
 
@@ -310,6 +312,13 @@ perfiles ajenos responden `404`, no `403`.
 La ficha médica y la lista de familiares tienen sus propias rutas para que la exclusión en el detalle
 público sea observable; `requireActivityActor` (CAREGIVER con `OWNER` o SENIOR con vínculo activo) es
 el guard que decide quién toca la agenda y la bitácora (HU-017).
+
+El slice SOS (contrato en `docs/sos-api.md`) agrega bajo `/api/seniors` tres rutas con
+`requireSession` + `requireActivityActor`: `POST /:id/sos` (activar, sólo el adulto mayor) y
+`GET /:id/sos` (la alerta abierta o `null`, HU-024), y `POST /:id/sos/attend` (HU-026): una sola
+escritura condicional que cierra la alerta con `status: 'ATTENDED'`, `attendedBy` de la sesión y
+`attendedAt` del reloj del servidor, idempotente — sin alerta abierta responde el mismo `null` que
+el `GET` — y accesible para las tres relaciones (adulto más los familiares vinculados).
 
 ### `/api/pairing` — HU-008 y HU-009
 
@@ -717,11 +726,13 @@ Ordenados por gravedad, no por comodidad.
    límite. No hay job de limpieza. Con 30 personas no importa; con tráfico real, sí.
 4. **Rate limiting en memoria, por proceso.** Con más de una instancia del backend, cada una lleva su
    propio contador y el límite efectivo se multiplica. Documentado en `env.sample`; no resuelto.
-5. **No hay Socket.IO ni push.** El backend ya no los necesita para lo que tiene: aprobar, rutina,
-   cumplimiento y bitácora son HTTP puro con pin contra Mongo. Los penden del lado del servidor que
-   les falta son el realtime del aviso al panel cuando el adulto mayor aprueba o rechaza (HU-017,
-   HU-019), el push de la alerta SOS (HU-026) y el aviso de desconexión (HU-028). Nada de esa capa
-   existe, y para HU-020/HU-023 el push es lo que llega a los cuidadores con la app cerrada.
+5. **El realtime apenas nace y no hay push.** Desde HU-026 el backend tiene el primer canal
+   realtime: Socket.IO 4 (`socket.io@^4`, dependencia nueva) sobre el mismo `http.Server`, con
+   handshake de sesión y evento `sos:alert` para la alerta SOS (`docs/sos-api.md`). No hay FCM ni
+   ninguna pieza que registre el token de dispositivo: quedó declarado como D1 de HU-026. El resto
+   de la capa no existe: el realtime del aviso al panel cuando el adulto mayor aprueba o rechaza
+   (HU-017, HU-019) y el aviso de desconexión (HU-028). Para HU-020/HU-023 el push con la app
+   cerrada sigue siendo lo que falta.
 6. **`docs/google-signin.md` describe algo que no está implementado** y que no figura en el Sprint 1
    del backlog. Decisión pendiente: implementarlo o retirar el documento.
 7. **Sin `eslint` ni `prettier`.** `tsc --noEmit` cubre tipos, no estilo. La coherencia hoy depende
