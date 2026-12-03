@@ -3,6 +3,7 @@ import { Router } from 'express';
 import type { ActivitiesController } from '../../activities/infrastructure/ActivityController.ts';
 import type { LogbookController } from '../../logbook/index.ts';
 import type { SosController } from '../../sos/index.ts';
+import type { LocationController } from '../../location/index.ts';
 import { createSeniorController } from './SeniorController.ts';
 import type { SeniorsUseCases } from './SeniorController.ts';
 
@@ -25,6 +26,8 @@ export function createSeniorRoutes(
   requireActivityActor: RequestHandler,
   logEntryController: LogbookController,
   sosController: SosController,
+  // HU-027/S2: el controlador del punto de seguimiento, junto al del SOS.
+  locationController: LocationController,
 ): Router {
   const controller = createSeniorController(useCases);
   const router = Router();
@@ -138,6 +141,16 @@ export function createSeniorRoutes(
   // el caso de uso con el `404 SENIOR_NOT_FOUND` uniforme. `200 { alert: null }`
   // cuando no había ninguna abierta: es el mismo estado normal del `GET`.
   router.post('/:id/sos/attend', requireSession, requireActivityActor, sosController.attend);
+  // HU-027/S3: el punto de seguimiento es un sub-recurso del PERFIL, igual
+  // que el SOS: se declara acá y no con un `app.use` propio. El punto lo
+  // manda el TELÉFONO DEL ADULTO MAYOR, así que el guard admite los dos
+  // roles y la autoridad fina — sólo `SENIOR_SELF` escribe; un familiar
+  // vinculado recibe `403 LOCATION_SENIOR_ONLY` y un perfil ajeno/mal
+  // formado el `404 SENIOR_NOT_FOUND` uniforme — la resuelve el caso de
+  // uso, que nunca escribe por un 403. El consentimiento (C6, S4/T3) es del
+  // adulto y el dato es SUYO: por eso un cuidador vinculado tampoco manda
+  // puntos.
+  router.post('/:id/location', requireSession, requireActivityActor, locationController.record);
   // HU-015: editar la serie de una actividad (`docs/activities-api.md`, «Editar
   // una actividad»). `:activityId` puede ser cualquier ocurrencia: la unidad que
   // se edita es la serie y el alcance lo decide el caso de uso (S4).
