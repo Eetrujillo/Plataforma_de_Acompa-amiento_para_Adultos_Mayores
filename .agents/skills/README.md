@@ -45,12 +45,12 @@ abajo son el HEAD del repo de origen al momento de copiar.
 | Empaquetar y desplegar | `infra-ci-cd-docker` | deploy |
 | Formato de skills nuevas | `skill-creator` | proyecto |
 
-## project/ — 14 reglas propias
+## project/ — 15 reglas propias
 
 Salen de las HU y de `docs/`; ninguna skill genérica las cubre. Ocho son recuperadas de
 `25672da:skills/` — el código se borró en el reset, las decisiones no — y seis se escribieron desde
 cero porque nunca existieron: `pairing-link`, `senior-ui-wcag`, `activities-hexagonal`,
-`activities-scheduler`, `soft-delete` y `bitacora-hexagonal` (HU-021).
+`activities-scheduler`, `soft-delete`, `bitacora-hexagonal` (HU-021) y `sos-hexagonal` (HU-024).
 
 | Skill | Origen | Estado |
 | --- | --- | --- |
@@ -68,6 +68,7 @@ cero porque nunca existieron: `pairing-link`, `senior-ui-wcag`, `activities-hexa
 | `activities-scheduler` | nueva | repetición de actividades: regla validada al crear, ocurrencias materializadas con `seriesId`, hora de pared día por día, fin o tope obligatorio |
 | `soft-delete` | nueva | cuándo se retira y cuándo se borra en duro (HU-016), `deletedAt` / `deletedBy`, la frontera de día local, qué lecturas filtran el retiro y el `204` idempotente |
 | `bitacora-hexagonal` | nueva | escritura de notas de bitácora (HU-021): colección `logentries` propia, guard de rol + vínculo `ACTIVE` (el adulto mayor no escribe), hora y autor del servidor, contenido normalizado contado en puntos de código (1..1000), día local como texto con snapshot de zona y `POST` que agrega |
+| `sos-hexagonal` | nueva | alerta SOS por presión sostenida (HU-024): colección `sosalerts` propia con una sola alerta abierta por perfil, hora de activación del cliente como única excepción declarada (ventana 60 s / 24 h, `INVALID_ACTIVATED_AT`), `reportedAt` del servidor, escritura condicional que mueve la hora sólo hacia la más reciente y relectura en la carrera, sólo `SENIOR_SELF` activa (`403 SOS_SENIOR_ONLY`), las tres relaciones leen, y sin notificaciones, coordenadas ni «Atendida» |
 
 > `bcrypt-pin` se retiró: el anteproyecto prohíbe credenciales para el adulto mayor (decisión L3 de
 > `docs/backlog.md`). No la reintroduzcas sin reabrir esa decisión.
