@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import { Router } from 'express';
 import type { ActivitiesController } from '../../activities/infrastructure/ActivityController.ts';
+import type { LogbookController } from '../../logbook/index.ts';
 import { createSeniorController } from './SeniorController.ts';
 import type { SeniorsUseCases } from './SeniorController.ts';
 
@@ -21,6 +22,7 @@ export function createSeniorRoutes(
   requireCaregiver: RequestHandler,
   activityController: ActivitiesController,
   requireActivityActor: RequestHandler,
+  logEntryController: LogbookController,
 ): Router {
   const controller = createSeniorController(useCases);
   const router = Router();
@@ -75,6 +77,39 @@ export function createSeniorRoutes(
     requireActivityActor,
     activityController.routine,
   );
+  // HU-020/S2/S6: las omisiones del día, el espejo de la rutina. Los MISMOS
+  // guards (`requireSession` + `requireActivityActor`): el adulto mayor y
+  // cualquier familiar vinculado leen — mirar no decide (S6) y la omisión es
+  // información para toda la red de cuidadores —, y la autorización fina la
+  // resuelve el caso de uso con el `404 SENIOR_NOT_FOUND` uniforme. Ruta
+  // PROPIA y no un parámetro de `GET …/activities` (S2): la agenda del adulto
+  // mayor y la alerta del familiar son dos lecturas con propósitos distintos.
+  // Es lectura pura: no escribe nada y no abre socket ni push (D2/D3).
+  router.get(
+    '/:id/omissions',
+    requireSession,
+    requireActivityActor,
+    activityController.omissions,
+  );
+  // HU-021/S2: la nota de la bitácora es un sub-recurso del PERFIL, igual que
+  // la actividad: se declara acá y no con un `app.use` propio. Los mismos dos
+  // guards de la creación (`requireSession` + `requireCaregiver`): una sesión
+  // `SENIOR` no escribe la bitácora de nadie (S5), y la autorización fina —
+  // el vínculo `ACTIVE`— la resuelve el caso de uso con el `404` del slice.
+  router.post('/:id/logbook', requireSession, requireCaregiver, logEntryController.create);
+  // HU-022/S1/S6: la lectura del día de la bitácora, y el avance de los tres
+  // alcances al lado (S2/S6). NO llevan `requireCaregiver` a propósito — es la
+  // corrección de la R2 de la sesión del front: el adulto mayor LEE la bitácora
+  // de su perfil con su propia sesión, sin credenciales, y cualquier familiar
+  // vinculado también (mirar no decide). Los guards son los mismos de la
+  // rutina (`requireSession` + `requireActivityActor`) y la autorización fina —
+  // la RELACIÓN con el perfil la resuelve el caso de uso con el puerto
+  // `SeniorActorPort`, que responde el `404 SENIOR_NOT_FOUND` uniforme para
+  // ajeno, inexistente, mal formado y para una sesión `SENIOR` que no es la
+  // suya. La escritura conserva SU par de guards (el `requireCaregiver` de
+  // arriba): una sesión `SENIOR` no escribe notas, pero sí las lee.
+  router.get('/:id/logbook', requireSession, requireActivityActor, logEntryController.list);
+  router.get('/:id/progress', requireSession, requireActivityActor, logEntryController.progress);
   // HU-015: editar la serie de una actividad (`docs/activities-api.md`, «Editar
   // una actividad»). `:activityId` puede ser cualquier ocurrencia: la unidad que
   // se edita es la serie y el alcance lo decide el caso de uso (S4).

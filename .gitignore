@@ -6,6 +6,8 @@ dist/
 # Local override that points this machine at the deployed database: never commit it.
 docker-compose.override.yml
 
-
-# aislated git worktrees (parallel sessions)
+# Git worktrees for parallel sessions (front and back run at the same time). They
+# live INSIDE the repo so the shared clone resolves them, but they are separate
+# checkouts: committing one from the other session's tree would sweep in
+# node_modules and its whole build output.
 .worktrees/

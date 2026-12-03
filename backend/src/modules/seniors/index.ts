@@ -23,6 +23,13 @@ import type {
   ActivityRepositoryPort,
   SeniorActorPort,
 } from '../activities/index.ts';
+import {
+  buildLogbookUseCases,
+  createLogbookController,
+} from '../logbook/index.ts';
+import type {
+  LogEntryRepositoryPort,
+} from '../logbook/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
 import type { LoginIpLimitPort } from '../auth/application/Login.ts';
@@ -128,6 +135,17 @@ export interface SeniorsDependencies {
    * romper el arranque, no aparecer como un estado a medias.
    */
   activityApprovals: ActivityApprovalResetPort;
+
+  // ─── HU-021: bitácora del perfil ──────────────────────────────────────────
+
+  /**
+   * HU-021: colección `logentries` del slice logbook. **Obligatorio**, por el
+   * mismo motivo que `activityRepository`: el adaptador se instancia en el
+   * composition root (`server.ts`) y no acá. Una composición a la que se le
+   * olvide pasarlo no puede escribir notas, y ese olvido tiene que romper el
+   * arranque, no aparecer como un `500` en el primer pedido.
+   */
+  logEntryRepository: LogEntryRepositoryPort;
 }
 
 /**
@@ -216,6 +234,27 @@ export function buildSeniorsRouter(
     seniorActors: deps.seniorActor,
     clock: { now: deps.clock },
   });
+  // HU-021: escribir una nota de bitácora (S1-S7 de HU-021). El puerto de
+  // autorización es la MISMA instancia `accessibleSenior` de arriba: una sola
+  // definición de «puede escribir en este perfil» (HU-005).
+  // HU-022: las dos LECTURAS usan los dos puertos de RELACIÓN/AGENDA que la
+  // rutina de HU-017 ya resuelve — `seniorActor` y `activityRepository` son la
+  // MISMA instancia de arriba: una sola definición de «puede leer» y de «aparece
+  // en la rutina». Nada nuevo obligatorio: son las dependencias del slice.
+  const logbookUseCases = buildLogbookUseCases({
+    logEntries: deps.logEntryRepository,
+    // Los dos puertos son estructuralmente idénticos (perfil + timezone), así
+    // que la misma instancia del adaptador de seniors satisface a los dos
+    // slices sin `any` ni cast.
+    accessibleSeniors: deps.accessibleSenior,
+    // HU-022/S6: la lectura por RELACIÓN con el MISMO adaptador de seniors que
+    // la decisión de HU-17: una sola definición de las tres relaciones.
+    seniorActors: deps.seniorActor,
+    // HU-022/S3: la agenda de la rutina, la MISMA instancia del repositorio de
+    // activities; el avance reusa su definición de «aparece en la rutina».
+    routines: deps.activityRepository,
+    clock: { now: deps.clock },
+  });
   return createSeniorRoutes(
     composeSeniorsUseCases(deps),
     deps.requireSession,
@@ -226,6 +265,10 @@ export function buildSeniorsRouter(
     // admite los dos roles. La autorización fina (vínculo y etiqueta) es del
     // caso de uso, que responde 404 o 403 con el cuerpo del contrato.
     requireAnyRole(['CAREGIVER', 'SENIOR']),
+    // HU-021: la creación de notas, con los mismos dos guards del alta; las
+    // dos lecturas de HU-022 van en el mismo controlador con el guard de
+    // lectura (`requireActivityActor`), que es el que también abre la rutina.
+    createLogbookController(logbookUseCases),
   );
 }
 

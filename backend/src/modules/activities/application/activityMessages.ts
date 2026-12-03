@@ -5,6 +5,7 @@
  * fallo a `AppError`: si estuvieran dentro del caso de uso, la capa HTTP
  * dependería de él por una cadena de texto.
  */
+import { AppError } from '../../../shared/errors/AppError.ts';
 
 /** S9: falta, no es texto, queda vacío tras normalizar o pasa los 60 caracteres. */
 export const INVALID_TITLE_MESSAGE = 'El título debe tener entre 1 y 60 caracteres';
@@ -90,6 +91,18 @@ export const ACTIVITY_DAY_CLOSED_MESSAGE =
  */
 export const INVALID_DATE_MESSAGE =
   'La fecha de la rutina no es válida: usá el formato AAAA-MM-DD';
+
+/**
+ * HU-017/S14 y HU-020/S7 — el `400` de la query `date`, en UN constructor.
+ *
+ * Las dos lecturas por día —la rutina del adulto mayor y las omisiones del
+ * familiar— comparten la forma de la fecha, el código y el `details.field`;
+ * con una copia por caso de uso, el día que cambie uno de los dos el cliente
+ * recibe dos errores distintos para el mismo pedido mal formado.
+ */
+export function invalidDateError(): AppError {
+  return new AppError(400, 'INVALID_DATE', INVALID_DATE_MESSAGE, { field: 'date' });
+}
 
 /**
  * HU-019/S7: un familiar vinculado que no es el de confianza quiere confirmar o

@@ -37,7 +37,7 @@ import { dayWindow, isCalendarDay, todayInZone } from '../domain/routine.ts';
 import type { ActivityRecord } from '../domain/activity.ts';
 import type { ActivityRepositoryPort } from './ActivityRepositoryPort.ts';
 import type { SeniorActorPort } from './SeniorActorPort.ts';
-import { INVALID_DATE_MESSAGE } from './activityMessages.ts';
+import { invalidDateError } from './activityMessages.ts';
 
 export interface ListRoutineCommand {
   /** El `:id` del path: el perfil cuya rutina se lee. */
@@ -58,11 +58,14 @@ export interface ListRoutineResult {
   readonly activities: readonly ActivityRecord[];
 }
 
-/** S14: `?date` que no es un día de calendario `YYYY-MM-DD`. */
-function invalidDateError(): AppError {
-  return new AppError(400, 'INVALID_DATE', INVALID_DATE_MESSAGE, { field: 'date' });
-}
-
+/**
+ * S14 — la rutina del día: el día local del perfil (el pedido o su hoy) y las
+ * ocurrencias `APPROVED` no retiradas de ese día, en orden de hora.
+ *
+ * El `400` de una `?date` inválida lo construye `invalidDateError` de
+ * `activityMessages.ts`, compartido con la lectura de omisiones (HU-020): la
+ * misma query no puede fallar de dos formas distintas.
+ */
 export class ListRoutine {
   private readonly activities: ActivityRepositoryPort;
   private readonly seniorActors: SeniorActorPort;
