@@ -438,3 +438,34 @@ test('S3: reenviar el MISMO punto con sesión activa guarda un segundo documento
     );
   });
 });
+
+test('C5: desvincular el dispositivo detiene el seguimiento — la sesión del perfil muere', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const caregiver = await seedCaregiver(harness, base, 'desvinculo@example.com');
+    const seniorId = await createSenior(base, caregiver.token);
+    const email = 'rosa-c5@example.com';
+    // El aparato está VINCULADO: su token firma la versión de sesión vigente (0).
+    harness.seniorDevice.seed(seniorId, { linkStatus: 'LINKED', sessionVersion: 0 });
+    const seniorToken = seniorSession(harness, seniorId, email);
+
+    await grantConsent(base, seniorId, seniorToken);
+    const before = await post(base, locationPath(seniorId), validBody(), auth(seniorToken));
+    assert.equal(before.status, 201, `cuerpo: ${before.text}`);
+
+    // C5/HU-012: desvincular el dispositivo es de la red de cuidadores y sube la
+    // versión de sesión del PERFIL — el servidor no duplica esa regla acá.
+    const unlinked = await del(base, `${SENIORS}/${seniorId}/device`, auth(caregiver.token));
+    assert.equal(unlinked.status, 204, `cuerpo: ${unlinked.text}`);
+    assert.equal(harness.seniorDevice.seniors.get(seniorId)?.linkStatus, 'PENDING');
+    assert.equal(harness.seniorDevice.seniors.get(seniorId)?.sessionVersion, 1);
+
+    // La consecuencia es la que el guard HTTP ya aplica: la versión persistida
+    // del perfil ya no coincide con la del token del aparato (en producción la
+    // sube el escritor del desvínculo sobre `users.sessionVersion`).
+    harness.repo.setSessionVersion(email, 1);
+    const after = await post(base, locationPath(seniorId), validBody(), auth(seniorToken));
+    assert.equal(after.status, 401, `cuerpo: ${after.text}`);
+    assert.equal(harness.locationPointRepo.points.length, 1, 'no se guardó un punto nuevo');
+  });
+});
