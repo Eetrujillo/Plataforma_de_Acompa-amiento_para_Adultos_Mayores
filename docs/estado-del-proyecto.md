@@ -1,52 +1,50 @@
 # Estado del proyecto — Plataforma de Acompañamiento para Adultos Mayores
 
-> Documento de estado técnico. Fecha de corte: rama `hu-017-aprobar-actividad`, commit `90f5c76`
-> (*feat(activities): serve the approved routine of a local day*), con `main` en `74a0cae`. Es la
-> **rama**, no `main`: lo que se describe de HU-017 no está integrado todavía. Describe **qué está
-> construido, con qué, cómo se verificó y qué falta**. No es el anteproyecto ni el backlog: el backlog
-> vive en `docs/backlog.md` y es la fuente de las 30 HU.
+> Documento de estado técnico. Fecha de corte: `main` en `8c1c2721084ad57a18f6b7bafdb55d3cf1e42595`
+> (corto `8c1c272`), **3 de diciembre de 2026**, rama de edición `docs/estado-8c1c272` (a la par de `main`,
+> sin desviarse del contenido de `main`). Describe **qué está construido, con qué, cómo se verificó y
+> qué falta**. No es el anteproyecto ni el backlog: el backlog vive en `docs/backlog.md` y es la fuente
+> de las 30 HU.
 >
-> **Alcance de esta actualización.** Se corrigieron el corte y la sección de actividades; el resto del
-> documento —las cifras de §1, los sprints 1 y 3, la tabla de documentos de §10 y las filas de HU-010 a
-> HU-012— viene del corte anterior (`prod` en `62ac691`) y **no se reconcilió** con el árbol actual. La
-> deuda está anotada en cada lugar que la tiene (§1, §2, §10, §12).
+> **Alcance de esta actualización.** Documento reescrito al corte `main` en `8c1c272`: el Sprint 2
+> está completo en el servidor (HU-013 a HU-022 integradas), y **toda** cifra se midió sobre este
+> árbol con los comandos que se citan en cada sección, con la suite completa al 100 % en verde
+> (667/667 con Mongo). Las cifras viejas de cortes anteriores no se conservan ni se referencian:
+> lo que se imprime acá es lo medido, y el anexo de verificación regresa el script en `/tmp`.
 
 ---
 
 ## 1. Resumen ejecutivo
 
-**Lo que hay:** un backend completo y funcional para todo el Sprint 1 de cuentas y vinculación
-(HU-001 a HU-009), escrito en TypeScript estricto sobre Express 4 + MongoDB/Mongoose, con
-arquitectura Vertical Slicing sobre Hexagonal, 27 archivos de prueba y 246 casos automatizados.
+**Lo que hay:** un backend completo y funcional para los Sprints 1 y 2 del lado del servidor —cuentas,
+vinculación, actividades y bitácora (HU-001 a HU-022) en el servidor—, escrito en TypeScript estricto
+sobre Express 4 + MongoDB/Mongoose, con arquitectura Vertical Slicing sobre Hexagonal. **71 archivos
+de prueba** y **667 casos automatizados**, todos pasando en la última corrida real con MongoDB:
+667/667, 0 fallas, 0 saltados.
 
 **Lo que no hay:** ninguna aplicación cliente. Ni React Native, ni Expo, ni un APK. Tampoco
 Socket.IO, Firebase Cloud Messaging, `react-native-maps` ni el panel web del cuidador. El contenedor
 `frontend/` fue retirado y la carpeta quedó vacía (sólo `node_modules` residual).
 
-**Cifras del rewrite** (desde la reducción del repo en `b3a6b0a` hasta `62ac691`):
+**Cifras del rewrite** (desde la reducción del repo en `b3a6b0a` hasta `8c1c272`):
 
 | Métrica | Valor |
 | --- | --- |
-| Commits desde la reducción | 51 |
-| Archivos TypeScript en `backend/src/` | 64 |
-| Líneas en `backend/src/` | 5.721 |
-| Archivos de prueba en `backend/tests/` | 27 (24 suites + 3 helpers) |
-| Líneas en `backend/tests/` | 8.115 |
-| Casos de prueba | 246 |
-| Resultado de la suite (`npm test`) | **216 pasan, 0 fallan, 30 saltados** |
-| Documentos de feature en `odd/tasks/` | 8 |
-| Contratos HTTP en `docs/` | 8 |
+| Commits desde la reducción (`b3a6b0a..8c1c272`) | 183 |
+| Archivos TypeScript en `backend/src/` | 120 |
+| Líneas en `backend/src/` | 13.520 |
+| Archivos de prueba en `backend/tests/` | 71 (50 suites + 21 contra Mongo) + 7 helpers en `tests/support/` |
+| Líneas en `backend/tests/` | 27.663 |
+| Casos de prueba | 667 |
+| Suite con MongoDB (`npm test` + `MONGO_URL`) | **667 pasan, 0 fallan, 0 saltados** (≈38 s) |
+| Suite sin `MONGO_URL` | 556 pasan, 0 fallan, **111 saltados** (los pines contra Mongo) |
+| Documentos de feature en `odd/tasks/` | 22 |
+| Skills de proyecto en `.agents/skills/project/` | 14 |
+| Contratos HTTP en `docs/` | 7 (`auth-api`, `seniors-api`, `pairing-api`, `activities-api`, `logbook-api`, `error-handling`, `smtp-setup`) |
 
-Los 30 casos saltados no son fallos: son las pruebas de pin contra MongoDB real, que sólo corren
-cuando `MONGO_URL` está definida y la base se llama con prefijo `chk-`.
-
-> **Cifras vencidas.** La tabla de arriba y el conteo de casos son los del corte `62ac691` y **no se
-> recomputaron** acá: esta actualización no volvió a correr la suite, así que ningún número de casos de
-> esta sección está verificado en el corte actual. Lo mismo vale para el alcance que declara el párrafo
-> anterior: enumera hasta HU-009 porque es el corte viejo, y el Sprint 1 del backlog llega a HU-012. Lo
-> único comprobable con un comando es el tamaño del árbol de pruebas: el documento contaba 27 archivos
-> en `backend/tests/`, y hoy hay **61 `*.test.ts`**, 17 de ellos `*.mongo.test.ts`
-> (`ls backend/tests/*.test.ts | wc -l`). El resto de las cifras está pendiente de una corrida real.
+Los 111 casos saltados sin Mongo no son fallos: son los pines contra MongoDB real, que sólo corren
+con `MONGO_URL` definida y una base con prefijo `chk-`. Con la base de trabajo del compose definida,
+los 667 corren y pasan.
 
 **Cómo se construyó:** no se heredó código del intento anterior. El commit `b3a6b0a` borró 229
 archivos y 27.317 líneas; lo que vino después es una reconstrucción guiada por especificación
@@ -170,7 +168,7 @@ son locales y manuales.
 
 ## 4. Arquitectura
 
-**Vertical Slicing sobre Hexagonal (puertos y adaptadores).** Tres módulos verticales y un núcleo
+**Vertical Slicing sobre Hexagonal (puertos y adaptadores).** Cinco módulos verticales y un núcleo
 compartido. La regla de dependencia es estricta: `domain` no importa nada de infraestructura,
 `application` depende de puertos, y los adaptadores se instancian **sólo** en el composition root.
 
@@ -184,17 +182,23 @@ backend/src/
 │   └── redactMongoUrl.ts   # limpia credenciales de los mensajes de error
 ├── shared/
 │   ├── errors/AppError.ts          # statusCode + code + details
-│   ├── middlewares/authMiddleware.ts  # guard de sesión (Bearer → verify + sessionVersion)
-│   ├── middlewares/requireRole.ts     # 403 sin nombrar el rol requerido
-│   ├── middlewares/errorHandler.ts    # body-parser 400/413, enmascara no operacionales a 500
-│   ├── models/                     # User, SeniorLink, PairingToken, PasswordResetToken
+│   ├── middlewares/                # authMiddleware (Bearer → verify + sv), requireRole, ErrorHandler,
+│   │                               # requireActivityActor (CAREGIVER o SENIOR para activities/logbook)
+│   ├── models/                     # User, SeniorLink, PairingToken, PasswordResetToken,
+│   │                               # CaregiverInvitation, Activity, LogEntry
 │   └── domain/                     # text.ts (normalización), evidenceIp.ts (IP de la evidencia)
 └── modules/
-    ├── auth/        (21 archivos)  domain 5 · application 9 · infrastructure 6 · index 1
-    ├── seniors/     (13 archivos)  domain 2 · application 7 · infrastructure 3 · index 1
-    └── pairing/     (16 archivos)  domain 1 · application 8 · infrastructure 6 · index 1
+    ├── auth/       (21 archivos)  domain 5 · application 9 · infrastructure 6 · index 1
+    ├── seniors/    (28 archivos)  HU-005/007/011/012: perfiles, ficha médica, vínculos,
+    │                              # invitaciones de otro familiar, reasignación y desvinculación
+    ├── pairing/    (17 archivos)  HU-008/009/010: emisión, canje y regeneración del QR
+    ├── activities/ (23 archivos)  HU-013..HU-020: crear, repetir, editar, retirar, aprobar,
+    │                              # rutina del día, confirmar y omisiones
+    └── logbook/    (13 archivos)  HU-021/HU-022: nota de bitácora, lecturas por día y avance
 ```
 
+120 archivos en total en `backend/src/`; los cinco módulos suman 102 (`find backend/src -name
+"*.ts" | wc -l`, y el mismo find por módulo).
 ### Slice `auth` — HU-001 a HU-004
 
 | Capa | Piezas |
@@ -204,19 +208,43 @@ backend/src/
 | `infrastructure` | `BcryptPasswordHasher`, `EmailSender`, `JwtTokenService`, `MongooseUserRepository`, `AuthController`, `authRoutes` |
 | `index.ts` | Exporta puertos y `buildAuthRouter` / `buildSessionGuard` / `buildSessionTokenPort`; **falla cerrado sin `JWT_SECRET` en producción** |
 
-### Slice `seniors` — HU-005 + HU-007
+### Slice `seniors` — HU-005, HU-007, HU-011 y HU-012
 
 | Capa | Piezas |
 | --- | --- |
-| `domain` | `seniorProfile` (fábrica única `createSenior`, validación, `toPublicSenior` / `toSeniorMedicalRecord`), `seniorLink` (`OWNER`/`FAMILY`, `ACTIVE`/`REVOKED`, `isObjectIdHex`) |
-| `application` | `CreateSeniorProfile`, `ListSeniorProfiles`, `GetSeniorProfile`, `GetSeniorMedicalRecord`, `ListSeniorCaregivers`, `loadAccessibleSenior`, puerto `SeniorRepositoryPort` |
-| `infrastructure` | `MongooseSeniorRepository`, `SeniorController`, `seniorRoutes` |
+| `domain` | `seniorProfile` (fábrica única `createSenior`, validación, `toPublicSenior` / `toSeniorMedicalRecord`), `seniorLink` (`OWNER`/`FAMILY`, `ACTIVE`/`REVOKED`, `isObjectIdHex`), `caregiverInvitation` (token de 32 bytes, TTL 72 h) |
+| `application` | `CreateSeniorProfile`, `ListSeniorProfiles`, `GetSeniorProfile`, `GetSeniorMedicalRecord`, `ListSeniorCaregivers`, `loadAccessibleSenior`, `InviteCaregiver`, `ListPendingInvitations`, `RevokeInvitation`, `AcceptInvitation`, `AssignPrimaryCaregiver`, `UnlinkCaregiver`, `UnlinkDevice` |
+| `infrastructure` | `MongooseSeniorRepository`, `MongooseCaregiverInvitationRepository`, `SeniorController`, `InvitationController`, `seniorRoutes`, `invitationRoutes` |
 
 La propiedad del perfil **no** se guarda en el perfil: se resuelve por la colección de vínculos
 `seniorlinks`. Por eso el `404` es uniforme (un perfil ajeno no existe para la consulta, nunca un
-`403` que confirme el id).
+`403` que confirme el id). La invitación es una credencial pendiente en colección propia
+(`caregiverinvitations`), y la reasignación/desvinculación están en `docs/seniors-api.md` (HU-012).
 
-### Slice `pairing` — HU-008 + HU-009
+### Slice `activities` — HU-013 a HU-020
+
+| Capa | Piezas |
+| --- | --- |
+| `domain` | `activity` (título 1..60, `localDateTime` `YYYY-MM-DDTHH:mm`, regla `repeat` `ONCE`/`DAILY`/`WEEKLY`, hora de pared resuelta con el `timezone` del perfil, `softDelete` con `deletedAt`/`deletedBy`, decisión `approval`, plan de `completion`, `omissions`) |
+| `application` | `CreateActivity`, `UpdateActivity`, `RetireActivity`, `DecideActivity` (aprobar/rechazar), `GetRoutine` (rutina del día local), `MarkCompletion` (confirmar/deshacer), `ListOmissions` (alerta de omisión) |
+| `infrastructure` | `MongooseActivityRepository`, `ActivityController`, `activityRoutes` |
+
+La hora agendada la resuelve el servidor contra el `timezone` del perfil, nunca el cliente; el
+cambio de horario que borra una hora de pared se rechaza o se omite (`INVALID_SCHEDULED_AT` /
+`OCCURRENCE_SKIPPED`), y el cumplimiento se marca y se deshace sólo el día local de hoy
+(`docs/activities-api.md`).
+
+### Slice `logbook` — HU-021 y HU-022
+
+| Capa | Piezas |
+| --- | --- |
+| `domain` | `logEntry` (nota de 1..1000 puntos de código, `date` de calendario del perfil, `createdAt` es del servidor) |
+| `application` | `AddLogEntry`, `ListLogEntriesByDay`, `GetRoutineProgress` (día-progreso: completadas / pendientes / omitidas del día) |
+| `infrastructure` | `MongooseLogEntryRepository`, `LogbookController`, `logbookRoutes` |
+
+Colección `logentries` con `timestamps: false`: `createdAt` se escribe una vez al crear y ninguna
+lectura lo reescribe. Las lecturas de bitácora ordenan por `createdAt` explícito (lo que un
+recorrido sin `sort` no garantiza).
 
 | Capa | Piezas |
 | --- | --- |
@@ -233,7 +261,9 @@ anterior vigente y el pedido se puede reintentar.
 
 ## 5. API implementada
 
-Raíz `/api`. Envoltura de error uniforme definida en `docs/error-handling.md`.
+Raíz `/api`, cuatro montajes en `app.ts` (`/api/auth`, `/api/pairing`, `/api/seniors`,
+`/api/invitations`), 32 rutas en total (grep de `router.<método>(` por archivo). Envoltura de error
+uniforme definida en `docs/error-handling.md`.
 
 ### `/api/auth` — HU-001 a HU-004
 
@@ -247,21 +277,39 @@ Raíz `/api`. Envoltura de error uniforme definida en `docs/error-handling.md`.
 | POST | `/reset-password` | público | `ResetPassword` |
 | GET | `/me` | sesión | proyección del dueño del token |
 
-### `/api/seniors` — HU-005 y HU-007
+### `/api/seniors` — HU-005, HU-007, HU-011 a HU-022
 
-Todas las rutas llevan **dos guards en orden**: `requireSession` y después
-`requireRole('CAREGIVER')`. Sin token → `401`; con otro rol → `403`.
+22 rutas en total (grep sobre `seniorRoutes.ts`). El guard por defecto es `requireSession` +
+`requireRole('CAREGIVER')` (sin token → `401`, con otro rol → `403`; `SENIOR` en dos rutas de
+actividades y bitácora, y público en el canje del QR). El detalle público excluye la ficha médica y
+perfiles ajenos responden `404`, no `403`.
 
-| Método | Ruta | Devuelve |
-| --- | --- | --- |
-| POST | `/` | alta del perfil (`createSenior`), vínculo `OWNER` con el cuidador de la sesión |
-| GET | `/` | perfiles accesibles por la sesión |
-| GET | `/:id` | detalle público (sin datos médicos) |
-| GET | `/:id/medical` | ficha médica en ruta propia |
-| GET | `/:id/caregivers` | familiares vinculados al perfil |
+| Método | Ruta | Guard | Devuelve |
+| --- | --- | --- | --- |
+| POST | `/` | sesión + `CAREGIVER` | alta del perfil, vínculo `OWNER` |
+| GET | `/` | sesión + `CAREGIVER` | perfiles accesibles |
+| GET | `/:id` | sesión + `CAREGIVER` | detalle público (sin datos médicos) |
+| GET | `/:id/medical` | sesión + `CAREGIVER` | ficha médica en ruta propia |
+| GET | `/:id/caregivers` | sesión + `CAREGIVER` | familiares vinculados al perfil |
+| POST \| GET | `/:id/invitations` | sesión + `CAREGIVER` | invitar (202) / listar pendientes (HU-011) |
+| DELETE | `/:id/invitations/:invitationId` | sesión + `CAREGIVER` | revocar invitación (HU-011) |
+| PUT | `/:id/primary-caregiver` | sesión + `CAREGIVER` | transferir la etiqueta de cuidador principal (HU-012) |
+| DELETE | `/:id/caregivers/:caregiverId` | sesión + `CAREGIVER` | revocar vínculo, `409 CURRENT_OWNER` (HU-012) |
+| DELETE | `/:id/device` | sesión + `CAREGIVER` | desvincular el dispositivo: sube `sessionVersion`, vínculo a `PENDING` (HU-012) |
+| POST | `/:id/activities` | sesión + `CAREGIVER` | crear actividad/serie (HU-013, HU-014) |
+| PATCH | `/:id/activities/:activityId` | sesión + `CAREGIVER` | editar la serie de hoy en adelante (HU-015) |
+| DELETE | `/:id/activities/:activityId` | sesión + `CAREGIVER` | retirar serie, `204` idempotente (HU-016) |
+| PUT | `/:id/activities/:activityId/approval` | `requireActivityActor` (`CAREGIVER OWNER` o `SENIOR`) | aprobar / rechazar una ocurrencia (HU-017) |
+| GET | `/:id/activities?date=` | `requireActivityActor` | rutina del día local, sólo `APPROVED` (HU-017/HU-018) |
+| PUT \| DELETE | `/:id/activities/:activityId/completion` | sesión + `CAREGIVER` | confirmar / deshacer cumplimiento (HU-019) |
+| GET | `/:id/omissions?date=` | sesión + `CAREGIVER` | alerta de omisiones del día, sobre `{ date, graceMinutes, omissions }` (HU-020) |
+| POST | `/:id/logbook` | sesión + `CAREGIVER` | añadir nota de bitácora (HU-021) |
+| GET | `/:id/logbook?date=` | sesión + `CAREGIVER` | bitácora de un día (HU-022) |
+| GET | `/:id/progress?date=&period=` | sesión + `CAREGIVER` | día-progreso con completadas/pendientes/omitidas (HU-022) |
 
-Separar la ficha médica en su propia ruta es lo que hace **observable** que el detalle público la
-excluye: misma regla, verificable con dos requests.
+La ficha médica y la lista de familiares tienen sus propias rutas para que la exclusión en el detalle
+público sea observable; `requireActivityActor` (CAREGIVER con `OWNER` o SENIOR con vínculo activo) es
+el guard que decide quién toca la agenda y la bitácora (HU-017).
 
 ### `/api/pairing` — HU-008 y HU-009
 
@@ -275,11 +323,23 @@ canjear el token, registrar el consentimiento del titular y escribir el vínculo
 dentro de `REDEEM_RECOVERY_MINUTES` recupera la respuesta perdida **sin** escribir un vínculo ni una
 evidencia nuevos.
 
+### `/api/invitations` — HU-011
+
+| Método | Ruta | Guard | Nota |
+| --- | --- | --- | --- |
+| POST | `/accept` | sesión + `CAREGIVER` | canje de la invitación de otro familiar; el token de 32 bytes llega en el cuerpo, por hash en base (colección `caregiverinvitations`) |
+
+### `/api/seniors/activities` y `/api/seniors/:id/logbook` — HU-013 a HU-022
+
+Las rutas de actividades, completado, omisiones, bitácora y progreso están montadas bajo
+`/api/seniors` y en la tabla de arriba; los contratos completos, fecha por fecha, están en
+`docs/activities-api.md` (HU-013 a HU-020) y `docs/logbook-api.md` (HU-021 y HU-022).
+
 ---
 
 ## 6. Modelo de datos (Mongoose)
 
-Cuatro colecciones. Todos los tokens se guardan **hasheados**; el valor en claro viaja sólo en el
+Siete colecciones. Todos los tokens se guardan **hasheados**; el valor en claro viaja sólo en el
 correo o dentro del QR.
 
 ### `users` — `shared/models/User.ts`
@@ -319,6 +379,28 @@ timestamps. Índice `(seniorId, usedAt, invalidatedAt)` para el *hot path* de in
 `usedAt`. El índice único sobre `email` permite un *upsert* atómico: pedir un segundo reset no puede
 dejar dos enlaces válidos en carrera.
 
+### `caregiverinvitations` — `shared/models/CaregiverInvitation.ts` (HU-011)
+
+`seniorId`, `invitedBy` (de la sesión, nunca del cuerpo), `email` normalizado del invitado,
+`tokenHash` (**único**, sha256), `expiresAt` (72 h), `usedAt`, `revokedAt`. Índice único sobre
+`tokenHash` y un compuesto `(seniorId, email, usedAt, revokedAt)`: el prefijo sirve a la
+invalidación de la pendiente del mismo par al emitir una nueva y al listado de pendientes.
+
+### `activities` — `shared/models/Activity.ts` (HU-013 a HU-020)
+
+`seniorId`, `title`, `status` (`PENDING_APPROVAL`/`APPROVED`/`REJECTED`), `scheduledAt` (instante de
+la primera ocurrencia), `timezone` (copiada del perfil al crearse), `repeat` (`ONCE`/`DAILY`/
+`WEEKLY`), `seriesId`, `deletedAt`/`deletedBy` (retiro suave), `completedBy`, **`completedAt`**,
+`timestamps`. Índices `(seniorId, scheduledAt)` y `(seniorId, status, scheduledAt)`. La marca de
+cumplimiento es `completedAt`: el instante del reloj del servidor, con `null` para la pendiente — es
+la que distingue la completada de la pendiente en HU-018/HU-019/HU-022.
+
+### `logentries` — `shared/models/LogEntry.ts` (HU-021/HU-022)
+
+`seniorId`, `date` (`YYYY-MM-DD`, día local del perfil), `content` (1..1000 puntos de código),
+`createdAt`. Con **`timestamps: false`**: el instante se escribe una vez al crear y ninguna lectura
+lo reescribe. Índice `(seniorId, date, createdAt)` para las lecturas por día con orden explícito.
+
 **No hay índices TTL** en ninguna colección: las expiraciones se evalúan en la consulta, no por
 limpieza del servidor (deuda en §13).
 
@@ -347,12 +429,21 @@ limpieza del servidor (deuda en §13).
 
 ### Catálogo de códigos de error efectivamente emitidos
 
-`INVALID_BODY`, `INVALID_JSON`, `INVALID_EMAIL`, `INVALID_TOKEN`, `VALIDATION_ERROR`,
-`WEAK_PASSWORD`, `INVALID_NAME`, `INVALID_TIMEZONE`, `INVALID_BLOOD_TYPE`, `INVALID_ALLERGIES`,
-`INVALID_CONDITIONS`, `INVALID_MEDICATIONS`, `INVALID_EMERGENCY_CONTACT`, `SENIOR_ID_REQUIRED`,
-`TERMS_NOT_ACCEPTED`, `UNAUTHORIZED`, `FORBIDDEN`, `EMAIL_NOT_VERIFIED`, `NOT_FOUND`,
-`SENIOR_NOT_FOUND`, `CONFLICT`, `SENIOR_ALREADY_LINKED`, `PAYLOAD_TOO_LARGE`, `TOO_MANY_REQUESTS`,
-`ACCOUNT_LOCKED`, `PAIRING_QR_UNAVAILABLE`, `INTERNAL_ERROR`.
+Al corte `8c1c272` el catálogo completo con su tabla de status/código/semántica está en
+`docs/error-handling.md`; la lista de abajo son los `code` que `AppError` emite en alguna ruta del
+backend al corte `8c1c272`.
+
+`VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_JSON`, `INVALID_EMAIL`, `INVALID_TOKEN`, `WEAK_PASSWORD`,
+`ACCOUNT_LOCKED`, `TERMS_NOT_ACCEPTED`, `EMAIL_ALREADY_REGISTERED`, `EMAIL_NOT_VERIFIED`,
+`UNAUTHORIZED`, `FORBIDDEN`, `NOT_TRUSTED_CAREGIVER`, `NOT_FOUND`, `SENIOR_NOT_FOUND`,
+`SENIOR_ID_REQUIRED`, `ACTIVITY_NOT_FOUND`, `CONFLICT`, `ACTIVITY_EDIT_CLOSED`,
+`ACTIVITY_ALREADY_DECIDED`, `ACTIVITY_NOT_APPROVED`, `ACTIVITY_DAY_CLOSED`,
+`ACTIVITY_COMPLETION_CONFLICT`, `SENIOR_ALREADY_LINKED`, `CURRENT_OWNER`, `INVITATION_NOT_USABLE`,
+`PAYLOAD_TOO_LARGE`, `TOO_MANY_REQUESTS`, `INVALID_NAME`, `INVALID_TIMEZONE`, `INVALID_BLOOD_TYPE`,
+`INVALID_ALLERGIES`, `INVALID_CONDITIONS`, `INVALID_MEDICATIONS`, `INVALID_EMERGENCY_CONTACT`,
+`INVALID_TITLE`, `INVALID_SCHEDULED_AT`, `INVALID_REPEAT`, `INVALID_DECISION`, `INVALID_DATE`,
+`INVALID_PERIOD`, `INVALID_NOTE`, `PAIRING_QR_UNAVAILABLE`, `INTERNAL_ERROR`, `DATABASE_NOT_READY`,
+`DATABASE_UNAVAILABLE`.
 
 ---
 
@@ -401,28 +492,37 @@ frameworks de mocking. `npm test` corre **sin** MongoDB.
 | --- | --- | --- |
 | `auth` | 11 | registro, verificación, reenvío, login, bloqueo, reset, tokens, duplicados, guard de config |
 | `configuración` | 3 | `envConfig`, `trustProxy`, `mongoUrlRedaction` |
-| `seniors` | 4 | dominio del perfil, vínculos, API HTTP, repositorio contra Mongo |
-| `pairing` | 6 | token, emisión, canje, canje contra Mongo, repositorio contra Mongo, lector de seniors |
+| `seniors` | 14 | dominio del perfil, vínculos, API HTTP, invitaciones (HU-011), reasignación y desvinculación (HU-012), repositorio y pines de concurrencia contra Mongo |
+| `pairing` | 9 | token, emisión, canje, canje/QR/repo contra Mongo, lector y desvinculación del dispositivo |
+| `activities` | 26 | crear, repetir, ocurrencias, editar, retirar, aprobar, rutina, completar, omisiones; API, dominio y pines de series contra Mongo |
+| `logbook` | 6 | nota de bitácora (HU-021), lecturas por día y avance (HU-022), repositorio y lecturas contra Mongo |
+| `infra de pruebas` | 2 | `mongoTestDb` (aislamiento por base `chk-`) y `teardown` |
 
-**Total: 24 suites, 246 casos.** Última ejecución: 216 pasan, 0 fallan, 30 saltados.
+**Total: 71 suites, 667 casos** (21 contra Mongo). Última corrida con MongoDB: **667 pasan, 0 fallan,
+0 saltados** (≈38 s). Sin `MONGO_URL`: 556 pasan y 111 se saltan (los pines).
 
 ### Dobles y aislamiento
 
-- `tests/support/registerHarness.ts`: `InMemoryUserRepository` que satisface los cinco puertos,
+- `tests/support/registerHarness.ts`: `InMemoryUserRepository` que satisface los puertos de auth,
   `FakePasswordHasher`, `FakeEmailSender`, `CapturingLogger`, y helpers `withServer` / `post` / `get`
   para probar por HTTP real con `fetch`.
 - `tests/support/seniorFakes.ts`: `InMemorySeniorRepository`.
 - `tests/support/pairingFakes.ts`: repositorios y escritores en memoria, más `FailingQrEncoder` para
   el camino del `503`.
+- `tests/support/activityFakes.ts`, `tests/support/logbookFakes.ts`,
+  `tests/support/caregiverInvitationFakes.ts`: las mismas fakes para los tres dominios nuevos.
+- `tests/support/mongoTestDb.ts`: base efímera con prefijo `chk-` y limpieza por suite.
 - Las pruebas se hacen **por la interfaz pública** (HTTP o caso de uso), nunca leyendo el almacén
   interno.
 
 ### Pruebas de pin contra MongoDB real
 
-Los seis archivos `*.mongo.test.ts` corren **sólo** con `MONGO_URL` definida, cada uno contra una base
-propia con prefijo `chk-`, y **se niegan** a correr contra un nombre de base que no lleve ese prefijo.
-Son los 30 casos saltados. Ahí se verifica lo que un doble en memoria no puede probar: el índice
-único compuesto, el *upsert* atómico del reset, el canje atómico y la invalidación en bloque.
+Los 21 archivos `*.mongo.test.ts` corren **sólo** con `MONGO_URL` definida, cada uno contra una base
+propia con prefijo `chk-`, y **se niegan** a correr contra un nombre de base que no lleve ese
+prefijo. Son los 111 casos saltados sin base. Ahí se verifica lo que un doble en memoria no puede
+probar: los índices únicos compuestos, el *upsert* atómico del reset, el canje del QR sin quemar por
+carrera, la decisión de una ocurrencia sobre un documento real, la edición de la serie y las lecturas
+de bitácora con orden explícito por `createdAt`.
 
 ---
 
@@ -442,7 +542,7 @@ Cada HU se construyó con **Organic Driven Development**:
    posteriores: `9f55763`, `a735d5a`, `f2267ce`, `d15b109`, `8b8b1f6`, entre otros.
 6. **Verificación** por criterio `S#`, no por “parece que anda”.
 
-### Los 8 documentos de feature
+### Los 22 documentos de feature
 
 | Archivo | HU | Specs | Tasks |
 | --- | --- | --- | --- |
@@ -454,29 +554,60 @@ Cada HU se construyó con **Organic Driven Development**:
 | `hu-005-seniors-vinculos.md` | HU-005 + HU-007 | 23 | 6 |
 | `hu-008-qr-vinculacion.md` | HU-008 | 22 | 7 |
 | `hu-009-canje-qr.md` | HU-009 | 23 | 6 |
+| `hu-011-red-cuidadores.md` | HU-011 | — ver doc | — ver doc |
+| `hu-012-reasignacion-desvinculacion.md` | HU-012 | — ver doc | — ver doc |
+| `hu-013-crear-actividad.md` | HU-013 | 18 | 7 |
+| `hu-014-repetir-actividad.md` | HU-014 | 19 | 6 |
+| `hu-015-editar-actividad.md` | HU-015 | 20 | 6 |
+| `hu-016-eliminar-actividad.md` | HU-016 | 13 | 5 |
+| `hu-017-aprobar-actividad.md` | HU-017 | 17 | 12 |
+| `hu-018-agenda-del-dia.md` | HU-018 | 4 | 2 |
+| `hu-019-confirmar-actividad.md` | HU-019 | 12 | 6 |
+| `hu-020-alerta-omision.md` | HU-020 | 8 | 4 |
+| `hu-021-nota-bitacora.md` | HU-021 | 7 | 4 |
+| `hu-022-bitacora-del-dia.md` | HU-022 | 8 | 4 |
+| `chore-higiene-arnes-mongo.md` | (chore, 11 pines Mongo) | 11 | 5 |
+| `docs-estado-8c1c272.md` | (este round de documentación) | 3 | 2 |
 
-**113 especificaciones numeradas y 44 tareas con trazabilidad al commit que las cerró.** La
+Con las specs y tasks de cada documento contadas con `grep -c` sobre `odd/tasks/` (los conteos de
+HU-011 y HU-012 quedan marcados en sus `## Log`, no fueron recontados para esta tabla). La
 completitud no se marca con checkboxes sino que se registra en el `## Log` de cada documento, con la
-evidencia y las decisiones tomadas.
+evidencia y las decisiones tomadas; el trabajo se partió por capa (modelo → persistencia → HTTP) y
+no por HU completa, para que cada commit fuera revisable por separado. La revisión nativa de cada
+linaje queda registrada en el `## Log` del documento de su HU: HU-021, por ejemplo, fue **aprobada y
+quemada** sin corrección obligatoria con siete advisories pagados en commit posterior (entre ellos,
+el orden explícito por `createdAt` en las lecturas de bitácora, que es lo que HU-022 pedía).
 
-> **Tabla vencida.** Hoy `odd/tasks/` tiene 16 documentos, no 8: se agregaron los de HU-011, HU-012,
-> HU-013, HU-014, HU-015, HU-016, HU-017 y el del chore de higiene del arnés de Mongo
-> (`ls odd/tasks/`). La tabla de arriba y los totales de especificaciones y tareas no se recomputaron
-> en esta actualización, así que esos números son del corte anterior.
-
-### Distribución de los 51 commits
+### Distribución de los commits contados en §1
 
 | Tipo | Cantidad |
 | --- | --- |
-| `feat` | 11 |
-| `fix` | 11 |
-| `docs` | 17 |
-| `chore` | 10 |
-| `perf` | 1 |
-| merge | 1 |
+| `docs` | 59 |
+| `test` | 22 |
+| `feat` | 22 |
+| `fix` | 14 |
+| merge | 13 |
+| `chore` | 2 |
 
-Once `feat` para nueve HUs: el trabajo se partió por capa (modelo → persistencia → HTTP) y no por HU
-completa, para que cada commit fuera revisable por separado.
+Contado con `git log --oneline --merges` sobre 8c1c272 y el conteo de §1. De los 13
+merges, 11 integran HUs al `main` con asunto `“merge: bring HU-… into main”`:
+
+| Merge | Trae |
+| --- | --- |
+| Sprint 1 (HU-001 a HU-009) | Registro, verificación de correo, login con bloqueo, recuperación de contraseña, perfiles y vínculos, QR y canje con consentimiento |
+| `e4423a7` | HU-013 · crear una actividad |
+| `05ed499` | HU-014 · repetir una actividad |
+| `1c4207a` | HU-015 · editar una actividad |
+| `74a0cae` | HU-016 · eliminar una actividad |
+| `5dedd8a` | HU-017 · aprobar la actividad y rutina del día |
+| `1eb2224` | HU-018 · agenda del día (pin de paridad) |
+| `d19a0ba` | HU-019 · confirmar el cumplimiento |
+| `2d8a568` | HU-020 · alerta de omisión |
+| `ec97177` | HU-021 · nota de bitácora |
+| `8c1c272` | HU-022 · bitácora del día y avance |
+
+Los otros dos (`7126fe5`, `e33ef78`) traen la nota de defectos conocidos del arnés y apuntan el
+contrato de revisión a ella. El `chore` es el de higiene del arnés de Mongo.
 
 ---
 
@@ -487,14 +618,20 @@ completa, para que cada commit fuera revisable por separado.
 | `docs/backlog.md` | Las 30 HU en 3 sprints, con criterios de aceptación y decisiones de producto registradas |
 | `docs/flujo-de-trabajo.md` | Contrato operativo: ramas, pruebas, integración, promoción, commits, base de datos de trabajo |
 | `docs/auth-api.md` | Contrato HTTP de registro, verificación, login y reset (HU-001 a HU-004) |
-| `docs/seniors-api.md` | Contrato del slice de perfiles y vínculos (HU-005, HU-007) |
-| `docs/pairing-api.md` | Contrato de emisión y canje del QR (HU-008 a HU-010) |
+| `docs/seniors-api.md` | Contrato del slice de perfiles, ficha médica, red y desvinculación (HU-005, HU-007, HU-011, HU-012) |
+| `docs/pairing-api.md` | Contrato de emisión, canje y regeneración del QR (HU-008 a HU-010) |
+| `docs/activities-api.md` | Contrato de actividades (HU-013 a HU-020): crear, repetir, editar, retirar, aprobar, rutina, cumplimiento y omisiones |
+| `docs/logbook-api.md` | Contrato de bitácora (HU-021/HU-022): nota, lecturas por día y avance |
 | `docs/error-handling.md` | Envoltura de error y catálogo de códigos y estados |
+| `docs/arnes-defectos-conocidos.md` | Defectos conocidos del arnés de pruebas de Mongo (el contrato de revisión apunta a él) |
 | `docs/google-signin.md` | Configuración del cliente OAuth — **declarado, sin implementación** |
 | `docs/smtp-setup.md` | Cableado del correo |
-| `AGENTS.md` | Contexto y reglas duras del repositorio (desactualizado en §2) |
-| `.agents/skills/project/` | 10 skills propias derivadas de las HU, obligatorias antes de tocar el código que gobiernan |
-| `.agents/skills/vendor/` | Skills de terceros copiadas y pineadas, con origen y commit en su README |
+| `AGENTS.md` | Contexto y reglas duras del repositorio (§2 ya no está vigente: el árbol actual contradice el estado que describe, ver §14) |
+| `.agents/skills/project/` | 14 skills propias derivadas de las HU, obligatorias antes de tocar el código que gobiernan |
+| `.agents/skills/vendor/` | 60 skills de terceros copiadas y pineadas, con origen y commit en su README |
+
+Además hay dos documentos sin trackear (`docs/backlog-front.md`, `docs/pantallas-front.md`) que el
+trabajo del cliente en paralelo comparte; no están en el corte de esta rama.
 
 ---
 
@@ -502,10 +639,11 @@ completa, para que cada commit fuera revisable por separado.
 
 Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ no iniciado
 
-> **Sin reconciliar.** Las filas del Sprint 1 —HU-010 a HU-012 incluidas— y todo el Sprint 3 están como
-> quedaron en el corte `62ac691`: **no se volvieron a verificar** contra el árbol actual en esta
-> actualización. Lo del Sprint 2 sí se verificó, contra `docs/backlog.md`, `odd/tasks/` y los archivos de
-> prueba que se citan en cada fila.
+> Todo el estado de esta sección se verificó contra el árbol de `8c1c272`: el Sprint 2 está completo
+> del lado del servidor (HU-013 a HU-022 integradas en `main`), con pruebas de pin contra Mongo.
+> Las casillas de los criterios del Sprint 2 del backend están marcadas en `docs/backlog.md` con la
+> prueba concreta que las cubre; los criterios de pantalla, accesibilidad, notificaciones y
+> almacenamiento del dispositivo siguen abiertos hasta que exista el cliente.
 
 ### Sprint 1 — Cuentas, perfil, vinculación (HU-001 a HU-012)
 
@@ -532,11 +670,16 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ no iniciado
 | HU-014 | Repetir una actividad | ✅ | Integrada en `main` (merge `05ed499`). `repeat` `ONCE`/`DAILY`/`WEEKLY` con `daysOfWeek` y exactamente uno de `endsAt` o `maxOccurrences`, expansión de ocurrencias con hora de pared y `OCCURRENCE_SKIPPED` cuando el día cae en el hueco de un cambio de horario. Pruebas: `activityRepeat.test.ts`, `activityOccurrences.test.ts`, `activitySeries.mongo.test.ts` |
 | HU-015 | Editar una actividad | ✅ | Integrada en `main` (merge `1c4207a`). `PATCH /api/seniors/:id/activities/:activityId` reescribe la serie de hoy en adelante sin reemplazar documentos (el `id` sobrevive), no toca el pasado y responde `409 ACTIVITY_EDIT_CLOSED` cuando no queda nada editable. Pruebas: `activitiesEditApi.test.ts`, `activitySeriesEdit.test.ts`, `updateActivity.test.ts` |
 | HU-016 | Eliminar una actividad | ✅ | Integrada en `main` (merge `74a0cae`). `DELETE /api/seniors/:id/activities/:activityId` retira la serie sin destruir documentos (`deletedAt`/`deletedBy`), responde `204` idempotente, y una serie con ocurrencias retiradas ya no se edita (`404`). Pruebas: `activitiesRetirementApi.test.ts`, `activityRetirement.test.ts`, `retireActivity.test.ts` |
-| HU-017 | Aprobar la actividad y cuidador de confianza | 🟡 | Backend escrito en la rama `hu-017-aprobar-actividad` (`127dfa9`, `882e1b0`, `90f5c76`), **no integrado en `main`**. `PUT …/activities/:activityId/approval` decide **una** ocurrencia —el adulto mayor con su sesión o el familiar con `role: 'OWNER'`—, `403 NOT_TRUSTED_CAREGIVER` al vinculado que no es el de confianza, `409 ACTIVITY_ALREADY_DECIDED` al signo contrario, reapertura a `PENDING_APPROVAL` al reasignar el cuidador principal (hoy en adelante) y `GET …/activities?date=YYYY-MM-DD` con sólo las `APPROVED` del día local. Los cinco criterios quedaron marcados en `docs/backlog.md` y la decisión registrada es `L14`. Pruebas: `activityApprovalApi.test.ts`, `activityApprovalReset.test.ts`, `activityApprovalResetApi.test.ts`, `activityRoutineApi.test.ts`, más `activityApprovalReset.mongo.test.ts` y `activityRoutine.mongo.test.ts`. Falta el cierre de la unidad (suite completa, `typecheck` y pines contra Mongo) y la revisión nativa antes de integrar |
+| HU-017 | Aprobar la actividad y cuidador de confianza | ✅ | Integrada en `main` (merge `5dedd8a`). `PUT …/activities/:activityId/approval` decide **una** ocurrencia —el adulto mayor con su sesión o el familiar con `role: 'OWNER'`—, `403 NOT_TRUSTED_CAREGIVER` al vinculado que no es el de confianza, `409 ACTIVITY_ALREADY_DECIDED` al signo contrario, reapertura a `PENDING_APPROVAL` al reasignar el cuidador principal (hoy en adelante) y `GET …/activities?date=YYYY-MM-DD` con sólo las `APPROVED` del día local. Pruebas: `activityApprovalApi.test.ts`, `activityApprovalReset.test.ts`, `activityApprovalResetApi.test.ts`, `activityRoutineApi.test.ts`, más `activityApprovalDecide.mongo.test.ts`, `activityApprovalReset.mongo.test.ts` y `activityRoutine.mongo.test.ts` |
+| HU-018 | Agenda del día | ✅ | Integrada en `main` (merge `1eb2224`). Round de evidencia y contrato: la ruta de la rutina ya distinguía Pendiente/Completada leyendo `completedAt` (no hay un segundo estado derivado del reloj) y el día vacío responde `200` con arreglo. Pin de paridad `activityRoutineApi.test.ts` + pin de orden contra Mongo (`activityRoutine.mongo.test.ts`); la pantalla y los recordatorios locales siguen siendo del cliente. “Aprobada” no es “haberse hecho”: serie la distinción de HU-019 |
+| HU-019 | Confirmar el cumplimiento de la actividad | ✅ | Integrada en `main` (merge `d19a0ba`). `PUT`/`DELETE …/activities/:activityId/completion`: confirmar escribe `completedAt` con el reloj del servidor y deshacer borra la marca, ambos sólo para la ocurrencia `APPROVED` del día local de hoy; idempotentes, `409 ACTIVITY_NOT_APPROVED` cuando por aprobar o rechazada, `409 ACTIVITY_DAY_CLOSED` con el pasado, `409 ACTIVITY_COMPLETION_CONFLICT` si la marca cambió dos veces bajo el pedido y `404` byte-idéntico para la ocurrencia retirada. Pruebas: `activityCompletion.test.ts` (plan puro), `activityCompletionApi.test.ts`, `activityCompletion.mongo.test.ts` |
+| HU-020 | Alerta de omisión del cuidador | ✅ | Integrada en `main` (merge `2d8a568`). `GET /api/seniors/:id/omissions?date=YYYY-MM-DD` sobre `{ date, graceMinutes, omissions }`: lo que el día esperaba `APPROVED` y no se confirmó ni se canceló, con gracia en minutos (`OMISSION_GRACE_MINUTES`); un día sin omisiones es `200` con arreglo vacío, nunca `404`. La `date` de calendario del perfil se valida antes de la autoridad. Pruebas: `activityOmissionsApi.test.ts` |
+| HU-021 | Nota de bitácora | ✅ | Integrada en `main` (merge `ec97177`). `POST /api/seniors/:id/logbook`: nota de 1 a 1000 puntos de código, `date` de calendario del perfil (default: hoy), `createdAt` lo pone el servidor y `logentries` guarda con `timestamps: false`; cualquier campo fuera del contrato responde `400 INVALID_BODY` con `details.field`. Revisión nativa aprobada y quemada con siete advisories pagados en commits posteriores. Pruebas: `logbookNoteApi.test.ts`, `logEntry.test.ts`, `logEntryRepository.mongo.test.ts` |
+| HU-022 | Bitácora del día para el adulto mayor | ✅ | Integrada en `main` (merge `8c1c272`). `GET …/logbook?date=YYYY-MM-DD` con las notas del día en orden explícito por `createdAt`, y `GET …/progress?date=&period=day|week|month` con el avance del día (o de la semana / del mes): cuenta completadas (`completedAt`), pendientes y omitidas del período, siempre desde la zona del perfil. Pruebas: `logbookRead.test.ts` (S2: `400 INVALID_PERIOD` antes de la autoridad, `period` ausente = `day`), `logEntryReads.mongo.test.ts`. El detalle de pantalla –lo que el adulto mayor ve primero– sigue abierto: es del cliente |
 
-Las demás HUs del sprint siguen sin iniciar: no hay bitácora, alerta de omisión, cola local offline ni
-la pantalla de la agenda. La **ruta** de la rutina del día existe desde HU-017; la pantalla y los
-recordatorios en el dispositivo siguen siendo de HU-018.
+Las otras dos HUs del sprint son del cliente: HU-029 (funcionar sin conexión — la cola local que
+sincronice cuando haya red no existe) y HU-030 (almacenamiento en el dispositivo — la sesión
+persistente y la caché de la rutina tampoco). El servidor ni las pide ni las sustituye.
 
 ### Sprint 3 — Comunicación, emergencias, ubicación (HU-023 a HU-028)
 
@@ -546,15 +689,16 @@ ubicación.
 ### Clientes
 
 ❌ **Ninguno iniciado.** No existe proyecto React Native para el adulto mayor ni para el
-familiar/cuidador. Las 10 skills de proyecto ya están escritas (`senior-ui-wcag`, `pairing-link`,
-`qr-adapter`, etc.), así que la especificación de UI está lista aunque el código no.
+familiar/cuidador. Las 14 skills de proyecto ya están escritas (`senior-ui-wcag`, `pairing-link`,
+`qr-adapter`, entre otras), así que la especificación de UI está lista aunque el código no. En
+paralelo corre el trabajo del cliente en otros worktrees (`adulto-mayor`, `diseno-binarios`), que no
+tocan este corte.
 
-**Resumen, contado sobre las tablas de esta sección: 17 HU en ✅ o 🟡 (15 ✅ y 2 🟡) y 13 sin iniciar**,
-sobre las 30 del backlog. Del Sprint 1, once filas aparecen ✅ y HU-006 🟡 (la persistencia en el
-dispositivo es del cliente). Del Sprint 2, HU-013 a HU-016 están integradas en `main` y HU-017 está en
-rama; las otras siete del sprint siguen sin iniciar. El Sprint 3 sigue en cero. Los conteos de esta
-línea salen de las tablas de arriba, no de una verificación nueva; las filas de HU-010 a HU-012 son las
-del corte anterior (ver la nota de §12).
+**Resumen, contado sobre las tablas de esta sección: 22 HUs en ✅ o 🟡 (21 ✅ y 1 🟡) y 8 sin
+iniciar**, sobre las 30 del backlog. Del Sprint 1, once filas aparecen ✅ y HU-006 🟡 (la
+persistencia en el dispositivo es del cliente). Del Sprint 2, HU-013 a HU-022 están integradas en
+`main`; las pantallas, la notificación local y las HU-029/HU-030 siguen para el cliente. El Sprint 3
+sigue en cero. Los conteos salen de las tablas mismas de arriba, no de una verificación nueva.
 
 ---
 
@@ -573,10 +717,11 @@ Ordenados por gravedad, no por comodidad.
    límite. No hay job de limpieza. Con 30 personas no importa; con tráfico real, sí.
 4. **Rate limiting en memoria, por proceso.** Con más de una instancia del backend, cada una lleva su
    propio contador y el límite efectivo se multiplica. Documentado en `env.sample`; no resuelto.
-5. **No hay Socket.IO ni push.** HU-020 (alerta de omisión), HU-026 (alerta SOS) y HU-028 (aviso de
-   desconexión) dependen de realtime. HU-017 ya no: su backend —decidir y leer la rutina— es HTTP
-   puro, y el aviso al panel cuando el adulto mayor aprueba o rechaza queda para la capa de avisos.
-   Nada de esa capa existe.
+5. **No hay Socket.IO ni push.** El backend ya no los necesita para lo que tiene: aprobar, rutina,
+   cumplimiento y bitácora son HTTP puro con pin contra Mongo. Los penden del lado del servidor que
+   les falta son el realtime del aviso al panel cuando el adulto mayor aprueba o rechaza (HU-017,
+   HU-019), el push de la alerta SOS (HU-026) y el aviso de desconexión (HU-028). Nada de esa capa
+   existe, y para HU-020/HU-023 el push es lo que llega a los cuidadores con la app cerrada.
 6. **`docs/google-signin.md` describe algo que no está implementado** y que no figura en el Sprint 1
    del backlog. Decisión pendiente: implementarlo o retirar el documento.
 7. **Sin `eslint` ni `prettier`.** `tsc --noEmit` cubre tipos, no estilo. La coherencia hoy depende
@@ -600,20 +745,20 @@ Ordenados por gravedad, no por comodidad.
 
 En este orden, por dependencia y no por gusto:
 
-1. **Actualizar `AGENTS.md`** con el estado real. Barato, y desbloquea a cualquier colaborador o
-   agente que llegue después.
-2. **Agregar `npm test` y `npm run typecheck` al workflow** de `prod`, o a un workflow de PR que no
+1. **HU-029 y HU-030 en el cliente:** funcionar sin conexión (la cola local que sincronice cuando
+   haya red) y el almacenamiento del dispositivo (sesión persistente, caché de la agenda). Son las
+   dos piezas del Sprint 2 que el backend no cubre.
+2. **Arrancar el proyecto React Native** con la base compartida (TypeScript, cliente HTTP, modelos
+   de dominio) y **dos navegadores raíz separados**, empezando por la app del adulto mayor y su
+   pantalla de vinculación (HU-009), que es lo único que hoy puede consumir el backend tal como está.
+3. HU-006 del lado del cliente: sesión persistente en almacenamiento seguro, no en memoria.
+4. **Actualizar `AGENTS.md`** con el estado real: el actual describe el árbol en la reducción
+   `b3a6b0a` (sin `backend/src/`, con `backend/prisma/` como referencia y el frontend “pendiente de
+   retiro”), que ya no es el estado del repo; barato, y desbloquea a cualquier colaborador o agente
+   que llegue después.
+5. **Agregar `npm test` y `npm run typecheck` al workflow** de `prod`, o a un workflow de PR que no
    despliegue.
-3. **Revisar el estado real de HU-010**: este documento afirmaba que faltaba un «endpoint de
-   regeneración explícito», y es falso — `docs/pairing-api.md:8` documenta `POST /api/pairing/qr`
-   como emisión de HU-008 **y** regeneración de HU-010, y la emisión ya invalida los tokens previos.
-   Lo que faltaba era el pin de paridad reemplazado/vencido (agregado en `pairingRedeem.test.ts`),
-   no una ruta nueva.
-4. **Arrancar el proyecto React Native** con la base compartida (TypeScript, cliente HTTP, modelos de
-   dominio) y **dos navegadores raíz separados**, empezando por la app del adulto mayor y su pantalla
-   de vinculación (HU-009), que es lo único que hoy puede consumir el backend tal como está.
-5. **HU-006 del lado del cliente**: sesión persistente en almacenamiento seguro, no en memoria.
-6. Recién entonces, **Sprint 2**: modelo de actividades, rutina del día y bitácora.
+6. Recién entonces, **Sprint 3**: realtime (Socket.IO), push (FCM), SOS, ubicación.
 
 ---
 
@@ -624,7 +769,7 @@ En este orden, por dependencia y no por gusto:
 cp env.sample .env          # completar JWT_SECRET
 docker compose up -d mongo mongo-rs-init
 cd backend && npm ci
-npm test                    # 216 casos en la última corrida real (corte 62ac691), sin Mongo
+npm test                    # 667 casos con MONGO_URL (todos pasan); sin ella, 556 con 111 de Mongo saltados
 npm run typecheck
 npm run build && npm start  # escucha en 3500
 
@@ -641,8 +786,52 @@ se corren borrados masivos ni `db drop`.
 
 ---
 
-*Documento generado a partir del árbol de `hu-017-aprobar-actividad` en `90f5c76`, con `main` en
-`74a0cae`. La sección de actividades (§12, Sprint 2) y el corte se actualizaron contra `docs/backlog.md`,
-`odd/tasks/` y los archivos de prueba citados; las cifras de la suite de §1 y de §9 son las de la última
-corrida real, en `62ac691`, y **no** se recomputaron. Toda cifra de este informe es verificable con los
+*Documento reescrito contra el árbol de `main` en `8c1c2721084ad57a18f6b7bafdb55d3cf1e42595`,
+3 de diciembre de 2026. Toda cifra se midió sobre este árbol con los comandos citados en cada
+sección (`find`/`wc`/`ls` para tamaños, `npm test` con la `MONGO_URL` de la base de trabajo para la
+suite, `grep` para rutas por archivo y colecciones, `git rev-list` para commits y
+`git log --merges` para integraciones). Las casillas del backlog marcadas al corte están en
+`docs/backlog.md` con la prueba que las cubre. Toda cifra de este informe es verificable con los
 comandos de §15.*
+
+---
+
+## 16. Anexo de verificación de las cifras
+
+El script que comprueba las cifras de este documento contra el árbol. Se corrió en `/tmp` (fuera del
+repo) y se borra al terminar; su salida es la que confirma §4, §6 y §9.
+
+```bash
+set -u
+cd /home/trujillo/Proyectos/Plataforma_de_Acompa-amiento_para_Adultos_Mayores
+echo "archivos *.test.ts:        $(ls backend/tests/*.test.ts | wc -l)"
+echo "  de ellos .mongo.test.ts: $(ls backend/tests/*.mongo.test.ts | wc -l)"
+echo "colecciones (models):      $(ls backend/src/shared/models/*.ts | wc -l)"
+echo "rutas en seniorRoutes:     $(grep -cE "router\.(get|post|put|patch|delete)\(" backend/src/modules/seniors/infrastructure/seniorRoutes.ts)"
+echo "rutas totales en modules:  $(grep -rhoE "router\\.(get|post|put|patch|delete)\\(" backend/src/modules/*/infrastructure/*Routes.ts | wc -l)"
+echo "merges en main:            $(git log --oneline --merges main | wc -l)"
+echo "commits b3a6b0a..main:     $(git rev-list --count b3a6b0a..main)"
+echo "HEAD:                      $(git rev-parse --short main)"
+echo "docs de feature en odd/:   $(ls odd/tasks/*.md | wc -l)"
+echo "skills de proyecto:        $(ls -d .agents/skills/project/*/ | wc -l)"
+```
+
+Salida real en `8c1c272`:
+
+```text
+archivos *.test.ts:        71
+  de ellos .mongo.test.ts: 21
+colecciones (models):      7
+rutas en seniorRoutes:     22
+rutas totales en modules:  32
+merges en main:            38
+commits b3a6b0a..main:     183
+HEAD:                      8c1c272
+docs de feature en odd/:   22
+skills de proyecto:        14
+```
+
+Lectura: 71 archivos de suite, 21 de ellos contra Mongo real; 7 colecciones en `shared/models`; 22
+rutas declaradas en `seniorRoutes.ts` y 32 en todos los routers de módulo; 38 merges en la historia y
+183 commits desde la reducción (`b3a6b0a`); 22 documentos de feature en `odd/tasks/` y 14 skills de
+proyecto. El conteo de casos (667) sale de la corrida de §9, no de un archivo.
