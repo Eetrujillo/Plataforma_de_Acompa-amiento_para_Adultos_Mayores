@@ -58,6 +58,14 @@ export { bovedaFicha };
 
 /** Copia de la ficha sobre la bóveda: única para todo el binario. */
 const COPIA_FICHA = crearCopiaFichaMedica(bovedaFicha);
+/**
+ * El atado sale exportado para la suite del atado
+ * (`navegador/__tests__/RaizAtadura.test.tsx`), que verifica que la copia de
+ * la ficha va a la bóveda del Keystore y NUNCA a MMKV en claro (S4,
+ * mutación (a)). Los componentes siguen sin elegir implementaciones; lo que
+ * lo que se ejercita es el atado mismo.
+ */
+export { COPIA_FICHA };
 
 /**
  * P10 (HU-009): cliente del canje público `POST /api/pairing/redeem`, sin

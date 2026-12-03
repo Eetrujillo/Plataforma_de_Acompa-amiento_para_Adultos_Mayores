@@ -84,6 +84,9 @@ export function PantallaFichaMedica({
           {estado.ficha.emergencyContact !== null ? (
             <>
               <Seccion rotulo="Contacto de emergencia" valor={estado.ficha.emergencyContact.fullName} />
+              {/* F4: el número también se LEE en pantalla — un desconocido
+               * frente a un teléfono bloqueado lo puede ver o dictar. */}
+              <Seccion rotulo="Su número" valor={estado.ficha.emergencyContact.phone} />
               <BotonLlamar contacto={estado.ficha.emergencyContact} abrir={abrirMarcador} />
             </>
           ) : (

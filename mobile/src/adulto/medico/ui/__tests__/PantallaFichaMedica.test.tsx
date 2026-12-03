@@ -131,6 +131,14 @@ describe('PantallaFichaMedica · los cinco campos del contrato, tal como llegan 
     expect(screen.getByText('Ana Pérez')).toBeTruthy();
   });
 
+  it('el número del contacto se lee EN LA PANTALLA, bajo el nombre (S1/F4)', () => {
+    armar(fichaMostrada(FICHA_LLENA));
+
+    // Un desconocido frente a un teléfono bloqueado lee el número de la tarjeta,
+    // no sólo el nombre: lo que se ve, alguien lo puede dictar.
+    expect(screen.getByText('+573001234567')).toBeTruthy();
+  });
+
   it('sin nada registrado NO se omiten campos: se dice que no hay (S2: ni omite ni inventa)', () => {
     armar(fichaMostrada(FICHA_VACIA, true));
 
@@ -184,6 +192,25 @@ describe('PantallaFichaMedica · el 404 y el 401 nunca son «sin datos» (S5)', 
     expect(screen.getByRole('button', { name: 'Probar de vuelta' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Probar de vuelta' }));
     expect(reintentar).toHaveBeenCalledTimes(1);
+  });
+
+  it('junto al del contrato el error NO pinta secciones vacías: los cinco campos están AUSENTES (S5)', () => {
+    armar({ tipo: 'error', frase: 'No encontramos ese perfil', salida: 'volver' });
+
+    // Los rótulos y los «Ninguna registrada» de la tarjeta vacía no existen
+    // junto al error: una tarjeta vacía abslfuera de la ficha parece que el
+    // adulto no tiene nada registrado (S5).
+    for (const campo of [
+      'Tipo de sangre',
+      'Alergias',
+      'Condiciones',
+      'Medicación',
+      'Contacto de emergencia',
+    ]) {
+      expect(screen.queryByText(campo)).toBeNull();
+    }
+    expect(screen.queryByText('Ninguna registrada')).toBeNull();
+    expect(screen.queryByText('Ninguno registrado')).toBeNull();
   });
 });
 

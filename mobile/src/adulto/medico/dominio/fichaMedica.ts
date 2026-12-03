@@ -42,6 +42,12 @@ function contactoDe(valor: unknown): ContactoEmergencia | null {
   if (typeof contacto.fullName !== 'string' || typeof contacto.phone !== 'string') {
     throw new FichaFueraDeContrato();
   }
+  // F5: un contacto EN BLANCO no llega a pantalla — dibujaría un intent
+  // muerto «Llamar a » con `tel:` vacío. Rechazar es la única verdad: el
+  // sobre mismo quedó mal, y el error visible es mejor que un botón muerto.
+  if (contacto.fullName.trim() === '' || contacto.phone.trim() === '') {
+    throw new FichaFueraDeContrato();
+  }
   // S8: ni el nombre ni el número se corrigen — llegan tal cual el servidor.
   return { fullName: contacto.fullName, phone: contacto.phone };
 }

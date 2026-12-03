@@ -98,4 +98,15 @@ describe('fichas del sobre · la proyección pasa tal como viene', () => {
       FichaFueraDeContrato,
     );
   });
+
+  it('un contacto EN BLANCO no abre un intent muerto «Llamar a «tel:»: rechaza (S7)', () => {
+    expect(() =>
+      fichaDelCuerpo(cuerpo({ emergencyContact: { fullName: '', phone: '' } })),
+    ).toThrow(FichaFueraDeContrato);
+    // También con sólo blancos: en pantalla ninguna lada valida, y el marcador
+    // del sistema tampoco.
+    expect(() =>
+      fichaDelCuerpo(cuerpo({ emergencyContact: { fullName: 'Ana', phone: '   ' } })),
+    ).toThrow(FichaFueraDeContrato);
+  });
 });

@@ -73,9 +73,11 @@ lectura pura, en pantalla y en la caché.
 | T3 | Botón Llamar con el intent del sistema y ausencia cuando no hay contacto | S6, S7, S8, S9 | `mobile/src/adulto/medico/ui/` | **HECHA** |
 | T4 | Navegador: un toque desde la rutina y la vuelta | S3 | `mobile/src/adulto/navegador/` | **HECHA** |
 | T5 | Tests de los criterios T1-T2 de P15 y T1-T2 de P13 | S1..S9 | `mobile/src/adulto/medico/**/__tests__/` | **HECHA** (+2 suites fuera de `medico/`: la entrada de rutina y el navegador raíz) |
+| T6 | Ronda de revisión adversarial de `4581598`: navegador real montado en los dos estados, la copia muere ante 401/404, bóveda muda no congela la tarjeta, número a la vista, contacto en blanco rechazado y pilas de pantalla tipeadas | S3, S4, S5, S7, S9 | `mobile/src/adulto/{navegador,medico}/`, `mobile/src/compartido/sesion/`, `mobile/jest.config.js` | **HECHA** (580 tests, 14 nuevos, 56 suites; ver L5) |
 
 **Verificación** (desde `mobile/`, `NODE_OPTIONS=--dns-result-order=ipv4first`):
-`npm test` 566/566 (503 existentes + 63 nuevos, 54 suites) · `npm run typecheck` 0 · `npm run lint` 0.
+`npm test` 580/580 (56 suites; tras T6, dos corridas) · `npm run typecheck` 0 · `npm run lint` 0 —
+ver L5 para el detalle de la ronda de revisión.
 
 ---
 
@@ -112,3 +114,39 @@ medidor (sólo pares medidos con `cumpleAA`), la apertura real del marcador (só
 y el Keystore de `adaptadorKeychain` (deuda de hardware ya declarada en el propio archivo); la
 red (Axios/MKV/Keystore) no se ejercita aquí, se prueba con dobles. Sin `npm install`: cero
 dependencias nuevas.
+
+**L5** — ronda T6 (revisión adversarial de `4581598`, «cambios requeridos»): HECHA, la rama de la
+revisión cerrada en 7 hallazgos y 4 mutaciones silentes. **F1 (bloqueante)**: el hijo directo del
+navegador raíz volvió a ser UNA sola `Pila.Screen` envolvente (`Arranque`); `TableroVivo` conserva su
+navegador anidado propio y las ramas `cargando`/`sinVinculo` significan exactamente lo mismo. El
+montaje con el navegador REAL (nueva suite
+`navegador/__tests__/RaizAdultoReal.test.tsx`) pinta roja contra el código vivo antes del arreglo, y
+el `throw` de React Navigation es precisamente `"found 'TableroVivo'"` — probado por mutación con
+restauración y `git status` limpio. **F1b**: `transformIgnorePatterns` de `mobile/jest.config.js`
+transpila ahora `@react-navigation`, `react-native-screens`,
+`react-native-safe-area-context`, `react-native-gesture-handler` y `@react-native/js-polyfills`
+(debajo del patrón del preset que ya cubre `react-native`/`@react-native`); con eso el
+navegador REAL monta los DOS estados (sin vínculo: pantalla del canje; con sesión: rutina). Único
+doble nativo restante: el `SafeAreaProvider` real no expone nada hasta que el módulo nativo manda
+métricas — se usa el doble OFICIAL del propio `react-native-safe-area-context` (`jest/mock`).
+**F2**: `UNAUTHORIZED`/`SENIOR_NOT_FOUND` en el gancho borra la copia de la ficha ANTES de mostrar
+el error (y sin caer si la bóveda se niega). En el código queda escrito que el retiro del PAR de
+sesión de la desvinculación es de P16, PENDIENTE. Proveído por mutación: retirar la limpieza pinta
+rojo (2 tests). **Mutación (g)** (quitar `[bovedaFicha]` de `cargarSesion`) pinta roja con
+`navegador/__tests__/RaizAtadura.test.tsx`, que ejercita el atado REAL de `composicion.ts` con
+doubles nativos de MMKV/Keychain/Notifee. **Mutación (a)** (copiar la ficha al MMKV en claro) pinta
+roja en la misma suite: la única escritura va al servicio `SERVICIO_FICHA_MEDICA` del Keystore.
+Para eso la composición exporta `COPIA_FICHA`. **F3**: la lectura de la bóveda que RECHAZA vale
+«sin copia» tanto al montar como en la caída de red — la tarjeta ya no se cuelga en «Cargando».
+**F4**: bajo el nombre aparece «Su número» con el número del contrato; pinned. **F5**:
+`contactoDe` rechaza nombre o número en blanco (ni siquiera con espacios) y cae al error de
+contrato, jamás a un intent muerto; pinned. **F6**: `Pantallas` ya no lleva
+`[clave: string]: undefined`; dos listas tipeadas cerradas (`PantallasRaiz`, `PantallasTablero`), y
+`'Arrancando'` desapareció (el arranque es una sola pantalla `Arranque`). **F7**: el test que
+flakeaba espera sobre la condición `Mi rutina` y se le subió el techo a 15 s con el motivo
+escrito (la primera corrida paga la compilación en frío del árbol completo). **Mutación (h)**
+(quitar `botonSos` de `TarjetaViva`) pinta roja: el SOS de la tarjeta se afirma dentro de SU banda
+(`banda-sos-ficha`). **Mutación (i)** (pintar las cinco secciones vacías junto al error) pinta roja:
+se afirma la ABSENCIA de los campos junto al error (S5). Verificación (desde `mobile/`,
+`NODE_OPTIONS=--dns-result-order=ipv4first`): `npm test` 580/580 (56 suites) en DOS corridas,
+`npm run typecheck` 0, `npm run lint` 0. Sin `npm install`: cero dependencias nuevas.

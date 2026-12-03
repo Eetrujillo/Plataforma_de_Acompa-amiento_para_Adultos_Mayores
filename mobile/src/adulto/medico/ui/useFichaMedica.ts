@@ -50,6 +50,25 @@ function salidaDelRechazo(error: unknown): {
   return { frase: error.message, salida };
 }
 
+/**
+ * F2 · los códigos del sobre que señalan un vínculo MUERTO en el servidor
+ * (desvinculación, perfil retirado). La desvinculación real no la ejecuta
+ * esta pantalla: la hace el backend con `DELETE /api/seniors/:id/device`
+ * subiendo la versión de sesión, y el teléfono la descubre por este error.
+ * Lo que muere AQUÍ es la copia de la ficha — datos de salud de un token que
+ * ya no sirve no pueden seguir disponibles «offline» —. El retiro del PAR de
+ * sesión local (almacén + secretos) es de P16, PENDIENTE: acá no se hace y
+ * no se da por hecho.
+ */
+async function limpiarCopiaSiVinculoMuerto(copia: CopiaFichaMedica): Promise<void> {
+  try {
+    await copia.borrar();
+  } catch {
+    // La bóveda que se niega a borrar no cuelga el error ni lo sepulta: el
+    // estado de la tarjeta ya no va a leer de esta copia (S5, RG-4).
+  }
+}
+
 export function useFichaMedica({ ficha, copia }: DependenciasFicha): FichaEnMarcha {
   const fichaRef = useRef(ficha);
   const copiaRef = useRef(copia);
@@ -85,12 +104,26 @@ export function useFichaMedica({ ficha, copia }: DependenciasFicha): FichaEnMarc
       }
       const rechazo = salidaDelRechazo(error);
       if (rechazo !== null) {
+        // F2: si el sobre dice que el vínculo murió (401/404), la copia de la
+        // ficha muere con él ANTES de mostrar el error.
+        if (
+          error instanceof ErrorDelContrato &&
+          CODIGOS_SIN_REINTENTO.includes(error.codigo)
+        ) {
+          await limpiarCopiaSiVinculoMuerto(copiaRef.current);
+        }
         setEstado({ tipo: 'error', ...rechazo });
         return;
       }
       // Sin red ni otro error del sobre: si hay copia, sigue la ficha
-      // guardada — el adulto no ve un error de mensajería (S4).
-      const guardada = await copiaRef.current.leer();
+      // guardada — el adulto no ve un error de mensajería (S4). La lectura
+      // de la bóveda también puede rechazar (F3): vale «sin copia».
+      let guardada: FichaMedica | null = null;
+      try {
+        guardada = await copiaRef.current.leer();
+      } catch {
+        guardada = null;
+      }
       if (!vivoRef.current) {
         return;
       }
@@ -108,7 +141,16 @@ export function useFichaMedica({ ficha, copia }: DependenciasFicha): FichaEnMarc
    * tarjeta vacía por revocación sería peor que el error visible (S5).
    */
   const arrancar = useCallback(async () => {
-    const guardada = await copiaRef.current.leer();
+    // F3: la lectura de la bóveda puede RECHAZAR (Keystore negado, p. ej. tras
+    // un cambio de bloqueo de pantalla). Un rechazo vale «sin copia»: la
+    // tarjeta sigue su camino a la red en vez de quedar colgada en
+    // «Cargando» — exactamente lo peor en la pantalla de emergencia.
+    let guardada: FichaMedica | null = null;
+    try {
+      guardada = await copiaRef.current.leer();
+    } catch {
+      guardada = null;
+    }
     if (!vivoRef.current) {
       return;
     }

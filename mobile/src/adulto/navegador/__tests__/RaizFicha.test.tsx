@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 /**
@@ -139,6 +139,26 @@ describe('RaizAdulto · la tarjeta médica queda a un toque de la rutina (P15 S3
     expect(screen.getByRole('button', { name: 'Mi tarjeta médica' })).toBeTruthy();
     // P14 S1: el SOS no cede su lugar ante la entrada.
     expect(screen.getAllByRole('button', { name: 'Pedir ayuda' }).length).toBeGreaterThan(0);
+  }, /* F7: el primer test de la suite paga la compilación en frío del árbol
+      * entero de módulos (RN + navegación); bajo CI el presupuesto por
+      * defecto de 5 s se agota ANTES de que el waitFor — que sí espera sobre
+      * la condición «Mi rutina» — llegue a ver la primera render. El techo
+      * va a 15 s y la condición de espera NO cambia. */ 15000);
+
+  /**
+   * mutación (h): el SOS de la TARJETA se afirma por SU pantalla. Con las
+   * pilas de prueba todo se monta a la vez y el SOS de la rutina podía
+   * aserción por su cuenta: un `TarjetaViva` sin `botonSos` sobrevivía.
+   * La banda de la ficha tiene su testID y el SOS va DENTRO de ella.
+   */
+  it('el SOS de la tarjeta cuelga de SU banda: la de la ficha, no la de la rutina', async () => {
+    render(<RaizAdulto />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Tarjeta de auxilio')).toBeTruthy();
+    });
+    const bandaFicha = screen.getByTestId('banda-sos-ficha');
+    expect(within(bandaFicha).getByRole('button', { name: 'Pedir ayuda' })).toBeTruthy();
   });
 
   it('un toque abre la ficha: sin menús ni pasos (S3)', async () => {

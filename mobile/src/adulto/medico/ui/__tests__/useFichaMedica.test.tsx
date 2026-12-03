@@ -9,7 +9,9 @@ import { useFichaMedica, type EstadoFicha } from '../useFichaMedica';
  * P15 S4/S5: el gancho de la tarjeta. La lectura arranca de lo guardado,
  * revalida contra la red y —sólo con red— actualiza la bóveda. Un 404/401
  * sale como error del contrato, nunca como ficha vacía (S5); sin red prima
- * la copia, etiquetada como guardada (S4).
+ * la copia, etiquetada como guardada (S4). Y el 401/404 de una desvinculación
+ * real (unlink de servidor) mata la copia ANTES de mostrar el error (F2):
+ * la ficha no queda disponible «offline» de un token que ya murió.
  */
 
 const FICHA = {
@@ -85,6 +87,52 @@ function deError(estado: EstadoFicha): {
   }
   return estado;
 }
+
+describe('useFichaMedica · la bóveda que se niega a LEER no congela la tarjeta (F3)', () => {
+  it('la lectura de la copia que falla vale "sin copia": sigue la red y sale error con salida', async () => {
+    const puerto = puertoPendiente();
+    const copiaMuda: CopiaFichaMedica = {
+      guardar: async () => undefined,
+      leer: async () => {
+        throw new Error('el Keystore rechazó la lectura (el bloqueo de pantalla cambió)');
+      },
+      borrar: async () => false,
+    };
+    const { result } = renderHook(() => useFichaMedica({ ficha: puerto.puerto, copia: copiaMuda }));
+
+    await act(async () => {});
+    await act(async () => {
+      puerto.pendientes[0]?.rechazar(new ErrorSinConexion());
+    });
+
+    // NUNCA queda colgada en «Cargando»: sin lectura de bóveda, la tarjeta
+    // sigue su camino a la red y el error visible es la única verdad (S5).
+    const estado = deError(result.current.estado);
+    expect(estado.frase).toBe('Sin conexión.');
+    expect(estado.salida).toBe('reintentar');
+  });
+
+  it('y si la red contesta, la ficha fresca entra igual con la bóveda muda', async () => {
+    const puerto = puertoPendiente();
+    const copiaMuda: CopiaFichaMedica = {
+      guardar: async () => {
+        throw new Error('«no hay bóveda»');
+      },
+      leer: async () => {
+        throw new Error('el Keystore rechazó la lectura');
+      },
+      borrar: async () => false,
+    };
+    const { result } = renderHook(() => useFichaMedica({ ficha: puerto.puerto, copia: copiaMuda }));
+
+    await act(async () => {});
+    await act(async () => {
+      puerto.pendientes[0]?.resolver(conFicha());
+    });
+
+    expect(deFicha(result.current.estado).guardada).toBe(false);
+  });
+});
 
 describe('useFichaMedica · al montar: primero lo guardado, luego la red (S4)', () => {
   it('sin copia empieza en cargando y nada más', () => {
@@ -261,6 +309,90 @@ describe('useFichaMedica · los del sobre del contrato, texto exacto y única sa
     const estado = deError(result.current.estado);
     expect(estado.frase).toBe('Error del servidor');
     expect(estado.salida).toBe('reintentar');
+  });
+
+  /**
+   * F2 · la desvinculación REAL es de servidor: `DELETE /api/seniors/:id/device`
+   * sube la versión de sesión, el JWT del teléfono muere y la app lo descubre
+   * por un 401. Ese 401 no rompe el par local (el retiro del par de sesión es
+   * de P16, PENDIENTE), así que la copia de la ficha quedaría disponible
+   * «offline» para siempre: se borra la copia ANTES de mostrar el error.
+   */
+  it('un 401 UNAUTHORIZED borra la copia de la bóveda ANTES de mostrar el error (F2)', async () => {
+    const puerto = puertoPendiente();
+    const { copia, leerCopia } = copiaDeMemoria(conFicha());
+    const espiarBorrar = jest.spyOn(copia, 'borrar');
+    const { result } = renderHook(() => useFichaMedica({ ficha: puerto.puerto, copia }));
+
+    await act(async () => {});
+    await act(async () => {
+      puerto.pendientes[0]?.rechazar(
+        new ErrorDelContrato(401, {
+          error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+        }),
+      );
+    });
+
+    expect(espiarBorrar).toHaveBeenCalledTimes(1);
+    expect(await leerCopia()).toBeNull();
+    const estado = deError(result.current.estado);
+    expect(estado.frase).toBe('La sesión no es válida');
+    expect(result.current.estado.tipo).toBe('error');
+  });
+
+  it('un 404 SENIOR_NOT_FOUND también borra la copia antes del error (F2)', async () => {
+    const puerto = puertoPendiente();
+    const { copia, leerCopia } = copiaDeMemoria(conFicha());
+    const espiarBorrar = jest.spyOn(copia, 'borrar');
+    const { result } = renderHook(() => useFichaMedica({ ficha: puerto.puerto, copia }));
+
+    await act(async () => {});
+    await act(async () => {
+      puerto.pendientes[0]?.rechazar(
+        new ErrorDelContrato(404, {
+          error: { code: 'SENIOR_NOT_FOUND', message: 'No encontramos ese perfil' },
+        }),
+      );
+    });
+
+    expect(espiarBorrar).toHaveBeenCalledTimes(1);
+    expect(await leerCopia()).toBeNull();
+    expect(result.current.estado.tipo).toBe('error');
+  });
+
+  it('un sin conexión NO toca la copia: la ficha guardada sigue viva (S4)', async () => {
+    const puerto = puertoPendiente();
+    const { copia, leerCopia } = copiaDeMemoria(conFicha());
+    const espiarBorrar = jest.spyOn(copia, 'borrar');
+    const { result } = renderHook(() => useFichaMedica({ ficha: puerto.puerto, copia }));
+
+    await act(async () => {});
+    await act(async () => {
+      puerto.pendientes[0]?.rechazar(new ErrorSinConexion());
+    });
+
+    expect(espiarBorrar).not.toHaveBeenCalled();
+    expect(await leerCopia()).not.toBeNull();
+    expect(deFicha(result.current.estado).guardada).toBe(true);
+  });
+
+  it('una bóveda que se niega a borrar no cuelga ni sepulta el error (S5)', async () => {
+    const puerto = puertoPendiente();
+    const copiaRota = copiaDeBovedaRota();
+    const { result } = renderHook(() =>
+      useFichaMedica({ ficha: puerto.puerto, copia: copiaRota }),
+    );
+
+    await act(async () => {});
+    await act(async () => {
+      puerto.pendientes[0]?.rechazar(
+        new ErrorDelContrato(401, {
+          error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+        }),
+      );
+    });
+
+    expect(deError(result.current.estado).frase).toBe('La sesión no es válida');
   });
 });
 

@@ -32,22 +32,44 @@ import { PantallaVinculoMontada } from '../vinculo/adaptadorVisionCamera';
  * una lectura que todavía no terminó. El canje (PantallaVinculo) se monta
  * acá en `sinVinculo`: pantalla + adaptador de escaneo v4
  * (`vinculo/adaptadorVisionCamera.tsx`), y el éxito navega a la rutina.
+ *
+ * F1: el navegador de AFUERA siempre lleva UNA sola `Pila.Screen` envolvente:
+ * el que envuelve el tablero vivo, con su pila ANIDADA propia (Rutina + Ficha),
+ * sí es válido — pero el hijo directo de `Navigator` ha de ser `Screen`.
+ * React Navigation rechaza cualquier otro tipo de hijo y su `throw` NO es
+ * sólo de desarrollo: un teléfono ENLAZADO se cae al abrir la app y de nuevo
+ * justo tras canjear el QR. La rama `sinVinculo` y la canjeada conservan su
+ * semántica EXACTA de antes.
  */
-const Pila = createNativeStackNavigator<Pantallas>();
+const PilaRaiz = createNativeStackNavigator<PantallasRaiz>();
+const PilaTablero = createNativeStackNavigator<PantallasTablero>();
 
-interface Pantallas {
+/**
+ * F6: los nombres de pantalla son UNIONS reales, sin índice abierto (`[
+ * clave: string]: undefined` deja COMPILAR cualquier nombre). Dos pilas
+ * distintas, dos listas propias: la raíz envuelve con UNA pantalla y el
+ * tablero vivo anida las suyas — así ningún alias coexiste ('Arrancando' y
+ * 'Arranque' ya no pueden ser dos nombres para lo mismo), y 'Ficha' o
+ * 'Rutina' sólo existen en la pila del tablero.
+ */
+// Type-literal (no `interface`): `ParamListBase` pide un índice de cadenas y
+// una `interface` no lo satisface; el literal SÍ, y su unión de nombres es AN
+// CERRADA — fuera de {Arranque, Rutina, Ficha} no compila nada.
+type PantallasRaiz = {
   Arranque: undefined;
+};
+
+type PantallasTablero = {
   Rutina: undefined;
   Ficha: undefined;
-  [clave: string]: undefined;
-}
+};
 
 type Arranque =
   | { tipo: 'cargando' }
   | { tipo: 'sinVinculo' }
   | { tipo: 'conSesion'; sesion: SesionSenior };
 
-type NavegacionDeLaPila = NativeStackNavigationProp<Pantallas>;
+type NavegacionDelTablero = NativeStackNavigationProp<PantallasTablero>;
 
 /**
  * Componente separado para llamar el gancho con la sesión ya resuelta: las
@@ -69,9 +91,9 @@ function TableroVivo({ sesion }: { sesion: SesionSenior }): ReactElement {
   } = USE_RUTINA(sesion);
 
   return (
-    <Pila.Navigator screenOptions={{ headerShown: false }}>
-      <Pila.Screen name="Rutina">
-        {({ navigation }: { navigation: NavegacionDeLaPila }) => (
+    <PilaTablero.Navigator screenOptions={{ headerShown: false }}>
+      <PilaTablero.Screen name="Rutina">
+        {({ navigation }: { navigation: NavegacionDelTablero }) => (
           <PantallaRutina
             estado={estado}
             onRecargar={recargar}
@@ -97,13 +119,13 @@ function TableroVivo({ sesion }: { sesion: SesionSenior }): ReactElement {
             }
           />
         )}
-      </Pila.Screen>
-      <Pila.Screen name="Ficha">
-        {({ navigation }: { navigation: NavegacionDeLaPila }) => (
+      </PilaTablero.Screen>
+      <PilaTablero.Screen name="Ficha">
+        {({ navigation }: { navigation: NavegacionDelTablero }) => (
           <TarjetaViva sesion={sesion} sos={sos} volver={() => navigation.goBack()} />
         )}
-      </Pila.Screen>
-    </Pila.Navigator>
+      </PilaTablero.Screen>
+    </PilaTablero.Navigator>
   );
 }
 
@@ -175,12 +197,17 @@ export function RaizAdulto(): ReactElement {
     };
   }, []);
 
-  const Componente =
-    arranque.tipo === 'cargando' ? (
-      <Pila.Screen name="Arrancando">{() => <Arrancando />}</Pila.Screen>
-    ) : arranque.tipo === 'sinVinculo' ? (
-      <Pila.Screen name="Arranque">
-        {() => (
+  const Componente = (
+    <PilaRaiz.Screen
+      name="Arranque"
+      /* F1: la envoltura raíz ES esta única Screen, siempre. El interior
+         cambia según el arranque (cargando / sin vínculo / con sesión);
+         con SESIÓN, el hijo es el tablero vivo con su pila anidada. */
+    >
+      {() =>
+        arranque.tipo === 'cargando' ? (
+          <Arrancando />
+        ) : arranque.tipo === 'sinVinculo' ? (
           <PantallaVinculoMontada
             canje={CANJE_VINCULO}
             secretos={secretos}
@@ -191,16 +218,19 @@ export function RaizAdulto(): ReactElement {
               setArranque({ tipo: 'conSesion', sesion: sesionCanjeada })
             }
           />
-        )}
-      </Pila.Screen>
-    ) : (
-      <TableroVivo sesion={arranque.sesion} />
-    );
+        ) : (
+          <TableroVivo sesion={arranque.sesion} />
+        )
+      }
+    </PilaRaiz.Screen>
+  );
 
   return (
     <SafeAreaProvider>
       <NavigationContainer>
-        <Pila.Navigator screenOptions={{ headerShown: false }}>{Componente}</Pila.Navigator>
+        <PilaRaiz.Navigator screenOptions={{ headerShown: false }}>
+          {Componente}
+        </PilaRaiz.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>
   );
