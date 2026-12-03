@@ -1,6 +1,15 @@
 ---
 name: bitacora-hexagonal
-description: Reglas del slice de bitácora: la nota es del perfil y vive en la colección logentries, la hora y el autor los pone el servidor (el cuerpo que los manda se rechaza), el contenido se normaliza antes de contarse (1 a 1000 puntos de código, un solo error), la fecha es un día local guardado como texto con snapshot de zona y su default es el hoy del perfil, cualquier vínculo ACTIVE escribe y el adulto mayor no, la escritura es POST que agrega (dos pedidos son dos notas), y no hay edición ni retiro de notas hasta que una HU lo pida. Usar en HU-021 y HU-022.
+description: >-
+  Reglas del slice de bitácora: la nota es del perfil y vive en la colección logentries, la hora y el
+  autor los pone el servidor (el cuerpo que los manda se rechaza), el contenido se normaliza antes de
+  contarse (1 a 1000 puntos de código, un solo error), la fecha es un día local guardado como texto
+  con snapshot de zona y su default es el hoy del perfil, cualquier vínculo ACTIVE escribe y el adulto
+  mayor no, la escritura es POST que agrega (dos pedidos son dos notas), y no hay edición ni retiro de
+  notas hasta que una HU lo pida. HU-022 añade la lectura: las notas del día en orden de createdAt
+  ascendente y el avance (day|week|month) con cuatro cifras derivadas y el invariante
+  completed + expired + pending = total, con autoridad por RELACIÓN (SeniorActorPort) y los guards
+  requireSession + requireActivityActor — nunca requireCaregiver. Usar en HU-021 y HU-022.
 ---
 
 # Reglas del slice de bitácora (logbook) — HU-021, HU-022
@@ -8,7 +17,7 @@ description: Reglas del slice de bitácora: la nota es del perfil y vive en la c
 Cómo se modela una nota y quién decide qué. Se lee antes de escribir código en
 `backend/src/modules/logbook/` o en cualquier cosa que cree, lea o modifique una nota de bitácora.
 El contrato HTTP está en `docs/logbook-api.md` y los errores en `docs/error-handling.md`
-(`INVALID_NOTE`, y los reusados `INVALID_BODY`, `INVALID_DATE`, `SENIOR_NOT_FOUND`).
+(`INVALID_NOTE`, `INVALID_PERIOD`, y los reusados `INVALID_BODY`, `INVALID_DATE`, `SENIOR_NOT_FOUND`).
 
 ## 1. La nota es del perfil y vive en colección propia
 
@@ -107,10 +116,10 @@ El contrato HTTP está en `docs/logbook-api.md` y los errores en `docs/error-han
 - Sobre `{ note: { id, seniorId, date, content, createdBy, createdAt } }`: los seis campos exactos,
   ni `timezone` (metadata interna de la nota, no del contrato del JSON) ni `warnings` (lo que falla,
   falla con `400`).
-- **No hay `GET`, ni edición, ni retiro** (S7): la lectura del día es HU-022 y retirar o editar una
-  nota no está pedido por ninguna HU de este round. Si aparece, será su propia HU con la regla de
-  retiro suave de `soft-delete`; inventarlo tocaría el modelo (marcas que hoy no existen) y el índice,
-  y ninguna HU lo pide.
+- **No hay edición ni retiro** (S7 de HU-021, S8 de HU-022): la lectura ya existe (§8) y retirar o
+  editar una nota no está pedido por ninguna HU. Si aparece, será su propia HU con la regla de retiro
+  suave de `soft-delete`; inventarlo tocaría el modelo (marcas que hoy no existen) y el índice, y
+  ninguna HU lo pide.
 - Escribir la nota **no toca nada más** (S7): ni el perfil, ni `seniorlinks`, ni las actividades, ni
   el consentimiento. La única escritura del pedido es la de `logentries`, así que el doble de
   actividades del arnés queda en cero y el perfil byte a byte igual.
@@ -121,15 +130,28 @@ El contrato HTTP está en `docs/logbook-api.md` y los errores en `docs/error-han
 backend/src/modules/logbook/
   domain/logEntry.ts                   la fábrica createLogEntry (normaliza el contenido), isValidLogContent,
   │                                    normalizeLogContent, countLogCodePoints y MAX_LOG_CONTENT_LENGTH
-  application/AccessibleSeniorPort.ts  puerto angosto: perfil autorizado + su timezone, para el hoy
-  │                                    del perfil. Lo implementa el slice seniors, nunca al revés
-  application/LogEntryRepositoryPort.ts puerto de persistencia: create (hoy) y la lectura de HU-022
+  domain/progress.ts                   HU-022: PROGRESS_PERIODS (day|week|month), isProgressPeriod,
+  │                                    resolvePeriod (el rango en días YYYY-MM-DD inclusivos) y
+  │                                    summarizeProgress (la agregación derivada: total/completed/expired/pending)
+  application/AccessibleSeniorPort.ts  puerto angosto de la ESCRITURA: vínculo ACTIVE + timezone. Lo
+  │                                    implementa el slice seniors, nunca al revés
+  application/SeniorActorPort.ts       HU-022: puerto de las LECTURAS por RELACIÓN (SENIOR_SELF |
+  │                                    TRUSTED_CAREGIVER | CAREGIVER). El MISMO adaptador de seniors
+  │                                    (createSeniorActorAdapter) lo implementa
+  application/RoutineReaderPort.ts     HU-022: la AGENDA (listRoutine del slice activities) que el
+  │                                    avance reusa, con su definición guardada de «aparece en la rutina»
+  application/LogEntryRepositoryPort.ts puerto de persistencia: create (HU-021) y las dos lecturas
+  │                                    de HU-022 (listByDay, listByWindow)
   application/logbookMessages.ts       los mensajes de error, en un solo lugar (propios, sin import
-  │                                    application de activities)
-  application/CreateLogEntry.ts        caso de uso: forma del cuerpo, contenido, fecha, autoridad,
-  │                                    reloj leído una vez y escritura
+  │                                    application de activities): INVALID_NOTE, INVALID_DATE,
+  │                                    INVALID_PERIOD, INVALID_BODY
+  application/CreateLogEntry.ts        caso de uso de escritura: forma del cuerpo, contenido, fecha,
+  │                                    autoridad, reloj leído una vez y escritura
+  application/ListNotes.ts             HU-022: las notas del día, espejo de ListRoutine (S1/S6)
+  application/GetProgress.ts           HU-022: el avance, una ruta para los tres alcances (S2-S6)
   infrastructure/MongooseLogEntryRepository.ts  adaptador sobre la colección `logentries`
-  infrastructure/LogEntryController.ts          HTTP: forma del sobre `{ note }` y traducción de req
+  infrastructure/LogEntryController.ts          HTTP: los tres sobres ({ note }, { date, notes },
+  │                                    { period, from, to, summary }) y traducción de req
   index.ts                             composición del slice; lo monta el slice seniors
 ```
 
@@ -137,11 +159,57 @@ backend/src/modules/logbook/
   `{ seniorId: 1, date: 1, createdAt: 1 }` y sin `timestamps`).
 - El fake del arnés va en `backend/tests/support/logbookFakes.ts`, al lado de los otros, y se registra
   en `backend/tests/support/registerHarness.ts` (expuesto como `harness.logEntryRepo` para que los
-  pines cuenten escrituras). Los tests HTTP usan el servidor Express real del arnés (`makeHarness`),
-  no mocks de `req`/`res`.
+  pines cuenten escrituras y lecturas). Los tests HTTP usan el servidor Express real del arnés
+  (`makeHarness`), no mocks de `req`/`res`.
 - Los pins de «no se distingue» —el `404` de un perfil ajeno— comparan el **cuerpo serializado
   completo**, no el status ni el mensaje.
 - La persistencia entra como `logEntryRepository` **obligatorio** de `SeniorsDependencies`:
   `backend/src/server.ts` instancia `createMongooseLogEntryRepository()` al lado del adaptador de
   actividades, y el router no arma ninguno por su cuenta. Un olvido rompe el arranque, como
-  `activityRepository`.
+  `activityRepository`. Los puertos de RELACIÓN y de AGENDA de HU-022 NO son dependencias nuevas:
+  son las mismas instancias `seniorActor` y `activityRepository` que el slice activities ya recibía.
+
+## 8. La lectura (HU-022): las notas del día y el avance
+
+- **Quién lee (S6)** — las DOS rutas llevan `requireSession` + `requireActivityActor`, los guards de
+  la rutina, y **nunca** `requireCaregiver`: el adulto mayor lee la bitácora de SU perfil con su
+  propia sesión (la R2 que la sesión del front dejó anotada — con el guard de escritura recibiría
+  `403`). La autoridad fina es el puerto de RELACIÓN `SeniorActorPort`, declarado en el slice
+  logbook e implementado por el MISMO `createSeniorActorAdapter` de activities: las TRES relaciones
+  leen (`SENIOR_SELF`, `TRUSTED_CAREGIVER`, `CAREGIVER`) y `relation` no se consulta — mirar no
+  decide. Un perfil ajeno, inexistente, mal formado o el de una sesión `SENIOR` que no es la suya es
+  el mismo `404 SENIOR_NOT_FOUND` uniforme, sin `details`.
+- **Las notas del día (S1)** — `GET …/logbook?date=`: el día pedido o el hoy del perfil (`date` se
+  juzga con `isCalendarDay`, la MISMA validación de la rutina, ANTES de la autoridad y con el MISMO
+  `INVALID_DATE` de la escritura). El reloj se lee SÓLO si falta `date`. El orden es de `createdAt`
+  ascendente — el orden en que el familiar escribió, servido por el índice
+  `{ seniorId, date, createdAt }` con `sort` explícito. Un perfil sin notas es `200` con `[]`.
+- **El avance (S2/S5)** — `GET …/progress?period=day|week|month&date=`: UNA sola ruta para los tres
+  alcances, `period` es enumeración cerrada con default `day` (cualquier otro valor, incluso vacío o
+  repetido, es `400 INVALID_PERIOD` con `details.field: "period"`, juzgado con la `date` ANTES de la
+  autoridad). El rango lo calcula el servidor: `day` = el día suelto, `week` = la semana ISO
+  (lunes..domingo) que contiene el día, `month` = su mes calendario completo — los dos como días
+  `YYYY-MM-DD` inclusivos (`from === to` para un día suelto) y la semana/mes cruza el borde de mes
+  cuando lo toca. **No** hay `from`/`to` libres en la query. La ventana de instantes `[from, to)` la
+  resuelve `dayWindow` con la zona del perfil (el último día hasta las 00:00 locales del
+  siguiente), la misma frontera de la rutina.
+- **Las cuatro cifras (S3/S4)** — derivadas al leer, sin escribir nada: `total` son las ocurrencias
+  que la agenda sirve (la lectura del slice activities, `APPROVED` y no retiradas — la MISMA
+  definición, reusada por `RoutineReaderPort`, nunca duplicada); `completed` las con `completedAt`
+  (HU-019); `expired` las que `isOmitted` marca (la MISMA función de HU-020, con la ventana de 30
+  minutos sobre el reloj leído UNA vez por pedido); `pending = total − completed − expired`. Los dos
+  conjuntos son disjuntos por construcción y el invariante
+  `completed + expired + pending === total` vale siempre, incluso con `total === 0`. Lo NO aprobado
+  no cuenta en NINGUNA cifra (tampoco en pendiente): el avance cuenta lo que la rutina sirve.
+- **Un día asignado zona por zona** — cada ocurrencia entra al rango por su día local
+  (`todayInZone` del dominio de activities sobre el `timezone` del PERFIL, no el snapshot de la
+  ocurrencia): un cambio de horario no desalinea la agregación de la ventana que `dayWindow`
+  resolvió.
+- **El detalle de un día pasado (S7)** — es el de la rutina (`GET …/activities?date=`) y las
+  vencidas del día, la de omisiones (`GET …/omissions?date=`): la bitácora NO duplica esas lecturas;
+  sólo pinea que sus cifras y el detalle cuentan lo mismo.
+- **El reloj** — una sola lectura por pedido en los dos casos de uso: el mismo instante resuelve el
+  hoy del perfil (cuando falta `date`) y vence las ocurrencias. Un `404` no consume lectura.
+- **Los mensajes** — `INVALID_PERIOD` es nuevo del slice (en `logbookMessages.ts`, con
+  `details.field: "period"`); `INVALID_DATE` y `SENIOR_NOT_FOUND` son los mismos códigos del
+  contrato con sus textos propios del slice.
