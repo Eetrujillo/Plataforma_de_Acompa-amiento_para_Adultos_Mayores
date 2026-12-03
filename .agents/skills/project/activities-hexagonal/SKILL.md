@@ -1,9 +1,9 @@
 ---
 name: activities-hexagonal
-description: Reglas del slice de actividades: la actividad cuelga del perfil y no del familiar, la zona horaria la resuelve el servidor contra el timezone del perfil, el título se normaliza antes de contarse, la fecha pasada se avisa y no se rechaza, el estado nace en por aprobar, la decisión es de una sola ocurrencia y la reabre el cambio de cuidador de confianza, la rutina de un día local lee sólo lo aprobado, la marca de cumplimiento la escribe el servidor y sólo del día local de hoy, y la edición reescribe el presente y el futuro sin tocar el pasado ni reemplazar documentos. Usar en HU-013, HU-014, HU-015, HU-016, HU-017 y HU-019.
+description: Reglas del slice de actividades: la actividad cuelga del perfil y no del familiar, la zona horaria la resuelve el servidor contra el timezone del perfil, el título se normaliza antes de contarse, la fecha pasada se avisa y no se rechaza, el estado nace en por aprobar, la decisión es de una sola ocurrencia y la reabre el cambio de cuidador de confianza, la rutina de un día local lee sólo lo aprobado, la marca de cumplimiento la escribe el servidor y sólo del día local de hoy, la omisión a los 30 minutos se deriva al leer y no se guarda, y la edición reescribe el presente y el futuro sin tocar el pasado ni reemplazar documentos. Usar en HU-013, HU-014, HU-015, HU-016, HU-017, HU-019 y HU-020.
 ---
 
-# Reglas del slice de actividades (activities) — HU-013 a HU-019
+# Reglas del slice de actividades (activities) — HU-013 a HU-020
 
 Cómo se modela una actividad y quién decide qué. Se lee antes de escribir código en
 `backend/src/modules/activities/` o en cualquier cosa que cree, lea o modifique una actividad.
@@ -11,9 +11,9 @@ Gobierna la creación (HU-013); lo que las HUs siguientes agregaron entró sin r
 reglas. El contrato HTTP completo está en `docs/activities-api.md` y los errores en
 `docs/error-handling.md`.
 
-Las reglas 6 y 7 son el borde del slice; las 8 y 9 son de HU-017 —decidir y leer la rutina—, y la 10
-es de HU-019 —la marca de cumplimiento—. Las tres últimas son las únicas que hablan de la etiqueta de
-confianza.
+Las reglas 6 y 7 son el borde del slice; las 8 y 9 son de HU-017 —decidir y leer la rutina—, la 10
+es de HU-019 —la marca de cumplimiento— y la 11 es de HU-020 —la omisión derivada—. Las cuatro
+últimas son las únicas que hablan de la etiqueta de confianza.
 
 ## 1. La actividad cuelga del perfil, no del familiar
 
@@ -194,13 +194,13 @@ backend/src/modules/activities/
 - La ruta se compone en `backend/src/modules/seniors/index.ts` y se monta en `backend/src/app.ts`
   dentro del router de `seniors`: no se agrega un segundo `app.use`, porque la actividad no tiene
   path propio por fuera del perfil.
-- El slice tiene **siete** rutas en `seniorRoutes.ts`: el alta, la rutina, la edición, el retiro, la
-  decisión y las dos de la marca de cumplimiento (`PUT`/`DELETE …/completion`). Tres llevan
-  `requireSession` + `requireCaregiver`; las cuatro que comparten las dos apps llevan
-  `requireSession` + `requireActivityActor`, que es `requireAnyRole(['CAREGIVER', 'SENIOR'])`
-  compuesto una sola vez. Ese guard no relaja nada: una lista de un rol es exactamente
-  `requireRole`, y el `403 FORBIDDEN` del rol sale del mismo lugar para que el 401 y el 403 no
-  puedan divergir en dos guards distintos.
+- El slice tiene **ocho** rutas en `seniorRoutes.ts`: el alta, la rutina, la lectura de omisiones
+  (HU-020), la edición, el retiro, la decisión y las dos de la marca de cumplimiento
+  (`PUT`/`DELETE …/completion`). Tres llevan `requireSession` + `requireCaregiver`; las cinco que
+  comparten las dos apps llevan `requireSession` + `requireActivityActor`, que es
+  `requireAnyRole(['CAREGIVER', 'SENIOR'])` compuesto una sola vez. Ese guard no relaja nada: una
+  lista de un rol es exactamente `requireRole`, y el `403 FORBIDDEN` del rol sale del mismo lugar
+  para que el 401 y el 403 no puedan divergir en dos guards distintos.
 
 ## 8. Decidir una actividad: quién, una ocurrencia, una sola vez
 
@@ -343,3 +343,39 @@ HU-016 y hasta HU-019 no descartaba nada porque el campo no existía. Desde esta
 ocurrencia confirmada no se borra al editar su serie. Límite declarado y no pagado acá: el guardián
 cubre el borrado y **no** las actualizaciones, así que la edición todavía reprograma una ocurrencia
 confirmada de hoy conservando su marca.
+
+## 11. La omisión a los 30 minutos es derivada (HU-020)
+
+- `GET /api/seniors/:id/omissions?date=YYYY-MM-DD` devuelve `{ date, graceMinutes, omissions }` el
+  espejo de la rutina: la misma `date` opcional (`400 INVALID_DATE` ANTES de la autoridad), la
+  misma autoridad (`SeniorActorPort`, el `404` uniforme) y la misma ventana `dayWindow`. Un caso de
+  uso nuevo (`ListOmissions`) porque la agenda del adulto mayor y la alerta del familiar son dos
+  lecturas con propósitos distintos (S2).
+- **La clasificación no se guarda** (S1): el estado Pendiente / Completada / Vencida es una función
+  pura de `scheduledAt`, `completedAt` y del reloj, evaluada al leer. Ni campo nuevo en el documento
+  de Mongoose ni en el JSON, ni barrido, ni cron, ni escritura periódica: un campo guardado que
+  depende del reloj obliga a un escritor periódico y a decidir qué pasa si el proceso se cae; el
+  reloj del servidor ya gobierna la frontera de día y la ventana de la rutina con la misma
+  consecuencia. El reloj se lee UNA sola vez por pedido y el mismo instante resuelve el hoy del
+  perfil y el plazo.
+- **La regla es un plazo, no una hora de pared** (S3): omitida si y sólo si (a) pertenece al día
+  local pedido, (b) `APPROVED`, (c) no retirada, (d) sin `completedAt` y (e)
+  `now - scheduledAt >= OMISSION_GRACE_MINUTES` (la constante, `30`). El borde es INCLUSIVO: a los
+  30 minutos exactos ya venció. La aritmética es de milisegundos sobre `scheduledAt` en UTC; la
+  zona ya se usó al agendar y al resolver el día. La condición (a) no la repite el plan: vive en
+  la consulta del repositorio (`listRoutine`), que es la única definición de «aparece en la rutina».
+- **La unicidad del aviso es por construcción** (S4): el conjunto se deriva del día y no se
+  acumula — cada ocurrencia aparece una sola vez y repetir la lectura devuelve el mismo conjunto
+  byte a byte —. No hay marca de «ya avisado» que deducir ni contador que desincronizar; el envío
+  del aviso es de la entrega de alertas (D3), que consume esta fuente.
+- **La anulación es el mismo hecho que la confirmación** (S5): escribir `completedAt` (HU-019) saca
+  la ocurrencia del conjunto en la lectura siguiente. No hay endpoint de cancelación. La misma
+  frontera de HU-019/ S4 hace estable el conjunto de un día pasado para siempre, que es lo que lee
+  HU-022.
+- **Mirar las omisiones no decide** (S6): leen las tres relaciones con los MISMOS guards de la
+  rutina (`requireSession` + `requireActivityActor`); mantener la etiqueta de confianza como
+  condición escondería las omisiones a la mitad de la red de cuidadores sin que ninguna HU lo pida.
+- **Un día sin omisiones es `200` con `omissions: []` y `graceMinutes`**, nunca `404` (S8): el buen
+  día no es un error.
+- Lo que NO agrega esta HU: canal de realtime, push, cron ni dependencias (D2); el refresco del
+  panel lo cumple el cliente al consultar la ruta (D4).

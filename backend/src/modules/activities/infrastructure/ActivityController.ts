@@ -4,12 +4,14 @@
  * HU-016/T2 — el retiro suave (S5, S7, S8).
  * HU-017/T3 — la rutina del día (S3, S14).
  * HU-019/T3 — la marca de cumplimiento (S8, S9).
+ * HU-020/T2 — la lectura de omisiones (S2, S6, S7).
  *
  * Su único trabajo es traducir `req` a los parámetros del caso de uso —los
  * ids del path, `caregiverId` de la sesión, el cuerpo crudo y la query— y el
  * resultado al sobre `{ activity, warnings }` de la creación, al `{ activity,
- * occurrences, warnings }` de la edición, al `{ date, activities }` de la rutina
- * o al `204` sin cuerpo del retiro. Las reglas (título, hora de pared, campo
+ * occurrences, warnings }` de la edición, al `{ date, activities }` de la
+ * rutina, al `{ date, graceMinutes, omissions }` de las omisiones o al `204`
+ * sin cuerpo del retiro. Las reglas (título, hora de pared, campo
  * desconocido, propiedad, fecha pasada, frontera del día, reconciliación,
  * frontera del retiro y forma de `date`) viven en `application/`: acá no se
  * duplica ninguna, así que otro transporte no puede saltearse S15 ni S5 ni S14.
@@ -26,6 +28,7 @@ import { INVALID_SESSION_MESSAGE } from '../../../shared/middlewares/authMiddlew
 import type { CreateActivity } from '../application/CreateActivity.ts';
 import type { CompleteActivity } from '../application/CompleteActivity.ts';
 import type { DecideActivity } from '../application/DecideActivity.ts';
+import type { ListOmissions } from '../application/ListOmissions.ts';
 import type { ListRoutine } from '../application/ListRoutine.ts';
 import type { RetireActivity } from '../application/RetireActivity.ts';
 import type { UpdateActivity } from '../application/UpdateActivity.ts';
@@ -46,6 +49,12 @@ export interface ActivitiesUseCases {
   completeActivity: CompleteActivity;
   /** HU-017/S14: el `GET` del perfil; devuelve la rutina de UN día local. */
   listRoutine: ListRoutine;
+  /**
+   * HU-020/S2: el `GET` del perfil; devuelve las omisiones DERIVADAS de UN
+   * día local. Es una segunda lectura, no un parámetro de la rutina: la
+   * agenda del adulto mayor y la alerta del familiar son propósitos distintos.
+   */
+  listOmissions: ListOmissions;
 }
 
 /** La actividad tal como sale del backend: todo en ISO-8601 UTC (S16). */
@@ -203,6 +212,32 @@ export function createActivityController(useCases: ActivitiesUseCases) {
         res.status(200).json({
           date: result.date,
           activities: result.activities.map(toActivityResponse),
+        });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    // HU-020/S2: las omisiones del día, el espejo de la rutina. El `date` sale
+    // de la query SIN normalizar: la forma la juzga el caso de uso, que es el
+    // único que conoce el código del contrato. El sobre es `{ date,
+    // graceMinutes, omissions }` — `graceMinutes` es la constante del dominio,
+    // la regla del servidor que el cliente muestra en vez de repetir el 30 —
+    // y cada omisión se serializa con el MISMO mapeo del resto del slice:
+    // ninguna clave de estado nueva, porque la clasificación es derivada y no
+    // se guarda (S1).
+    async omissions(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const result = await useCases.listOmissions.execute({
+          seniorId: seniorIdOf(req),
+          actorId: sessionCaregiverId(req),
+          actorRole: sessionRole(req),
+          query: { date: req.query['date'] },
+        });
+        res.status(200).json({
+          date: result.date,
+          graceMinutes: result.graceMinutes,
+          omissions: result.omissions.map(toActivityResponse),
         });
       } catch (error: unknown) {
         next(error);

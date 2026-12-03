@@ -75,6 +75,20 @@ export function createSeniorRoutes(
     requireActivityActor,
     activityController.routine,
   );
+  // HU-020/S2/S6: las omisiones del día, el espejo de la rutina. Los MISMOS
+  // guards (`requireSession` + `requireActivityActor`): el adulto mayor y
+  // cualquier familiar vinculado leen — mirar no decide (S6) y la omisión es
+  // información para toda la red de cuidadores —, y la autorización fina la
+  // resuelve el caso de uso con el `404 SENIOR_NOT_FOUND` uniforme. Ruta
+  // PROPIA y no un parámetro de `GET …/activities` (S2): la agenda del adulto
+  // mayor y la alerta del familiar son dos lecturas con propósitos distintos.
+  // Es lectura pura: no escribe nada y no abre socket ni push (D2/D3).
+  router.get(
+    '/:id/omissions',
+    requireSession,
+    requireActivityActor,
+    activityController.omissions,
+  );
   // HU-015: editar la serie de una actividad (`docs/activities-api.md`, «Editar
   // una actividad»). `:activityId` puede ser cualquier ocurrencia: la unidad que
   // se edita es la serie y el alcance lo decide el caso de uso (S4).
