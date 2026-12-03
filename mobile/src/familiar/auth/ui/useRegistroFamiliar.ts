@@ -5,10 +5,12 @@ import { campoDeErrorRegistro, esClaveValida } from '../dominio/normalizar';
 
 /**
  * Gancho del registro (P2). S4: el casillero de la Ley 1581 bloquea el
- * pedido —si está desmarcado no sale ninguna llamada de red—, y el cuerpo
- * lleva `acceptedTerms: true` y nada más de evidencia legal. S6: los tres
- * 400 muestran su mensaje junto al campo que corresponde. RF-2.1: la clave
- * se ayuda en casa con la misma regla del backend (el backend decide).
+ * pedido —si está desmarcado no sale ninguna llamada de red— y, con C1,
+ * no es un no-op silencioso: dice qué falta («Marcá la casilla para
+ * continuar»). El cuerpo lleva `acceptedTerms: true` y nada más de
+ * evidencia legal. S6: los tres 400 muestran su mensaje junto al campo que
+ * corresponde. RF-2.1: la clave se ayuda en casa con la misma regla del
+ * backend (el backend decide).
  */
 export type EstadoRegistro =
   | { tipo: 'escribiendo' }
@@ -17,11 +19,14 @@ export type EstadoRegistro =
   | {
       tipo: 'error';
       mensaje: string;
-      campo: 'nombre' | 'correo' | 'clave' | 'terminos' | null;
+      campo: 'correo' | 'clave' | 'terminos' | null;
     };
 
 /** RF-2.1: si la clave no llega, la frase guía el criterio del contrato. */
 const MENSAJE_CLAVE_LOCAL = 'La clave necesita al menos 8 caracteres, con una letra y un número.';
+
+/** C1: lo que falta para seguir no es un no-op silencio, es una frase. */
+export const MENSAJE_SIN_CONSENTIMIENTO = 'Marcá la casilla para continuar';
 
 export interface OpcionesUseRegistroFamiliar {
   registrarme(datos: DatosRegistro): Promise<RespuestaRegistro>;
@@ -45,8 +50,13 @@ export function useRegistroFamiliar(opciones: OpcionesUseRegistroFamiliar): {
 
   const enviar = useCallback(
     (datos: { nombre: string; correo: string; clave: string; acepta: boolean }): void => {
-      // S4: no hay consentimiento, no hay red. Y tampoco doble envío.
-      if (!datos.acepta || enVuelo.current) {
+      // S4: no hay consentimiento, no hay red. C1: tampoco silencio — se
+      // dice qué falta, junto al casillero. Y tampoco doble envío.
+      if (enVuelo.current) {
+        return;
+      }
+      if (!datos.acepta) {
+        setEstado({ tipo: 'error', mensaje: MENSAJE_SIN_CONSENTIMIENTO, campo: 'terminos' });
         return;
       }
       // RF-2.1: el cliente ayuda con la regla del backend antes de viajar.

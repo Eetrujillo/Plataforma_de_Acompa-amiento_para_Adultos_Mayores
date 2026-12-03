@@ -41,6 +41,11 @@ function crearPedidos(): number {
 }
 
 describe('panel ⇄ alta (T4, S5)', () => {
+  // C11 (tramo B): la espera ya es POR CONDICIÓN (`waitFor` sobre el texto
+  // del servidor), pero le tope del test cuenta la CARGA del módulo
+  // entero del panel, que en la suite completa compite con los demás workers:
+  // puede exceder el tope por defecto de 5 s (solo tarda ~300 ms). Se sube
+  // el tope por el reloj de carga, no por la lógica del flujo.
   it('el panel carga contra el servidor al abrir', async () => {
     memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
 
@@ -48,7 +53,7 @@ describe('panel ⇄ alta (T4, S5)', () => {
 
     await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
     expect(listarPedidos()).toBe(1);
-  });
+  }, 15_000);
 
   it('Crear perfil lleva al alta del adulto mayor', async () => {
     memoria.responder('GET /api/seniors', 200, { seniors: [] });

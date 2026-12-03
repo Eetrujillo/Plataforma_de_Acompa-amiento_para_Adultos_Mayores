@@ -43,6 +43,8 @@ export function PantallaLoginFamiliar({
 
   const faltaCampos = correo.trim() === '' || clave === '';
   const conError = estado.tipo === 'error';
+  /** C4: con el bloqueo vigente, `Entrar` no ofrece un golpe que no funciona. */
+  const bloqueado = conError && estado.bloqueado;
 
   return (
     <View style={estilos.pantalla}>
@@ -108,17 +110,27 @@ export function PantallaLoginFamiliar({
         </View>
       ) : null}
 
+      {/* C3: mientras la sesión se persiste hay texto — nunca pantalla en blanco. */}
+      {estado.tipo === 'guardando' ? (
+        <Text style={estilos.cuentaBloqueo} accessibilityRole="text" allowFontScaling>
+          Guardando tu sesión...
+        </Text>
+      ) : null}
+
       <View style={estilos.controles}>
         <Pressable
           style={[estilos.boton, estilos.botonPrincipal]}
           accessibilityRole="button"
           accessibilityLabel="Entrar"
           accessibilityHint="Ingresa a tu cuenta con estos datos"
-          accessibilityState={{ disabled: faltaCampos }}
-          disabled={faltaCampos}
+          accessibilityState={{ disabled: faltaCampos || bloqueado }}
+          disabled={faltaCampos || bloqueado}
           onPress={alEntrar}
         >
-          <Text style={estilos.textoPrincipal} allowFontScaling>
+          <Text
+            style={estilos.textoPrincipal}
+            allowFontScaling
+          >
             {estado.tipo === 'enviando' ? 'Entrando...' : 'Entrar'}
           </Text>
         </Pressable>

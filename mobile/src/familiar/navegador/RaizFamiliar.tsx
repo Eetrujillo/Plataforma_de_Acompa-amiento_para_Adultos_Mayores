@@ -125,6 +125,7 @@ export function RaizFamiliar(): ReactElement {
           restante={pendiente.restante}
           alPedirOtroEnlace={pendiente.pedirOtroEnlace}
           alEntrar={pendiente.entrar}
+          alYaTengoCuenta={pendiente.yaTengoCuenta}
         />
       </Envolvente>
     );
@@ -146,6 +147,7 @@ export function RaizFamiliar(): ReactElement {
           alCrearCuenta={() => {
             registro.enviar(nombreDeRegistro, correoDeRegistro, claveDeRegistro, aceptaRegistro);
           }}
+          alVolverALogin={registro.volverAlLogin}
         />
       </Envolvente>
     );

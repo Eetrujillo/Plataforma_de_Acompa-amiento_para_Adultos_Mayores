@@ -14,6 +14,7 @@ import {
   type SesionFamiliar,
 } from '../../../compartido/sesion/sesionFamiliar';
 import { clienteMemoria, relojYprogramador } from '../../auth/__tests__/soporte';
+import { MENSAJE_FALLO_GUARDANDO } from '../../auth/ui/useLoginFamiliar';
 import { crearAutenticacion } from '../../auth/datos/autenticacionApi';
 import type { PuertosArranqueFamiliar } from '../useArranqueFamiliar';
 import { useArranqueFamiliar } from '../useArranqueFamiliar';
@@ -95,6 +96,15 @@ function meCerrada(): void {
 }
 
 describe('useArranqueFamiliar · el arranque asíncrono decide (S2, S13)', () => {
+  it('antes de decidir hay un estado de carga: arrancando (G2)', () => {
+    const n = nudo();
+    const { result } = renderHook(() => useArranqueFamiliar(n.opciones));
+
+    // La lectura de la bóveda corre async: el PRIMER estado existe y decide.
+    // La mutación de estado inicial `login` queda roja acá.
+    expect(result.current.arranque.tipo).toBe('arrancando');
+  });
+
   it('sin sesión abre el login y no pregunta al servidor', async () => {
     const n = nudo();
     const { result } = renderHook(() => useArranqueFamiliar(n.opciones));
@@ -141,6 +151,33 @@ describe('useArranqueFamiliar · el arranque asíncrono decide (S2, S13)', () =>
   });
 });
 
+describe('useArranqueFamiliar · la salida ocurre aunque la limpieza falle (C2/G8)', () => {
+  it('borrarSesion que rechaza en el arranque (sv inválido) ⇒ se llega igual al login (C2)', async () => {
+    const n = nudo(true);
+    meCerrada();
+    // La limpieza que no puede escribir (como un Keystore real que se niega).
+    n.opciones.borrarSesion = () => Promise.reject(new Error('el almacén rechazó el borrado'));
+    const { result } = renderHook(() => useArranqueFamiliar(n.opciones));
+
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('login'), { timeout: 2000 });
+    expect(n.contarMe()).toBe(1); // sin bucle
+  });
+
+  it('borrarSesion que rechaza al cerrar sesión ⇒ se llega igual al login (C2/G8)', async () => {
+    const n = nudo(true);
+    meOk();
+    n.opciones.borrarSesion = () => Promise.reject(new Error('el almacén rechazó el borrado'));
+    const { result } = renderHook(() => useArranqueFamiliar(n.opciones));
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('panel'));
+
+    await act(async () => {
+      await result.current.cerrarSesionYVolverAlLogin();
+    });
+
+    expect(result.current.arranque.tipo).toBe('login');
+  });
+});
+
 describe('useArranqueFamiliar · login guarda en la bóveda del cuidador (P1 T1, S1)', () => {
   it('un login correcto termina en panel con el token en la bóveda', async () => {
     const n = nudo();
@@ -158,6 +195,31 @@ describe('useArranqueFamiliar · login guarda en la bóveda del cuidador (P1 T1,
     await waitFor(() => expect(result.current.arranque.tipo).toBe('panel'));
     const guardada = await servirSesionFamiliar(n.bodega.almacen, n.bodega.secretos);
     expect(guardada).toMatchObject({ token: 'jwt-nuevo' });
+  });
+
+  it('guardarSesion que rechaza ⇒ NUNCA panel: vuelve al login con el mensaje de la bóveda (C3/G7)', async () => {
+    const n = nudo();
+    memoria.responder('POST /api/auth/login', 200, {
+      token: 'jwt-nuevo',
+      user: { id: 'u1', email: 'ana@x.com', fullName: 'Ana María', role: 'CAREGIVER' },
+    });
+    n.opciones.guardarSesion = () => Promise.reject(new Error('el almacén de secretos rechazó el guardado'));
+    const { result } = renderHook(() => useArranqueFamiliar(n.opciones));
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('login'));
+
+    act(() => {
+      result.current.login.enviar('ana@x.com', 'clave1234');
+    });
+
+    await waitFor(() => expect(result.current.login.estado.tipo).toBe('error'));
+    expect(result.current.login.estado).toMatchObject({
+      mensaje: MENSAJE_FALLO_GUARDANDO,
+      salida: 'corregir',
+    });
+    // Sin sesión persistida NO se entra al panel (G7).
+    expect(result.current.arranque.tipo).toBe('login');
+    const guardada = await servirSesionFamiliar(n.bodega.almacen, n.bodega.secretos);
+    expect(guardada).toBeNull();
   });
 });
 
@@ -212,6 +274,49 @@ describe('useArranqueFamiliar · registro y 403 navegan a la pendiente (S5, S12)
         enviado: true,
       }),
     );
+  });
+});
+
+describe('useArranqueFamiliar · las salidas secundarias aterrizan en el login (C8)', () => {
+  it('registro → «Ya tengo cuenta» vuelve al login sin matar la app', async () => {
+    const n = nudo();
+    const { result } = renderHook(() => useArranqueFamiliar(n.opciones));
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('login'));
+
+    act(() => {
+      result.current.login.irACrearCuenta();
+    });
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('registro'));
+
+    act(() => {
+      result.current.registro.volverAlLogin();
+    });
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('login'));
+  });
+
+  it('pendiente → «Ya tengo cuenta» vuelve al login sin matar la app', async () => {
+    const n = nudo();
+    memoria.responder('POST /api/auth/register', 201, {
+      user: { id: 'u1', email: 'ana@x.com', fullName: 'Ana María', role: 'CAREGIVER' },
+      verificationSent: true,
+    });
+    const { result } = renderHook(() => useArranqueFamiliar(n.opciones));
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('login'));
+
+    act(() => {
+      result.current.login.irACrearCuenta();
+    });
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('registro'));
+
+    act(() => {
+      result.current.registro.enviar('Ana María', 'ana@x.com', 'clave1234', true);
+    });
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('pendiente'));
+
+    act(() => {
+      result.current.pendiente.yaTengoCuenta();
+    });
+    await waitFor(() => expect(result.current.arranque.tipo).toBe('login'));
   });
 });
 

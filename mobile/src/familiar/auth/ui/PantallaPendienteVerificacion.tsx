@@ -19,6 +19,8 @@ export interface PropsPendiente {
   restante: number | null;
   alPedirOtroEnlace(): void;
   alEntrar(): void;
+  /** C8: la salida de la pantalla sin matar la app («Ya tengo cuenta»). */
+  alYaTengoCuenta(): void;
 }
 
 export function PantallaPendienteVerificacion({
@@ -27,6 +29,7 @@ export function PantallaPendienteVerificacion({
   restante,
   alPedirOtroEnlace,
   alEntrar,
+  alYaTengoCuenta,
 }: PropsPendiente): ReactElement {
   return (
     <View style={estilos.pantalla}>
@@ -38,7 +41,13 @@ export function PantallaPendienteVerificacion({
         <TextoCuerpo>{estado.enviado ? 'Te enviamos el enlace de verificación.' : 'El enlace todavía no salió.'}</TextoCuerpo>
       ) : null}
       {estado.tipo === 'pendiente' ? (
-        <TextoCuerpo>{`Lo mandamos a ${correo}.`}</TextoCuerpo>
+        // C10: el estado vacío declarado: sin correo no se muestra una línea
+        // rota («Lo mandamos a »); se dice qué falta.
+        <TextoCuerpo>
+          {correo.trim() === ''
+            ? 'No sabemos a qué correo llegó el enlace.'
+            : `Lo mandamos a ${correo}.`}
+        </TextoCuerpo>
       ) : null}
       {estado.tipo === 'reenviando' ? (
         // RG-4: la espera con texto, no spinner desnudo.
@@ -89,6 +98,20 @@ export function PantallaPendienteVerificacion({
             </Text>
           </Pressable>
         )}
+        {/* C8: la salida de la pantalla sin matar la app. */}
+        {estado.tipo !== 'confirmado' ? (
+          <Pressable
+            style={[estilos.boton, estilos.botonSecundario]}
+            accessibilityRole="button"
+            accessibilityLabel="Ya tengo cuenta"
+            accessibilityHint="Va al login para entrar con tu cuenta"
+            onPress={alYaTengoCuenta}
+          >
+            <Text style={estilos.textoSecundario} allowFontScaling>
+              Ya tengo cuenta
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -157,6 +180,16 @@ const estilos = StyleSheet.create({
   textoPrincipal: {
     fontSize: tipografia.cuerpo,
     color: colores.fondo,
+    lineHeight: tipografia.cuerpo * tipografia.interlineado,
+  },
+  botonSecundario: {
+    backgroundColor: colores.superficie,
+    borderWidth: 1,
+    borderColor: colores.tintaSecundaria,
+  },
+  textoSecundario: {
+    fontSize: tipografia.cuerpo,
+    color: colores.tinta,
     lineHeight: tipografia.cuerpo * tipografia.interlineado,
   },
 });

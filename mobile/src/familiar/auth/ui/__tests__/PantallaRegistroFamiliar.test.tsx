@@ -4,9 +4,10 @@ import { PantallaRegistroFamiliar, type PropsPantallaRegistro } from '../Pantall
 import type { EstadoRegistro } from '../useRegistroFamiliar';
 
 /**
- * P2 en pantalla (S4, S5, S6, S14): el casillero de la Ley 1581 nace
+ * P2 en pantalla (S4, S5, S6, S14, C1, C8): el casillero de la Ley 1581 nace
  * desmarcado, los tres 400 caen junto al campo y todo control lleva rol,
- * etiqueta y pista.
+ * etiqueta y pista. C1: el botón de alta DICE LA VERDAD — queda deshabilitado
+ * sin casillero y mientras envía, y `accessibilityState` lo anuncia igual.
  */
 
 function propsPor(estado: EstadoRegistro): PropsPantallaRegistro {
@@ -21,6 +22,7 @@ function propsPor(estado: EstadoRegistro): PropsPantallaRegistro {
     alCambiarClave: jest.fn(),
     alCambiarAcepta: jest.fn(),
     alCrearCuenta: jest.fn(),
+    alVolverALogin: jest.fn(),
   };
 }
 
@@ -47,18 +49,31 @@ describe('PantallaRegistroFamiliar · el casillero de la Ley 1581 (S4)', () => {
     expect(props.alCambiarAcepta).toHaveBeenCalledTimes(1);
   });
 
-  it('sin casillero, el botón sigue llamando y la red la bloquea el gancho (S4 en la puerta derecha)', () => {
+  it('sin casillero: el botón queda DESHABILITADO y no llama, y lo anuncia (C1)', () => {
+    // REESCRITO (C1): antes pinneaba el defecto («el botón sigue llamando»);
+    // ahora pinnea la corrección — TalkBack lee un botón deshabilitado que
+    // de verdad lo está.
     const props = propsPor({ tipo: 'escribiendo' });
     render(<PantallaRegistroFamiliar {...props} />);
 
-    fireEvent(screen.getByRole('button', { name: 'Crear cuenta' }), 'onPress');
-    expect(props.alCrearCuenta).toHaveBeenCalledTimes(1);
+    const boton = screen.getByRole('button', { name: 'Crear cuenta' });
+    expect(boton.props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(boton);
+    expect(props.alCrearCuenta).not.toHaveBeenCalled();
+  });
+
+  it('sin casillero, tocar Crear cuenta dice qué falta, no silencio (C1)', () => {
+    const props = propsPor({ tipo: 'error', mensaje: 'Marcá la casilla para continuar', campo: 'terminos' });
+    render(<PantallaRegistroFamiliar {...props} />);
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByText('Marcá la casilla para continuar')).toBeTruthy();
   });
 });
 
 describe('PantallaRegistroFamiliar · los cuatro estados (RG-4)', () => {
-  it('escribiendo: tres campos con etiqueta, el botón habilitado', () => {
-    render(<PantallaRegistroFamiliar {...propsPor({ tipo: 'escribiendo' })} />);
+  it('escribiendo con casillero marcado: el botón queda habilitado', () => {
+    render(<PantallaRegistroFamiliar {...propsPor({ tipo: 'escribiendo' })} acepta />);
 
     expect(screen.getByRole('header', { name: 'Crear tu cuenta' })).toBeTruthy();
     for (const nombre of ['Nombre completo', 'Correo', 'Clave']) {
@@ -68,11 +83,15 @@ describe('PantallaRegistroFamiliar · los cuatro estados (RG-4)', () => {
     expect(boton.props.accessibilityState).toMatchObject({ disabled: false });
   });
 
-  it('enviando: el texto va y el botón no se deshabilita (RFN-2.1)', () => {
-    render(<PantallaRegistroFamiliar {...propsPor({ tipo: 'enviando' })} />);
+  // REESCRITO (C1): antes pinneaba el defecto («el botón no se deshabilita»,
+  // citando RFN-2.1, que no habla de botones); ahora el `enviando` deshabilita
+  // el botón y lo anuncia — mientras el envío vuela, no hay segundo envío.
+  it('enviando: el texto va y el botón queda deshabilitado y lo anuncia (C1)', () => {
+    render(<PantallaRegistroFamiliar {...propsPor({ tipo: 'enviando' })} acepta />);
 
     expect(screen.getByText('Creando tu cuenta...')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Crear cuenta' }).props.accessibilityState).toMatchObject({ disabled: false });
+    const boton = screen.getByRole('button', { name: 'Crear cuenta' });
+    expect(boton.props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it('exito: no hay pantalla, el navegador ya pasó a la pendiente (RG-4)', () => {
@@ -151,5 +170,18 @@ describe('accesibilidad del registro (S14, RG-6)', () => {
     const boton = screen.getByRole('button', { name: 'Crear cuenta' });
     const plano = StyleSheet.flatten(boton.props.style) as Record<string, unknown>;
     expect(Number(plano.minHeight)).toBeGreaterThanOrEqual(48);
+  });
+});
+
+describe('PantallaRegistroFamiliar · la salida del alta (C8)', () => {
+  it('«Ya tengo cuenta» es un control secundario con rol, etiqueta y pista', () => {
+    const props = propsPor({ tipo: 'escribiendo' });
+    render(<PantallaRegistroFamiliar {...props} />);
+
+    const salida = screen.getByRole('button', { name: 'Ya tengo cuenta' });
+    expect(salida.props.accessibilityLabel).toBe('Ya tengo cuenta');
+    expect(salida.props.accessibilityHint).toBeTruthy();
+    fireEvent.press(salida);
+    expect(props.alVolverALogin).toHaveBeenCalledTimes(1);
   });
 });

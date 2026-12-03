@@ -75,6 +75,32 @@ describe('PantallaLoginFamiliar · los cuatro estados (RG-4)', () => {
     expect(screen.getByLabelText('Clave').props.secureTextEntry).toBe(true);
   });
 
+  it('guardando: la espera tiene texto — nunca pantalla en blanco (C3)', () => {
+    render(
+      <PantallaLoginFamiliar
+        {...propsPor({ tipo: 'guardando' })}
+        correo="ana@x.com"
+        clave="clave1234"
+      />,
+    );
+
+    expect(screen.getByText('Guardando tu sesión...')).toBeTruthy();
+  });
+
+  it('bloqueado: el botón queda deshabilitado y no se puede golpear (C4)', () => {
+    render(
+      <PantallaLoginFamiliar
+        {...propsPor({ tipo: 'error', mensaje: 'Bloqueamos tu cuenta por demasiados intentos fallidos.', salida: 'corregir', bloqueado: true })}
+        restante={900}
+        correo="ana@x.com"
+        clave="clave1234"
+      />,
+    );
+
+    const entrar = screen.getByRole('button', { name: 'Entrar' });
+    expect(entrar.props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
   it('exito: no hay pantalla, la sesión ya está y el navegador va al panel (RG-4)', () => {
     const vista = render(<PantallaLoginFamiliar {...propsPor({ tipo: 'exito' })} />);
     expect(vista.toJSON()).toBeNull();

@@ -19,6 +19,7 @@ function propsPor(estado: EstadoPendiente): PropsPendiente {
     restante: null,
     alPedirOtroEnlace: jest.fn(),
     alEntrar: jest.fn(),
+    alYaTengoCuenta: jest.fn(),
   };
 }
 
@@ -39,6 +40,15 @@ describe('PantallaPendienteVerificacion · estado pendiente del registro (S7, RF
     expect(screen.getByText('El enlace todavía no salió.')).toBeTruthy();
     // El reenvío es la salida en los dos casos.
     expect(screen.getByRole('button', { name: 'Pedir otro enlace' })).toBeTruthy();
+  });
+
+  it('sin correo no hay línea rota: el estado vacío se declara (C10)', () => {
+    render(
+      <PantallaPendienteVerificacion {...propsPor({ tipo: 'pendiente', enviado: false })} correo="" />,
+    );
+
+    expect(screen.getByText('No sabemos a qué correo llegó el enlace.')).toBeTruthy();
+    expect(screen.queryByText(/Lo mandamos a/)).toBeNull();
   });
 });
 
@@ -94,6 +104,16 @@ describe('PantallaPendienteVerificacion · enlace vencido y confirmado (S7, S8)'
 });
 
 describe('accesibilidad de la pendiente (S14, RG-6)', () => {
+  it('la salida «Ya tengo cuenta» lleva rol, etiqueta y pista (C8)', () => {
+    const props = propsPor({ tipo: 'pendiente', enviado: true });
+    render(<PantallaPendienteVerificacion {...props} />);
+
+    const salida = screen.getByRole('button', { name: 'Ya tengo cuenta' });
+    expect(salida.props.accessibilityHint).toBeTruthy();
+    fireEvent.press(salida);
+    expect(props.alYaTengoCuenta).toHaveBeenCalledTimes(1);
+  });
+
   it('todo control lleva rol, etiqueta y pista', () => {
     const props = propsPor({ tipo: 'pendiente', enviado: true });
     render(<PantallaPendienteVerificacion {...props} />);

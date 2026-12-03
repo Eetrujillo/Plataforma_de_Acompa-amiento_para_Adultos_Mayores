@@ -1,7 +1,6 @@
 import {
   colapsarEspacios,
   esClaveValida,
-  esCorreoValido,
   normalizarCorreo,
   campoDeErrorRegistro,
 } from '../normalizar';
@@ -36,13 +35,6 @@ describe('normalizar los datos del registro/entrada (S5, S6)', () => {
     expect(esClaveValida('12345678')).toBe(false);
     // Demasiado corta.
     expect(esClaveValida('abc1')).toBe(false);
-  });
-
-  it('el formato de correo que el cliente ayuda a mirar', () => {
-    expect(esCorreoValido('ana@x.com')).toBe(true);
-    expect(esCorreoValido('ana@x')).toBe(false);
-    expect(esCorreoValido('@x.com')).toBe(false);
-    expect(esCorreoValido('ana.x.com')).toBe(false);
   });
 });
 

@@ -1,6 +1,9 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import type { RespuestaRegistro } from '../../datos/puertoAutenticacion';
-import { useRegistroFamiliar } from '../useRegistroFamiliar';
+import {
+  MENSAJE_SIN_CONSENTIMIENTO,
+  useRegistroFamiliar,
+} from '../useRegistroFamiliar';
 import { errorDe } from '../../__tests__/soporte';
 
 /**
@@ -44,15 +47,21 @@ function enviar(result: { current: { enviar: (datos: Datos) => void } }, datos: 
   });
 }
 
-describe('useRegistroFamiliar · sin consentimiento la red no sale (S4)', () => {
-  it('con el casillero desmarcado no se llama al puerto y el estado no cambia', () => {
+describe('useRegistroFamiliar · sin consentimiento la red no sale (S4) y se dice qué falta (C1)', () => {
+  // ACTUALIZADO (C1): antes el estado no cambiaba (no-op silencioso); ahora
+  // el respuesta es una frase junto al casillero, y el pedido nunca sale.
+  it('con el casillero desmarcado no se llama al puerto y se dice qué falta', () => {
     const n = nudo();
     const { result } = renderHook(() => useRegistroFamiliar({ registrarme: n.registrarme, alRegistrarme: jest.fn(r => n.registrados.push(r)) }));
 
     enviar(result, { acepta: false });
 
     expect(n.registrarme).not.toHaveBeenCalled();
-    expect(result.current.estado.tipo).toBe('escribiendo');
+    expect(result.current.estado).toEqual({
+      tipo: 'error',
+      mensaje: MENSAJE_SIN_CONSENTIMIENTO,
+      campo: 'terminos',
+    });
   });
 
   it('el elemento del cuerpo de la Ley 1581 es exactamente acceptedTerms: true', async () => {

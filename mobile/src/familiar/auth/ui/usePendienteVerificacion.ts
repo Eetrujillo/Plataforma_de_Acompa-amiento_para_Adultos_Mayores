@@ -57,18 +57,25 @@ export function usePendienteVerificacion(opciones: OpcionesUsePendienteVerificac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opciones.correo]);
 
-  /** La ventana de reenvío terminó: el botón vuelve a estar disponible. */
+  /**
+   * La ventana de reenvío terminó: el botón vuelve a estar disponible.
+   * C5: el updater de `setEstado` queda puro — el `setSegundos(null)` vive
+   * en el cuerpo del efecto. C6: al vencer la ventana el estado VUELVE a
+   * lo que el registro dijo: si `verificationSent` fue false, no mentir
+   * con un «enviado» que nunca ocurrió.
+   */
   useEffect(() => {
     if (restante !== null) {
       return;
     }
+    setSegundos(null);
     setEstado(previo => {
       if (previo.tipo === 'error' && previo.bloqueado) {
-        setSegundos(null);
-        return { tipo: 'pendiente', enviado: true };
+        return { tipo: 'pendiente', enviado: opciones.enviado ?? true };
       }
       return previo;
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restante]);
 
   const pedirOtroEnlace = useCallback((): void => {

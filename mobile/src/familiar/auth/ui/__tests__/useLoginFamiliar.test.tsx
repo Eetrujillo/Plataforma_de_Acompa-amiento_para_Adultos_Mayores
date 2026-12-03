@@ -1,8 +1,11 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { ErrorSinConexion } from '../../../../compartido/http/errores';
 import type { SesionRecibida } from '../../datos/puertoAutenticacion';
-import type { OpcionesUseLoginFamiliar } from '../useLoginFamiliar';
-import { useLoginFamiliar } from '../useLoginFamiliar';
+import {
+  MENSAJE_FALLO_GUARDANDO,
+  type OpcionesUseLoginFamiliar,
+  useLoginFamiliar,
+} from '../useLoginFamiliar';
 import { errorDe, relojYprogramador } from '../../__tests__/soporte';
 
 /**
@@ -43,7 +46,81 @@ function nudo(fallo?: unknown): {
   return { opciones, avanzar: relojDoble.avanzar, entradas };
 }
 
-describe('useLoginFamiliar · la 401 es UNA frase genérica, sin campo (S10)', () => {
+describe('useLoginFamiliar · el éxito exige la sesión persistida (C3/G7)', () => {
+  it('guardarSesion que rechaza ⇒ NUNCA exito: vuelve con el mensaje de la bóveda, no «sin conexión»', async () => {
+    const relojDoble = relojYprogramador();
+    const { result } = renderHook(() =>
+      useLoginFamiliar({
+        iniciarSesion: jest.fn(() => Promise.resolve(RESPUESTA)),
+        alIniciarSesion: jest.fn(() => Promise.reject(new Error('el almacén de secretos rechazó el guardado del token'))),
+        reloj: relojDoble.reloj,
+        programador: relojDoble.programador,
+      }),
+    );
+
+    act(() => {
+      result.current.enviar('ana@x.com', 'clave1234');
+    });
+    await waitFor(() => expect(result.current.estado.tipo).toBe('error'));
+
+    expect(result.current.estado).toEqual({
+      tipo: 'error',
+      mensaje: MENSAJE_FALLO_GUARDANDO,
+      salida: 'corregir',
+      bloqueado: false,
+    });
+  });
+
+  it('mientras la sesión se guarda hay texto (`guardando`), no un exito prematuro (C3)', async () => {
+    const relojDoble = relojYprogramador();
+    let liberarGuardado: () => void = () => undefined;
+    const sesionGuardada = new Promise<void>(resolver => {
+      liberarGuardado = resolver;
+    });
+    const { result } = renderHook(() =>
+      useLoginFamiliar({
+        iniciarSesion: jest.fn(() => Promise.resolve(RESPUESTA)),
+        alIniciarSesion: () => sesionGuardada,
+        reloj: relojDoble.reloj,
+        programador: relojDoble.programador,
+      }),
+    );
+
+    act(() => {
+      result.current.enviar('ana@x.com', 'clave1234');
+    });
+    await waitFor(() => expect(result.current.estado.tipo).toBe('guardando'));
+    expect(result.current.estado).not.toMatchObject({ tipo: 'exito' });
+
+    act(() => {
+      liberarGuardado();
+    });
+    await waitFor(() => expect(result.current.estado.tipo).toBe('exito'));
+  });
+});
+
+describe('useLoginFamiliar · durante el bloqueo no se disparan pedidos (C4)', () => {
+  it('con el bloqueo vigente, `enviar` no hace nada: cero POST (C4)', async () => {
+    const n = nudo(errorDe(429, 'ACCOUNT_LOCKED', MENSAJE_BLOQUEO, { retryAfterSeconds: 900 }));
+    const { result } = renderHook(() => useLoginFamiliar(n.opciones));
+
+    act(() => {
+      result.current.enviar('ana@x.com', 'otra-clave');
+    });
+    await waitFor(() => expect(result.current.restante).toBe(900));
+    expect(result.current.estado).toMatchObject({ bloqueado: true });
+
+    act(() => n.avanzar(1_000));
+    act(() => {
+      result.current.enviar('ana@x.com', 'otra-clave');
+      result.current.enviar('ana@x.com', 'otra-clave');
+    });
+
+    expect(n.opciones.iniciarSesion).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useLoginFamiliar · el 401 es UNA frase genérica, sin campo (S10)', () => {
   it('un 401 muestra «Credenciales inválidas» sin bloqueo ni salida extra', async () => {
     const n = nudo(errorDe(401, 'UNAUTHORIZED', MENSAJE_401));
     const { result } = renderHook(() => useLoginFamiliar(n.opciones));
@@ -96,6 +173,20 @@ describe('useLoginFamiliar · los dos bloqueos son distintos y con cuenta (S11)'
     });
   });
 
+  it('el 429 de cuenta bloqueada SIN ventana en el sobre usa el criterio del contrato: 900 (G6)', async () => {
+    const n = nudo(errorDe(429, 'ACCOUNT_LOCKED', MENSAJE_BLOQUEO));
+    const { result } = renderHook(() => useLoginFamiliar(n.opciones));
+
+    act(() => {
+      result.current.enviar('ana@x.com', 'otra-clave');
+    });
+    await waitFor(() => expect(result.current.estado.tipo).toBe('error'));
+
+    expect(result.current.estado).toMatchObject({ mensaje: MENSAJE_BLOQUEO, bloqueado: true });
+    // RF-1.4: ~15:00, no otro tope (la mutación de 60 queda roja).
+    expect(result.current.restante).toBe(900);
+  });
+
   it('el 429 de red muestra SU mensaje (distinto) y SU propia ventana', async () => {
     const n = nudo(errorDe(429, 'TOO_MANY_REQUESTS', MENSAJE_RED, { retryAfterSeconds: 900 }));
     const { result } = renderHook(() => useLoginFamiliar(n.opciones));
@@ -108,6 +199,26 @@ describe('useLoginFamiliar · los dos bloqueos son distintos y con cuenta (S11)'
     expect(result.current.estado).toMatchObject({ mensaje: MENSAJE_RED });
     expect(result.current.estado).not.toMatchObject({ mensaje: MENSAJE_BLOQUEO });
     expect(result.current.restante).toBe(900);
+  });
+});
+
+describe('useLoginFamiliar · un 400 de formato tiene su camino (RF-1.6/G9)', () => {
+  it('400 INVALID_EMAIL muestra el mensaje del sobre, sin pista de campo ni bloqueo (G9)', async () => {
+    const n = nudo(errorDe(400, 'INVALID_EMAIL', 'El correo no tiene el formato valido'));
+    const { result } = renderHook(() => useLoginFamiliar(n.opciones));
+
+    act(() => {
+      result.current.enviar('ana@x.com', 'clave1234');
+    });
+    await waitFor(() => expect(result.current.estado.tipo).toBe('error'));
+
+    expect(result.current.estado).toEqual({
+      tipo: 'error',
+      mensaje: 'El correo no tiene el formato valido',
+      salida: 'corregir',
+      bloqueado: false,
+    });
+    expect(result.current.restante).toBeNull();
   });
 });
 

@@ -26,7 +26,8 @@ vínculo del adulto mayor (P10, ya construido) no se puede probar de punta a pun
 `CLAVES.sesionSenior`. El familiar necesita otra forma (`{token, usuario: {id, email, fullName}}`),
 así que se agrega **su propio servicio de Keychain** (`acompanamiento.sesion-familiar`) y su propia
 clave de metadato, compartiendo el adaptador: dos binarios, dos sesiones, una sola implementación de
-bóveda. Guardar el JWT del familiar en MMKV sin cifrar es exactamente lo que RG-3 prohíbe.
+bóveda. Guardar el JWT del familiar en MMKV —plano o cifrado— es lo que RG-3
+(enmendado) prohíbe: estos tokens viven en la bóveda del Keystore, no en MMKV.
 
 **S2** — **El token no se lee del almacén para decidir si hay sesión: se decide con el arranque
 asíncrono.** Igual que en el senior (S5 de HU-009), la lectura de la bóveda es asíncrona y hay un

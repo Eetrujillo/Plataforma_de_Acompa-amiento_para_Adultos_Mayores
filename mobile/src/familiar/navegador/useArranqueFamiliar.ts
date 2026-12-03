@@ -54,12 +54,16 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
   registro: {
     estado: EstadoRegistro;
     enviar(nombre: string, correo: string, clave: string, acepta: boolean): void;
+    /** C8: la salida del alta («Ya tengo cuenta») sin matar la app. */
+    volverAlLogin(): void;
   };
   pendiente: {
     estado: EstadoPendiente;
     restante: number | null;
     pedirOtroEnlace(): void;
     entrar(): void;
+    /** C8: la salida de la pendiente («Ya tengo cuenta») sin matar la app. */
+    yaTengoCuenta(): void;
   };
   reintentarArranque(): void;
   /** S12: el 401 del panel cierra la sesión (bóveda incluida) y vuelve al login. */
@@ -108,9 +112,16 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
         if (error instanceof ErrorDelContrato && error.estado === 401) {
           // S2/S13: `sv` inválido o token vencido → limpiar, ir al login y
           // NO reintentar; el arranque no vuelve a preguntar solo.
-          await puertos.borrarSesion();
-          if (vigente) {
-            setArranque({ tipo: 'login' });
+          // C2: la transición al login pasa SIEMPRE, en `finally`; que la
+          // limpieza falle se registra, no bloquea la salida.
+          try {
+            await puertos.borrarSesion();
+          } catch {
+            console.warn('La limpieza de la sesión falló; se sale al login igual.');
+          } finally {
+            if (vigente) {
+              setArranque({ tipo: 'login' });
+            }
           }
           return;
         }
@@ -176,6 +187,14 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
   }, []);
 
   /**
+   * C8: las dos salidas secundarias —del alta y de la pendiente— aterrizan
+   * en el login; el efecto de estados vuelve a casa cada pantalla remitida.
+   */
+  const volverAlLogin = useCallback(() => {
+    setArranque({ tipo: 'login' });
+  }, []);
+
+  /**
    * S12: la única salida de la 403. El correo que sirvió es el que ya
    * escribió la persona en el login — sin sesión vigente y sin limpiar la
    * racha de intentos del servidor—.
@@ -198,10 +217,17 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
    * S12: un 401 adentro del panel (la sesión dejó de valer) cierra la
    * sesión la bóveda entera y vuelve al login — nunca deja el panel
    * mostrando una lista vacía que parezca «no tenés adultos mayores».
+   * C2: la transición ocurre SIEMPRE, en `finally`; que la limpieza falle
+   * se registra, no bloquea la salida.
    */
   const cerrarSesionYVolverAlLogin = useCallback(async (): Promise<void> => {
-    await puertos.borrarSesion();
-    setArranque({ tipo: 'login' });
+    try {
+      await puertos.borrarSesion();
+    } catch {
+      console.warn('La limpieza de la sesión falló al cerrar; se va al login igual.');
+    } finally {
+      setArranque({ tipo: 'login' });
+    }
   }, [puertos]);
 
   return {
@@ -217,12 +243,14 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
       estado: registro.estado,
       enviar: (nombre, correo, clave, acepta) =>
         registro.enviar({ nombre, correo, clave, acepta }),
+      volverAlLogin,
     },
     pendiente: {
       estado: pendiente.estado,
       restante: pendiente.restante,
       pedirOtroEnlace: pendiente.pedirOtroEnlace,
       entrar: pendiente.entrar,
+      yaTengoCuenta: volverAlLogin,
     },
     reintentarArranque,
     cerrarSesionYVolverAlLogin,

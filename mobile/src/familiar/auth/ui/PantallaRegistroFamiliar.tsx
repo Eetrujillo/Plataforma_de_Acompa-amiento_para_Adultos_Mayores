@@ -21,6 +21,8 @@ export interface PropsPantallaRegistro {
   alCambiarClave(valor: string): void;
   alCambiarAcepta(): void;
   alCrearCuenta(): void;
+  /** C8: la salida del alta sin matar la app («Ya tengo cuenta»). */
+  alVolverALogin(): void;
 }
 
 export function PantallaRegistroFamiliar({
@@ -34,12 +36,16 @@ export function PantallaRegistroFamiliar({
   alCambiarClave,
   alCambiarAcepta,
   alCrearCuenta,
+  alVolverALogin,
 }: PropsPantallaRegistro): ReactElement | null {
   if (estado.tipo === 'exito') {
     // El éxito no dibuja: el navegador lleva a la pantalla pendiente (S5).
     return null;
   }
 
+  /** C1: la verdad del botón, derivada una sola vez. */
+  const faltaConsentimiento = !acepta;
+  const enVuelo = estado.tipo === 'enviando';
 
   return (
     <View style={estilos.pantalla}>
@@ -59,7 +65,6 @@ export function PantallaRegistroFamiliar({
           accessibilityHint="Como quieres que aparezcas en la app"
           autoComplete="name"
         />
-        {estado.tipo === 'error' && estado.campo === 'nombre' ? <Alerta mensaje={estado.mensaje} /> : null}
       </View>
 
       <View style={estilos.grupoCampo}>
@@ -116,17 +121,35 @@ export function PantallaRegistroFamiliar({
 
       {estado.tipo === 'error' && estado.campo === null ? <Alerta mensaje={estado.mensaje} /> : null}
 
+      {/*
+        C1: el botón dice la verdad — queda deshabilitado mientras falte el
+        consentimiento o el envío esté en vuelo, y `accessibilityState` lo
+        anuncia igual. Sin casillero, la frase de qué falta sale del gancho
+        y queda junto al casillero; no hay no-op silencioso.
+      */}
       <Pressable
         style={[estilos.boton, estilos.botonPrincipal]}
         accessibilityRole="button"
         accessibilityLabel="Crear cuenta"
         accessibilityHint="Envía el registro con el consentimiento marcado"
-        accessibilityState={{ disabled: false }}
-        disabled={false}
+        accessibilityState={{ disabled: faltaConsentimiento || enVuelo }}
+        disabled={faltaConsentimiento || enVuelo}
         onPress={alCrearCuenta}
       >
         <Text style={estilos.textoPrincipal} allowFontScaling>
           {estado.tipo === 'enviando' ? 'Creando tu cuenta...' : 'Crear cuenta'}
+        </Text>
+      </Pressable>
+      {/* C8: la salida del alta sin matar la app. */}
+      <Pressable
+        style={[estilos.boton, estilos.botonSecundario]}
+        accessibilityRole="button"
+        accessibilityLabel="Ya tengo cuenta"
+        accessibilityHint="Va al login para entrar con tu cuenta"
+        onPress={alVolverALogin}
+      >
+        <Text style={estilos.textoSecundario} allowFontScaling>
+          Ya tengo cuenta
         </Text>
       </Pressable>
     </View>
@@ -203,6 +226,16 @@ const estilos = StyleSheet.create({
   textoPrincipal: {
     fontSize: tipografia.cuerpo,
     color: colores.fondo,
+    lineHeight: tipografia.cuerpo * tipografia.interlineado,
+  },
+  botonSecundario: {
+    backgroundColor: colores.superficie,
+    borderWidth: 1,
+    borderColor: colores.tintaSecundaria,
+  },
+  textoSecundario: {
+    fontSize: tipografia.cuerpo,
+    color: colores.tinta,
     lineHeight: tipografia.cuerpo * tipografia.interlineado,
   },
 });

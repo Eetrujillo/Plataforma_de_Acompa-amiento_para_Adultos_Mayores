@@ -23,17 +23,14 @@ export function esClaveValida(clave: string): boolean {
   return clave.length >= 8 && /[A-Za-z]/.test(clave) && /\d/.test(clave);
 }
 
-/** Chequeo de formato barato: el formato bueno lo decide el servidor. */
-export function esCorreoValido(correo: string): boolean {
-  return /.+@.+\..+/.test(correo.trim());
-}
-
 /**
- * S6: los tres 400 del registro muestran su mensaje junto al campo que
+ * S6: los 400 del registro muestran su mensaje junto al campo que
  * corresponde. `TERMS_NOT_ACCEPTED` apunta al casillero de la Ley 1581; un
- * código que no enumera el contrato no apunta a ningún campo.
+ * código que no enumera el contrato no apunta a ningún campo. C7: el
+ * registro no tiene campo «nombre» con 400 propio — el contrato no lo
+ * senala—, así que no queda ninguna rama inalcanzable.
  */
-export function campoDeErrorRegistro(codigo: string): 'nombre' | 'correo' | 'clave' | 'terminos' | null {
+export function campoDeErrorRegistro(codigo: string): 'correo' | 'clave' | 'terminos' | null {
   switch (codigo) {
     case 'INVALID_EMAIL':
     case 'EMAIL_ALREADY_REGISTERED':
