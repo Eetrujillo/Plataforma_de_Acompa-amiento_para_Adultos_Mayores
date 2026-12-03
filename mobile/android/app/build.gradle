@@ -6,6 +6,17 @@ apply plugin: "com.facebook.react"
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
+/**
+ * Dos binarios, dos entry points (F2 del andamiaje). El entry file se elige por
+ * propiedad de Gradle —`-Pbinario=adulto|familiar`— y el `applicationId` por
+ * flavor, para que los dos APK convivan en el mismo teléfono sin pisarse.
+ * Sin la propiedad cae en `adulto`, que es el binario que abre primero.
+ */
+def binario = (findProperty('binario') ?: 'adulto').toString()
+if (!(binario in ['adulto', 'familiar'])) {
+    throw new GradleException("binario debe ser 'adulto' o 'familiar' (recibido: ${binario})")
+}
+
 react {
     /* Folders */
     //   The root of your project, i.e. where "package.json" lives. Default is '../..'
@@ -42,6 +53,12 @@ react {
     //   A list of extra flags to pass to the 'bundle' commands.
     //   See https://github.com/react-native-community/cli/blob/main/docs/commands.md#bundle
     // extraPackagerArgs = []
+
+    //   El entry se elige por `-Pbinario`: sin él, `index.adulto.js`.
+    entryFile = file("../../index.${binario}.js")
+    //   Con flavors, los debug se llaman `adultoDebug`/`familiarDebug`: sin esto
+    //   el build de debug también empaquetaría el JS y perdería el fast refresh.
+    debuggableVariants = ["adultoDebug", "familiarDebug"]
 
     /* Hermes Commands */
     //   The hermes compiler command to run. By default it is 'hermesc'
@@ -80,6 +97,20 @@ android {
     namespace "com.acompanamiento"
     defaultConfig {
         applicationId "com.acompanamiento"
+
+        // T7 del andamiaje: un paquete por binario. Mismo código, dos APK, dos
+        // entradas en el launcher; ninguno actualiza al otro.
+        flavorDimensions += "binario"
+        productFlavors {
+            adulto {
+                dimension "binario"
+                applicationId "com.acompanamiento.adulto"
+            }
+            familiar {
+                dimension "binario"
+                applicationId "com.acompanamiento.familiar"
+            }
+        }
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
