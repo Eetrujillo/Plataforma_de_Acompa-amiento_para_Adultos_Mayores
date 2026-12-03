@@ -277,3 +277,41 @@ mongoTest('S4: el índice único parcial rechaza una segunda alerta abierta del 
   const otra = await repo.create(alertFor({ activatedAt: LATER, reportedAt: LATER }));
   assert.ok(otra !== null, 'con la anterior atendida, una nueva alerta abierta entra');
 });
+
+// HU-026/S2 — el «Atendida» contra la base real: estado, quién y cuándo en UNA
+// sola escritura condicional sobre la alerta `ACTIVE`, `null` cuando no hay
+// ninguna abierta, y los dos instantes de la emergencia intactos.
+mongoTest('S2: attend cierra la alerta abierta con quién y cuándo, y es null sin abierta', async () => {
+  await clean();
+  const repo = createMongooseSosAlertRepository();
+  const abierta = await createdAlert(repo, alertFor());
+  const ACTOR = '507f1f77bcf86cd799439022';
+  const ATTENDED_AT = new Date('2026-11-05T20:45:00.000Z');
+
+  const atendida = await repo.attend(SENIOR_ID, ACTOR, ATTENDED_AT);
+  assert.ok(atendida !== null, 'había una alerta abierta y se cierra');
+  assert.equal(atendida.id, abierta.id);
+  assert.equal(atendida.status, 'ATTENDED');
+  assert.equal(atendida.attendedBy, ACTOR);
+  assert.equal(atendida.attendedAt?.toISOString(), ATTENDED_AT.toISOString());
+  // S2: la emergencia no se reescribe — sólo cambia el estado y quién la cerró.
+  assert.equal(atendida.activatedAt.toISOString(), NOW.toISOString());
+  assert.equal(atendida.reportedAt.toISOString(), NOW.toISOString());
+
+  // S2: sin abierta, `null` y ninguna escritura inventada (la alerta sigue
+  // siendo la misma, con su `attendedAt` original).
+  assert.equal(await repo.attend(SENIOR_ID, ACTOR, new Date('2026-11-05T21:00:00.000Z')), null);
+  assert.equal(await repo.findOpen(SENIOR_ID), null);
+  const guardada = await SosAlertModel.findById(abierta.id).lean();
+  assert.ok(guardada !== null);
+  assert.equal(guardada.status, 'ATTENDED');
+  assert.equal(guardada.attendedAt?.toISOString(), ATTENDED_AT.toISOString());
+  // Sin `timestamps` de Mongoose: el modelo no inventa `createdAt`/`updatedAt`.
+  assert.equal((guardada as { createdAt?: unknown }).createdAt, undefined);
+  assert.equal((guardada as { updatedAt?: unknown }).updatedAt, undefined);
+
+  // Un id mal formado no consulta (y no gana un 500 por el cast del driver).
+  assert.equal(await repo.attend('no-es-un-id', ACTOR, ATTENDED_AT), null);
+  assert.equal(await repo.attend(SENIOR_ID, 'no-es-un-id', ATTENDED_AT), null);
+  assert.equal(await repo.attend(OTHER_SENIOR_ID, ACTOR, ATTENDED_AT), null);
+});

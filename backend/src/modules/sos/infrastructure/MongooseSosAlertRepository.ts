@@ -1,4 +1,5 @@
 import { SosAlertModel } from '../../../shared/models/SosAlert.ts';
+import { SOS_STATUS_ACTIVE, SOS_STATUS_ATTENDED } from '../domain/sosAlert.ts';
 import type { SosAlertDocument, SosAlertRecord } from '../domain/sosAlert.ts';
 import type { SosAlertRepositoryPort } from '../application/SosAlertRepositoryPort.ts';
 
@@ -122,6 +123,33 @@ export function createMongooseSosAlertRepository(): SosAlertRepositoryPort {
           // Sólo la hora de activación: `reportedAt` queda del pedido que
           // CREÓ la alerta — es la hora de llegada, no del toque (S3).
           $set: { activatedAt },
+        },
+        { new: true },
+      );
+      return doc === null ? null : mapSosAlert(doc.toObject() as PersistedSosAlert);
+    },
+
+    // HU-026/S2 — el «Atendida» es UNA escritura condicional: el filtro exige la
+    // alerta `ACTIVE` del perfil y el `$set` mueve estado, quién y cuándo en la
+    // misma operación, así que no existe el estado intermedio «atendida sin
+    // quién». `null` significa que no había ninguna abierta (ya la atendió otro,
+    // o nunca hubo) y el caso de uso responde `{ alert: null }` sin escribir.
+    //
+    // El índice único parcial de `{ seniorId, status }` sólo cubre `ACTIVE`, así
+    // que esta transición LIBERA el perfil: la siguiente presión inserta una
+    // alerta nueva en vez de reabrir esta, que conserva su historia (S4).
+    async attend(
+      seniorId: string,
+      actorId: string,
+      attendedAt: Date,
+    ): Promise<SosAlertRecord | null> {
+      if (!HEX_OBJECT_ID.test(seniorId) || !HEX_OBJECT_ID.test(actorId)) return null;
+      const doc = await SosAlertModel.findOneAndUpdate(
+        { seniorId, status: SOS_STATUS_ACTIVE },
+        {
+          // S2: quién sale de la SESIÓN (el caso de uso pasa el id del actor) y
+          // cuándo del reloj del servidor leído una sola vez. Nunca del cuerpo.
+          $set: { status: SOS_STATUS_ATTENDED, attendedBy: actorId, attendedAt },
         },
         { new: true },
       );

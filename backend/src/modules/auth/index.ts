@@ -15,7 +15,10 @@ import type { PasswordResetStorePort } from './application/RequestPasswordReset.
 import type { AuthLogger, EmailSenderPort } from './application/EmailSenderPort.ts';
 import { JwtTokenService } from './infrastructure/JwtTokenService.ts';
 import { authMiddleware } from '../../shared/middlewares/authMiddleware.ts';
-import type { SessionUserReaderPort } from '../../shared/middlewares/authMiddleware.ts';
+import type {
+  SessionTokenVerifierPort,
+  SessionUserReaderPort,
+} from '../../shared/middlewares/authMiddleware.ts';
 import type { RequestHandler, Router } from 'express';
 
 export interface AuthDependencies {
@@ -77,6 +80,24 @@ export function buildSessionGuard(deps: AuthDependencies): RequestHandler {
     verifier: new JwtTokenService(deps.jwtSecret, deps.jwtExpiresIn),
     reader: deps.sessionUserReader,
   });
+}
+
+/**
+ * HU-026/T3 (S5): el verificador de tokens de sesión para el handshake del
+ * canal realtime. Entra por el MISMO fail-closed que `buildSessionTokenPort`:
+ * sin `JWT_SECRET` no se compone — el arranque se cae, en cambio de regalar
+ * conexiones socket sin secreto —, y es la MISMA instancia de firmar/verificar
+ * que el resto del repo: una sola implementación de la sesión (D4).
+ */
+export function buildSessionVerifier(
+  deps: Pick<AuthDependencies, 'jwtSecret' | 'jwtExpiresIn'>,
+): SessionTokenVerifierPort {
+  if (deps.jwtSecret === null) {
+    throw new Error(
+      'JWT_SECRET es obligatorio para emitir sesiones: el login no queda disponible sin él.',
+    );
+  }
+  return new JwtTokenService(deps.jwtSecret, deps.jwtExpiresIn);
 }
 
 export function buildSessionTokenPort(

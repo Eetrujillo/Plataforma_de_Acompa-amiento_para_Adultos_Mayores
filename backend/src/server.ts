@@ -4,6 +4,7 @@ import { loadEnv, globalLoginIpBucketWarning } from './config/env.ts';
 import { redactConnectionStrings, redactMongoUrl } from './config/redactMongoUrl.ts';
 import {
   BcryptPasswordHasher,
+  buildSessionVerifier,
   createEmailSender,
   createMongooseUserRepository,
   describeEmailChannel,
@@ -13,10 +14,12 @@ import { createMongooseSeniorRepository } from './modules/seniors/index.ts';
 import { createMongooseCaregiverInvitationRepository } from './modules/seniors/index.ts';
 import { createAccessibleSeniorAdapter } from './modules/seniors/index.ts';
 import { createSeniorActorAdapter } from './modules/seniors/index.ts';
+import { createSeniorSosAudienceAdapter } from './modules/seniors/index.ts';
 import { createMongooseActivityRepository } from './modules/activities/index.ts';
 import { createActivityApprovalResetAdapter } from './modules/activities/index.ts';
 import { createMongooseLogEntryRepository } from './modules/logbook/index.ts';
 import { createMongooseSosAlertRepository } from './modules/sos/index.ts';
+import { createSafeSosNotifier, createSosRealtime } from './modules/sos/index.ts';
 import {
   createMongoosePairingSeniorReader,
   createMongoosePairingTokenRepository,
@@ -86,6 +89,20 @@ async function main(): Promise<void> {
   // implementa `activities` sobre la misma instancia del repositorio, así que
   // hay un solo camino que mueve `status`.
   const activityApprovals = createActivityApprovalResetAdapter(activityRepository);
+  // HU-026/T3 (S5): el canal realtime autenticado. La verificación de sesión es
+  // la MISMA fábrica del módulo auth que el guard HTTP (una sola regla de
+  // sesión), el lector de sesión es el MISMO repositorio de User y la audiencia
+  // el adaptador REAL del slice seniors sobre los vínculos `ACTIVE` — una sola
+  // definición de «quién está vinculado» (C7).
+  const sosRealtime = createSosRealtime({
+    tokenVerifier: buildSessionVerifier({ jwtSecret: env.jwtSecret, jwtExpiresIn: env.jwtExpiresIn }),
+    sessionUserReader: userRepository,
+    audience: createSeniorSosAudienceAdapter(seniorRepository),
+    // HU-026/R3-001: la misma colección de la que sale el `GET`; el canal la
+    // lee al publicar para no entregar una activación que ya fue atendida.
+    sosAlerts: sosAlertRepository,
+    logger,
+  });
   // HU-011: las invitaciones de otro familiar viven en su propia colección (S2).
   const caregiverInvitationRepository = createMongooseCaregiverInvitationRepository();
   // HU-008: credenciales de vinculación en su colección propia (D6) y el QR
@@ -144,6 +161,9 @@ async function main(): Promise<void> {
       // y el router no arma ninguno por su cuenta, así que un olvido rompe el
       // arranque, no el primer pedido.
       sosAlertRepository,
+      // HU-026/S6: el notificador del canal envuelto en el seguro — un canal
+      // caído deja un `warn` y nunca rompe el `201`/`200` de la alerta.
+      sosNotifier: createSafeSosNotifier(sosRealtime.notifier, logger),
       // HU-017/S15: reabrir al reasignar el cuidador de confianza. Es el mismo
       // adaptador que se compone una sola vez para el repo de actividades.
       activityApprovals,
@@ -186,10 +206,16 @@ async function main(): Promise<void> {
   const server = app.listen(env.port, () => {
     console.log('[server]', `backend escuchando en el puerto ${env.port}`);
   });
+  // HU-026/S5: el canal cuelga del MISMO http.Server que Express — mismo puerto,
+  // mismo TLS que ponga delante el proxy.
+  sosRealtime.attach(server);
 
   const shutdown = async (signal: string): Promise<void> => {
     console.log('[server]', `recibido ${signal}, apagando`);
     server.close();
+    // HU-026/S5: el canal se cierra con el proceso — cierra los namespaces y
+    // su http.Server interno sin colgar el apagado.
+    await sosRealtime.close();
     await disconnectDatabase();
     process.exit(0);
   };

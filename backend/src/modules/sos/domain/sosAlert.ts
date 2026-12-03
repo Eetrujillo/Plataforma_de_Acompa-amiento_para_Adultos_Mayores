@@ -30,6 +30,14 @@ export const SOS_ACTIVATED_AT_FUTURE_SKEW_SECONDS = 60;
 /** S3: cuánto puede atrasar la alerta y seguir siendo una emergencia legible. */
 export const SOS_ACTIVATED_AT_MAX_AGE_HOURS = 24;
 
+// HU-026/S2: los dos estados de la alerta, en UN solo lugar. Nace ACTIVE (la
+// emergencia esta viva) y el Atendida la deja ATTENDED con quien y cuando. No
+// hay un tercer estado: una alerta no se cancela ni se edita, y una emergencia
+// nueva es un documento NUEVO (S4).
+export const SOS_STATUS_ACTIVE = 'ACTIVE';
+export const SOS_STATUS_ATTENDED = 'ATTENDED';
+export type SosAlertStatus = typeof SOS_STATUS_ACTIVE | typeof SOS_STATUS_ATTENDED;
+
 /**
  * S1/S3: lo que la fábrica recibe, todo ya resuelto por el caso de uso — los
  * dos instantes del reloj leído UNA sola vez, y el perfil al que cuelga la

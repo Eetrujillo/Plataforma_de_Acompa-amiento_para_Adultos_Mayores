@@ -318,10 +318,10 @@ El anteproyecto introduce la aprobación por parte del adulto mayor o de un cuid
 - [ ] Emite alarma sonora y despliega un banner rojo destacado en menos de 10 segundos.
 - [ ] Detalla el nombre del adulto mayor y la hora exacta de activación.
 - [ ] Mantiene la alerta roja fija hasta que un familiar la marque como atendida.
-- [ ] Al marcar "Atendida" silencia la alarma, quita el banner y guarda quién la atendió y cuándo.
+- [x] Al marcar "Atendida" silencia la alarma, quita el banner y guarda quién la atendió y cuándo.
 - [ ] Muestra la ubicación recibida en un mapa interactivo centrado en la posición, con su marca de tiempo.
 - [ ] Muestra "Ubicación no disponible" si el SOS llegó sin coordenadas, sin romper la alerta.
-- [ ] El canal en tiempo real exige autenticación: ninguna alerta de un adulto llega a un cuidador ajeno.
+- [x] El canal en tiempo real exige autenticación: ninguna alerta de un adulto llega a un cuidador ajeno.
 - [ ] Si el familiar no tiene la app abierta, la alerta llega igual por FCM: el canal en tiempo real acelera, no reemplaza.
 
 ### HU-027 · Ubicación periódica y ubicación con la alerta · `nueva + repo 029`
@@ -368,7 +368,7 @@ El anteproyecto introduce la aprobación por parte del adulto mayor o de un cuid
 
 ---
 
-## Anexo — criterios marcados y su prueba (corte `8c1c272`)
+## Anexo — criterios marcados y su prueba (corte `8c1c272`, ampliado con HU-026 en `39a8686`)
 
 **Leyenda.** Desde este corte, una casilla marcada (`- [x]`) significa **criterio verificado del lado
 servidor y señalado por una prueba concreta** de `backend/tests/`; no significa «pantalla terminada».
@@ -404,6 +404,8 @@ lista abajo como pendiente con su motivo.
 | HU-022 | Vencidas fuera del conteo de completadas | `logbookRead.test.ts` · «S3/S4: el invariante completed + expired + pending = total, con la vencida fuera de los dos conjuntos» |
 | HU-022 | Resúmenes semanales y mensuales | `logbookRead.test.ts` · «S2: los tres period con sus from/to: el día, la semana ISO y el mes calendario» |
 | HU-022 | Detalle de cualquier día pasado | `logbookRead.test.ts` · «S7: el detalle de la agenda del día y las cifras del avance cuentan lo mismo»; `activityRoutineApi.test.ts` · «S14: sin date la rutina es el hoy del perfil, y date explícito devuelve ese día» |
+| HU-026 | Al marcar "Atendida" silencia la alarma, quita el banner y guarda quién la atendió y cuándo | `sosAttend.test.ts` · «S2: el familiar vinculado marca Atendida y el servidor guarda quién y cuándo» y «S2: atender dos veces no reescribe nada y el segundo responde alert null»; `sosAlertRepository.mongo.test.ts` · «S2: attend cierra la alerta abierta con quién y cuándo, y es null sin abierta» — guardar quién y cuándo es del servidor (`POST /api/seniors/:id/sos/attend`, contrato en `docs/sos-api.md`, specs S2/S3 de `odd/tasks/hu-026-recibir-atender-alerta.md`); el silencio y el banner vienen de la pantalla del familiar y quedan pendientes del lado del cliente |
+| HU-026 | El canal en tiempo real exige autenticación: ninguna alerta de un adulto llega a un cuidador ajeno | `sosRealtime.test.ts` · «S5: una conexión sin token válido es rechazada con UNAUTHORIZED», «S5: un familiar de OTRO adulto conectado a la vez no recibe NADA» y «S5: desvincular al familiar lo saca de la audiencia del SIGUIENTE evento» (handshake con la misma regla de sesión del guard y audiencia calculada al publicar; specs S5/S6 de `odd/tasks/hu-026-recibir-atender-alerta.md`) |
 
 **Criterios que quedan sin marcar, y por qué:**
 
