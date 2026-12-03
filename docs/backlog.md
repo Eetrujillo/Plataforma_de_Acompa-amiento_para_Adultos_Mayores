@@ -327,14 +327,14 @@ El anteproyecto introduce la aprobación por parte del adulto mayor o de un cuid
 ### HU-027 · Ubicación periódica y ubicación con la alerta · `nueva + repo 029`
 **Skills:** `mobile-storage-mmkv`, `ley-1581`, `sos-hexagonal`
 - [ ] Envía la ubicación cada 30 minutos mientras el dispositivo está vinculado.
-- [ ] Adjunta las coordenadas GPS a la alerta SOS en el momento de la activación.
-- [ ] Envía la alerta sin coordenadas si el GPS está desactivado o excede el tiempo límite.
+- [x] Adjunta las coordenadas GPS a la alerta SOS en el momento de la activación.
+- [x] Envía la alerta sin coordenadas si el GPS está desactivado o excede el tiempo límite.
 - [ ] Solicita el permiso de ubicación informando su uso exclusivo para SOS y seguimiento consentido.
-- [ ] El seguimiento periódico se detiene al desvincular el dispositivo.
-- [ ] El titular puede revocar el consentimiento de ubicación sin perder el vínculo ni las actividades.
-- [ ] Los puntos de seguimiento se purgan a los **30 días** de su captura mediante un job programado.
-- [ ] La ubicación adjunta a una alerta SOS **no** entra en esa purga: se conserva mientras exista la alerta y se borra con ella.
-- [ ] El texto de consentimiento informa esa retención, y una prueba verifica que el código y el texto dicen el mismo plazo.
+- [x] El seguimiento periódico se detiene al desvincular el dispositivo.
+- [x] El titular puede revocar el consentimiento de ubicación sin perder el vínculo ni las actividades.
+- [x] Los puntos de seguimiento se purgan a los **30 días** de su captura mediante un job programado.
+- [x] La ubicación adjunta a una alerta SOS **no** entra en esa purga: se conserva mientras exista la alerta y se borra con ella.
+- [x] El texto de consentimiento informa esa retención, y una prueba verifica que el código y el texto dicen el mismo plazo.
 
 ### HU-028 · Aviso de desconexión del dispositivo · `nueva`
 **Skills:** `web-realtime-socket-io`, `mobile-notifications-push`
@@ -368,7 +368,7 @@ El anteproyecto introduce la aprobación por parte del adulto mayor o de un cuid
 
 ---
 
-## Anexo — criterios marcados y su prueba (corte `8c1c272`, ampliado con HU-026 en `39a8686`)
+## Anexo — criterios marcados y su prueba (corte `8c1c272`, ampliado con HU-026 en `39a8686` y con HU-027)
 
 **Leyenda.** Desde este corte, una casilla marcada (`- [x]`) significa **criterio verificado del lado
 servidor y señalado por una prueba concreta** de `backend/tests/`; no significa «pantalla terminada».
@@ -405,7 +405,14 @@ lista abajo como pendiente con su motivo.
 | HU-022 | Resúmenes semanales y mensuales | `logbookRead.test.ts` · «S2: los tres period con sus from/to: el día, la semana ISO y el mes calendario» |
 | HU-022 | Detalle de cualquier día pasado | `logbookRead.test.ts` · «S7: el detalle de la agenda del día y las cifras del avance cuentan lo mismo»; `activityRoutineApi.test.ts` · «S14: sin date la rutina es el hoy del perfil, y date explícito devuelve ese día» |
 | HU-026 | Al marcar "Atendida" silencia la alarma, quita el banner y guarda quién la atendió y cuándo | `sosAttend.test.ts` · «S2: el familiar vinculado marca Atendida y el servidor guarda quién y cuándo» y «S2: atender dos veces no reescribe nada y el segundo responde alert null»; `sosAlertRepository.mongo.test.ts` · «S2: attend cierra la alerta abierta con quién y cuándo, y es null sin abierta» — guardar quién y cuándo es del servidor (`POST /api/seniors/:id/sos/attend`, contrato en `docs/sos-api.md`, specs S2/S3 de `odd/tasks/hu-026-recibir-atender-alerta.md`); el silencio y el banner vienen de la pantalla del familiar y quedan pendientes del lado del cliente |
-| HU-026 | El canal en tiempo real exige autenticación: ninguna alerta de un adulto llega a un cuidador ajeno | `sosRealtime.test.ts` · «S5: una conexión sin token válido es rechazada con UNAUTHORIZED», «S5: un familiar de OTRO adulto conectado a la vez no recibe NADA» y «S5: desvincular al familiar lo saca de la audiencia del SIGUIENTE evento» (handshake con la misma regla de sesión del guard y audiencia calculada al publicar; specs S5/S6 de `odd/tasks/hu-026-recibir-atender-alerta.md`) |
+| HU-026 | El canal en tiempo real exige autenticación: ninguna alerta de un adulto llega a un cuidador ajeno | `sosRealtime.test.ts` · «S5: una conexión sin token válido es rechazada con UNAUTHORIZED», «S5: un familiar de OTRO adulto conectado a la vez no recibe NADA» y «S5: desvincular al familiar lo saca de la audiencia del SIGUIENTE evento» (handshake con la misma regla de sesión del guard y audiencia calculada al publicar; specs S5/S6 de `odd/tasks/hu-026-recibir-atender-alerta.md`)
+| HU-027 | Adjunta las coordenadas GPS a la alerta SOS en el momento de la activación | `sosLocation.test.ts` · «S1: el SOS con una location válida nace 201 y alert.location sale como se mandó» — se fija al crear y el reenvío no la reescribe (`sosLocation.test.ts` · «S1/D2: el reenvío que mueve la hora conserva las coordenadas del primer toque»); contrato en `docs/location-api.md`, specs S1/D2 de `odd/tasks/hu-027-ubicacion-seguimiento.md` |
+| HU-027 | Envía la alerta sin coordenadas si el GPS está desactivado o excede el tiempo límite | `sosLocation.test.ts` · «S1/C3: sin location la alerta nace sin coordenadas y el JSON no trae la clave» — del lado del servidor la alerta sin coordenadas es válida y completa; el envío es del cliente (criterio compuesto) |
+| HU-027 | El seguimiento periódico se detiene al desvincular el dispositivo | `locationPoints.test.ts` · «C5: desvincular el dispositivo detiene el seguimiento — la sesión del perfil muere» — el desvínculo sube el `sessionVersion` y el endpoint no duplica la regla (C5, HU-012) |
+| HU-027 | El titular puede revocar el consentimiento de ubicación sin perder el vínculo ni las actividades | `locationConsent.test.ts` · «S4: revocar responde revokedAt, borra SÓLO los puntos de ese perfil y no toca nada más» y `locationConsent.test.ts` · «S4: revocar lo ya revocado responde lo mismo y no escribe ni reborra»; specs S4/C6 de `odd/tasks/hu-027-ubicacion-seguimiento.md` |
+| HU-027 | Los puntos de seguimiento se purgan a los **30 días** de su captura mediante un job programado | `purgeLocationPoints.test.ts` · «S5: borra lo capturado antes de now - 30 días, de todos los perfiles, con el conteo exacto» y `purgeLocationPoints.test.ts` · «S5/D1: el dry-run del script informa el plan y borra NADA sin --apply» — job explícito fuera del proceso, specs S5/D1 de `odd/tasks/hu-027-ubicacion-seguimiento.md` |
+| HU-027 | La ubicación adjunta a una alerta SOS **no** entra en esa purga | `purgeLocationPoints.test.ts` · «S5/C8: la purga NUNCA toca las alertas SOS ni su location» — vive en `sosalerts` y muere con la alerta |
+| HU-027 | El texto de consentimiento informa esa retención, y una prueba verifica que el código y el texto dicen el mismo plazo | `locationRetentionDoc.test.ts` · «S6/C9: docs/location-api.md informa el mismo plazo de retención que LOCATION_RETENTION_DAYS» y «S6/C9: el consentimiento que ve el adulto mayor en docs/pairing-api.md dice el mismo plazo que LOCATION_RETENTION_DAYS» — UNA constante (`LOCATION_RETENTION_DAYS`), specs S6/C9 de `odd/tasks/hu-027-ubicacion-seguimiento.md` | |
 
 **Criterios que quedan sin marcar, y por qué:**
 
@@ -422,3 +429,5 @@ lista abajo como pendiente con su motivo.
 | HU-020 | «Emite un único aviso al familiar» | la unicidad está probada del lado del servidor (`S4: dos lecturas seguidas devuelven el mismo conjunto`), pero **el envío** del aviso es de la entrega de alertas: el servidor no emite push ni abre socket |
 | HU-020 | «El panel se actualiza en menos de 10 segundos» | del cliente: el servidor entrega la lectura, no el canal |
 | HU-022 | «El avance como barra e indicador numérico» | el servidor da las cifras probadas (`S3/S4`), la barra es de pantalla |
+| HU-027 | «Envía la ubicación cada 30 minutos mientras el dispositivo está vinculado» | del cliente (D3): el servidor recibe, valida y guarda el punto (`S3` de `locationPoints.test.ts`), pero la cadencia de envío es del teléfono |
+| HU-027 | «Solicita el permiso de ubicación informando su uso exclusivo para SOS y seguimiento consentido» | del cliente (C4, compuesto): el permiso del sistema es del teléfono; del lado del servidor el consentimiento que guarda está probado (`S4`) y el texto del canje lo informa (C9) |

@@ -149,7 +149,8 @@ consentimiento vigente» (`LOCATION_CONSENT_REQUIRED`, S4); revocar **borra** lo
 desapareció) y nunca toca el vínculo ni las actividades (C6); la ventana del punto es 60 s al futuro y 30
 días al pasado, es decir la misma retención (S3).
 
-**L5** — evidencia pendiente al cierre de los cinco commits (se completa en T5).
+**L5** — evidencia al cierre de los cinco commits: RED observado antes de escribir los documentos — `node --test tests/locationRetentionDoc.test.ts` con los textos sin escribir: 2 fails («docs/location-api.md» sin crear, ENOENT; el consentimiento de `docs/pairing-api.md` sin la sección de la retención, assertion) —. GREEN: los 2 pines del texto en verde; `npx tsc -p tsconfig.json --noEmit` limpio; suite completa
+`MONGO_URL='mongodb://127.0.0.1:4301/chk-hu027?directConnection=true' npm test` = **775 tests: 775 pass, 0 fail**; los 2 nuevos son los del texto S6/C9 (`locationRetentionDoc`; el pin C5 de la desvinculación ya venía del commit anterior); `MONGO_URL=… node scripts/drop-chk-dbs.mjs` después: 0 bases chk- sobrevivieron (reporte del script: «0 bases en el plan»; las derivadas ya quedó creadas y limpiadas por el teardown del arnés).
 
 **L6** — T1+T2 implementados (test-first). RED observado antes de la implementación: con el código
 existente, `POST …/sos` con `location` respondía `400 INVALID_BODY` (10 fails en `sosLocation`), la ruta
