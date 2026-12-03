@@ -124,3 +124,21 @@ unidades independientes: van encadenados por la regla de las ~400 líneas.
 - (humano) el canal del aviso queda **a criterio del agente** («como mejor sea»); la decisión del round
   es **no abrir un canal nuevo** y no agregar dependencias (D2), entregando una fuente estable de
   omisiones por HTTP y dejando el envío para la entrega de alertas (D3).
+
+**L3** — revisión nativa (linaje `review-333fc9479f507317`, `baseRef` `1eb2224` completo,
+`committedOnly: true`, lentes `risk`, `readability`, `reliability`, 1352 líneas, tier `medium`,
+presupuesto de corrección 200). **Aprobada y quemada** (`gentle-ai.review-acknowledged/v1`) sin
+hallazgos bloqueantes, con cuatro advisories — todos reales y del mismo round — que se pagaron en un
+commit posterior, nunca re-revisando la candidata:
+
+- **R2-001 / R2-002 (lectura)**: al mover el `400` de la fecha al constructor compartido quedaron dos
+  bloques JSDoc huérfanos sobre `export class ListRoutine` y `export class ListOmissions`, explicando
+  una función que ya no existe en el archivo. Se reemplazaron por la descripción de CADA clase, que es
+  lo que el lector espera encontrar ahí.
+- **R2-003 / R3-001 (lectura y confiabilidad, el mismo defecto)**: la inserción de la sección de HU-020
+  en `docs/activities-api.md` se comió una línea del párrafo anterior y dejó la frase «existía desde
+  HU-016 y hasta hoy no poder borrarse al editar su serie», sin sujeto y sin la explicación de que el
+  guardián del borrado ahora descarta. Restituida completa.
+
+Verificación del tramo: `typecheck` limpio; `node --test` de las tres suites del slice 33/33; suite
+completa con replica set **636/636**, 0 skip; cero bases `chk-*`.

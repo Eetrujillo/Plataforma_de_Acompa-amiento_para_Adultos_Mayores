@@ -66,12 +66,14 @@ export interface ListOmissionsResult {
 }
 
 /**
- * S7: `?date` que no es un día de calendario `YYYY-MM-DD`. Mismo status, mismo
- * código y mismo mensaje que la rutina, y por eso las dos lecturas usan el
- * MISMO constructor —`invalidDateError` de `activityMessages.ts`—: dos copias
- * del mismo `AppError` terminan divergiendo en el `details` o en el código.
+ * HU-020/S2 — la lectura derivada de omisiones: el día local del perfil y las
+ * ocurrencias `APPROVED` no retiradas de ese día que ya pasaron la ventana de
+ * gracia sin confirmarse. No escribe nada.
+ *
+ * El `400` de una `?date` inválida lo construye `invalidDateError` de
+ * `activityMessages.ts`, el mismo de la rutina: la misma query no puede fallar
+ * de dos formas distintas.
  */
-
 export class ListOmissions {
   private readonly activities: ActivityRepositoryPort;
   private readonly seniorActors: SeniorActorPort;

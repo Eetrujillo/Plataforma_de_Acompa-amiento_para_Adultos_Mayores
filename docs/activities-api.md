@@ -961,7 +961,8 @@ Errores:
   conserva su `completedAt`. Es el advisory abierto de HU-016 —el guardián del borrado no cubre las
   actualizaciones—, no un defecto de esta HU. Lo que sí cambia desde acá es el **borrado**: el filtro
   `completedAt: { $exists: false }` de `applySeriesEdit` existía desde HU-016 y hasta hoy no
-poder borrarse al editar su serie.
+  descartaba nada porque el campo no existía; desde esta HU descarta, y una ocurrencia confirmada deja
+  de poder borrarse al editar su serie.
 
 ## Alertar la omisión de una actividad — HU-020
 

@@ -59,12 +59,13 @@ export interface ListRoutineResult {
 }
 
 /**
- * S14: `?date` que no es un día de calendario `YYYY-MM-DD`. El constructor del
- * `400` es el compartido de `activityMessages.ts`: desde HU-020 la misma query
- * la valida también la lectura de omisiones, y dos copias del mismo `AppError`
- * terminan divergiendo en el código o en el `details`.
+ * S14 — la rutina del día: el día local del perfil (el pedido o su hoy) y las
+ * ocurrencias `APPROVED` no retiradas de ese día, en orden de hora.
+ *
+ * El `400` de una `?date` inválida lo construye `invalidDateError` de
+ * `activityMessages.ts`, compartido con la lectura de omisiones (HU-020): la
+ * misma query no puede fallar de dos formas distintas.
  */
-
 export class ListRoutine {
   private readonly activities: ActivityRepositoryPort;
   private readonly seniorActors: SeniorActorPort;
