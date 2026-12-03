@@ -961,8 +961,135 @@ Errores:
   conserva su `completedAt`. Es el advisory abierto de HU-016 —el guardián del borrado no cubre las
   actualizaciones—, no un defecto de esta HU. Lo que sí cambia desde acá es el **borrado**: el filtro
   `completedAt: { $exists: false }` de `applySeriesEdit` existía desde HU-016 y hasta hoy no
-descartaba nada porque el campo no existía; desde esta HU descarta, y una ocurrencia confirmada deja de
 poder borrarse al editar su serie.
+
+## Alertar la omisión de una actividad — HU-020
+
+`GET /api/seniors/:id/omissions?date=YYYY-MM-DD` devuelve el conjunto de actividades **omitidas** de
+un día local: las que pasaron más de 30 minutos — la ventana de gracia del criterio — sin que nadie
+las confirmara. Es la fuente que el panel del familiar consume para avisar, y de lo único que
+responde el servidor en esta HU: **no emite** push ni abre socket (ver los límites D1-D4, al final).
+Ruta propia y no un parámetro de la rutina: la agenda del adulto mayor y la alerta del familiar son
+dos lecturas con propósitos distintos, y mezclarlas obligaría a la app del adulto a entender el
+concepto de omisión.
+
+```http
+GET /api/seniors/507f1f77bcf86cd799439011/omissions?date=2026-03-14
+Authorization: Bearer <jwt>
+```
+
+```http
+200 OK
+
+{
+  "date": "2026-03-14",
+  "graceMinutes": 30,
+  "omissions": [
+    {
+      "id": "6710f2a41b2c3d4e5f607182",
+      "seniorId": "507f1f77bcf86cd799439011",
+      "title": "Desayuno",
+      "scheduledAt": "2026-03-14T13:30:00.000Z",
+      "timezone": "America/Bogota",
+      "status": "APPROVED",
+      "createdBy": "507f1f77bcf86cd799439012",
+      "createdAt": "2026-11-05T20:41:00.000Z",
+      "updatedAt": "2026-11-07T09:12:00.000Z",
+      "approvedBy": "507f1f77bcf86cd799439011",
+      "approvedAt": "2026-11-07T09:12:00.000Z"
+    }
+  ]
+}
+```
+
+- El sobre es `{ date, graceMinutes, omissions }`. `date` es el día que **se leyó** — el pedido o el
+  hoy del perfil —, como en la rutina. `graceMinutes` sale de la constante del dominio (`30`): es la
+  regla del servidor, y el cliente la muestra en vez de repetir el número.
+- `omissions` es siempre un arreglo. Cada elemento se serializa con el **mismo mapeo** del slice
+  (`toActivityResponse`): los nueve campos de HU-013 más `approvedBy` y `approvedAt` cuando existen
+  (HU-017), y `completedAt` cuando existe (HU-019) — que en el conjunto no ocurre, porque una
+  confirmada deja de estar omitida.
+- Los guards son los mismos de la rutina (`requireSession` + `requireActivityActor`) y la
+  autorización fina la resuelve el mismo `SeniorActorPort`: leen el adulto mayor, el cuidador de
+  confianza y **cualquier** familiar vinculado, porque mirar no decide (S6) — la omisión es
+  información para toda la red de cuidadores. Un perfil ajeno, inexistente o mal formado es el mismo
+  `404 SENIOR_NOT_FOUND` uniforme.
+
+### La regla es un plazo, y se deriva al leer
+
+Una ocurrencia está omitida si y sólo si: (a) pertenece al día local pedido, (b) está `APPROVED`,
+(c) no está retirada, (d) no tiene `completedAt` y (e) `now - scheduledAt >= 30 minutos`. El borde es
+**inclusivo**: a los 30 minutos exactos ya venció.
+
+El cálculo del instante es **aritmética de milisegundos** sobre `scheduledAt` — un plazo —, no una
+hora de pared: la zona ya se usó al agendar (HU-013) y al resolver el día, y no se usa de nuevo. Con
+secuencia: a las 08:30 de pared, una ocurrencia sin confirmar a las 08:59 de pared sigue **Pendiente**
+y a las 09:00 exactas ya es **Vencida**.
+
+Y el estado de la agenda — Pendiente / Completada / Vencida — **no se guarda**: es una función pura de
+`scheduledAt`, `completedAt` y del reloj del servidor, evaluada en la misma lectura. No hay barrido,
+no hay cron, no hay escritura periódica (D1) y no se agrega un campo de estado al documento ni al
+JSON de la ocurrencia — los contratos pineados de HU-013/017/019 no cambian ni un byte. El motivo: un
+campo guardado que depende del reloj obliga a un escritor periódico y a decidir qué pasa si el
+proceso se cae; derivarlo al leer no tiene ese estado intermedio. Consecuencia asumida: si el reloj
+del servidor va mal, la clasificación va mal — la misma dependencia que ya tienen la frontera de día
+y la ventana de la rutina.
+
+### Un aviso por actividad: unicidad por construcción
+
+El conjunto se **deriva del día** y no se acumula: cada ocurrencia aparece **una sola vez**, siempre
+la misma, y no hay nada que deduplicar ni contador que se pueda desincronizar. Repetir la lectura
+devuelve exactamente el mismo conjunto — no un «segundo aviso» y no una lista creciente. Por eso el
+servidor no guarda ninguna marca de «ya avisado» (D1) y la emisión real del aviso queda para la
+entrega de alertas: lo que esta HU garantiza es una fuente **única por día, estable y anulable**
+(D3).
+
+### La confirmación tardía anula el aviso — sin endpoint de cancelación
+
+Sólo hay una forma de sacar una ocurrencia del conjunto: **confirmarla**. Al escribirse
+`completedAt` (HU-019, que acepta deshacer y confirmar dentro del día local), la ocurrencia deja de
+cumplir la condición (d) y desaparece de la siguiente lectura — la cancelación es el mismo hecho que
+la confirmación, no un `DELETE` de un aviso. Una confirmación de un día anterior sigue rechazándose
+con el `409 ACTIVITY_DAY_CLOSED` de HU-019, así que el conjunto de un día pasado es estable para
+siempre — lo que HU-022 va a poder leer sin re-derivar nada.
+
+### El día es el mismo de la rutina
+
+- `date` es opcional y con la forma exacta `YYYY-MM-DD`; sin él es el **hoy del perfil**, resuelto
+  con `todayInZone` sobre su `timezone` (S7). Inválida es `400 INVALID_DATE` con
+  `details.field: "date"`, juzgada **antes** de la autoridad — ni consulta la colección ni resuelve
+  el vínculo, igual que en la rutina.
+- El intervalo es el `dayWindow` semiabierto de siempre `[00:00 local, 00:00 local del día
+  siguiente)`, con el `timezone` del **perfil**: una sola definición de «un día» en todo el slice.
+  La lectura es la MISMA consulta del repositorio (`listRoutine`, con su índice
+  `{ seniorId: 1, status: 1, scheduledAt: 1 }`); la omisión se planifica después, sobre lo leído.
+- El reloj se lee **una sola vez por pedido** y el mismo instante resuelve el hoy del perfil (cuando
+  no llegó `date`) y el plazo (e). Un pedido no puede clasificar con dos relojes.
+
+Errores (no hay códigos nuevos): la ruta reusa los de la rutina, misma forma y mismo cuerpo.
+
+| Status | `error.code` | Cuándo |
+| --- | --- | --- |
+| `400` | `INVALID_DATE` | `?date` no es un día de calendario `YYYY-MM-DD`: texto con otra forma, con hora, fecha inexistente, valor vacío o parámetro repetido. `details.field: "date"` |
+| `401` | `UNAUTHORIZED` | no hay sesión, o el token no sirve |
+| `403` | `FORBIDDEN` | la sesión no es de rol `CAREGIVER` ni `SENIOR` |
+| `404` | `SENIOR_NOT_FOUND` | el perfil es ajeno, no existe, el id está mal formado, es el de un `CAREGIVER`, o la sesión `SENIOR` no es la del perfil: mismo cuerpo que en la creación |
+
+Un día **sin omisiones** es `200` con `omissions: []`, nunca un `404`: un día en que todo se cumplió
+es un buen día, no un error (S8).
+
+### Límites declarados de la alerta (no se pagan en esta HU)
+
+- **D1** — no hay barrido, cron ni escritura periódica: se decidió derivar (S1), y por eso tampoco
+  existe una marca de «ya avisado».
+- **D2** — no se agrega Socket.IO ni ninguna dependencia nueva: el backend hoy no tiene realtime y
+  el front se está construyendo en paralelo; un canal nuevo acá cambiaría el contrato del panel por
+  detrás.
+- **D3** — el **envío** del aviso (push/FCM y su centro de alertas) llega con la entrega de alertas:
+  consume esta fuente, no la duplica.
+- **D4** — «el panel se actualiza en menos de 10 segundos» lo cumple el cliente al consultar esta
+  ruta (o al recibir el evento de la entrega de alertas); fingir un push acá sería prometer un canal
+  que no existe.
 
 ## Persistencia
 
