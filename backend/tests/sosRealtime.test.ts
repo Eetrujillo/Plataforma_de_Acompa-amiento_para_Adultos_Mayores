@@ -165,6 +165,26 @@ function nextSosEvent(socket: Socket, expectedKind: string): Promise<SosPayload>
   });
 }
 
+/**
+ * R3-001: la ventana de silencio. Una aserción negativa que sólo espera el
+ * evento AJENO puede pasar con un evento indebido todavía en vuelo, así que el
+ * «no llega nada» se sostiene con un plazo propio, no con la ausencia de un
+ * `await`.
+ */
+async function expectNoEvent(socket: Socket, kind: string, windowMs = 400): Promise<void> {
+  const seen: string[] = [];
+  const listener = (payload: unknown): void => {
+    seen.push(payload !== null && typeof payload === 'object' && 'kind' in payload ? String((payload as { kind: unknown }).kind) : 'sin-kind');
+  };
+  socket.on(SOS_EVENT, listener);
+  try {
+    await new Promise((resolve) => setTimeout(resolve, windowMs));
+  } finally {
+    socket.off(SOS_EVENT, listener);
+  }
+  assert.deepEqual(seen, [], `no debería llegar ningún ${SOS_EVENT} (kind=${kind}) en ${windowMs}ms`);
+}
+
 interface RealtimeTest {
   harness: Harness;
   base: string;
@@ -193,6 +213,9 @@ async function startRealtime(): Promise<RealtimeTest> {
     tokenVerifier: buildSessionVerifier({ jwtSecret: TEST_JWT_SECRET, jwtExpiresIn: '7d' }),
     sessionUserReader: harness.repo,
     audience: createSeniorSosAudienceAdapter(harness.seniorRepo),
+    // R3-001: la misma colección de la alerta; la publicación de una activación
+    // consulta si sigue abierta antes de entregarla.
+    sosAlerts: harness.sosAlertRepo,
     logger: harness.logger,
   });
   realtimeNotifier = realtime.notifier;
@@ -399,6 +422,63 @@ test('S5: desvincular al familiar lo saca de la audiencia del SIGUIENTE evento',
       auth(caregiver.token),
     );
     assert.equal(outsiderAfter.status, 404, 'desvinculado ya no es audiencia ni actor');
+  } finally {
+    await context.cleanup();
+  }
+});
+
+/**
+ * R3-001: el orden de los eventos se decide al PUBLICAR. `ReportSos` devuelve el
+ * registro que escribió y la entrega ocurre después de un `await`, así que un
+ * «Atendida» puede cerrar esa misma alerta en el medio: publicar el `activated`
+ * viejo DESPUÉS del `attended` volvería a mostrar —y a sonar— una emergencia ya
+ * atendida. Este pin reproduce ese orden sin carrera: la alerta ya está cerrada
+ * cuando el `activated` llega al canal, y el canal no lo entrega.
+ */
+test('S5: una activación que ya no es la alerta abierta no se publica (R3-001)', async () => {
+  const context = await startRealtime();
+  try {
+    const caregiver = await seedCaregiver(context.harness, context.base, 'r3-001@example.com');
+    const seniorId = await createSenior(context.base, caregiver.token);
+    const seniorToken = seniorSessionToken(context.harness, seniorId, 'rosa-r3@example.com');
+    const linked = await connectSocket(context.base, caregiver.token);
+    context.sockets.push(linked);
+
+    // La activación real viaja anunciada (la consume este pin).
+    const received = nextSosEvent(linked, 'activated');
+    const reported = await post(context.base, sosPath(seniorId), {}, auth(seniorToken));
+    assert.equal(reported.status, 201, `cuerpo: ${reported.text}`);
+    const activated = await received;
+    const stored = context.harness.sosAlertRepo.alerts[0];
+    assert.ok(stored !== undefined);
+    // El evento recibido es la MISMA alerta que quedó guardada (S6: un mapeo).
+    assert.equal(activated.alert.id, stored.id);
+
+    // Un «Atendida» cierra la alerta ANTES de que el `activated` de arriba
+    // llegue a publicarse: es la ventana que el hallazgo describe.
+    context.harness.sosAlertRepo.alerts[0] = {
+      ...stored,
+      status: 'ATTENDED',
+      attendedBy: caregiver.userId,
+      attendedAt: new Date(),
+    };
+    await context.harness.sosNotifier.publish({
+      kind: 'activated',
+      alert: { ...stored, status: 'ACTIVE' },
+    });
+
+    // Silencio: el `activated` viejo no reabre la pantalla del familiar.
+    await expectNoEvent(linked, 'activated');
+
+    // Y el cierre SÍ se publica: la regla es angosta, no «no entregar nada».
+    const closing = nextSosEvent(linked, 'attended');
+    await context.harness.sosNotifier.publish({
+      kind: 'attended',
+      alert: context.harness.sosAlertRepo.alerts[0]!,
+    });
+    const attended = await closing;
+    assert.equal(attended.alert.id, stored.id);
+    assert.equal(attended.alert.status, 'ATTENDED');
   } finally {
     await context.cleanup();
   }

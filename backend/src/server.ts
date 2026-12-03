@@ -98,6 +98,9 @@ async function main(): Promise<void> {
     tokenVerifier: buildSessionVerifier({ jwtSecret: env.jwtSecret, jwtExpiresIn: env.jwtExpiresIn }),
     sessionUserReader: userRepository,
     audience: createSeniorSosAudienceAdapter(seniorRepository),
+    // HU-026/R3-001: la misma colección de la que sale el `GET`; el canal la
+    // lee al publicar para no entregar una activación que ya fue atendida.
+    sosAlerts: sosAlertRepository,
     logger,
   });
   // HU-011: las invitaciones de otro familiar viven en su propia colección (S2).

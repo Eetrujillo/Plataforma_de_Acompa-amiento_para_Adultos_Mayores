@@ -21,6 +21,7 @@ import type {
 } from '../../../shared/middlewares/authMiddleware.ts';
 import type { AuthLogger } from '../../auth/index.ts';
 import type { SeniorSosAudiencePort } from '../application/SeniorSosAudiencePort.ts';
+import type { SosAlertRepositoryPort } from '../application/SosAlertRepositoryPort.ts';
 import type { SosEvent, SosNotifierPort } from '../application/SosNotifierPort.ts';
 import { toSosAlertResponse } from './SosController.ts';
 
@@ -43,6 +44,8 @@ export function createSosRealtime(deps: {
   tokenVerifier: SessionTokenVerifierPort;
   sessionUserReader: SessionUserReaderPort;
   audience: SeniorSosAudiencePort;
+  /** HU-026/R3-001: la lectura que decide si una activación todavía está abierta. */
+  sosAlerts: SosAlertRepositoryPort;
   logger: AuthLogger;
 }): SosRealtime {
   let io: Server | null = null;
@@ -54,6 +57,18 @@ export function createSosRealtime(deps: {
     async publish(event: SosEvent): Promise<void> {
       if (io === null) return; // Antes del attach no hay salas ni sockets: es un no-op, no un error.
       try {
+        // HU-026/R3-001 — el orden de los eventos se decide al PUBLICAR, no al
+        // escribir: `ReportSos` devuelve el registro que escribió y la entrega
+        // ocurre después de un `await`, así que un «Atendida» puede cerrar esa
+        // misma alerta en el medio. Publicar el `activated` viejo después del
+        // `attended` volvería a mostrar —y a sonar— una emergencia ya
+        // atendida. Regla: una activación se publica sólo si esa alerta SIGUE
+        // siendo la abierta del perfil; si ya la cerraron, el evento del cierre
+        // es el que viaja (y `GET …/sos` sigue siendo la verdad).
+        if (event.kind === 'activated') {
+          const open = await deps.sosAlerts.findOpen(event.alert.seniorId);
+          if (open === null || open.id !== event.alert.id) return;
+        }
         // S5: la audiencia se calcula AHORA, al publicar, de los vínculos
         // `ACTIVE` — desvincular a un familiar lo saca del siguiente evento.
         const audience = await deps.audience.listAudience(event.alert.seniorId);
