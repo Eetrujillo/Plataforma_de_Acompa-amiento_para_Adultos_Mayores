@@ -160,27 +160,7 @@ export class ReportSos {
     // dominio decide si hay algo que escribir; reenviar no duplica.
     const open = await this.sosAlerts.findOpen(senior.id);
     if (open !== null) {
-      const plan = planActivatedAtMove(activatedAt, open.activatedAt);
-      if (plan.kind === 'KEEP') {
-        // La más vieja no retrocede y el empate no reescribe: la alerta que ya
-        // estaba, sin una sola escritura.
-        return { alert: open, created: false };
-      }
-      const touched = await this.sosAlerts.touchActivatedAt(senior.id, plan.activatedAt);
-      if (touched !== null) {
-        return { alert: touched, created: false };
-      }
-      // La escritura condicional no matcheó: otro pedido movió la hora entre
-      // la lectura y la escritura. Qué contestar depende de lo que ganó y no
-      // del `null`, así que se vuelve a leer en vez de asumir conflicto:
-      // el perdedor responde la alerta del ganador (S4).
-      const winner = await this.sosAlerts.findOpen(senior.id);
-      if (winner !== null) {
-        return { alert: winner, created: false };
-      }
-      // Sólo alcanzable cuando una escritura de HU-026 cerró la alerta entre
-      // la lectura y la relectura: el toque de este pedido es una emergencia
-      // nueva y legítima, y nace con su propia fila.
+      return { alert: await this.keepOrMove(open, activatedAt), created: false };
     }
 
     // S2: la fábrica del dominio arma el documento (status ACTIVE, los dos
@@ -195,9 +175,14 @@ export class ReportSos {
 
     // S4: el índice único rechazó la inserción porque OTRA primera pulsación
     // simultánea creó la alerta entre la lectura y esta escritura. Se relee y se
-    // responde por la que ganó, con `200`, como el reenvío.
+    // responde por la que ganó, con `200`, PERO aplicándole la misma regla de la
+    // hora: si la pulsación de este pedido es más reciente, la alerta abierta
+    // avanza a su instante. Devolver la del ganador sin más perdería la hora de
+    // un toque posterior (regresión que encontró el validador dirigido).
     const winner = await this.sosAlerts.findOpen(senior.id);
-    if (winner !== null) return { alert: winner, created: false };
+    if (winner !== null) {
+      return { alert: await this.keepOrMove(winner, activatedAt), created: false };
+    }
     // Si la que ganó ya se atendió (HU-026) entre la inserción fallida y la
     // relectura, la emergencia de este pedido sigue siendo real: se reintenta la
     // creación UNA vez; el índice vuelve a arbitrar y no hay bucle.
@@ -208,5 +193,24 @@ export class ReportSos {
       throw new AppError(409, 'SOS_CONFLICT', SOS_CONFLICT_MESSAGE);
     }
     return { alert: retried, created: true };
+  }
+
+  /**
+   * S4: la regla de la hora, en UN solo lugar. Con una alerta abierta, el plan
+   * puro decide: `KEEP` no escribe (la más vieja no retrocede y el empate no
+   * reescribe) y `MOVE` hace la escritura condicional. Si esa escritura no
+   * matchea porque otro pedido movió la hora primero, se RELEE y se responde por
+   * la del ganador — nunca se asume conflicto por un `null`.
+   *
+   * La usan las dos entradas que pueden encontrarse con una alerta ya abierta:
+   * el reenvío y la carrera de dos primeras pulsaciones que resuelve el índice.
+   */
+  private async keepOrMove(open: SosAlertRecord, activatedAt: Date): Promise<SosAlertRecord> {
+    const plan = planActivatedAtMove(activatedAt, open.activatedAt);
+    if (plan.kind === 'KEEP') return open;
+    const touched = await this.sosAlerts.touchActivatedAt(open.seniorId, plan.activatedAt);
+    if (touched !== null) return touched;
+    const winner = await this.sosAlerts.findOpen(open.seniorId);
+    return winner ?? open;
   }
 }

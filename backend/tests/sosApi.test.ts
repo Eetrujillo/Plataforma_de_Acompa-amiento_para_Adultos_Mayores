@@ -446,6 +446,36 @@ test('S4: si el índice rechaza la inserción simultánea, responde la alerta qu
   });
 });
 
+test('S4: la pulsación que pierde la inserción igual mueve la hora si es más reciente', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'dueña@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+    const tokenAdulto = seniorSession(harness, seniorId, 'adulto3@manual.test');
+
+    // El que gana la inserción activó ANTES; el que pierde (este pedido) activó
+    // DESPUÉS. Devolver la del ganador sin aplicar la regla de la hora perdería
+    // el toque más reciente: la alerta abierta tiene que avanzar al del perdedor.
+    harness.sosAlertRepo.rejectNextCreateWithOpenAlert = new Date('2026-01-01T00:00:05.000Z');
+    const perdedor = await post(
+      base,
+      sosPath(seniorId),
+      { activatedAt: '2026-01-01T00:00:55Z' },
+      auth(tokenAdulto),
+    );
+
+    assert.equal(perdedor.status, 200, `cuerpo: ${perdedor.text}`);
+    const alerta = alertOf(perdedor);
+    assert.equal(alerta.activatedAt, '2026-01-01T00:00:55.000Z', 'la hora más reciente manda');
+    // Y quedó guardada así: una sola fila, con la hora del toque posterior.
+    assert.equal(harness.sosAlertRepo.alerts.length, 1);
+    assert.equal(
+      harness.sosAlertRepo.alerts[0]?.activatedAt.toISOString(),
+      '2026-01-01T00:00:55.000Z',
+    );
+  });
+});
+
 // ─── S5: la lectura de la alerta abierta ──────────────────────────────────
 
 test('S5: GET devuelve la alerta abierta o null; el adulto y toda la red de cuidadores leen', async () => {

@@ -120,3 +120,27 @@ cero notificaciones (S7, D1) y sin coordenadas (D3).
 (D1-D3). El caso de uso deja documentada —y sin pin, porque ninguna ruta de este round puede producir
 el estado— la relectura que sólo será alcanzable cuando HU-026 cierre alertas entre la lectura y la
 escritura.
+
+**L5** — revisión nativa (linaje `review-18644e07a015b47f`, `baseRef` `7c8aa19`, lentes `risk`,
+`readability`, `reliability`, 2605 líneas, tier `medium`, presupuesto de corrección 200).
+
+- **R3-001 (CRITICAL, inferencial, del candidato) — cierto y corregido** (`52da3ee`): la primera
+  activación era `findOpen` y después `create`, así que dos primeras pulsaciones simultáneas podían ver
+  las dos «no hay alerta abierta» e insertar dos documentos `ACTIVE`. El invariante de S4 se rompía en
+  silencio: `findOpen` devuelve una y la otra queda invisible. Corrección: **índice único parcial** en
+  `{ seniorId, status }` para `status: 'ACTIVE'`, el adaptador traduce el `E11000` a `null` y el caso de
+  uso relee y responde la que ganó. El pin que afirmaba «findOpen devuelve la más reciente de dos
+  abiertas» se retiró: dos abiertas ya no son posibles, y su lugar lo ocupa el pin del índice.
+- **El validador dirigido rechazó esa corrección y tenía razón** (regresión real, no ruido): en la rama
+  del `E11000` yo devolvía la alerta ganadora **sin aplicarle la regla de la hora**, así que una
+  pulsación perdedora con hora MÁS reciente se perdía y la alerta se quedaba con la del ganador. Es el
+  mismo defecto que S4 prohíbe. Corrección posterior: la regla de la hora quedó en **un solo método**
+  (`keepOrMove`) que usan las dos entradas que pueden encontrarse una alerta abierta —el reenvío y la
+  carrera del índice—, más un pin que exige que la hora del perdedor posterior se guarde.
+- **Estado del linaje: `escalated`** — el presupuesto de corrección de esa autoridad está consumido y la
+  validación cerró la transición. No se reintenta ni se libera por cuenta propia: la resolución pide
+  inspección de mantenimiento (`gentle-ai review repair --preflight`, sólo lectura) o un linaje nuevo
+  sobre el árbol ya corregido, y las dos cosas son decisión del humano.
+
+Verificación tras la segunda corrección: `typecheck` limpio; suite completa con replica set
+**698/698**, 0 fail, 0 skip; cero bases `chk-*`.
