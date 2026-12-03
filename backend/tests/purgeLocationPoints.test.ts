@@ -229,3 +229,31 @@ test('S5/D1: el dry-run del script informa el plan y borra NADA sin --apply', as
   const stored = survivors?.[0] as unknown as { capturedAt?: Date } | undefined;
   assert.equal(stored?.capturedAt?.toISOString(), EDGE.toISOString());
 });
+
+// R3-001/R4-PURGE-URI de la revisión del round: el `MONGO_URL` de un replica set
+// —varios hosts separados por comas— NO es una URL de WHATWG. Validarlo con
+// `new URL()` mataba el job al arrancar en el despliegue real y la retención no
+// corría nunca; este pin fija el contrato del parser con la cadena del compose.
+test('S5/D1: el parser del script acepta la cadena de un replica set y una +srv', async () => {
+  // Mismo criterio que `loadPurge`: el specifier va en una variable no literal
+  // porque un `.mjs` no trae tipos y `tsc` no debe espiar el módulo con `any`.
+  const specifier = '../scripts/purge-location-points.mjs';
+  const mod: Record<string, unknown> = await import(specifier);
+  const parse = mod['parseMongoUrl'];
+  assert.equal(typeof parse, 'function', 'el script exporta parseMongoUrl');
+  const parseMongoUrl = parse as (raw: unknown) => { url: string; hosts: string[] };
+
+  const replica = parseMongoUrl(
+    'mongodb://127.0.0.1:4301,127.0.0.1:4302,127.0.0.1:4303/chk-hu027?replicaSet=rs0',
+  );
+  assert.deepEqual(replica.hosts, ['127.0.0.1', '127.0.0.1', '127.0.0.1']);
+
+  // `+srv` con credenciales: los hosts salen sin usuario, sin contraseña y sin puerto.
+  const srv = parseMongoUrl('mongodb+srv://usuario:secreto@cluster.example.net/db?retryWrites=true');
+  assert.deepEqual(srv.hosts, ['cluster.example.net']);
+
+  // Lo que NO es una URI de Mongo se rechaza, y el vacío también.
+  assert.throws(() => parseMongoUrl('http://127.0.0.1:4301'), /no es una URI de MongoDB/);
+  assert.throws(() => parseMongoUrl('127.0.0.1:4301'), /no es una URI de MongoDB/);
+  assert.throws(() => parseMongoUrl(''), /no está definida/);
+});

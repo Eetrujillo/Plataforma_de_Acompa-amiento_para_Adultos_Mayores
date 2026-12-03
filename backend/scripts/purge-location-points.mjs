@@ -81,23 +81,46 @@ export async function purgeLocationPoints({ mongoUrl, apply = false, now = new D
   }
 }
 
+/**
+ * R3-001/R4-PURGE-URI de la revisión del round: el `MONGO_URL` de un replica set
+ * NO es una URL de WHATWG —varios hosts separados por comas, y `new URL()` los
+ * rechaza—, así que el contrato se valida por el ESQUEMA y los hosts se extraen a
+ * mano. Con `new URL()` un despliegue en replica set —el del compose y el de
+ * producción— moría al arrancar y la retención no corría nunca.
+ */
+export function parseMongoUrl(raw) {
+  const url = typeof raw === 'string' ? raw.trim() : '';
+  if (url === '') throw new Error('MONGO_URL no está definida.');
+  const scheme = /^(mongodb(?:\+srv)?):\/\//.exec(url);
+  if (scheme === null) throw new Error('MONGO_URL no es una URI de MongoDB.');
+  // Hosts: lo que va entre `//` y el primer `/` o `?`, sin credenciales ni puerto.
+  const afterScheme = url.slice(scheme[0].length);
+  const authority = afterScheme.split(/[/?]/)[0] ?? '';
+  const hostPart = authority.includes('@')
+    ? authority.slice(authority.lastIndexOf('@') + 1)
+    : authority;
+  const hosts = hostPart
+    .split(',')
+    .map((host) => (host.trim().replace(/^\[|\]$/g, '').split(':')[0] ?? '').trim())
+    .filter((host) => host !== '');
+  if (hosts.length === 0) throw new Error('MONGO_URL no es una URI de MongoDB.');
+  return { url, hosts };
+}
+
 /** La cara de línea de comandos: imprime el plan o el conteo, falla cerrado. */
 async function main() {
   const { apply, force } = parseArgs(process.argv.slice(2));
   const url = process.env.MONGO_URL ?? '';
-  if (url === '') fail('MONGO_URL no está definida.');
   let parsed;
   try {
-    parsed = new URL(url);
-  } catch {
-    fail('MONGO_URL no es una URI de MongoDB.');
-  }
-  if (parsed.protocol !== 'mongodb:' && parsed.protocol !== 'mongodb+srv:') {
-    fail('MONGO_URL no es una URI de MongoDB.');
+    parsed = parseMongoUrl(url);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
   }
   const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
-  if (!LOOPBACK.has(parsed.hostname) && !force) {
-    fail(`el host "${parsed.hostname}" no es local: pasá --force si de verdad querés tocarlo.`);
+  const remoteHost = parsed.hosts.find((host) => !LOOPBACK.has(host));
+  if (remoteHost !== undefined && !force) {
+    fail(`el host "${remoteHost}" no es local: pasá --force si de verdad querés tocarlo.`);
   }
 
   const result = await purgeLocationPoints({ mongoUrl: url, apply });
