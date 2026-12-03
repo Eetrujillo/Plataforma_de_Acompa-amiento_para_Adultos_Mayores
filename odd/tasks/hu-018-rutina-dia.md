@@ -89,7 +89,7 @@ TalkBack**.
 | --- | --- | --- |
 | S1 | ✅ | `__tests__/repositorioRutina.test.ts`: la URL no lleva `?date` (se pina la lista de URLs), el sobre se devuelve intacto y en el orden del servidor, y 6 sobres malformados son `RespuestaFueraDeContrato`. El cliente no calcula el día (RG-5). |
 | S2 | ✅ | `__tests__/PantallaRutina.test.tsx`: el texto exacto **«Hoy no tienes actividades»**. |
-| S3 | ✅ con matiz | `__tests__/estadoActividad.test.ts`: tres etiquetas, tres formas y tres tríos de color distintos, con contraste medido 5,57 / 4,70 / 5,57. **`CUMPLIDA` está declarada y no es alcanzable** mientras `CUMPLIMIENTO_DISPONIBLE` sea `false` (deuda R4-1): RF-11.2 **no** se cierra. |
+| S3 | ✅ (cerrado por P12) | `__tests__/estadoActividad.test.ts`: tres etiquetas, tres formas y tres tríos de color distintos, con contraste medido 5,57 / 4,70 / 5,57. **`CUMPLIDA` está declarada y no es alcanzable** mientras `CUMPLIMIENTO_DISPONIBLE` sea `false` (deuda R4-1): RF-11.2 **no** se cierra. |
 | S4 | 🟡 lógica sí, dispositivo no | `recordatorios/__tests__/planificadorRecordatorios.test.ts` (10 tests): aviso a la hora exacta, segundo a los 10 min, sólo `APPROVED`, pasadas descartadas (borde `scheduledAt === ahora` incluido), marca local sin avisos, orden determinista, día vacío y copia ≤ 8 palabras. **El disparo real no se verificó**: sin SDK no hay APK. |
 | S5 | 🟡 lógica sí, dispositivo no | El puerto separa **consultar** de **pedir** (el permiso no se pide solo) y `adaptadorNotifee` sólo usa `SET_EXACT` cuando la puerta está verificada abierta, con WorkManager como respaldo. La banda de la pantalla tiene 4 tests. **El diálogo del sistema y la concesión real no son verificables acá.** |
 | S6 | ✅ | `__tests__/almacenRutina.test.ts` y `__tests__/useRutina.test.tsx`: abre desde el almacén con su propia fecha y `desactualizada: true`, y un fallo de red **no** borra la copia. Valor corrupto → ausente, nunca excepción. |
@@ -100,11 +100,17 @@ TalkBack**.
 | S11 | ✅ reserva, ❌ botón | La banda del SOS **está reservada** en el layout (`testID="banda-sos"`, oculta a accesibilidad, pineada en los cuatro estados). El botón es de P14 (HU-024), así que **SN-10 no se declara cumplida**. |
 | S12 | ✅ | Frases revisadas una por una: «Cargando tus actividades…», «Hoy no tienes actividades», «Descansa hoy: no hay tareas pendientes», «No pudimos abrir tu rutina», «Probar de vuelta», «Sin conexión. Mostrando tu rutina», «Activa las notificaciones/alarmas exactas para avisos», «Pídele el código a tu familiar». Todas ≤ 8 palabras, sin ids ni códigos. |
 
+### Actualización posterior al veredicto (P12, HU-019)
+
+El backend de HU-019 entró en `main` (`d19a0ba`) y P12 lo consume
+(`odd/tasks/hu-019-confirmar-actividad-front.md`): `CUMPLIMIENTO_DISPONIBLE = true` y `CUMPLIDA`
+se alcanza desde el `completedAt` del servidor. **RF-11.2 queda cerrado** y la fila S3 de la tabla
+pasa de «✅ con matiz» a **✅**. Lo demás del veredicto sigue igual: S4/S5 verificados como lógica y
+no como dispositivo, y la prueba en el teléfono sigue pendiente y no delegable.
+
 ### Lo que queda abierto (no se declara hecho)
 
-1. **RF-11.2** (tres estados) sigue abierto por contrato: el backend de HU-019 expone `completedAt` y
-   es lo que permite voltear `CUMPLIMIENTO_DISPONIBLE` a `true`. La pantalla no cambia una línea cuando
-   eso pase; el criterio sí se cierra recién ahí.
+1. **RF-11.2** quedó cerrado con P12: el contrato expone `completedAt` y el cliente lo consume.
 2. **Prueba manual en el teléfono** (40 cm al 100 % y 200 %, TalkBack, avión, permiso de alarmas): no
    es delegable ni verificable desde acá.
 3. **Deudas declaradas en código**, no escondidas: volver de los ajustes del sistema no re-consulta el

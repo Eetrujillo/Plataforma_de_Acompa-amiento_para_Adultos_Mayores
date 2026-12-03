@@ -205,7 +205,13 @@ Entradas registradas por la sesión de front. **Ninguna se resuelve del lado cli
 aprueban acá, las implementa una sesión de back en su rama propia, y recién entonces el criterio de
 pantalla puede cerrarse. El front no las parchea ni las da por cumplidas mientras tanto.
 
-### R4-1 · El contrato de actividades no puede portar el cumplimiento del adulto mayor
+### R4-1 · El contrato de actividades no puede portar el cumplimiento del adulto mayor — ✅ CERRADO
+
+> **Estado: cerrado.** El backend de HU-019 entró en `main` (`d19a0ba`) y el contrato ya porta
+> `completedAt` (`docs/activities-api.md:811-965`, ruta `PUT|DELETE …/completion`). El cliente lo
+> consume desde P12: `CUMPLIMIENTO_DISPONIBLE = true`, `CUMPLIDA` es alcanzable y **RF-11.2 se
+> cierra**. Lo que sigue abajo queda como historia de por qué el criterio estuvo detenido, no como
+> deuda viva.
 
 - **Pantallas afectadas:** P11 (HU-018, rutina del día) y P12 (HU-019, confirmar cumplida).
 - **Qué falta, verificado contra el código y el contrato:** `docs/activities-api.md:33` fija la
