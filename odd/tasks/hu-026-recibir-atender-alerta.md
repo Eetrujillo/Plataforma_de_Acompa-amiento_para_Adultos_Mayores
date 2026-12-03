@@ -176,3 +176,31 @@ commit (revisión pendiente):
 - Cierre: `MONGO_URL='mongodb://127.0.0.1:4301/chk-hu026?directConnection=true'
   node scripts/drop-chk-dbs.mjs` → "0 bases en el plan. Nada se borró" — no quedó ninguna `chk-*`.
 - No se tocó ningún archivo fuera de las superficies listadas; sin `git add`/commit alguno.
+
+**L8** — revisión nativa del round (linaje `review-3680bd2b5fd6c22a`, `baseRef` `c616104`, `committedOnly`,
+lentes `risk`, `resilience`, `readability`, `reliability`, 30 archivos, tier `high` por escalado del
+ítem 5, presupuesto de corrección 200).
+
+- **R3-001 (CRITICAL, inferencial, del candidato) — cierto y corregido dos veces.** El `activated` se
+  publicaba desde el registro que escribió `ReportSos`, después de un `await`: un «Atendida» podía
+  cerrar esa misma alerta en el medio y el evento viejo llegaba después del cierre, volviendo a mostrar
+  la emergencia ya atendida. Primera corrección (`8db541d`): el canal relee la alerta abierta al
+  publicar y no entrega una activación que ya no está abierta. **El validador dirigido la rechazó y
+  tenía razón**: la comprobación iba ANTES de leer la audiencia, así que esa ventana seguía abierta.
+  Segunda corrección: la comprobación es la **última lectura del camino** y no hay ningún `await` entre
+  ella y el `emit` síncrono (en Node el hilo es uno solo), con el pin que reproduce el orden exacto que
+  el validador señaló —audiencia retenida, alerta cerrada en el medio— y que con la primera versión daba
+  `['activated', 'attended']` y con la segunda `['attended']`.
+- **El linaje quedó `escalated`** (`targeted_validator_rejected`, hallazgo R3-001): la autoridad está
+  consumida y no se reintenta ni se libera por cuenta propia. La corrección real está en el árbol; la
+  revisión del candidato corregido va por un **linaje nuevo**, no por esta autoridad.
+- **Hallazgos no bloqueantes** (se corrigen en un commit posterior, nunca re-ejecutando la revisión):
+  R1-001 refutado (el handshake no revalida la sesión socket por socket); R2-001 la línea vieja del
+  documento que hablaba de «la relectura»; R2-002/R3-003 el comentario del pin de `sosNotifier` promete
+  un pin HTTP que no está y `failNext` quedó sin uso; R2-003 el `catch` silencioso del controlador
+  duplica el del envoltorio seguro; R3-002 las aserciones negativas del canal esperan sólo el evento
+  ajeno; R4-001 el `publish` espera una lectura de Mongo en el camino de la respuesta; R4-002 el
+  handshake no registra el error real de la sesión.
+- **Verificador independiente: no disponible.** `gentle-ai-verify` falló con un error de
+  autenticación del proveedor antes de entregar informe; no se reintenta (regla de verificador
+  no disponible) y la verificación se sostiene con la suite propia y la revisión nativa.

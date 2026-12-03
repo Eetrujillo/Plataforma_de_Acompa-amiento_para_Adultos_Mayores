@@ -39,6 +39,8 @@ import { buildSessionVerifier } from '../src/modules/auth/index.ts';
 import { createSeniorSosAudienceAdapter } from '../src/modules/seniors/infrastructure/SeniorSosAudienceAdapter.ts';
 import { SOS_EVENT, createSosRealtime } from '../src/modules/sos/infrastructure/SosRealtime.ts';
 import type { SosNotifierPort } from '../src/modules/sos/application/SosNotifierPort.ts';
+import type { SeniorSosAudiencePort } from '../src/modules/sos/application/SeniorSosAudiencePort.ts';
+import { createSosAlert } from '../src/modules/sos/domain/sosAlert.ts';
 import type { SosAlertResponse } from '../src/modules/sos/infrastructure/SosController.ts';
 
 const SENIORS = '/api/seniors';
@@ -199,7 +201,9 @@ interface RealtimeTest {
  * `cleanup` cierra los sockets de test, el io y el http server — SIEMPRE, en
  * `finally`, porque un socket abierto deja la suite colgada.
  */
-async function startRealtime(): Promise<RealtimeTest> {
+async function startRealtime(
+  audienceFor?: (harness: Harness) => SeniorSosAudiencePort,
+): Promise<RealtimeTest> {
   let realtimeNotifier: SosNotifierPort | null = null;
   const delegate: SosNotifierPort = {
     async publish(event) {
@@ -212,7 +216,10 @@ async function startRealtime(): Promise<RealtimeTest> {
     // El MISMO verificador del guard HTTP (S5): firma y `sv` contra el usuario.
     tokenVerifier: buildSessionVerifier({ jwtSecret: TEST_JWT_SECRET, jwtExpiresIn: '7d' }),
     sessionUserReader: harness.repo,
-    audience: createSeniorSosAudienceAdapter(harness.seniorRepo),
+    audience:
+      audienceFor === undefined
+        ? createSeniorSosAudienceAdapter(harness.seniorRepo)
+        : audienceFor(harness),
     // R3-001: la misma colección de la alerta; la publicación de una activación
     // consulta si sigue abierta antes de entregarla.
     sosAlerts: harness.sosAlertRepo,
@@ -480,6 +487,96 @@ test('S5: una activación que ya no es la alerta abierta no se publica (R3-001)'
     assert.equal(attended.alert.id, stored.id);
     assert.equal(attended.alert.status, 'ATTENDED');
   } finally {
+    await context.cleanup();
+  }
+});
+
+/**
+ * R3-001, segunda vuelta: el validador dirigido rechazó la primera corrección
+ * porque la comprobación de «sigue abierta» iba ANTES de leer la audiencia, y esa
+ * ventana seguía abierta. Este pin reproduce ese orden exacto —la alerta se
+ * cierra MIENTRAS el canal resuelve a quién entregar— y exige que el `activated`
+ * no se entregue: la comprobación es la ÚLTIMA lectura del camino y no hay
+ * ningún `await` entre ella y la emisión síncrona.
+ */
+test('S5: un cierre durante la lectura de la audiencia deja el activated sin entregar (R3-001)', async () => {
+  const control: { release: (() => void) | null; entered: (() => void) | null } = {
+    release: null,
+    entered: null,
+  };
+  const gate = new Promise<void>((resolve) => {
+    control.release = resolve;
+  });
+  const entered = new Promise<void>((resolve) => {
+    control.entered = resolve;
+  });
+  const context = await startRealtime((harness) => {
+    const inner = createSeniorSosAudienceAdapter(harness.seniorRepo);
+    return {
+      // La audiencia responde con un retraso controlado por el test: es la
+      // ventana en la que un «Atendida» puede cerrar la alerta ya publicada.
+      async listAudience(seniorId: string): Promise<string[]> {
+        const ids = await inner.listAudience(seniorId);
+        control.entered?.();
+        await gate;
+        return ids;
+      },
+    };
+  });
+  try {
+    const caregiver = await seedCaregiver(context.harness, context.base, 'r3-gate@example.com');
+    const seniorId = await createSenior(context.base, caregiver.token);
+    const linked = await connectSocket(context.base, caregiver.token);
+    context.sockets.push(linked);
+
+    // La alerta abierta se siembra en la colección sin pasar por el canal: lo
+    // que este pin mide es la ENTREGA, no la escritura.
+    const created = await context.harness.sosAlertRepo.create(
+      createSosAlert({ seniorId, activatedAt: FIXED_NOW, reportedAt: FIXED_NOW }),
+    );
+    assert.ok(created !== null);
+
+    const seen: string[] = [];
+    let markAttendedSeen: (() => void) | null = null;
+    const sawAttended = new Promise<void>((resolve) => {
+      markAttendedSeen = resolve;
+    });
+    linked.on(SOS_EVENT, (payload: unknown) => {
+      const kind =
+        payload !== null && typeof payload === 'object' && 'kind' in payload
+          ? String((payload as { kind: unknown }).kind)
+          : 'sin-kind';
+      seen.push(kind);
+      if (kind === 'attended') markAttendedSeen?.();
+    });
+
+    // 1) la activación entra al canal y queda RETENIDA leyendo la audiencia.
+    const publishing = context.harness.sosNotifier.publish({ kind: 'activated', alert: created });
+    await entered;
+
+    // 2) mientras está retenida, un familiar atiende la alerta y su cierre se
+    //    publica también (queda a la espera de la misma audiencia).
+    context.harness.sosAlertRepo.alerts[0] = {
+      ...created,
+      status: 'ATTENDED',
+      attendedBy: caregiver.userId,
+      attendedAt: new Date(FIXED_NOW.getTime() + 1000),
+    };
+    const attending = context.harness.sosNotifier.publish({
+      kind: 'attended',
+      alert: context.harness.sosAlertRepo.alerts[0]!,
+    });
+
+    // 3) se libera la audiencia: la activación ya no puede entregarse.
+    control.release?.();
+    await Promise.all([publishing, attending]);
+    await sawAttended;
+    // Margen para un `activated` que estuviera en vuelo: no debe existir.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    assert.deepEqual(seen, ['attended'], 'la activación de una alerta ya cerrada no se entrega');
+  } finally {
+    control.release?.();
     await context.cleanup();
   }
 });

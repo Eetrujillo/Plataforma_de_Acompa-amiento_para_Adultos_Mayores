@@ -57,23 +57,26 @@ export function createSosRealtime(deps: {
     async publish(event: SosEvent): Promise<void> {
       if (io === null) return; // Antes del attach no hay salas ni sockets: es un no-op, no un error.
       try {
-        // HU-026/R3-001 — el orden de los eventos se decide al PUBLICAR, no al
-        // escribir: `ReportSos` devuelve el registro que escribió y la entrega
-        // ocurre después de un `await`, así que un «Atendida» puede cerrar esa
-        // misma alerta en el medio. Publicar el `activated` viejo después del
-        // `attended` volvería a mostrar —y a sonar— una emergencia ya
-        // atendida. Regla: una activación se publica sólo si esa alerta SIGUE
-        // siendo la abierta del perfil; si ya la cerraron, el evento del cierre
-        // es el que viaja (y `GET …/sos` sigue siendo la verdad).
-        if (event.kind === 'activated') {
-          const open = await deps.sosAlerts.findOpen(event.alert.seniorId);
-          if (open === null || open.id !== event.alert.id) return;
-        }
         // S5: la audiencia se calcula AHORA, al publicar, de los vínculos
         // `ACTIVE` — desvincular a un familiar lo saca del siguiente evento.
         const audience = await deps.audience.listAudience(event.alert.seniorId);
         // S6: el sobre viaja con la MISMA forma del HTTP (un solo mapeo).
         const payload = { kind: event.kind, alert: toSosAlertResponse(event.alert) };
+        // HU-026/R3-001 — el orden lo decide la ÚLTIMA lectura del camino:
+        // `ReportSos` devuelve el registro que escribió y la entrega ocurre
+        // después de varios `await`, así que un «Atendida» puede cerrar esa
+        // misma alerta en el medio y publicar su cierre ANTES de que este
+        // `activated` salga. Regla: una activación se publica sólo si esa
+        // alerta SIGUE siendo la abierta del perfil, y se comprueba DESPUÉS de
+        // la audiencia y sin ningún `await` hasta el `emit`: en Node el hilo
+        // es uno solo, así que entre esta comprobación y la emisión síncrona
+        // de abajo no puede colarse otro pedido. El validador dirigido del
+        // round rechazó la versión anterior —la comprobación iba ANTES de la
+        // lectura de la audiencia— porque esa ventana seguía abierta.
+        if (event.kind === 'activated') {
+          const open = await deps.sosAlerts.findOpen(event.alert.seniorId);
+          if (open === null || open.id !== event.alert.id) return;
+        }
         for (const userId of audience) {
           io.to(userRoom(userId)).emit(SOS_EVENT, payload);
         }
