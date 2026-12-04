@@ -18,10 +18,10 @@ import type {
  * re-escribe mensajes ni interpreta códigos: los errores del sobre suben tal
  * cual como `ErrorDelContrato` (RG-2).
  *
- * S5: la normalización del correo y del nombre se hace AQUÍ, antes de
- * viajar, para que ninguna pantalla pueda mandar un correo con mayúsculas.
- * S4: el cuerpo del registro lleva `acceptedTerms` y nada de evidencia legal
- * (`termsVersion`, `acceptedTermsAt`, `ipAddress` las arma el servidor).
+ * `docs/auth-api.md`. El cliente no re-escribe mensajes ni interpreta
+ * códigos: los errores del sobre suben tal cual como `ErrorDelContrato`
+ * (RG-2). La recuperación (HU-004) repite la regla: sin sesión, sin
+ * interpretación, y con el correo normalizado antes de viajar.
  */
 export function crearAutenticacion(cliente: AxiosInstance): PuertoAutenticacion {
   return {
@@ -60,6 +60,18 @@ export function crearAutenticacion(cliente: AxiosInstance): PuertoAutenticacion 
     async revisarSesion(): Promise<UsuarioFamiliar> {
       const respuesta = await cliente.get<{ user: UsuarioFamiliar }>('/api/auth/me');
       return respuesta.data.user;
+    },
+
+    /** S7: el 202 `{ accepted: true }` existe o no el correo; nada que mirar. */
+    async pedirEnlaceClave(correo: string): Promise<void> {
+      await cliente.post('/api/auth/forgot-password', {
+        email: normalizarCorreo(correo),
+      });
+    },
+
+    /** S2/S6: el enlace viaja el token crudo y la clave nueva; sin sesión. */
+    async fijarNuevaClave(token: string, clave: string): Promise<void> {
+      await cliente.post('/api/auth/reset-password', { token, password: clave });
     },
   };
 }
