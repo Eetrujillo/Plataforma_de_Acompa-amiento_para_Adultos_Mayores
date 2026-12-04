@@ -43,7 +43,11 @@ jest.mock('react-native-safe-area-context', () => ({
 
 jest.mock('../composicion', () => {
   const { crearComposicionDePrueba } = require('../../auth/__tests__/fabricas');
-  return crearComposicionDePrueba();
+  const doble = crearComposicionDePrueba();
+  // P8: la red de cuidadores sale del mismo cliente doble; la fábrica de
+  // auth no la provee porque le pertenece al slice de perfiles.
+  const { crearRed } = require('../../perfiles/datos/redApi');
+  return Object.assign(doble, { RED: crearRed(doble.__dobles.memoria.cliente) });
 });
 
 interface Dobles {

@@ -13,6 +13,7 @@ import { crearCliente } from '../../compartido/http/cliente';
 import { crearAutenticacion, type PuertoAutenticacion } from '../auth/datos/autenticacionApi';
 import { crearPerfiles, type PuertoPerfiles } from '../perfiles/datos/perfilesApi';
 import { crearPairing, type PuertoPairing } from '../pairing/datos/pairingApi';
+import { crearRed, type PuertoRed } from '../perfiles/datos/redApi';
 import type { Programador, Reloj } from '../auth/ui/useCuentaRegresiva';
 
 /**
@@ -67,6 +68,13 @@ export const PERFILES: PuertoPerfiles = crearPerfiles(cliente);
  * Bearer de la sesión (`docs/pairing-api.md` § POST /api/pairing/qr).
  */
 export const PAIRING: PuertoPairing = crearPairing(cliente);
+
+/**
+ * P8: la red de cuidadores usa el MISMO cliente con el Bearer de la sesión
+ * (`docs/seniors-api.md` § caregivers / invitations / primary-caregiver,
+ * HU-005 + HU-011 y el desvincular de HU-012).
+ */
+export const RED: PuertoRed = crearRed(cliente);
 
 /** Los dos tics del estado bloqueado (S8): sistema en producción, dobles en test. */
 export const RELOJ: Reloj = { ahora: () => Date.now() };

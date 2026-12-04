@@ -12,6 +12,7 @@ import {
   PERFILES,
   PROGRAMADOR,
   RELOJ,
+  RED,
   borrarSesion,
   guardarSesion,
   leerSesion,
@@ -31,9 +32,9 @@ import { colores, espaciado, tipografia } from '../tema';
  * el arranque asíncrono de la bóveda del cuidador y la pregunta real al
  * servidor (`me`); un `sv` inválido limpia la sesión y vuelve acá (S2) —
  * sin bucle. S5: el 201 del registro aterriza en la pantalla pendiente.
- * El panel es el tramo B: con sesión válida se muestra el esqueleto
- * declarado en el repo, sin inventar pantallas. Nada de este binario
- * importa `src/adulto/` (S15).
+ * El panel es el tramo B: con sesión válida se muestra el panel (P5) con su
+ * alta (P6) y su red de cuidadores (P8), sin inventar pantallas. Nada de
+ * este binario importa `src/adulto/` (S15).
  */
 const Pila = createNativeStackNavigator();
 
@@ -114,6 +115,7 @@ export function RaizFamiliar(): ReactElement {
       <Envolvente>
         <FlujoPanelFamiliar
           perfiles={PERFILES}
+          red={RED}
           alSesionVencida={cerrarSesionYVolverAlLogin}
           alEmitirQr={setPerfilAVincular}
         />

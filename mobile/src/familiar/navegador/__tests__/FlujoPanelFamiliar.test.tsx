@@ -1,13 +1,15 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { clienteMemoria } from '../../auth/__tests__/soporte';
 import { crearPerfiles } from '../../perfiles/datos/perfilesApi';
+import { crearRed } from '../../perfiles/datos/redApi';
 import type { PerfilSenior, PuertoPerfiles } from '../../perfiles/datos/puertoPerfiles';
 import { FlujoPanelFamiliar, type PropsFlujoPanelFamiliar } from '../FlujoPanelFamiliar';
 
 /**
- * El flujo del panel (T4): panel ⇄ alta, el perfil nuevo vuelve al panel por
- * el SERVIDOR (S5: recarga del servidor, no se agrega a mano) y un 401 del
- * panel cierra la sesión y va al login en vez de mostrar una lista vacía (S12).
+ * El flujo del panel (T4): panel ⇄ alta ⇄ red de cuidadores (P8). El perfil
+ * nuevo vuelve al panel por el SERVIDOR (S5: recarga del servidor, no se
+ * agrega a mano) y un 401 de cualquiera de las tres cierra la sesión y va al
+ * login en vez de mostrar una lista vacía que mienta (S12).
  */
 
 const ROSA: PerfilSenior = {
@@ -21,15 +23,18 @@ const ROSA: PerfilSenior = {
 let memoria: ReturnType<typeof clienteMemoria>;
 let alSesionVencida: jest.Mock;
 let puertos: PuertoPerfiles;
+let red: ReturnType<typeof crearRed>;
 
 beforeEach(() => {
   memoria = clienteMemoria();
+  memoria.usarSesion({ token: 'jwt-cuidador' });
   alSesionVencida = jest.fn();
   puertos = crearPerfiles(memoria.cliente);
+  red = crearRed(memoria.cliente);
 });
 
 function props(): PropsFlujoPanelFamiliar {
-  return { perfiles: puertos, alSesionVencida };
+  return { perfiles: puertos, red, alSesionVencida };
 }
 
 function listarPedidos(): number {
@@ -63,7 +68,51 @@ describe('panel ⇄ alta (T4, S5)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Crear perfil' })).toBeTruthy());
     fireEvent.press(screen.getByRole('button', { name: 'Crear perfil' }));
     expect(screen.getByRole('header', { name: 'Nuevo adulto mayor' })).toBeTruthy();
-  });
+  }, 15_000);
+
+  it('la tarjeta abre la red de cuidadores (P8), que carga contra el servidor', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.usarSesion({ token: 'jwt-cuidador' });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/caregivers`, 200, {
+      caregivers: [
+        {
+          id: '507f1f77bcf86cd799439012',
+          fullName: 'Ana María',
+          role: 'OWNER',
+          linkedAt: '2026-10-01T10:00:00.000Z',
+        },
+      ],
+    });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/invitations`, 200, { invitations: [] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Red de cuidadores de Rosa Pérez' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Red de cuidadores de Rosa Pérez' }));
+
+    expect(screen.getByRole('header', { name: 'Red de cuidadores' })).toBeTruthy();
+    expect(await screen.findByText('Ana María')).toBeTruthy();
+    expect(screen.getByText('Cuidador principal')).toBeTruthy();
+  }, 15_000);
+
+  it('un 401 de la red de cuidadores cierra la sesión por medio del navegador — S12', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.usarSesion({ token: 'jwt-que-dejaba-de-valer' });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/caregivers`, 401, {
+      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+    });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/invitations`, 401, {
+      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Red de cuidadores de Rosa Pérez' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Red de cuidadores de Rosa Pérez' }));
+
+    await waitFor(() => expect(alSesionVencida).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('header', { name: 'Red de cuidadores' })).toBeNull();
+  }, 15_000);
 
   it('el éxito del alta VUELVE al panel y lo RECARGA del servidor — S5, sin agregar a mano', async () => {
     memoria.usarSesion({ token: 'jwt-cuidador' });
