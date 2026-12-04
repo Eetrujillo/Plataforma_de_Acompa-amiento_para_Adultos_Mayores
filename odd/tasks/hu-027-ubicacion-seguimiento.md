@@ -194,3 +194,22 @@ tests) con `MONGO_URL='mongodb://127.0.0.1:4301/chk-hu027?directConnection=true'
 pass, 0 fail** (base antes del unit: 753 pass, 0 fail — 19 pruebas nuevas, y el pin de `sosApi` que
 L6 dejaba pendiente ya llegó corregido en el commit de T2); `node scripts/drop-chk-dbs.mjs` después:
 0 bases chk- sobrevivieron. El pin del secuenciador del texto de consentimiento (S6) queda para T5.
+
+**L8** — revisión nativa del round. La revisión del candidato completo **no se pudo abrir**: `review.start`
+devolvió `lens_context_budget_exceeded` (44 rutas, 4416 líneas) y la autoridad no se creó, así que el
+proveedor pide cortes más chicos. Se revisó el corte de mayor riesgo, la **purga** (`review-25321f1aa6e87d51`,
+base `f0f9bd3`, lentes `risk`, `resilience`, `reliability`, tier `medium`).
+
+- **R3-001 y R4-PURGE-URI (CRITICAL, deterministas, del candidato) — ciertos y corregidos** (`6f76d68`):
+  el script validaba `MONGO_URL` con `new URL()`, que **rechaza la cadena de un replica set** —varios
+  hosts separados por comas, que es exactamente el despliegue del compose y de producción—, así que el
+  job moría al arrancar y la retención de 30 días no corría nunca. Corrección: el contrato se valida por
+  el esquema y los hosts se extraen a mano, con el guard de loopback sobre **todos** los hosts, y un pin
+  que le pasa la cadena real del replica set, una `+srv` con credenciales y las que deben rechazarse.
+- El linaje quedó en `correction_required` con `action_disposition: scope_changed` (mi commit de la
+  corrección movió el árbol del candidato) y ofrece `review.recover` con sucesor
+  `review-1457f1ee88d1737e`; **la recuperación pide autorización explícita del humano** y no la tomé.
+- Los cortes de consentimiento, puntos y coordenadas de la alerta **no tienen revisión nativa**: la
+  verificación independiente (`gentle-ai-verify`) tampoco entregó informe —timeout del proveedor— y la
+  cobertura se sostiene con la suite completa y la revisión propia. Queda declarado como deuda, no como
+  aprobado.
