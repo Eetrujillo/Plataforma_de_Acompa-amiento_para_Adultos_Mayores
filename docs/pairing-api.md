@@ -145,6 +145,24 @@ evidencia, no toca contadores — el token ya estaba quemado y así queda, y el 
 el mismo límite por IP y el mismo bloqueo por perfil (un perfil bloqueado responde `429` aunque el
 token sea recuperable); fuera de la ventana recibe el `409` de siempre.
 
+## El consentimiento de ubicación que el adulto mayor ve al vincular
+
+El texto que la app del adulto mayor muestra al canjear el QR de vinculación (HU-009) informa el
+uso de la ubicación y — por orden de la Ley 1581 (skill `ley-1581`) — el **mismo plazo de retención
+que aplica el código**: los puntos de seguimiento se guardan **30 días** desde su captura y después
+se purgan (el job de `docs/location-api.md`); la ubicación adjunta a una alerta SOS **no** es un
+punto de seguimiento: se conserva mientras exista la alerta y se borra con ella. El número de los
+días vive en UNA sola constante del backend (`LOCATION_RETENTION_DAYS`) y un pin
+(`backend/tests/locationRetentionDoc.test.ts`) lee los dos documentos y compara lo que este texto
+dice con esa constante: si el plazo cambia en el código y no acá, la
+prueba falla.
+
+El adulto mayor NO escribe credenciales y no otorga el consentimiento de ubicación en el canje: se
+otorga desde su app con su propia sesión (`POST /api/seniors/:id/location-consent`, HU-027) y se
+puede revocar en cualquier momento, borrándose los puntos del titular sin que se pierdan las
+actividades. Lo que el canje sí registra es el consentimiento general de términos con su evidencia
+(`acceptedTermsAt`, `termsVersion`, `ipAddress`).
+
 ## Límite de intentos del canje
 
 Con un token de 32 bytes el espacio de búsqueda deja de ser el problema —el viejo código de 6

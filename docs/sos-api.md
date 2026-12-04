@@ -18,7 +18,8 @@ POST /api/seniors/507f1f77bcf86cd799439011/sos
 Authorization: Bearer <jwt>
 Content-Type: application/json
 
-{ "activatedAt": "2025-12-31T23:59:58.000Z" }
+{ "activatedAt": "2025-12-31T23:59:58.000Z",
+  "location": { "lat": 4.711, "lng": -74.0721, "accuracy": 8, "capturedAt": "2025-12-31T23:59:40.000Z" } }
 ```
 
 ```http
@@ -42,11 +43,12 @@ Content-Type: application/json
 | `status` | `ACTIVE` | el servidor; HU-026 lo pasa a `ATTENDED` con `POST …/sos/attend` |
 | `activatedAt` | fecha ISO-8601 | **el cliente** (el instante del toque) o **el reloj del servidor** si el cuerpo no la trajo |
 | `reportedAt` | fecha ISO-8601 en UTC | **el servidor**, del reloj leído una sola vez — nunca el cuerpo |
+| `location` | `{ lat, lng, accuracy?, capturedAt }` o ausente | **el cliente**, con el toque o sin él — OPCIONAL (HU-027/S1); su validación en «La ubicación con el toque» y en `docs/location-api.md` |
 
-El cuerpo es **vacío (`{}`)** o trae **sólo** `activatedAt`. Un campo que la ruta no define —
-`status`, `reportedAt`, `id`, `location` — es `400 INVALID_BODY` con `details.field`, no un campo
-ignorado: silenciar un `status` haría creer que la alerta quedó en el estado que el cuerpo mandó
-(y las coordenadas son HU-027 y no existen acá, D3).
+El cuerpo es **vacío (`{}`)**, trae **sólo** `activatedAt`, o trae `activatedAt` y **`location`**, los
+dos campos que la ruta define. Un campo que la ruta no define — `status`, `reportedAt`, `id` — es
+`400 INVALID_BODY` con `details.field`, no un campo ignorado: silenciar un `status` haría creer que
+la alerta quedó en el estado que el cuerpo mandó.
 
 El status distingue lo que el pedido acabó de crear: **`201`** cuando no había ninguna alerta
 abierta y la creó; **`200`** cuando ya había una (S4, abajo) y el pedido la encontró — con o sin
@@ -80,6 +82,25 @@ Validación de `activatedAt` (S3), un solo código para todo:
 Los dos bordes son **inclusivos**. La ventana se juzga contra el reloj del servidor leído una
 sola vez por pedido; la **forma** del instante se juzga antes de la autoridad — un pedido mal
 formado no consulta la base ni la relación — y la **ventana** después, porque depende del reloj.
+
+## La ubicación con el toque — HU-027 (S1, D2, C3)
+
+Desde HU-027, `POST …/sos` acepta un campo **`location`** OPCIONAL: las coordenadas GPS del teléfono
+al momento de la activación, con la misma forma que el punto de seguimiento (`lat`, `lng`,
+`accuracy?`, `capturedAt`) y el **mismo validador** del repo (`parseGeoPoint`,
+`shared/domain/geoPoint.ts`). Toda la validación — rangos, `accuracy`, forma y ventana de
+`capturedAt`, el código único `400 INVALID_LOCATION` con `details.field: "location"`, y la ventana
+que en la alerta es 24 h al pasado — está en `docs/location-api.md`, el contrato del área y el
+mismo campo que el punto de seguimiento usa. Acá valen las dos decisiones de la alerta:
+
+- **La ubicación se fija al CREAR (D2)**: la coordenada pertenece al primer toque que originó la
+  emergencia. Un reenvío que mueve la `activatedAt` **no reescribe el `location`** — ni `keepOrMove`
+  ni el «Atendida» lo tocan: el seguimiento de HU-027 (`POST …/location`, `docs/location-api.md`)
+  cubre los puntos posteriores.
+- **La alerta sin coordenadas es completa y válida (C3)**: sin `location` en el cuerpo, la alerta
+  nace sin coordenadas y el JSON no trae la clave — no hay `null` en el sobre, la clave queda
+  **ausente**, como los attendidos. Esa alerta no está incompleta: la posición del toque es un
+  añadido si el GPS la midió a tiempo.
 
 ## Una sola alerta abierta por perfil, y el reenvío no duplica (S4)
 
@@ -118,7 +139,7 @@ Authorization: Bearer <jwt>
 | La alerta abierta es LA MÁS RECIENTE | el índice `{ seniorId: 1, status: 1, activatedAt: -1 }` la sirve: perfil + estado, la última activación primero |
 | Las tres relaciones leen | el adulto mayor y **toda** la red de cuidadores ven la misma alerta con la misma forma: atender una emergencia exige verla. Mirar no decide (S5) |
 | La lectura no escribe nada | es derivada al leer: devuelve lo que existe, sin marcas ni campos nuevos |
-| El detalle de la serialización | los cinco campos del contrato siempre; `attendedBy` y `attendedAt` **sólo cuando existan** en la alerta — una `ACTIVE` nunca los lleva, y los escribe el «Atendida» de HU-026 —, sin `location` (HU-027) y sin campos de estado derivados (S6) |
+| El detalle de la serialización | los cinco campos del contrato siempre; `attendedBy` y `attendedAt` **sólo cuando existan** en la alerta — una `ACTIVE` nunca los lleva, y los escribe el «Atendida» de HU-026 —, `location` **sólo cuando exista** (HU-027/S1: la clave es ausente, nunca `null`) y sin campos de estado derivados (S6) |
 
 ## HU-026 — Marcar la alerta como atendida: `POST /api/seniors/:id/sos/attend`
 
@@ -243,15 +264,17 @@ llegaron después con HU-026; quedan así como su historia:
 Activar el SOS no modifica el perfil, ni `seniorlinks`, ni las actividades, ni la bitácora, ni el
 consentimiento: la única escritura del pedido es la de la colección `sosalerts` — y el «Atendida»
 de HU-026 escribe una sola fila, la de la alerta que cierra, y nada más (S7). La alerta no se edita
-ni se cancela: la única transición de estado es la del «Atendida», y las coordenadas que faltan son
-HU-027.
+ni se cancela: la única transición de estado es la del «Atendida». Las coordenadas entran al
+documento una sola vez — con el `location` de la creación (HU-027/S1, D2: fijas al crear, y
+jamás reescritas por un reenvío ni por el «Atendida»).
 
 ## Errores
 
 | Status | `error.code` | Cuándo |
 | --- | --- | --- |
-| `400` | `INVALID_BODY` | el cuerpo no es un objeto, o trae un campo que este contrato no define —`status`, `reportedAt`, `id` o `location` incluidos—: `details.field` marca cuál (en el cuerpo no-objeto no hay campo que marcar). El único campo que la activación define es `activatedAt`, con su propio código. En el «Atendida» (`POST …/sos/attend`, HU-026) la ruta NO define ni un campo — `attendedBy` y `attendedAt` los pone el servidor con la sesión y el reloj —: cualquier campo, un `attendedAt` incluido, es este mismo `400`, y el cuerpo vacío es la norma |
+| `400` | `INVALID_BODY` | el cuerpo no es un objeto, o trae un campo que este contrato no define —`status`, `reportedAt` o `id` incluidos—: `details.field` marca cuál (en el cuerpo no-objeto no hay campo que marcar). Los campos que la activación define son `activatedAt`, con su propio código, y — desde HU-027 — `location`, con el `INVALID_LOCATION` suyo. En el «Atendida» (`POST …/sos/attend`, HU-026) la ruta NO define ni un campo — `attendedBy` y `attendedAt` los pone el servidor con la sesión y el reloj —: cualquier campo, un `attendedAt` incluido, es este mismo `400`, y el cuerpo vacío es la norma |
 | `400` | `INVALID_ACTIVATED_AT` | `activatedAt` no es un instante ISO-8601 con zona (`Z` u offset), no existe en el calendario, cae a más de 60 segundos en el futuro o a más de 24 horas en el pasado respecto del reloj del servidor: un solo código para la forma rota y la ventana rota. `details.field: "activatedAt"`. La forma se juzga antes de la autoridad; la ventana, contra el reloj leído una sola vez |
+| `400` | `INVALID_LOCATION` | (sólo `POST …/sos`, HU-027) la `location` OPCIONAL del cuerpo no es una medición GPS válida: no es un objeto, trae un campo del contrato `location` que no existe, `lat`/`lng` fuera de `[-90, 90]` / `[-180, 180]` o no finitos, una `accuracy` fuera de `0..10000`, o un `capturedAt` sin zona, inexistente en el calendario o fuera de la ventana — no más de 60 s al futuro ni más de 24 h al pasado, bordes inclusivos —. Es el MISMO código y el MISMO `details.field: "location"` del punto de seguimiento, porque el validador (`parseGeoPoint`, `shared/domain/geoPoint.ts`) es el mismo: ver `docs/location-api.md` |
 | `401` | `UNAUTHORIZED` | no hay sesión, o el token no sirve (las tres rutas: activar, leer y atender) |
 | `403` | `SOS_SENIOR_ONLY` | (sólo `POST …/sos`) la sesión es de un familiar **vinculado** al perfil —aunque sea el cuidador de confianza (`OWNER`)—: la activación es del adulto mayor con su propia sesión. No es un `404` porque quien pide ya sabe que el perfil existe, y nada se escribe |
 | `404` | `SENIOR_NOT_FOUND` | el perfil es ajeno, no existe, el id está mal formado o, en la lectura y en el attend (HU-026), una sesión `SENIOR` pregunta por otro perfil: **mismo status, mismo código y mismo mensaje en todos los casos**, sin `details` |

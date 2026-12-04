@@ -44,6 +44,13 @@ export interface SosAlertResponse {
   readonly reportedAt: string;
   readonly attendedBy?: string;
   readonly attendedAt?: string;
+  /** HU-027/S1: las coordenadas del toque, en el MISMO campo del contrato. */
+  readonly location?: {
+    readonly lat: number;
+    readonly lng: number;
+    readonly accuracy?: number;
+    readonly capturedAt: string;
+  };
 }
 
 /** S6: el mapeo de salida es el MISMO para el `POST` y el `GET`. */
@@ -55,12 +62,26 @@ export function toSosAlertResponse(alert: SosAlertRecord): SosAlertResponse {
     activatedAt: alert.activatedAt.toISOString(),
     reportedAt: alert.reportedAt.toISOString(),
   };
+  // HU-027/S1: serialización ADITIVA — `location` sale sólo cuando existe
+  // (C3), campo por campo y con `capturedAt` ISO; el JSON no inventa la
+  // clave ni la `accuracy` que la base no tiene.
+  let mapped: SosAlertResponse = response;
+  if (alert.location !== undefined) {
+    const { lat, lng, accuracy, capturedAt } = alert.location;
+    mapped = {
+      ...response,
+      location:
+        accuracy === undefined
+          ? { lat, lng, capturedAt: capturedAt.toISOString() }
+          : { lat, lng, accuracy, capturedAt: capturedAt.toISOString() },
+    };
+  }
   // S6: sólo cuando existan — esta HU nunca los escribe, y el JSON no inventa
   // campos que la base no tiene.
   if (alert.attendedBy !== undefined) {
-    return { ...response, attendedBy: alert.attendedBy, attendedAt: alert.attendedAt?.toISOString() };
+    return { ...mapped, attendedBy: alert.attendedBy, attendedAt: alert.attendedAt?.toISOString() };
   }
-  return response;
+  return mapped;
 }
 
 function seniorIdOf(req: Request): string {
@@ -80,8 +101,10 @@ function sessionActor(req: Request): { id: string; role: string } {
 
 /**
  * Controlador HTTP del slice sos: la activación (S2-S4), la lectura de la
- * alerta abierta (S5) y el «Atendida» (HU-026/S2). NO se inventan las
- * coordenadas (HU-027, D3): ninguna HU de este round las pide acá.
+ * alerta abierta (S5) y el «Atendida» (HU-026/S2). La ubicación opcional
+ * (HU-027/S1) NO se valida NI se serializa acá: la forma la juzga el
+ * validador compartido en la capa de aplicación, y la salida sale del mismo
+ * mapeo de arriba — acá no se duplica ninguna regla.
  *
  * HU-026/S5-S6: después de una escritura exitosa publica el evento del canal
  * realtime — `{ kind, alert }` con el MISMO mapeo de serialización de arriba y

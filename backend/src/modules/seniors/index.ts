@@ -38,6 +38,14 @@ import type {
   SosAlertRepositoryPort,
   SosNotifierPort,
 } from '../sos/index.ts';
+import {
+  buildLocationUseCases,
+  createLocationController,
+} from '../location/index.ts';
+import type {
+  LocationConsentPort,
+  LocationPointRepositoryPort,
+} from '../location/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
 import type { LoginIpLimitPort } from '../auth/application/Login.ts';
@@ -176,6 +184,28 @@ export interface SeniorsDependencies {
    * primera emergencia.
    */
   sosNotifier: SosNotifierPort;
+
+  // ─── HU-027: ubicación del perfil ─────────────────────────
+
+  /**
+   * HU-027/S2: colección `locationpoints` del slice location. **PUERTO
+   * OBLIGATORIO**, por el mismo motivo que `sosAlertRepository`: el
+   * adaptador se instancia en el composition root (`server.ts`) y no acá.
+   * Una composición a la que se le olvide pasarlo no puede recibir un punto
+   * de seguimiento, y ese olvido tiene que romper el arranque, no aparecer
+   * como un `500` en el primer pedido.
+   */
+  locationPointRepository: LocationPointRepositoryPort;
+  /**
+   * HU-027/S4 (T3): el puerto del CONSENTIMIENTO de ubicación del perfil.
+   * **Puerto OBLIGATORIO**, por el mismo motivo que `locationPointRepository`:
+   * en producción es `createSeniorLocationConsentAdapter()` (maneja la
+   * colección `users`, que es del slice seniors) y se instancia en el
+   * composition root (`server.ts`). Una composición sin él no otorga ni
+   * revoca consentimiento y no bloquea el punto sin consentimiento — el
+   * olvido tiene que romper el arranque, no aparecer en el primer pedido.
+   */
+  locationConsents: LocationConsentPort;
 }
 
 /**
@@ -300,6 +330,20 @@ export function buildSeniorsRouter(
     seniorActors: deps.seniorActor,
     clock: { now: deps.clock },
   });
+  // HU-027/S3: recibir el punto de seguimiento (S2/S3). El puerto de
+  // autoridad es la MISMA instancia `seniorActor` de arriba: una sola
+  // definición de las tres relaciones (la escritura del punto exige
+  // `SENIOR_SELF`), igual que para el SOS, y nada nuevo obligatorio además
+  // del repositorio de la colección.
+  const locationUseCases = buildLocationUseCases({
+    locationPoints: deps.locationPointRepository,
+    // HU-027/S4: el consentimiento es la MISMA regla de autoridad (sólo
+    // `SENIOR_SELF`): los TRES casos de uso del slice location comparten la
+    // instancia `seniorActor` de arriba y este puerto de consentimiento.
+    consents: deps.locationConsents,
+    seniorActors: deps.seniorActor,
+    clock: { now: deps.clock },
+  });
   return createSeniorRoutes(
     composeSeniorsUseCases(deps),
     deps.requireSession,
@@ -321,6 +365,12 @@ export function buildSeniorsRouter(
     // notificador del canal llega armado (obligatorio arriba): la entrega se
     // hace por el MISMO puerto y el MISMO mapeo en producción y en tests.
     createSosController(sosUseCases, deps.sosNotifier),
+    // HU-027/S3: la ruta del punto, con los MISMOS dos guards del SOS
+    // (`requireActivityActor`): la autoridad fina — sólo `SENIOR_SELF`
+    // escribe, un vinculado recibe `403 LOCATION_SENIOR_ONLY` y un ajeno el
+    // `404 SENIOR_NOT_FOUND` — la resuelve el caso de uso, que nunca escribe
+    // por un 403.
+    createLocationController(locationUseCases),
   );
 }
 

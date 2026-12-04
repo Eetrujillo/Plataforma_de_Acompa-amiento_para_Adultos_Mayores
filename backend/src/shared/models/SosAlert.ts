@@ -18,7 +18,13 @@ import { Schema, model } from 'mongoose';
  * `attendedBy` / `attendedAt` existen como campos OPCIONALES de HU-026: el
  * esquema los declara para que la migración no tenga que tocar la colección
  * otra vez, pero esta HU nunca los escribe (S6: salen en el JSON sólo cuando
- * existan). **Sin `location`**: las coordenadas son HU-027 (D3).
+ * existan).
+ *
+ * `location` (HU-027/S1) es el subtreamen OPCIONAL de las coordenadas del
+ * toque: subtreamen sin `_id` y sin `required` — C3: la alerta nace SIN
+ * coordenadas cuando el GPS falla o vence el tiempo, y la clave no existe en
+ * el documento. Se escribe UNA sola vez, por el pedido de la CREACIÓN (D2):
+ * el reenvío que mueve la hora no la reescribe.
  *
  * `seniorId`, `attendedBy` y `attendedAt` apuntan a la colección `users`
  * (los perfiles son documentos con `role: 'SENIOR'`). No llevan `ref`: ningún
@@ -42,6 +48,22 @@ const sosAlertSchema = new Schema(
     attendedBy: { type: Schema.Types.ObjectId, required: false },
     /** HU-026: cuándo la atendió. Opcional; esta HU nunca la escribe. */
     attendedAt: { type: Date, required: false },
+    /**
+     * HU-027/S1: las coordenadas del toque, OPCIONALES y con snowflake
+     * `_id: false` — el subtreamen no es un documento aparte: no lleva
+     * `required` ni default, C3 deja la clave ausente y D2 la congela al
+     * crear.
+     */
+    location: new Schema(
+      {
+        lat: { type: Number, required: true },
+        lng: { type: Number, required: true },
+        /** S1: opcional, 0–10000 m; sólo si el cliente la mandó. */
+        accuracy: { type: Number, required: false },
+        capturedAt: { type: Date, required: true },
+      },
+      { _id: false },
+    ),
   },
   // `timestamps: true` es a propósito que NO: los sellos son del reloj del
   // dominio y los campos attendidos pasan por la escritura condicional de HU-026.

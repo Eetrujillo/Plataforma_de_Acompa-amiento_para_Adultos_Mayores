@@ -203,9 +203,11 @@ test('S2: un campo que la ruta no define es 400 INVALID_BODY con details.field y
     const seniorId = await createSenior(base, dueña.token);
     const tokenAdulto = seniorSession(harness, seniorId, 'adulto@manual.test');
 
-    // La ruta sólo define `activatedAt`: un `status` se rechaza en vez de
-    // tomarse como pedido de estado (mismo criterio que la decisión de HU-017).
-    for (const field of ['status', 'location', 'reportedAt', 'id']) {
+    // La ruta define `activatedAt` y, desde HU-027/S1, `location`: un `status`
+    // se rechaza en vez de tomarse como pedido de estado (mismo criterio que la
+    // decisión de HU-017) y `location` ya no es un campo ajeno (su validación
+    // vive en `sosLocation.test.ts`, S1 de HU-027).
+    for (const field of ['status', 'reportedAt', 'id']) {
       const result = await post(
         base,
         sosPath(seniorId),

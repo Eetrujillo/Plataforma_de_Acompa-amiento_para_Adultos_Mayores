@@ -8,12 +8,13 @@ description: >-
   hay UNA sola alerta abierta por perfil y el reenvío responde la misma con la hora movida sólo
   hacia la más reciente (escritura condicional + relectura, sin 409), sólo SENIOR_SELF activa (un
   familiar vinculado —también el OWNER— recibe 403 SOS_SENIOR_ONLY sin escribir) y las TRES
-  relaciones leen GET …/sos con null para «sin emergencia», y la activación de esta HU no notifica
-  a nadie (D1) ni guarda coordenadas (D3, HU-027); el «Atendida» y el canal realtime los gobierna
-  HU-026 (§8). Usar en HU-024 y HU-026.
+  relaciones leen GET …/sos con null para «sin emergencia», la activación de esta HU no notifica
+  a nadie (D1) y, desde HU-027, acepta una `location` OPCIONAL — validada por el `parseGeoPoint`
+  compartido con el único código INVALID_LOCATION, fija al crear y jamás reescrita — (§9); el
+  «Atendida» y el canal realtime los gobierna HU-026 (§8). Usar en HU-024, HU-026 y HU-027.
 ---
 
-# Reglas del slice de alerta SOS (sos) — HU-024 y HU-026
+# Reglas del slice de alerta SOS (sos) — HU-024, HU-026 y HU-027
 
 Cómo se modela una alerta y quién decide qué. Se lee antes de escribir código en
 `backend/src/modules/sos/` o en cualquier cosa que cree, lea o modifique una alerta SOS. El
@@ -40,7 +41,9 @@ contrato HTTP está en `docs/sos-api.md` y los errores en `docs/error-handling.m
   pre-decide la enumeración de estados: la transición a `ATTENDED` la escribe HU-026
   (`POST …/sos/attend`, §8), que también es la única que escribe `attendedBy` / `attendedAt`
   (opcionales en el modelo, presentes en el JSON sólo cuando existan).
-- **Sin `location`**: las coordenadas son HU-027. Agregarlas acá sería inventar esa HU (D3).
+- **El `location` es OPCIONAL y se fija al crear (HU-027, §9)**: desde esa HU el modelo lleva el
+  subdocumento `location` y la activación lo acepta; el reenvío jamás lo reescribe. Antes de HU-027
+  el modelo no lo llevaba: agregarlo ahí habría sido inventar esa HU (D3 de entonces).
 - El modelo **no lleva `timestamps` de Mongoose**: `activatedAt` y `reportedAt` los fija el reloj
   del caso de uso y los escribe el adaptador explícito (S3). El pin de Mongo compara el documento
   y la ausencia de `updatedAt`.
@@ -94,9 +97,9 @@ contrato HTTP está en `docs/sos-api.md` y los errores en `docs/error-handling.m
     más de **24 horas** en el pasado (`SOS_ACTIVATED_AT_MAX_AGE_HOURS`), bordes **inclusivos**,
     contra el reloj leído una sola vez. La ventana se juzga DESPUÉS de la autoridad, porque
     depende del reloj.
-- El cuerpo es vacío (`{}`) o trae **sólo** `activatedAt`: un campo que la ruta no define —
-  `status`, `reportedAt`, `id`, `location` — es `400 INVALID_BODY` con `details.field`, no un
-  campo ignorado (S2). Un JSON primitivo ni siquiera pasa el parser estricto de Express
+- El cuerpo es vacío (`{}`), trae **sólo** `activatedAt`, o trae `activatedAt` y `location` (HU-027,
+  §9): los únicos campos que la ruta define. Un campo que la ruta no define — `status`,
+  `reportedAt`, `id` — es `400 INVALID_BODY` con `details.field`, no un campo ignorado (S2). Un JSON primitivo ni siquiera pasa el parser estricto de Express
   (`INVALID_JSON`): el caso de uso rechaza arreglos y no-objetos con el `INVALID_BODY` sin
   `details`.
 
@@ -194,8 +197,8 @@ backend/src/modules/sos/
 - **La activación no notifica por sí misma** (S7/D1 de HU-024): ni push, ni correo, y el evento
   del canal lo publica el **controlador** después de una escritura exitosa, no el caso de uso —
   los casos de uso no conocen sockets (HU-026, §8). Sin FCM en el repo (D1 de HU-026): no hay
-  ninguna colección ni ruta que registre el token de dispositivo. Las coordenadas son HU-027
-  (D2 de HU-026). Los campos attendidos los escribe la ruta de HU-026, nunca la activación.
+  ninguna colección ni ruta que registre el token de dispositivo. La ubicación con el toque es
+  HU-027 (§9). Los campos attendidos los escribe la ruta de HU-026, nunca la activación.
 - Los mensajes son propios del slice (`sosMessages.ts`), por decisión escrita — el mismo criterio
   de `bitacora-hexagonal` §5: los códigos y los `details.field` coinciden con
   `docs/error-handling.md` (el lugar único donde viven), pero el texto habla de la alerta SOS, y
@@ -246,3 +249,26 @@ backend/src/modules/sos/
 - **Sin FCM en HU-026** (D1): no hay ninguna colección ni ruta que registre el token de
   dispositivo — esa pieza nace con la app del familiar. Publicar un emisor que nadie alimenta
   sería código muerto que la suite no puede verificar.
+
+## 9. HU-027 — la `location` del toque: opcional, del validador compartido y fija al crear
+
+- **`ReportSos` acepta una `location` OPCIONAL** (`{ lat, lng, accuracy?, capturedAt }`): es el
+  único campo que la activación define además de `activatedAt`, y su ausencia es la norma — la
+  alerta sin coordenadas es válida y completa (C3): el JSON no trae la clave, nunca un `null`.
+- **La validación vive en UN solo lugar del repo**: el compartido `parseGeoPoint` de
+  `backend/src/shared/domain/geoPoint.ts` — el MISMO validador del punto de seguimiento (S3), con
+  UN solo código (`400 INVALID_LOCATION`, `details.field: "location"`) para la forma rota y la
+  ventana rota. NO se duplica en el slice `sos`: una regla, una definición, y el slice no importa
+  mensajes de otro slice — el código y el `details.field` viven en el validador compartido.
+  La ventana de la alerta es la suya (24 h al pasado, la del `activatedAt`); la del punto es la de
+  la retención (30 días) — las dos las elige el caller, el validador es uno.
+- **La ubicación se fija al CREAR (D2)**: la coordenada pertenece al PRIMER toque que originó la
+  emergencia. `keepOrMove` mueve SÓLO la hora — jamás toca el `location` — y el «Atendida» de HU-026
+  tampoco lo reescribe: la única escritura que puede establecer coordenadas es la creación.
+- **La serialización es ADITIVA (S6)**: `toSosAlertResponse` agrega `location` — campo por campo,
+  con `capturedAt` a ISO-8601 y sin la `accuracy` que no existe — SÓLO cuando el punto existe; el
+  mismo mapeo sirve al `POST`, al `GET` y al evento del canal, y el JSON no inventa claves que la
+  base no tiene.
+- El `location` de la alerta NO es un punto de seguimiento (C8): vive en `sosalerts`, muere con la
+  alerta, y la purga de `locationpoints` (D1 del slice `location`) no la mira. El consentimiento y
+  el seguimiento los gobierna `ley-1581` y el slice `location` (`docs/location-api.md`).

@@ -27,6 +27,10 @@ import { InMemoryCaregiverInvitationRepository } from './caregiverInvitationFake
 import { InMemoryActivityRepository } from './activityFakes.ts';
 import { InMemoryLogEntryRepository } from './logbookFakes.ts';
 import { InMemorySosAlertRepository, RecordingSosNotifier } from './sosFakes.ts';
+import {
+  InMemoryLocationConsentStore,
+  InMemoryLocationPointRepository,
+} from './locationFakes.ts';
 import type { SosEvent } from '../../src/modules/sos/application/SosNotifierPort.ts';
 import type { SosNotifierPort } from '../../src/modules/sos/application/SosNotifierPort.ts';
 import type {
@@ -459,6 +463,10 @@ export interface Harness {
   sosAlertRepo: InMemorySosAlertRepository;
   /** HU-026/T3: notificador del canal realtime, compartido con la app. */
   sosNotifier: SosNotifierPort;
+  /** HU-027/S2: doble del repositorio de los puntos de seguimiento, compartido con la app. */
+  locationPointRepo: InMemoryLocationPointRepository;
+  /** HU-027/S4 (T3): doble del puerto del consentimiento de ubicación, compartido con la app. */
+  locationConsents: InMemoryLocationConsentStore;
   /** HU-026/T3: los eventos que el notificador grabó, en orden. */
   readonly sosEvents: SosEvent[];
   hasher: PasswordHasherPort;
@@ -494,6 +502,10 @@ export interface HarnessOptions {
   sosAlertRepository?: InMemorySosAlertRepository;
   /** HU-026/T3: notificador del canal realtime compartido con la app (el realtime del test). */
   sosNotifier?: SosNotifierPort;
+  /** HU-027: repositorio de los puntos de seguimiento compartido con la app (contar escrituras). */
+  locationPointRepository?: InMemoryLocationPointRepository;
+  /** HU-027/S4: puerto del consentimiento compartido con la app (contar escrituras). */
+  locationConsentStore?: InMemoryLocationConsentStore;
   /** HU-011: INVITE_TOKEN_TTL_MINUTES (S2, default = la constante del dominio). */
   inviteTokenTtlMinutes?: number;
   /** HU-011: límite por cuidador invitador (S24). */
@@ -568,6 +580,13 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
   // seniors (S5): el default del arnés grava los eventos, y un test de socket
   // inyecta el que delega en `createSosRealtime().notifier`.
   const sosNotifier = options.sosNotifier ?? new RecordingSosNotifier();
+  // HU-027/S2: los puntos de seguimiento viven en su propia colección; su
+  // adaptador es el doble en memoria del slice location, acá.
+  const locationPointRepository =
+    options.locationPointRepository ?? new InMemoryLocationPointRepository();
+  // HU-027/S4 (T3): el consentimiento vive en el documento del perfil; su
+  // adaptador es el doble en memoria del puerto del slice location, acá.
+  const locationConsents = options.locationConsentStore ?? new InMemoryLocationConsentStore();
   const app = buildApp(
     {
       userRepository: repo,
@@ -645,6 +664,15 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       // punto del controlador que producción; los tests inyectan el objeto
       // que delega en `createSosRealtime().notifier`.
       sosNotifier,
+      // HU-027/S2: el punto de seguimiento usa el doble del repositorio y la
+      // MISMA instancia del adaptador REAL de autoridad (`seniorActor`,
+      // abajo): el HTTP pinea el camino canónico de las tres relaciones que
+      // producción.
+      locationPointRepository,
+      // HU-027/S4: el consentimiento de ubicación usa su doble del puerto; la
+      // autoridad fina sigue siendo la MISMA instancia `seniorActor` (abajo):
+      // otorgar y revocar son del adulto, la misma regla del punto (S3).
+      locationConsents,
       accessibleSenior: createAccessibleSeniorAdapter(seniorRepository),
       // HU-017/S7: la decisión usa el adaptador REAL del puerto de autoridad,
       // por el mismo motivo que el de arriba: el HTTP pinea el camino canónico
@@ -672,6 +700,8 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     logEntryRepo: logEntryRepository,
     sosAlertRepo: sosAlertRepository,
     sosNotifier,
+    locationPointRepo: locationPointRepository,
+    locationConsents: locationConsents,
     // HU-026/T3: la lista que graba el notificador default; con un notificador
     // inyectado, los tests observan sus propias entregas.
     sosEvents: sosNotifier instanceof RecordingSosNotifier ? sosNotifier.events : [],

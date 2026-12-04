@@ -318,7 +318,21 @@ El slice SOS (contrato en `docs/sos-api.md`) agrega bajo `/api/seniors` tres rut
 `GET /:id/sos` (la alerta abierta o `null`, HU-024), y `POST /:id/sos/attend` (HU-026): una sola
 escritura condicional que cierra la alerta con `status: 'ATTENDED'`, `attendedBy` de la sesión y
 `attendedAt` del reloj del servidor, idempotente — sin alerta abierta responde el mismo `null` que
-el `GET` — y accesible para las tres relaciones (adulto más los familiares vinculados).
+el `GET` — y accesible para las tres relaciones (adulto más los familiares vinculados). Desde HU-026
+el `POST /:id/sos` acepta además una `location` OPCIONAL — las coordenadas del toque, validadas por
+el mismo `parseGeoPoint` que el punto de seguimiento (`docs/location-api.md`), fijas al crear y
+jamás reescritas.
+
+El slice `location` (contrato en `docs/location-api.md`) agrega bajo `/api/seniors` tres rutas más,
+con los mismos dos guards, para HU-027: `POST /:id/location` (el punto de seguimiento del adulto
+mayor: sólo `SENIOR_SELF` escribe — un familiar vinculado `403 LOCATION_SENIOR_ONLY` y nada se
+escribe —, exige un consentimiento vigente (`403 LOCATION_CONSENT_REQUIRED`) y responde `201 {
+location }` con `capturedAt` del cliente y `recordedAt` del reloj del servidor leído una vez),
+y `POST` / `DELETE /:id/location-consent` (el consentimiento de ubicación del perfil, idempotente:
+el otorgamiento conserva el `grantedAt` original y la revocación borra los puntos de ese titular
+en el mismo acto). La purga a los 30 días es un job explícito fuera del proceso
+(`backend/scripts/purge-location-points.mjs`, plan por defecto y `--apply`, que un cron externo
+dispara): ni `setInterval` en el backend ni índice TTL en la colección.
 
 ### `/api/pairing` — HU-008 y HU-009
 
@@ -348,7 +362,7 @@ Las rutas de actividades, completado, omisiones, bitácora y progreso están mon
 
 ## 6. Modelo de datos (Mongoose)
 
-Siete colecciones. Todos los tokens se guardan **hasheados**; el valor en claro viaja sólo en el
+Ocho colecciones documentadas acá; la `sosalerts` del slice SOS no está listada — su esquema vive en el código y su contrato en `docs/sos-api.md`. Todos los tokens se guardan **hasheados**; el valor en claro viaja sólo en el
 correo o dentro del QR.
 
 ### `users` — `shared/models/User.ts`
@@ -409,6 +423,16 @@ la que distingue la completada de la pendiente en HU-018/HU-019/HU-022.
 `seniorId`, `date` (`YYYY-MM-DD`, día local del perfil), `content` (1..1000 puntos de código),
 `createdAt`. Con **`timestamps: false`**: el instante se escribe una vez al crear y ninguna lectura
 lo reescribe. Índice `(seniorId, date, createdAt)` para las lecturas por día con orden explícito.
+
+### `locationpoints` — `shared/models/LocationPoint.ts` (HU-027)
+
+`seniorId`, `lat`, `lng`, `accuracy?`, `capturedAt` (el instante de captura del CLIENTE) y
+`recordedAt` (el del servidor, leído una vez por pedido). **`timestamps: false`** — ninguno de los
+dos instantes es sello de Mongoose. Índices `{ seniorId: 1, capturedAt: -1 }` (la lectura por
+perfil) y `{ capturedAt: 1 }` (la purga por fecha de captura). Nunca guarda el token del
+dispositivo ni ningún dato de sesión. Cada punto es un documento NUEVO (rastrear es anexar, no
+actualizar), la purga a 30 días es un job explícito fuera del proceso (D1) y el consentimiento que
+la habilita (`locationConsent: { grantedAt, revokedAt }`) vive en el propio perfil (`users`).
 
 **No hay índices TTL** en ninguna colección: las expiraciones se evalúan en la consulta, no por
 limpieza del servidor (deuda en §13).

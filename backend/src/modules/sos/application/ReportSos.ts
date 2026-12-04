@@ -5,10 +5,11 @@
  * cuerpo— y el cuerpo crudo. El orden de los pasos es el del contrato y
  * ninguno escribe antes de tiempo:
  *
- *   1. FORMA del cuerpo: `activatedAt` OPCIONAL, y nada más. Un campo que la
- *      HU no define es `400 INVALID_BODY` con `details.field` en vez de
- *      ignorarse (S2): un `status`, un `reportedAt` o un `id` en el cuerpo
- *      harían creer que la alerta quedó con el estado o la hora que mandó.
+ *   1. FORMA del cuerpo: `activatedAt` OPCIONAL y `location` OPCIONAL
+ *      (HU-027/S1, C3), y nada más. Un campo que la HU no define es `400
+ *      INVALID_BODY` con `details.field` en vez de ignorarse (S2): un
+ *      `status`, un `reportedAt` o un `id` en el cuerpo harían creer que la
+ *      alerta quedó con el estado o la hora que mandó.
  *   2. FORMA de la hora (S3): si viene, tiene que ser un instante ISO-8601 con
  *      zona. Se juzga ANTES de la autoridad — igual que la `date` de la
  *      bitácora, un pedido mal formado no consulta la base ni la relación. La
@@ -43,11 +44,14 @@
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../../seniors/application/loadAccessibleSenior.ts';
+import { invalidLocationError, parseGeoPoint } from '../../../shared/domain/geoPoint.ts';
+import type { GeoPoint } from '../../../shared/domain/geoPoint.ts';
 import {
   createSosAlert,
   isActivationInstant,
   isWithinActivationWindow,
   planActivatedAtMove,
+  SOS_ACTIVATED_AT_MAX_AGE_HOURS,
 } from '../domain/sosAlert.ts';
 import type { SosAlertRecord } from '../domain/sosAlert.ts';
 import type { SeniorActorPort } from './SeniorActorPort.ts';
@@ -59,8 +63,8 @@ import {
   SOS_SENIOR_ONLY_MESSAGE,
 } from './sosMessages.ts';
 
-/** S2: el único campo que esta HU define en el cuerpo del pedido. */
-const REQUEST_FIELDS: readonly string[] = ['activatedAt'];
+/** S2: los únicos campos que esta HU define en el cuerpo del pedido. */
+const REQUEST_FIELDS: readonly string[] = ['activatedAt', 'location'];
 
 export interface ReportSosCommand {
   /** El `:id` del path: el perfil del adulto mayor que activó la alarma. */
@@ -81,11 +85,13 @@ export interface ReportSosResult {
   readonly created: boolean;
 }
 
-/**
- * S2: la forma del cuerpo, en un solo lugar. Un cuerpo vacío (`{}`) es el
+/** S2: la forma del cuerpo, en un solo lugar. Un cuerpo vacío (`{}`) es el
  * pedido sin hora: el reloj del servidor la fija en el paso 4.
  */
-function requestActivatedAt(body: unknown): { readonly activatedAt?: string } {
+function requestFields(body: unknown): {
+  readonly activatedAt?: string;
+  readonly location?: unknown;
+} {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     throw invalidBodyError();
   }
@@ -94,7 +100,10 @@ function requestActivatedAt(body: unknown): { readonly activatedAt?: string } {
     if (REQUEST_FIELDS.includes(field)) continue;
     throw invalidBodyError(field);
   }
-  return { activatedAt: raw['activatedAt'] as string | undefined };
+  return {
+    activatedAt: raw['activatedAt'] as string | undefined,
+    location: raw['location'],
+  };
 }
 
 export class ReportSos {
@@ -113,7 +122,7 @@ export class ReportSos {
   }
 
   async execute(command: ReportSosCommand): Promise<ReportSosResult> {
-    const request = requestActivatedAt(command.body);
+    const request = requestFields(command.body);
 
     // S3: la FORMA de la hora se juzga ANTES de la autoridad, con el mismo
     // criterio de la `date` de la bitácora: un pedido mal formado no consulta
@@ -156,6 +165,23 @@ export class ReportSos {
     const activatedAt =
       request.activatedAt !== undefined ? new Date(request.activatedAt) : now;
 
+    // HU-027/S1: la ubicación del toque, OPCIONAL (C3). Se valida con el
+    // parseador ÚNICO del repo contra el MISMO `now`: la VENTANA depende del
+    // reloj (la forma no), así que el momento exacto es ACÁ, después de la
+    // única lectura — un mismo `parseGeoPoint` para la alerta y para el
+    // punto de seguimiento, y un solo `INVALID_LOCATION` con el mismo
+    // `details.field`. La falla corta ANTES de cualquier escritura.
+    let location: GeoPoint | undefined;
+    if (request.location !== undefined) {
+      const parsed = parseGeoPoint(
+        request.location,
+        now,
+        SOS_ACTIVATED_AT_MAX_AGE_HOURS * 60 * 60 * 1000,
+      );
+      if (!parsed.ok) throw invalidLocationError();
+      location = parsed.point;
+    }
+
     // S4: una sola alerta abierta por perfil. Si ya hay una, el plan del
     // dominio decide si hay algo que escribir; reenviar no duplica.
     const open = await this.sosAlerts.findOpen(senior.id);
@@ -164,11 +190,13 @@ export class ReportSos {
     }
 
     // S2: la fábrica del dominio arma el documento (status ACTIVE, los dos
-    // instantes ya fijados) y el puerto lo agrega a la colección.
+    // instantes ya fijados, la ubicación SI VINO — S1/C3) y el puerto lo
+    // agrega a la colección.
     const alert = createSosAlert({
       seniorId: senior.id,
       activatedAt,
       reportedAt: now,
+      location,
     });
     const created = await this.sosAlerts.create(alert);
     if (created !== null) return { alert: created, created: true };
@@ -204,6 +232,9 @@ export class ReportSos {
    *
    * La usan las dos entradas que pueden encontrarse con una alerta ya abierta:
    * el reenvío y la carrera de dos primeras pulsaciones que resuelve el índice.
+        con la nueva MUEVE la hora — pero la UBICACIÓN NO (D2): la coordenada
+   *   pertenece al PRIMER toque que originó la emergencia (el que la creó) y
+   *   el reenvío no la reescribe; el seguimiento de S3 cubre el resto.
    */
   private async keepOrMove(open: SosAlertRecord, activatedAt: Date): Promise<SosAlertRecord> {
     const plan = planActivatedAtMove(activatedAt, open.activatedAt);
