@@ -60,3 +60,22 @@ test('C1: el aviso no suena en desarrollo ni con proxies declarados', () => {
   assert.equal(globalLoginIpBucketWarning('production', 1), null);
   assert.equal(globalLoginIpBucketWarning('production', 2), null);
 });
+
+// ─── HU-028/S2-D5/S5 — el umbral del silencio y la cadencia del barrido ──────
+
+test('HU-028/D5: DEVICE_SILENCE_ALERT_MINUTES cae al default del dominio (45)', () => {
+  assert.equal(loadEnv({}).deviceSilenceAlertMinutes, 45);
+  assert.equal(loadEnv({ DEVICE_SILENCE_ALERT_MINUTES: '' }).deviceSilenceAlertMinutes, 45);
+});
+
+test('HU-028/D5: DEVICE_SILENCE_ALERT_MINUTES declarado se respeta', () => {
+  assert.equal(loadEnv({ DEVICE_SILENCE_ALERT_MINUTES: '90' }).deviceSilenceAlertMinutes, 90);
+});
+
+test('HU-028/S5: DEVICE_SILENCE_SCAN_MINUTES default 5 y 0 apaga el barrido', () => {
+  assert.equal(loadEnv({}).deviceSilenceScanMinutes, 5);
+  assert.equal(loadEnv({ DEVICE_SILENCE_SCAN_MINUTES: '0' }).deviceSilenceScanMinutes, 0);
+  assert.equal(loadEnv({ DEVICE_SILENCE_SCAN_MINUTES: '10' }).deviceSilenceScanMinutes, 10);
+  // Malformado cae al default, como el resto de las variables.
+  assert.equal(loadEnv({ DEVICE_SILENCE_SCAN_MINUTES: 'diez' }).deviceSilenceScanMinutes, 5);
+});

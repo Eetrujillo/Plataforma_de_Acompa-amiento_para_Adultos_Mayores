@@ -24,7 +24,11 @@ import {
   createMongooseLocationPointRepository,
   createSeniorLocationConsentAdapter,
 } from './modules/location/index.ts';
-import { createMongooseDeviceHeartbeatAdapter, buildDeviceUseCases, createConsolePushNotifier } from './modules/device/index.ts';
+import {
+  createMongooseDeviceHeartbeatAdapter,
+  buildDeviceUseCases,
+  createConsolePushNotifier,
+} from './modules/device/index.ts';
 import {
   createMongoosePairingSeniorReader,
   createMongoosePairingTokenRepository,
@@ -123,19 +127,54 @@ async function main(): Promise<void> {
   // HU-028/S4 (T4): el detector de silencio, compuesto con la entrega REAL:
   // el evento realtime va por el adaptador del canal de arriba (y la misma
   // sala autenticada, misma audiencia C7) y el push por el canal console
-  // (D-pu: el FCM se enchufa cuando exista el proyecto Firebase). El detector
-  // se DISPARA por el instalador/cron que el deploy corre con el `--interval`
-  // del script (S5/T5) — el composition root no esconde barridos.
+  // (D-pu: el FCM se enchufa cuando exista el proyecto Firebase).
   const deviceUseCases = buildDeviceUseCases({
     heartbeats: deviceHeartbeats,
     push: createConsolePushNotifier(logger),
     realtime: sosRealtime.deviceNotifier,
     clock: { now: () => new Date() },
   });
-  // El job del detector vive en el módulo device y el composition root lo
-  // expone al script `detect-disconnected-devices.mjs` vía el objeto del
-  // caso de uso: un solo camino de ejecución, en proceso (sed T5).
-  void deviceUseCases;
+  // HU-028/S5 (decisión L3 del humano): el barrido corre DENTRO del proceso
+  // con una cadencia declarada (`DEVICE_SILENCE_SCAN_MINUTES`, default 5 min)
+  // y `0` lo apaga — tests y procesos auxiliares. `unref` en los dos
+  // temporizadores para que nunca retengan el apagado: el detector es
+  // idempotente por la marca (D4) y una pasada cortada por el cierre no
+  // deja el aviso por notificar.
+  const scanMinutes = env.deviceSilenceScanMinutes;
+  if (scanMinutes > 0) {
+    const scan = async (): Promise<void> => {
+      try {
+        const result = await deviceUseCases.notifySilentDevices.execute({
+          thresholdMinutes: env.deviceSilenceAlertMinutes,
+        });
+        if (result.notified > 0) {
+          // Un barrido que avisa queda en el log: es la evidencia del job.
+          logger.info(
+            'device detector: ' +
+              `${result.notified} dispositivo(s) en silencio: ` +
+              result.devices.map((device) => device.seniorId).join(', '),
+          );
+        }
+      } catch (error: unknown) {
+        // La pasada caída vuelve en el próximo tick: el detector es idem-
+        // potente (D4) y el silencio sigue midiendo en el perfil.
+        const message = error instanceof Error ? error.message : String(error);
+        logger.warn(`device detector: la pasada falló: ${message}`);
+      }
+    };
+    const timer = setInterval(() => void scan(), scanMinutes * 60 * 1000);
+    timer.unref();
+    const firstScan = setTimeout(() => void scan(), 30_000);
+    firstScan.unref();
+    process.on('SIGTERM', () => {
+      clearInterval(timer);
+      clearTimeout(firstScan);
+    });
+    process.on('SIGINT', () => {
+      clearInterval(timer);
+      clearTimeout(firstScan);
+    });
+  }
   // HU-011: las invitaciones de otro familiar viven en su propia colección (S2).
   const caregiverInvitationRepository = createMongooseCaregiverInvitationRepository();
   // HU-008: credenciales de vinculación en su colección propia (D6) y el QR
