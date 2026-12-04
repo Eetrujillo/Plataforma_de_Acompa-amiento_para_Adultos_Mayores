@@ -8,17 +8,20 @@ import { useAltaPerfil } from '../perfiles/ui/useAltaPerfil';
 import { PantallaAltaPerfil } from '../perfiles/ui/PantallaAltaPerfil';
 import { useRedCuidadores } from '../perfiles/ui/useRedCuidadores';
 import { PantallaRedCuidadores } from '../perfiles/ui/PantallaRedCuidadores';
+import { useDesvinculacionDispositivo } from '../perfiles/ui/useDesvinculacionDispositivo';
+import { PantallaDesvinculacionDispositivo } from '../perfiles/ui/PantallaDesvinculacionDispositivo';
 
 /**
  * Navegador del panel del familiar (tramo B, T4): panel ⇄ alta ⇄ red de
- * cuidadores (P8). El regreso del alta NO agrega el perfil nuevo a mano (S5):
- * la pantalla del panel se remonta y vuelve a pedirle la lista al servidor.
- * La red de cuidadores se monta AHÍ, con el perfil seleccionado desde la
- * tarjeta del panel; si se pierde la sesión, avisa al navegador raíz.
- * P9 (modal de desvinculación del DISPOSITIVO) no entra acá: es la siguiente
- * pieza. Un 401 en cualquiera de las tres ayuda al navegador raíz (S12):
- * cierra la sesión del cuidador y vuelve al login, sin una lista vacía que
- * mienta.
+ * cuidadores (P8) ⇄ desvinculación del dispositivo (P9 · HU-012). El regreso
+ * del alta NO agrega el perfil nuevo a mano (S5): la pantalla del panel se
+ * remonta y vuelve a pedirle la lista al servidor. Lo mismo pasa al volver
+ * del P9: tras el 204 la desvinculación remonta el panel, que RECARGA y el
+ * estado mostrado vuelve a "Pendiente de vincular" (RF-9.2). La red y la
+ * desvinculación se montan AHÍ, con el perfil seleccionado desde la tarjeta
+ * del panel; si se pierde la sesión, avisa al navegador raíz. Un 401 en
+ * cualquiera de las cuatro ayuda al navegador raíz (S12): cierra la sesión
+ * del cuidador y vuelve al login, sin una lista vacía que mienta.
  */
 export interface PropsFlujoPanelFamiliar {
   perfiles: PuertoPerfiles;
@@ -30,11 +33,12 @@ export interface PropsFlujoPanelFamiliar {
   alEmitirQr?(perfil: PerfilSenior): void;
 }
 
-type Vista = 'panel' | 'alta' | 'red';
+type Vista = 'panel' | 'alta' | 'red' | 'desvincular';
 
 export function FlujoPanelFamiliar({ perfiles, red, alSesionVencida, alEmitirQr }: PropsFlujoPanelFamiliar): ReactElement {
   const [vista, setVista] = useState<Vista>('panel');
   const [perfilEnRed, setPerfilEnRed] = useState<PerfilSenior | null>(null);
+  const [perfilADesvincular, setPerfilADesvincular] = useState<PerfilSenior | null>(null);
 
   if (vista === 'alta') {
     return (
@@ -60,6 +64,21 @@ export function FlujoPanelFamiliar({ perfiles, red, alSesionVencida, alEmitirQr 
     );
   }
 
+  if (vista === 'desvincular' && perfilADesvincular !== null) {
+    return (
+      <DesvinculacionQueConfirma
+        senior={perfilADesvincular}
+        perfiles={perfiles}
+        red={red}
+        alSesionVencida={alSesionVencida}
+        alRegresar={() => {
+          setPerfilADesvincular(null);
+          setVista('panel');
+        }}
+      />
+    );
+  }
+
   return (
     <PanelQueLista
       perfiles={perfiles}
@@ -70,6 +89,10 @@ export function FlujoPanelFamiliar({ perfiles, red, alSesionVencida, alEmitirQr 
         setPerfilEnRed(perfil);
         setVista('red');
       }}
+      alDesvincularDispositivo={perfil => {
+        setPerfilADesvincular(perfil);
+        setVista('desvincular');
+      }}
     />
   );
 }
@@ -79,10 +102,22 @@ interface PropsPanelQueLista {
   alSesionVencida(): void | Promise<void>;
   alCrearPerfil(): void;
   alEmitirQr?(perfil: PerfilSenior): void;
+  /**
+   * P9 · HU-012: la tarjeta del panel avisa qué perfil quiere desvincular su
+   * dispositivo; la vista del P9 ya vive acá dentro del flujo del panel.
+   */
+  alDesvincularDispositivo(perfil: PerfilSenior): void;
   alVerRed(perfil: PerfilSenior): void;
 }
 
-function PanelQueLista({ perfiles, alSesionVencida, alCrearPerfil, alEmitirQr, alVerRed }: PropsPanelQueLista): ReactElement | null {
+function PanelQueLista({
+  perfiles,
+  alSesionVencida,
+  alCrearPerfil,
+  alEmitirQr,
+  alDesvincularDispositivo,
+  alVerRed,
+}: PropsPanelQueLista): ReactElement | null {
   const { estado, recargar, refrescarPerfil } = usePanelPerfiles({
     listar: perfiles.listar,
     obtener: perfiles.obtener,
@@ -101,6 +136,7 @@ function PanelQueLista({ perfiles, alSesionVencida, alCrearPerfil, alEmitirQr, a
       alRefrescarPerfil={refrescarPerfil}
       alCrearPerfil={alCrearPerfil}
       {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
+      {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
       alVerRed={alVerRed}
     />
   );
@@ -176,6 +212,50 @@ function RedQueMira({ senior, red, alSesionVencida, alRegresar }: PropsRedQueMir
       alRevocarInvitacion={revocarInvitacion}
       alAsignarPrincipal={asignarPrincipal}
       alDesvincular={desvincular}
+    />
+  );
+}
+
+interface PropsDesvinculacionQueConfirma {
+  senior: PerfilSenior;
+  perfiles: PuertoPerfiles;
+  red: PuertoRed;
+  alSesionVencida(): void | Promise<void>;
+  /**
+   * P9b · RF-9.2: tras el 204 el gancho avisa a la vista y acá vuelve el
+   * navegador al panel; se REMONTA y el estado del servidor manda.
+   */
+  alRegresar(): void;
+}
+
+function DesvinculacionQueConfirma({
+  senior,
+  perfiles,
+  red,
+  alSesionVencida,
+  alRegresar,
+}: PropsDesvinculacionQueConfirma): ReactElement | null {
+  const { estado, reintentar, desvincular, transferirA } = useDesvinculacionDispositivo({
+    seniorId: senior.id,
+    perfiles,
+    red,
+    alSesionVencida,
+    // P9b · RF-9.2: al 204 la desvinculación remonta el panel refrescando.
+    alDesvinculacionExitosa: alRegresar,
+  });
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: el navegador raíz limpia la bóveda y va al login.
+    return null;
+  }
+
+  return (
+    <PantallaDesvinculacionDispositivo
+      senior={senior}
+      estado={estado}
+      alReintentar={reintentar}
+      alDesvincular={desvincular}
+      alTransferirA={transferirA}
     />
   );
 }

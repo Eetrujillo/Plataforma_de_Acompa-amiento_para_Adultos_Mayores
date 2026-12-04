@@ -154,3 +154,123 @@ describe('panel ⇄ alta (T4, S5)', () => {
     expect(screen.queryByText('Todavía no acompañás a nadie.')).toBeNull();
   });
 });
+
+describe('panel ⇄ desvinculación del dispositivo (P9 · HU-012)', () => {
+  const ROSA_LINKED: PerfilSenior = { ...ROSA, linkStatus: 'LINKED' };
+
+  beforeAll(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterAll(() => {
+    jest.restoreAllMocks();
+  });
+
+  beforeEach(() => {
+    memoria.usarSesion({ token: 'jwt-cuidador' });
+    memoria.responder(`GET /api/seniors/${ROSA.id}`, 200, ROSA);
+    memoria.responder(`GET /api/seniors/${ROSA.id}/caregivers`, 200, {
+      caregivers: [
+        {
+          id: '507f1f77bcf86cd799439012',
+          fullName: 'Juan Gómez',
+          role: 'OWNER',
+          linkedAt: '2026-10-01T10:00:00.000Z',
+        },
+      ],
+    });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/invitations`, 200, { invitations: [] });
+  });
+
+  it('la tarjeta de un perfil ya LINKED abre el P9, que carga contra el servidor', async () => {
+    memoria.responder(`GET /api/seniors/${ROSA_LINKED.id}/caregivers`, 200, {
+      caregivers: [
+        {
+          id: '507f1f77bcf86cd799439012',
+          fullName: 'Juan Gómez',
+          role: 'OWNER',
+          linkedAt: '2026-10-01T10:00:00.000Z',
+        },
+      ],
+    });
+    memoria.responder(`GET /api/seniors/${ROSA_LINKED.id}/invitations`, 200, { invitations: [] });
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA_LINKED] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Desvincular el dispositivo de Rosa Pérez' }),
+      ).toBeTruthy(),
+    );
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Desvincular el dispositivo de Rosa Pérez' }),
+    );
+
+    expect(screen.getByRole('header', { name: 'Desvincular el dispositivo' })).toBeTruthy();
+    expect(await screen.findByText('Rosa Pérez')).toBeTruthy();
+    expect(screen.getByText('Cuidador principal')).toBeTruthy();
+  }, 15_000);
+
+  it('confirmada la desvinculación, el flujo VUELVE al panel y el estado mostrado es PENDIENTE-DE-VINCULAR — RF-9.2/T2 (servidor)', async () => {
+    memoria.responder(`GET /api/seniors/${ROSA_LINKED.id}/caregivers`, 200, {
+      caregivers: [
+        {
+          id: '507f1f77bcf86cd799439012',
+          fullName: 'Juan Gómez',
+          role: 'OWNER',
+          linkedAt: '2026-10-01T10:00:00.000Z',
+        },
+      ],
+    });
+    memoria.responder(`GET /api/seniors/${ROSA_LINKED.id}/invitations`, 200, { invitations: [] });
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA_LINKED] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Desvincular el dispositivo de Rosa Pérez' }),
+      ).toBeTruthy(),
+    );
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Desvincular el dispositivo de Rosa Pérez' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Desvincular el dispositivo' })).toBeTruthy(),
+    );
+    fireEvent.press(screen.getByRole('button', { name: 'Desvincular el dispositivo' }));
+
+    memoria.responder(`DELETE /api/seniors/${ROSA_LINKED.id}/device`, 204, undefined);
+    memoria.responder(
+      `GET /api/seniors/${ROSA_LINKED.id}`,
+      200,
+      { ...ROSA_LINKED, linkStatus: 'PENDING' },
+    );
+    // La lista recargada del panel, tras el regreso, dice el estado nuevo.
+    memoria.responder('GET /api/seniors', 200, {
+      seniors: [{ ...ROSA_LINKED, linkStatus: 'PENDING' }],
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Sí, desvincular el dispositivo' }));
+
+    // P9b · RF-9.2: el flujo regresa; el panel REMONTA, la lista vuelve a
+    // pedirle la verdad al servidor y el estado mostrado es pendiente.
+    await waitFor(() => expect(screen.getByText('Pendiente de vincular')).toBeTruthy());
+    expect(listarPedidos()).toBe(2);
+  }, 15_000);
+
+  it('la tarjeta de un perfil PENDING NO ofrece desvincular: no hay teléfono que quitar', async () => {
+    memoria.responder('GET /api/seniors', 200, {
+      seniors: [{ ...ROSA, linkStatus: 'PENDING' }],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+    expect(
+      screen.queryByRole('button', { name: 'Desvincular el dispositivo de Rosa Pérez' }),
+    ).toBeNull();
+  }, 15_000);
+});
