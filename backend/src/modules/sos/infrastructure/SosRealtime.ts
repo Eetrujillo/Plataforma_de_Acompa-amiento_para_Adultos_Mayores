@@ -23,10 +23,17 @@ import type { AuthLogger } from '../../auth/index.ts';
 import type { SeniorSosAudiencePort } from '../application/SeniorSosAudiencePort.ts';
 import type { SosAlertRepositoryPort } from '../application/SosAlertRepositoryPort.ts';
 import type { SosEvent, SosNotifierPort } from '../application/SosNotifierPort.ts';
+import type {
+  DeviceDisconnectionEvent,
+  DeviceRealtimeNotifierPort,
+} from '../../device/application/DeviceRealtimeNotifierPort.ts';
 import { toSosAlertResponse } from './SosController.ts';
 
-/** S5: el nombre del evento del canal, el único que este servidor emite. */
+/** S5: el nombre del evento de la alerta, el primero que este servidor emitió. */
 export const SOS_EVENT = 'sos:alert';
+
+/** HU-028/S4: el evento del aviso de desconexión, sobre la MISMA sala y canal. */
+export const DEVICE_EVENT = 'device:disconnected';
 
 /** S5: la sala de un usuario; el id va en minúsculas, como la comparación del driver. */
 export function userRoom(id: string): string {
@@ -36,6 +43,13 @@ export function userRoom(id: string): string {
 export interface SosRealtime {
   /** El puerto que consume el controlador (S6); NO rechaza y NO rompe nada. */
   readonly notifier: SosNotifierPort;
+  /**
+   * HU-028/S4: el puerto del aviso de desconexión, sobre la MISMA
+   * `io` y la MISMA audiencia calculada al publicar. NO rechaza: un canal
+   * caído deja el `warn` y la pasada del detector sigue con el perfil
+   * siguiente (el aviso ya quedó marcado, D4).
+   */
+  readonly deviceNotifier: DeviceRealtimeNotifierPort;
   attach(httpServer: import('node:http').Server): void;
   close(): Promise<void>;
 }
@@ -89,6 +103,30 @@ export function createSosRealtime(deps: {
 
   return {
     notifier,
+    // HU-028/S4 — el aviso de desconexión por el CANAL autenticado: la
+    // audiencia se calcula AHORA, al publicar, de los vínculos `ACTIVE` — la
+    // MISMA regla del evento SOS (C7) — y el sobre es el del contrato
+    // (`{ seniorId, lastSeenAt }` con el instante serializado a ISO-8601).
+    // El propio adulto mayor está en la audiencia del cálculo de la sala
+    // (`userRoom`), pero este evento NO es suyo: el teléfono que calla no es
+    // el destinatario, así que se emite SOLAMENTE a las salas de los
+    // familiares (`caregivers`), nunca a la del `seniorId`.
+    deviceNotifier: {
+      async publishDisconnection(event: DeviceDisconnectionEvent): Promise<void> {
+        if (io === null) return; // Antes del attach es un no-op, no un error.
+        try {
+          const audience = await deps.audience.listAudience(event.seniorId);
+          const payload = { seniorId: event.seniorId, lastSeenAt: event.lastSeenAt.toISOString() };
+          for (const userId of audience) {
+            if (userId === event.seniorId) continue; // el teléfono que calla no escucha su propio aviso
+            io.to(userRoom(userId)).emit(DEVICE_EVENT, payload);
+          }
+        } catch (error: unknown) {
+          const message = error instanceof Error ? error.message : String(error);
+          deps.logger.warn(`device realtime: la entrega del evento falló: ${message}`);
+        }
+      },
+    },
     attach(httpServer: import('node:http').Server): void {
       // Sin CORS: el repo no declara ninguno para el HTTP — el canal es el
       // mismo backend con otro transporte, no un origen nuevo.

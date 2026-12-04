@@ -168,3 +168,28 @@ test('S3: el latido que recupera limpia la marca y el siguiente silencio vuelve 
   );
   assert.equal((await useCase.execute()).notified, 1, 'un silencio nuevo es un aviso nuevo');
 });
+
+// ─── S4/D-pu — el canal console imprime el sobre con el prefijo de la guía ──
+
+import { createConsolePushNotifier } from '../src/modules/device/infrastructure/ConsolePushNotifier.ts';
+import type { AuthLogger } from '../src/modules/auth/index.ts';
+
+test('S4/D-pu: el canal console imprime el aviso con el prefijo [push] de la guía', async () => {
+  const lines: string[] = [];
+  const logger: AuthLogger = {
+    info: (message: string) => lines.push(message),
+    warn: (message: string) => lines.push(`WARN:${message}`),
+  };
+  const push = createConsolePushNotifier(logger);
+  await push.notify({
+    seniorId: '507f1f77bcf86cd799439011',
+    lastSeenAt: new Date('2026-01-01T10:00:00.000Z'),
+    silentForMinutes: 45,
+  });
+  assert.equal(lines.length, 1);
+  const line = lines[0] ?? '';
+  assert.ok(line.startsWith('push:'), `la línea empieza con el prefijo [push]: ${line}`);
+  assert.ok(line.includes('seniorId=507f1f77bcf86cd799439011'), line);
+  assert.ok(line.includes('silentForMinutes=45'), line);
+  assert.ok(line.includes('lastSeenAt=2026-01-01T10:00:00.000Z'), line);
+});

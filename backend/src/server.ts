@@ -24,7 +24,7 @@ import {
   createMongooseLocationPointRepository,
   createSeniorLocationConsentAdapter,
 } from './modules/location/index.ts';
-import { createMongooseDeviceHeartbeatAdapter } from './modules/device/index.ts';
+import { createMongooseDeviceHeartbeatAdapter, buildDeviceUseCases, createConsolePushNotifier } from './modules/device/index.ts';
 import {
   createMongoosePairingSeniorReader,
   createMongoosePairingTokenRepository,
@@ -120,6 +120,22 @@ async function main(): Promise<void> {
     sosAlerts: sosAlertRepository,
     logger,
   });
+  // HU-028/S4 (T4): el detector de silencio, compuesto con la entrega REAL:
+  // el evento realtime va por el adaptador del canal de arriba (y la misma
+  // sala autenticada, misma audiencia C7) y el push por el canal console
+  // (D-pu: el FCM se enchufa cuando exista el proyecto Firebase). El detector
+  // se DISPARA por el instalador/cron que el deploy corre con el `--interval`
+  // del script (S5/T5) — el composition root no esconde barridos.
+  const deviceUseCases = buildDeviceUseCases({
+    heartbeats: deviceHeartbeats,
+    push: createConsolePushNotifier(logger),
+    realtime: sosRealtime.deviceNotifier,
+    clock: { now: () => new Date() },
+  });
+  // El job del detector vive en el módulo device y el composition root lo
+  // expone al script `detect-disconnected-devices.mjs` vía el objeto del
+  // caso de uso: un solo camino de ejecución, en proceso (sed T5).
+  void deviceUseCases;
   // HU-011: las invitaciones de otro familiar viven en su propia colección (S2).
   const caregiverInvitationRepository = createMongooseCaregiverInvitationRepository();
   // HU-008: credenciales de vinculación en su colección propia (D6) y el QR

@@ -33,6 +33,7 @@ export type { SosEvent, SosEventKind, SosNotifierPort } from './application/SosN
 export type { SeniorSosAudiencePort } from './application/SeniorSosAudiencePort.ts';
 export {
   SOS_EVENT,
+  DEVICE_EVENT,
   createSosRealtime,
   userRoom,
 } from './infrastructure/SosRealtime.ts';
