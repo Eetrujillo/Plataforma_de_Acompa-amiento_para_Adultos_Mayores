@@ -12,14 +12,21 @@ export type SituacionCanje =
   /** Bloqueo de intentos: 429 ACCOUNT_LOCKED / TOO_MANY_REQUESTS. */
   | 'BLOQUEADO'
   /** Sin respuesta, o una respuesta que no es del sobre del contrato. */
-  | 'SIN_CONEXION';
+  | 'SIN_CONEXION'
+  /**
+   * El servidor respondió `201` con una forma que el cliente no entiende. NO
+   * es un problema de red: decirlo así mandaba al adulto mayor a revisar el
+   * wifi con el token ya consumido. Se nombra aparte y se pide un QR nuevo,
+   * que es lo único que puede resolverlo.
+   */
+  | 'RESPUESTA_ILEGIBLE';
 
 export const FRASES_VINCULO = {
   QR_DESUSADO: 'Pídele a tu familiar un QR nuevo',
   QR_YA_USADO: 'Este código ya se usó. Pídele a tu familiar un QR nuevo.',
   BLOQUEADO: 'Demasiados intentos. Espera 15 minutos.',
   SIN_CONEXION: 'Sin conexión. Reintentando...',
-  CAMARA_NEGADA: 'No podemos usar la cámara. Actívala en los ajustes del teléfono.',
+  RESPUESTA_ILEGIBLE: 'No pudimos completar el vínculo. Pide un QR nuevo.',  CAMARA_NEGADA: 'No podemos usar la cámara. Actívala en los ajustes del teléfono.',
 } as const;
 
 export function fraseDe(situacion: SituacionCanje): string {

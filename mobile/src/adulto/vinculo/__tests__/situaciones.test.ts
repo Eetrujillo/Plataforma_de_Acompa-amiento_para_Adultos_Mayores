@@ -56,7 +56,12 @@ describe('situaciones · map por código del contrato, no por mensaje (S4)', () 
   it('cualquier error de fuera del contrato va a SIN_CONEXION y no filtra su texto', () => {
     expect(situacionDe(new Error('algo profundo del stack'))).toBe('SIN_CONEXION');
     expect(situacionDe(undefined)).toBe('SIN_CONEXION');
-    expect(situacionDe(new CanjeFueraDeContrato())).toBe('SIN_CONEXION');
+    // Cambiado a propósito: esta línea afirmaba que una respuesta fuera de
+  // contrato es «sin conexión», y eso es falso —el servidor respondió— y además
+  // mandaba al adulto mayor a revisar el wifi con el token ya consumido. Lo
+  // encontró el teléfono: el perfil quedó vinculado y la pantalla decía que no
+  // había conexión.
+  expect(situacionDe(new CanjeFueraDeContrato())).toBe('RESPUESTA_ILEGIBLE');
   });
 });
 
@@ -81,5 +86,20 @@ describe('frases · los textos exactos del contrato (S4, SN-5)', () => {
     expect(FRASES_VINCULO.CAMARA_NEGADA).toBe(
       'No podemos usar la cámara. Actívala en los ajustes del teléfono.',
     );
+  });
+});
+
+/**
+ * Regresión del teléfono: un 201 que el cliente no entiende NO es falta de red.
+ * Decir «sin conexión» manda al adulto mayor a revisar el wifi con el token ya
+ * consumido en el servidor. Tiene su propia frase y su propia salida.
+ */
+describe('situaciones · la respuesta ilegible no se disfraza de red', () => {
+  it('CanjeFueraDeContrato da RESPUESTA_ILEGIBLE, no SIN_CONEXION', () => {
+    expect(situacionDe(new CanjeFueraDeContrato())).toBe('RESPUESTA_ILEGIBLE');
+  });
+
+  it('un error de red común sigue siendo SIN_CONEXION', () => {
+    expect(situacionDe(new Error('Network Error'))).toBe('SIN_CONEXION');
   });
 });

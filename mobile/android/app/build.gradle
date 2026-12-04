@@ -17,6 +17,22 @@ if (!(binario in ['adulto', 'familiar'])) {
     throw new GradleException("binario debe ser 'adulto' o 'familiar' (recibido: ${binario})")
 }
 
+/**
+ * Un binario por invocación. `-Pbinario` es UNA propiedad: si alguien pide las dos
+ * variantes en el mismo comando (`assembleAdultoRelease assembleFamiliarRelease`),
+ * gana el último valor y LOS DOS APK salen con el mismo JS — el del binario
+ * equivocado. Se emitió una vez y el APK del adulto mayor abría la pantalla del
+ * cuidador. Falla en la configuración en vez de producir un binario que miente.
+ */
+if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('familiar') } &&
+        gradle.startParameter.taskNames.any { it.toLowerCase().contains('adulto') }) {
+    throw new GradleException(
+        "Pediste las dos variantes en un mismo comando: -Pbinario es una sola propiedad y " +
+        "los dos APK saldrían con el mismo JS. Compilá una por vez: " +
+        "./gradlew assembleAdultoRelease -Pbinario=adulto  y luego  " +
+        "./gradlew assembleFamiliarRelease -Pbinario=familiar")
+}
+
 react {
     /* Folders */
     //   The root of your project, i.e. where "package.json" lives. Default is '../..'

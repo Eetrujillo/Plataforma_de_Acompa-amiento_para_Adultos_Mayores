@@ -10,4 +10,4 @@
  * en `3500` (AGENTS.md, stack). En un teléfono real hay que apuntar a la IP de
  * la máquina: es un valor de build, no de código.
  */
-export const APP_URL = 'http://10.0.2.2:3500';
+export const APP_URL = 'https://adulto-mayor.apolobyte.online';

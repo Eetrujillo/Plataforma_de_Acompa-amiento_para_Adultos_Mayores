@@ -1,4 +1,5 @@
 import { ErrorDelContrato } from '../../../compartido/http/errores';
+import { CanjeFueraDeContrato } from './canjeador';
 import type { SituacionCanje } from '../mensajes';
 
 /**
@@ -28,6 +29,12 @@ export function situacionDe(error: unknown): SituacionCanje {
     if (A_BLOQUEADO.has(error.codigo)) {
       return 'BLOQUEADO';
     }
+  }
+  // El servidor respondió, pero con una forma que no entendemos: NO es falta de
+  // red. Decir «sin conexión» ante esto mandaba a revisar el wifi con el token ya
+  // consumido en el servidor (pasó en el teléfono, con el perfil ya vinculado).
+  if (error instanceof CanjeFueraDeContrato) {
+    return 'RESPUESTA_ILEGIBLE';
   }
   return 'SIN_CONEXION';
 }

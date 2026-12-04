@@ -33,11 +33,16 @@ function esRespuestaDeCanje(valor: unknown): valor is RespuestaDeCanje {
     token?: unknown;
     senior?: { id?: unknown; timezone?: unknown };
   };
+  // Pedimos lo que USAMOS, no contamos claves. Antes exigía exactamente dos
+  // claves en `senior` y el backend devuelve la proyección pública completa
+  // (id, email, fullName, role, linkStatus, timezone, createdAt): un 201
+  // perfectamente válido se rechazaba como «fuera de contrato» y la pantalla
+  // decía «sin conexión» con el token ya consumido en el servidor. Lo encontró
+  // el teléfono, no los tests.
   return (
     typeof sobre.token === 'string' &&
     typeof sobre.senior?.id === 'string' &&
-    typeof sobre.senior.timezone === 'string' &&
-    Object.keys(sobre.senior).length === 2
+    typeof sobre.senior.timezone === 'string'
   );
 }
 

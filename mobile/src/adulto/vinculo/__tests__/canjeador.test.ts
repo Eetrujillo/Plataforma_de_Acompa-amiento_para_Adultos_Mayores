@@ -88,3 +88,43 @@ describe('canjeador · el canje envía el cuerpo del contrato, y sólo él (S3)'
     expect(apellidos).toHaveLength(1);
   });
 });
+/**
+ * Regresión del teléfono: el cliente exigía que `senior` tuviera EXACTAMENTE dos
+ * claves, y el backend devuelve la proyección pública completa. Un 201 válido se
+ * rechazaba como fuera de contrato y la pantalla decía «sin conexión» con el
+ * token ya consumido. Este pin usa la forma REAL que devolvió el servidor.
+ */
+describe('canjeador · acepta la proyección real del senior (regresión del teléfono)', () => {
+  it('un 201 con el objeto senior completo entrega la sesión', async () => {
+    const REAL = {
+      token: 'jwt-del-dispositivo',
+      senior: {
+        id: '6b120437af5df17ae235f9b4',
+        email: 'senior+63b3d52563f6@seniors.local',
+        fullName: 'Prueba',
+        role: 'SENIOR',
+        linkStatus: 'LINKED',
+        timezone: 'America/Bogota',
+        createdAt: '2026-12-04T00:07:23.781Z',
+      },
+    };
+    const { cliente } = clienteConPost(async () => REAL);
+    const canjeador: Canjeador = crearCanjeador(cliente);
+
+    await expect(canjeador.canjear(SOBRE)).resolves.toEqual({
+      token: 'jwt-del-dispositivo',
+      seniorId: '6b120437af5df17ae235f9b4',
+      timezone: 'America/Bogota',
+    });
+  });
+
+  it('sigue rechazando un 201 sin id o sin timezone', async () => {
+    const { cliente } = clienteConPost(async () => ({
+      token: 'jwt',
+      senior: { fullName: 'Prueba', linkStatus: 'LINKED' },
+    }));
+    const canjeador: Canjeador = crearCanjeador(cliente);
+
+    await expect(canjeador.canjear(SOBRE)).rejects.toBeInstanceOf(CanjeFueraDeContrato);
+  });
+});
