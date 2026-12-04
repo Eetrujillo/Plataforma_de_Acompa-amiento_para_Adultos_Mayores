@@ -284,19 +284,18 @@ jamás reescritas por un reenvío ni por el «Atendida»).
 El dispositivo del adulto mayor no tiene un endpoint de «ping»: **el latido se deriva** — cada
 escritura que el teléfono del adulto ya envía con éxito (`POST …/location` y `POST …/sos`,
 actividad `SENIOR_SELF`) actualiza `deviceHeartbeat.lastSeenAt` del perfil del adulto mayor con el
-reloj del servidor, en la MISMA respuesta **y después** de la escritura principal — el latido se
-escribe **solo con el pedido ya ganado (201/200)**; un `404`, `403` o `400` no escribe. La marca
-también corre por el reenvío de un SOS sobre la alerta ya abierta (`200`): es igual actividad del
-teléfono.
+reloj del servidor, en la MISMA respuesta **y después** de la escritura principal. El latido solo
+se escribe con el pedido ya ganado (`201`/`200`): un `404`, `403` o `400` no escribe. El reenvío de
+un SOS sobre la alerta ya abierta (`200`) también late: es igual actividad del teléfono.
 
 La escritura del latido es **un solo update** que también limpia `deviceHeartbeat.silenceNotifiedAt`
-a `null` — el retorno del dispositivo es la cancelación del aviso (D3), sin intervención del
+a `null`: el retorno del dispositivo es la cancelación del aviso (D3), sin intervención del
 familiar. El subdocumento vive en el documento del perfil (`users`) junto con el consentimiento de
 ubicación, **invisible para el HTTP**: ninguna proyección del perfil lo expone.
 
 ### El aviso de desconexión
 
-Un caso de uso interno recorre los perfiles con la cadena de tres pruebias:
+Un caso de uso interno recorre los perfiles con la cadena de tres pruebas:
 
 1. `linkStatus: LINKED` (un perfil nunca vinculado no prometió reportar);
 2. `lastSeenAt <= now − DEVICE_SILENCE_ALERT_MINUTES` (default **45**) — con el borde
@@ -305,8 +304,8 @@ Un caso de uso interno recorre los perfiles con la cadena de tres pruebias:
    dure el silencio (D4). Al emitir el aviso, el servicio marca
    `silenceNotifiedAt` con el reloj del servidor.
 
-La pasada idempotente solo además marca sincronizadamente, así que **ningún reintent roto** puede
-emisión doble si la marca descrita.
+La pasada es idempotente por esa marca: una repetición del mismo silencio cae en el mismo
+perfil ya marcado y no avisa de nuevo.
 
 ### El canal: `device:disconnected`
 
@@ -321,10 +320,10 @@ escucha su propio aviso** (el teléfono que calla no es el destinatario). El sob
 }
 ```
 
-Push con la app cerrada: **el puerto `PushNotifierPort`** (la MISMA decisión del puerto de correo,
-HU-002) entrega el aviso por el canal console (`docker compose logs backend | grep push:`) hoy, y
-recibirá el adaptador FCM cuando exista el proyecto Firebase — sin tocar ni el evento ni el
-mantenimiento.
+Push con la app cerrada: **el puerto `PushNotifierPort`** (la MISMA decisión del puerto de
+correo, HU-002) entrega el aviso por el canal console — buscar
+`docker compose logs backend | grep push:` — hoy, y recibirá el adaptador FCM cuando exista el
+proyecto Firebase, sin tocar ni el caso de uso ni el canal.
 
 ### Barrido y configuración
 
@@ -334,5 +333,5 @@ mantenimiento.
 | `DEVICE_SILENCE_SCAN_MINUTES` | `5` | Cada cuántos minutos corre el barrido del detector dentro del proceso (L3 del humano); `0` lo apaga |
 
 El comportamiento del ciclo completo es: avisar → mientras el silencio dura no repetir (D4) →
-un latido exitoso cancela la marca (D3) → si el callamiento vuelve a besar el umbral, avisa de
-nuevo.
+un latido exitoso cancela la marca (D3) → si el silencio vuelve a alcanzar el umbral, avisa de
+nuevo. El umbral y la cadencia se declaran en `env.sample` y `backend/env.sample`.
