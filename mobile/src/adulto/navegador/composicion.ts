@@ -7,6 +7,7 @@ import { servirSesion, type SesionSenior } from '../../compartido/sesion/sesion'
 import { crearBovedaKeychain } from '../../compartido/sesion/adaptadorKeychain';
 import { APP_URL } from '../../compartido/config';
 import { crearCliente } from '../../compartido/http/cliente';
+import type { ErrorDelContrato } from '../../compartido/http/errores';
 import { crearRepositorioRutina, type RepositorioRutina } from '../rutina/datos/repositorioRutina';
 import { planificarRecordatorios } from '../rutina/recordatorios/planificadorRecordatorios';
 import type { EstadoPermisos } from '../rutina/recordatorios/puertoNotificador';
@@ -14,11 +15,12 @@ import { crearNotificadorRecordatorios } from '../rutina/recordatorios/adaptador
 import { crearCanjeador, type Canjeador } from '../vinculo/datos/canjeador';
 import { useRutina, type EstadoRutina } from '../rutina/ui/useRutina';
 import { crearRepositorioSos, type PuertoSos } from '../sos/datos/repositorioSos';
-import { useSos, type EstadoSos } from '../sos/ui/useSos';
+import { useSos, type EstadoSos, type SosEnMarcha } from '../sos/ui/useSos';
 import { crearRepositorioFichaMedica, type PuertoFichaMedica } from '../medico/datos/repositorioFichaMedica';
 import { crearCopiaFichaMedica } from '../medico/datos/almacenFicha';
 import { useFichaMedica, type EstadoFicha } from '../medico/ui/useFichaMedica';
 import { crearBovedaFichaMedica } from '../../compartido/sesion/adaptadorKeychain';
+import { quitarSesion } from '../../compartido/sesion/sesion';
 
 /**
  * Composición del binario ADULTO MAYOR: el único lugar donde se atan los
@@ -126,7 +128,39 @@ const FICHA_SIN_SESION: PuertoFichaMedica = {
   leer: () => Promise.reject(new Error('sin sesión de adulto mayor')),
 };
 
-export function USE_FICHA(sesion: SesionSenior | null): FichaCompuesta {
+/**
+ * P14 (S11): el puerto del SOS sin sesión — el intento falla limpio y la
+ * cola NO se descarta. P14 y P16 comparten LA INSTANCIA: el SOS sin vínculo
+ * es uno solo en el binario.
+ */
+const PUERTO_SOS_SIN_SESION: PuertoSos = {
+  activar: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+  leerAlerta: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+};
+
+/**
+ * P16b (RF-16.2, SN-10): el SOS del adulto sin vínculo. La cola de emergencias
+ * persistida sobrevive a la desvinculación (vive en el almacén del dispositivo,
+ * no en la bóveda del vínculo): al volver a canjear un QR, la cola sigue su
+ * envío con el token nuevo. Mientras tanto, el envío caído RETIENE la cola
+ * (S11 de P14) y dice su frase del sobre del contrato.
+ */
+export function USE_SOS_VINCULO(): SosEnMarcha {
+  return useSos({ sos: PUERTO_SOS_SIN_SESION, almacen });
+}
+
+/**
+ * P16a (RF-16.1): la revocación dejó el par de sesión local SIN VALOR —
+ * el mismo corte que el binario familiar hace con su bóveda cuando `sv`
+ * queda inválido. El token, el metadato y la copia de la ficha (bóveda
+ * anexa, S4 de P15) mueren en el mismo tirón; la cola del SOS sobrevive
+ * porque vive en el almacén del dispositivo.
+ */
+export function limpiarVinculoMuerto(): Promise<void> {
+  return quitarSesion(almacen, secretos, [bovedaFicha]);
+}
+
+export function USE_FICHA(sesion: SesionSenior | null, alRevocar?: (error: ErrorDelContrato) => void): FichaCompuesta {
   const puertoFicha = useMemo<PuertoFichaMedica>(() => {
     if (sesion === null) {
       return FICHA_SIN_SESION;
@@ -135,7 +169,7 @@ export function USE_FICHA(sesion: SesionSenior | null): FichaCompuesta {
     return crearRepositorioFichaMedica(cliente, sesion.seniorId);
   }, [sesion]);
 
-  const ficha = useFichaMedica({ ficha: puertoFicha, copia: COPIA_FICHA });
+  const ficha = useFichaMedica({ ficha: puertoFicha, copia: COPIA_FICHA, alRevocar });
 
   // S6/S8: la app no llama; abre el marcador del sistema con la URL tal cual
   // la armó el intent `tel:<número>` del contrato. Un teléfono sin marcador
@@ -169,7 +203,7 @@ let filaDeProgramacion: Promise<void> = Promise.resolve();
  * Las marcas optimistas ya no salen del almacén (S7): son estado en memoria del
  * gancho, y la verdad del cumplimiento es el `completedAt` del servidor.
  */
-export function USE_RUTINA(sesion: SesionSenior | null): RutinaCompuesta {
+export function USE_RUTINA(sesion: SesionSenior | null, alRevocar?: (error: ErrorDelContrato) => void): RutinaCompuesta {
   const repositorio = useMemo<RepositorioRutina>(() => {
     if (sesion === null) {
       return REPOSITORIO_SIN_SESION;
@@ -181,6 +215,7 @@ export function USE_RUTINA(sesion: SesionSenior | null): RutinaCompuesta {
   const { estado, recargar, confirmar, deshacer, sobreescrituras, ventanas, aviso } = useRutina({
     repositorio,
     almacen,
+    alRevocar,
   });
 
   /**
@@ -190,10 +225,7 @@ export function USE_RUTINA(sesion: SesionSenior | null): RutinaCompuesta {
    */
   const puertoSos = useMemo<PuertoSos>(() => {
     if (sesion === null) {
-      return {
-        activar: () => Promise.reject(new Error('sin sesión de adulto mayor')),
-        leerAlerta: () => Promise.reject(new Error('sin sesión de adulto mayor')),
-      };
+      return PUERTO_SOS_SIN_SESION;
     }
     const cliente = crearCliente({ baseURL: APP_URL, sesion: () => sesion });
     return crearRepositorioSos(cliente, sesion.seniorId);

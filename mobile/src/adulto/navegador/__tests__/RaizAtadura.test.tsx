@@ -75,7 +75,9 @@ jest.mock('react-native-keychain', () => ({
 }));
 
 /** El módulo se importa DINÁMICO en RequireActual: los mocks ya están puestos. */
-import { COPIA_FICHA, bovedaFicha, cargarSesion } from '../composicion';
+import { CLAVES } from '../../../compartido/almacen/almacen';
+import { fijarSesion } from '../../../compartido/sesion/sesion';
+import { COPIA_FICHA, bovedaFicha, cargarSesion, almacen, secretos, limpiarVinculoMuerto } from '../composicion';
 import { SERVICIO_FICHA_MEDICA } from '../../../compartido/sesion/adaptadorKeychain';
 
 describe('composicion · el atado del binario (mutaciones (a) y (g))', () => {
@@ -111,6 +113,54 @@ describe('composicion · el atado del binario (mutaciones (a) y (g))', () => {
     expect(MOCK_BODEGA_LLAVES.get('acompanamiento.ficha-medica')).not.toBeUndefined();
 
     await cargarSesion(); // sin metadato → no hay sesión → limpia anexas
+    expect(MOCK_BODEGA_LLAVES.size).toBe(0);
+  });
+});
+
+describe('composicion · P16 · la limpieza del vínculo muerto (RF-16.1)', () => {
+  const FICHA_GUARDADA = {
+    bloodType: 'O+',
+    allergies: ['penicilina'],
+    conditions: ['hipertensión'],
+    medications: ['losartán'],
+    emergencyContact: { fullName: 'Ana Pérez', phone: '+573001234567' },
+  };
+
+  it('limpiarVinculoMuerto retira el par entero: token, metadato y ficha (S4)', async () => {
+    await fijarSesion(almacen, secretos, {
+      token: 'jwt-del-adulto',
+      seniorId: '507f1f77bcf86cd799439011',
+      timezone: 'America/Bogota',
+    });
+    await bovedaFicha.guardar(JSON.stringify(FICHA_GUARDADA));
+    expect(MOCK_BODEGA_LLAVES.size).toBe(2);
+
+    await limpiarVinculoMuerto();
+
+    /** El par de sesión y la copia de la ficha mueren juntos: sin token no
+      * queda metadato que mienta, ni ficha de salud huérfana. Si la mutación
+      * desconecta la bóveda anexa de la limpieza, ESTA aserción pinta roja. */
+    expect(MOCK_BODEGA_LLAVES.size).toBe(0);
+    expect(almacen.leer(CLAVES.sesionSenior)).toBeNull();
+    expect(await bovedaFicha.leer()).toBeNull();
+  });
+
+  it('una limpieza que rechaza no bloquea la transición del navegador (C2 del familiar)', async () => {
+    await fijarSesion(almacen, secretos, {
+      token: 'jwt-del-adulto',
+      seniorId: '507f1f77bcf86cd799439011',
+      timezone: 'America/Bogota',
+    });
+    const resetGenericPassword = jest.requireMock('react-native-keychain')
+      .resetGenericPassword as jest.Mock;
+    resetGenericPassword.mockRejectedValueOnce(new Error('Keychain negado'));
+
+    /** El fallo del Keystore SUBE (el navegador lo registra y sigue); la
+      * función no se traga un error prohibido ni se cuelga: la promesa
+      * rechaza y las siguiente intenta de nuevo en la próxima revocación. */
+    await expect(limpiarVinculoMuerto()).rejects.toThrow('Keychain negado');
+
+    await limpiarVinculoMuerto();
     expect(MOCK_BODEGA_LLAVES.size).toBe(0);
   });
 });

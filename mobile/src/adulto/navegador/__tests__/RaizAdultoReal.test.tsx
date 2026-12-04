@@ -99,6 +99,12 @@ jest.mock('../composicion', () => {
     __esModule: true,
     USE_RUTINA: () => rutina,
     USE_FICHA: () => ficha,
+    USE_SOS_VINCULO: () => ({
+      estado: { tipo: 'reposo' } as const,
+      iniciarPresion: jest.fn(),
+      soltarPresion: jest.fn(),
+    }),
+    limpiarVinculoMuerto: jest.fn(() => Promise.resolve()),
     cargarSesion: () => Promise.resolve(sesionPróxima),
     CANJE_VINCULO: {},
     bovedaFicha: {},
