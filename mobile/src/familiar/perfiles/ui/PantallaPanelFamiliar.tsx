@@ -27,6 +27,12 @@ export interface PropsPanelFamiliar {
    * `409`.
    */
   alEmitirQr?(perfil: PerfilSenior): void;
+  /**
+   * P8: entrada a la red de cuidadores del perfil (vinculados, invitaciones,
+   * principal). Se ofrece para cualquier perfil: las rutas de la red sólo
+   * exigen vínculo `ACTIVE` del cuidador, no el teléfono vinculado del senior.
+   */
+  alVerRed?(perfil: PerfilSenior): void;
 }
 
 export function PantallaPanelFamiliar({
@@ -35,6 +41,7 @@ export function PantallaPanelFamiliar({
   alRefrescarPerfil,
   alCrearPerfil,
   alEmitirQr,
+  alVerRed,
 }: PropsPanelFamiliar): ReactElement | null {
   if (estado.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador va al login.
@@ -67,6 +74,7 @@ export function PantallaPanelFamiliar({
               perfil={perfil}
               alRefrescarPerfil={alRefrescarPerfil}
               {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
+              {...(alVerRed === undefined ? {} : { alVerRed })}
             />
           ))}
           <Pressable
@@ -149,10 +157,12 @@ function Tarjeta({
   perfil,
   alRefrescarPerfil,
   alEmitirQr,
+  alVerRed,
 }: {
   perfil: PerfilSenior;
   alRefrescarPerfil(id: string): void;
   alEmitirQr?(perfil: PerfilSenior): void;
+  alVerRed?(perfil: PerfilSenior): void;
 }): ReactElement {
   const pendiente = perfil.linkStatus !== 'LINKED';
   return (
@@ -190,6 +200,19 @@ function Tarjeta({
         >
           <Text style={estilos.textoChico} allowFontScaling>
             Emitir código QR
+          </Text>
+        </Pressable>
+      ) : null}
+      {alVerRed !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Red de cuidadores de ${perfil.fullName}`}
+          accessibilityHint="Abre la lista de familiares vinculados, las invitaciones pendientes y el cuidador principal"
+          onPress={() => alVerRed(perfil)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Red de cuidadores
           </Text>
         </Pressable>
       ) : null}
