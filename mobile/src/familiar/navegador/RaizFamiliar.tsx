@@ -22,6 +22,8 @@ import type { PerfilSenior } from '../perfiles/datos/puertoPerfiles';
 import { PantallaLoginFamiliar } from '../auth/ui/PantallaLoginFamiliar';
 import { PantallaRegistroFamiliar } from '../auth/ui/PantallaRegistroFamiliar';
 import { PantallaPendienteVerificacion } from '../auth/ui/PantallaPendienteVerificacion';
+import { PantallaOlvidoClave } from '../auth/ui/PantallaOlvidoClave';
+import { PantallaNuevaClave } from '../auth/ui/PantallaNuevaClave';
 import { colores, espaciado, tipografia } from '../tema';
 
 /**
@@ -36,7 +38,7 @@ import { colores, espaciado, tipografia } from '../tema';
 const Pila = createNativeStackNavigator();
 
 export function RaizFamiliar(): ReactElement {
-  const { arranque, login, registro, pendiente, reintentarArranque, cerrarSesionYVolverAlLogin } = useArranqueFamiliar({
+  const { arranque, login, registro, pendiente, olvido, nuevaClave, reintentarArranque, cerrarSesionYVolverAlLogin } = useArranqueFamiliar({
     leerSesion,
     guardarSesion,
     borrarSesion,
@@ -58,6 +60,9 @@ export function RaizFamiliar(): ReactElement {
    * la pantalla, S5/S7).
    */
   const [perfilAVincular, setPerfilAVincular] = useState<PerfilSenior | null>(null);
+  /** P4a/P4b: el texto de la pantalla de recuperación y de la clave nueva. */
+  const [correoOlvido, setCorreoOlvido] = useState('');
+  const [claveNueva, setClaveNueva] = useState('');
 
   if (arranque.tipo === 'arrancando') {
     return (
@@ -153,6 +158,43 @@ export function RaizFamiliar(): ReactElement {
     );
   }
 
+  if (arranque.tipo === 'olvido') {
+    return (
+      <Envolvente>
+        <PantallaOlvidoClave
+          estado={olvido.estado}
+          restante={olvido.restante}
+          correo={correoOlvido}
+          alCambiarCorreo={setCorreoOlvido}
+          // S1: el 202 no distingue; el envío viaja ya normalizado.
+          alPedirEnlace={() => {
+            olvido.enviar(correoOlvido);
+          }}
+          alVolverALogin={olvido.volverAlLogin}
+        />
+      </Envolvente>
+    );
+  }
+
+  if (arranque.tipo === 'nuevaClave') {
+    return (
+      <Envolvente>
+        <PantallaNuevaClave
+          estado={nuevaClave.estado}
+          clave={claveNueva}
+          alCambiarClave={setClaveNueva}
+          // S2: UNA llamada por entrada; el token vive en el gancho.
+          alGuardar={() => {
+            nuevaClave.enviar(claveNueva);
+          }}
+          // S3: al éxito cerrarSesionYa quitó la sesión vieja de la bóveda;
+          // el botón es la puerta visible durante ese instante.
+          alVolverALogin={cerrarSesionYVolverAlLogin}
+        />
+      </Envolvente>
+    );
+  }
+
   return (
     <Envolvente>
       <PantallaLoginFamiliar
@@ -165,6 +207,7 @@ export function RaizFamiliar(): ReactElement {
         alEntrar={() => { login.enviar(correoDeLogin, claveDeLogin); }}
         alIrACrearCuenta={login.irACrearCuenta}
         alIrAVerificarCorreo={login.irAVerificarCorreo}
+        alOlvidarClave={login.irAOlvidarClave}
       />
     </Envolvente>
   );

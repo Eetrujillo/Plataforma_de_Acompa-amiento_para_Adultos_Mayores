@@ -11,6 +11,10 @@ import type { EstadoRegistro } from '../auth/ui/useRegistroFamiliar';
 import { useRegistroFamiliar } from '../auth/ui/useRegistroFamiliar';
 import type { EstadoPendiente } from '../auth/ui/usePendienteVerificacion';
 import { usePendienteVerificacion } from '../auth/ui/usePendienteVerificacion';
+import type { EstadoOlvido } from '../auth/ui/useOlvidoClave';
+import { useOlvidoClave } from '../auth/ui/useOlvidoClave';
+import type { EstadoNuevaClave } from '../auth/ui/useNuevaClave';
+import { useNuevaClave } from '../auth/ui/useNuevaClave';
 import type { Programador, Reloj } from '../auth/ui/useCuentaRegresiva';
 
 /**
@@ -28,6 +32,12 @@ export type RespuestaArranque =
   | { tipo: 'login' }
   | { tipo: 'registro' }
   | { tipo: 'pendiente'; correo: string; enviado: boolean }
+  | { tipo: 'olvido' }
+  /**
+   * P4b: la pantalla de la clave nueva vive SOLO con un token. S9: hoy
+   * llega inyectado — el deep link del correo espera la decisión R4.
+   */
+  | { tipo: 'nuevaClave'; token: string }
   | { tipo: 'panel'; sesion: SesionFamiliar };
 
 export interface PuertosArranqueFamiliar {
@@ -50,6 +60,8 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
     enviar(correo: string, clave: string): void;
     irACrearCuenta(): void;
     irAVerificarCorreo(): void;
+    /** P4: la salida a la pantalla del enlace de recuperación. */
+    irAOlvidarClave(): void;
   };
   registro: {
     estado: EstadoRegistro;
@@ -65,6 +77,22 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
     /** C8: la salida de la pendiente («Ya tengo cuenta») sin matar la app. */
     yaTengoCuenta(): void;
   };
+  olvido: {
+    estado: EstadoOlvido;
+    restante: number | null;
+    enviar(correo: string): void;
+    volverAlLogin(): void;
+  };
+  nuevaClave: {
+    estado: EstadoNuevaClave;
+    /**
+     * Envía la llamada con la clave; el token vive en el gancho (S2):
+     * UNA llamada al endpoint por entrada.
+     */
+    enviar(clave: string): void;
+  };
+  /** S9: punto de entrada para el token del enlace (deep link / prueba). */
+  abrirConToken(token: string): void;
   reintentarArranque(): void;
   /** S12: el 401 del panel cierra la sesión (bóveda incluida) y vuelve al login. */
   cerrarSesionYVolverAlLogin(): Promise<void>;
@@ -73,6 +101,8 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
   const [intentos, setIntentos] = useState(0);
   const correoPendiente = useRef('');
   const enviadoPendiente = useRef(true);
+  /** P4b: el token con el que se abrió la pantalla de la clave nueva. */
+  const [tokenDeClave, setTokenDeClave] = useState('');
 
   /**
    * S2: el arranque ocurre UNA vez —o al reintentar—. Sin sesión va al
@@ -148,6 +178,12 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
     if (arranque.tipo !== 'registro') {
       registro.reiniciar();
     }
+    if (arranque.tipo !== 'olvido') {
+      olvido.reiniciar();
+    }
+    if (arranque.tipo !== 'nuevaClave') {
+      nuevaClave.reiniciar();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arranque.tipo]);
 
@@ -182,6 +218,44 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
     alEntrar: () => setArranque({ tipo: 'login' }),
   });
 
+  /**
+   * S12: un 401 adentro del panel (la sesión dejó de valer) cierra la
+   * sesión la bóveda entera y vuelve al login — nunca deja el panel
+   * mostrando una lista vacía que parezca «no tenés adultos mayores».
+   * C2: la transición ocurre SIEMPRE, en `finally`; que la limpieza falle
+   * se registra, no bloquea la salida. P4 (S3): el éxito de la clave
+   * nueva usa la MISMA salida — el backend ya subió el `sv`.
+   */
+  const cerrarSesionYVolverAlLogin = useCallback(async (): Promise<void> => {
+    try {
+      await puertos.borrarSesion();
+    } catch {
+      console.warn('La limpieza de la sesión falló al cerrar; se va al login igual.');
+    } finally {
+      setArranque({ tipo: 'login' });
+    }
+  }, [puertos]);
+
+  /** P4a: la pantalla del enlace pide y vuelve; su hook vive acá también. */
+  const olvido = useOlvidoClave({
+    pedirEnlaceClave: puertos.autenticacion.pedirEnlaceClave,
+    reloj: puertos.reloj,
+    programador: puertos.programador,
+  });
+
+  /** P4b: UNA llamada por entrada con el token; el éxito cierra la sesión vieja (S3). */
+  const nuevaClave = useNuevaClave({
+    fijarNuevaClave: puertos.autenticacion.fijarNuevaClave,
+    alExito: cerrarSesionYVolverAlLogin,
+    token: tokenDeClave,
+  });
+
+  /** S9: el token entra inyectado hoy — el deep link espera la decisión R4. */
+  const abrirConToken = useCallback((token: string): void => {
+    setTokenDeClave(token);
+    setArranque({ tipo: 'nuevaClave', token });
+  }, []);
+
   const irACrearCuenta = useCallback(() => {
     setArranque({ tipo: 'registro' });
   }, []);
@@ -208,27 +282,15 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
     setArranque({ tipo: 'pendiente', correo: correoPendiente.current, enviado: true });
   }, [login.estado]);
 
+  /** P4: la salida del login a la pantalla del enlace (S1). */
+  const irAOlvidarClave = useCallback((): void => {
+    setArranque({ tipo: 'olvido' });
+  }, []);
+
   const reintentarArranque = useCallback(() => {
     setArranque({ tipo: 'arrancando' });
     setIntentos(actual => actual + 1);
   }, []);
-
-  /**
-   * S12: un 401 adentro del panel (la sesión dejó de valer) cierra la
-   * sesión la bóveda entera y vuelve al login — nunca deja el panel
-   * mostrando una lista vacía que parezca «no tenés adultos mayores».
-   * C2: la transición ocurre SIEMPRE, en `finally`; que la limpieza falle
-   * se registra, no bloquea la salida.
-   */
-  const cerrarSesionYVolverAlLogin = useCallback(async (): Promise<void> => {
-    try {
-      await puertos.borrarSesion();
-    } catch {
-      console.warn('La limpieza de la sesión falló al cerrar; se va al login igual.');
-    } finally {
-      setArranque({ tipo: 'login' });
-    }
-  }, [puertos]);
 
   return {
     arranque,
@@ -238,6 +300,7 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
       enviar: login.enviar,
       irACrearCuenta,
       irAVerificarCorreo,
+      irAOlvidarClave,
     },
     registro: {
       estado: registro.estado,
@@ -252,6 +315,18 @@ export function useArranqueFamiliar(puertos: PuertosArranqueFamiliar): {
       entrar: pendiente.entrar,
       yaTengoCuenta: volverAlLogin,
     },
+    olvido: {
+      estado: olvido.estado,
+      restante: olvido.restante,
+      enviar: olvido.enviar,
+      volverAlLogin,
+    },
+    nuevaClave: {
+      estado: nuevaClave.estado,
+      // El token ya vive en el gancho: la pantalla sólo manda la clave.
+      enviar: (clave: string): void => nuevaClave.enviar(clave),
+    },
+    abrirConToken,
     reintentarArranque,
     cerrarSesionYVolverAlLogin,
   };
