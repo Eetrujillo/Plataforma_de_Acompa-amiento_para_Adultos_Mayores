@@ -128,3 +128,44 @@ endpoint de ping, así que ningún pedido extra viaja por la SD; la marca `silen
 mismo documento del perfil deja el estado en un lugar y no creó tabla nueva; el guión de detección es
 un script como el de la purga, no un daemon; `DEVICE_SILENCE_ALERT_MINUTES = 45` como default razonable
 contra el umbral de 30 minutos de envío de HU-027 (una ventana caída se cubre, dos seguidas no).
+
+**L4** — **decisión del humano sobre el disparo del detector** (elegida con el `ask_user_choice`
+del round): «Intervalo en el proceso (recomendado)». La purga de HU-027 era script externo porque
+sólo tocaba datos; el aviso de desconexión emite realtime + push DENTRO del proceso, así que el
+barrido corre en el `server.ts` con `DEVICE_SILENCE_SCAN_MINUTES` (default 5, `0` lo apaga), con
+`unref` en los temporizadores y limpieza en shutdown. La decisión reemplaza el S5 original del
+doc (script + cron), que se deja registrado como la alternativa descartada.
+
+**L5** — decisiones propias del round de implementación: el evento realight `device:disconnected`
+se emite a la MISMA audiencia de vínculos `ACTIVE` del canal SOS (C7, una sola definición de
+«quién está vinculado») PERO excluyendo al propio adulto mayor (el teléfono que calla no es el
+destinatario); el `deviceNotifier` vive en el mismo `SosRealtime` porque la `io` y las salas son
+una sola; la pasada del detector ordena aviso → marca (D4) para que ningún reinicio desdoble el
+aviso; el push es puerto (`DevicePushNotifierPort`) con adaptador console hoy y FCM después
+(D-pu), sin tocar el caso de uso.
+
+**L6** — evidencia de los cuatro commits (RED observado en cada tramo antes de la implementación:
+`deviceHeartbeat`/`deviceSilence` fallaban con `ERR_MODULE_NOT_FOUND` sobre el slice device
+inexistente y el arnés sin el doble; `deviceRealtime` falló primero por asignar `status` sobre un
+registro congelado y después por un vínculo duplicado — `createSenior` ya crea el vínculo OWNER—)
+y GREEN al cierre: `npx tsc -p tsconfig.json --noEmit` limpio; suite completa
+`MONGO_URL='mongodb://127.0.0.1:4301/chk-hu028?directConnection=true' npm test` = **799 tests:
+799 pass, 0 fail** (ocho de HU-024 del corte anterior + 67 de HU-028); pin del adaptador contra
+Mongo real (`deviceHeartbeatRepository.mongo.test.ts`, 4 pines); bases `chk-` sobrevivientes
+después del teardown: 0 (reporte del script `drop-chk-dbs.mjs`).
+
+## Tasks (cerradas, con su commit)
+
+| ID | Qué | Specs | Commit |
+| --- | --- | --- | --- |
+| T1 | Latido del dispositivo: modelo, puerto, adaptador Mongo, marca desde `RecordLocation` + `ReportSos`, pin Mongo | S1, S3, S6, D3 | `ec735f3` |
+| T2 | Detector: dominio del silencio, `NotifySilentDevices`, dobles del arnés | S2, D4, D5 | `ec735f3` |
+| T3 | Cancelación de la marca en la escritura del latido | S3 | `ec735f3` (dentro de T1) |
+| T4 | Realtime `device:disconnected` + `ConsolePushNotifier` (puerto de push) | S4 | `9858d16` |
+| T5 | Barrido en el proceso con `DEVICE_SILENCE_SCAN_MINUTES` + env | S5 (decisión L4) | `55e86c9` |
+| T6 | Contrato `docs/sos-api.md` (HU-028), skill `device-hexagonal`, README de skills, backlog | S1-S6 | este commit |
+
+**Risk: none** — riesgo alto (contract realtime, HU-026 comparte el canal): el evento nuevo es
+aditivo (nuevo `DEVICE_EVENT` sobre el mismo `io`), no cambia ningún evento ni contrato
+existente; el barrido de aviso es una escritura nueva en un subdocumento que nadie más toca, y
+toda la suite y el pin Mongo están en verde.

@@ -45,7 +45,7 @@ abajo son el HEAD del repo de origen al momento de copiar.
 | Empaquetar y desplegar | `infra-ci-cd-docker` | deploy |
 | Formato de skills nuevas | `skill-creator` | proyecto |
 
-## project/ — 15 reglas propias
+## project/ — 16 reglas propias
 
 Salen de las HU y de `docs/`; ninguna skill genérica las cubre. Ocho son recuperadas de
 `25672da:skills/` — el código se borró en el reset, las decisiones no — y seis se escribieron desde
@@ -69,6 +69,7 @@ cero porque nunca existieron: `pairing-link`, `senior-ui-wcag`, `activities-hexa
 | `soft-delete` | nueva | cuándo se retira y cuándo se borra en duro (HU-016), `deletedAt` / `deletedBy`, la frontera de día local, qué lecturas filtran el retiro y el `204` idempotente |
 | `bitacora-hexagonal` | nueva | escritura de notas de bitácora (HU-021): colección `logentries` propia, guard de rol + vínculo `ACTIVE` (el adulto mayor no escribe), hora y autor del servidor, contenido normalizado contado en puntos de código (1..1000), día local como texto con snapshot de zona y `POST` que agrega |
 | `sos-hexagonal` | nueva | alerta SOS por presión sostenida (HU-024): colección `sosalerts` propia con una sola alerta abierta por perfil, hora de activación del cliente como única excepción declarada (ventana 60 s / 24 h, `INVALID_ACTIVATED_AT`), `reportedAt` del servidor, escritura condicional que mueve la hora sólo hacia la más reciente y relectura en la carrera, sólo `SENIOR_SELF` activa (`403 SOS_SENIOR_ONLY`), las tres relaciones leen, y sin notificaciones, coordenadas ni «Atendida» |
+| `device-hexagonal` | nueva | desconexión del dispositivo (HU-028): el latido se deriva de la actividad exitosa del teléfono (ubicación y SOS), vive en el subdocumento `deviceHeartbeat` del perfil e invisible para el HTTP, la UNA escritura del latido limpia el aviso pendiente, el detector es una lectura con regla (umbral inclusivo configurable, sólo vinculados, marca para no repetir) y el aviso sale por realtime `device:disconnected` + push por puerto (console hoy, FCM después) |
 
 > `bcrypt-pin` se retiró: el anteproyecto prohíbe credenciales para el adulto mayor (decisión L3 de
 > `docs/backlog.md`). No la reintroduzcas sin reabrir esa decisión.

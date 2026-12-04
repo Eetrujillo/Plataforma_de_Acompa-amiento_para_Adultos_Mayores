@@ -338,11 +338,11 @@ El anteproyecto introduce la aprobación por parte del adulto mayor o de un cuid
 
 ### HU-028 · Aviso de desconexión del dispositivo · `nueva`
 **Skills:** `web-realtime-socket-io`, `mobile-notifications-push`
-- [ ] Detecta que el dispositivo dejó de reportar y avisa al familiar.
-- [ ] No confunde "sin conexión" con "app cerrada": el aviso se basa en el silencio del heartbeat, no en un único evento.
-- [ ] Un dispositivo que recupera el reporte cancela el aviso sin intervención del familiar.
-- [ ] El aviso no se repite en cada ciclo mientras dure la desconexión.
-- [ ] El umbral de silencio que dispara el aviso es explícito y configurable; no se infiere de un único evento perdido.
+- [x] Detecta que el dispositivo dejó de reportar y avisa al familiar. (`deviceSilence.test.ts` · «S4/D1: el caso de uso entrega realtime y push por cada perfil y devuelve el conteo» y `deviceRealtime.test.ts` · «S4: el familiar vinculado recibe device:disconnected»; el barrido corre en el proceso cada `DEVICE_SILENCE_SCAN_MINUTES`, L3 del humano)
+- [x] No confunde "sin conexión" con "app cerrada": el aviso se basa en el silencio del heartbeat, no en un único evento. (`deviceSilence.test.ts` · «S2/D5: un silencio de EXACTAMENTE el umbral entra en la lista» y `deviceHeartbeatRepository.mongo.test.ts` · «listSilentlyDisconnected: borde inclusivo»; el corte es por la edad del `lastSeenAt`, no por un evento)
+- [x] Un dispositivo que recupera el reporte cancela el aviso sin intervención del familiar. (la MISMA escritura del latido limpia `silenceNotifiedAt`: `deviceHeartbeat.test.ts` · «S1/S3: un punto … limpia el aviso pendiente»)
+- [x] El aviso no se repite en cada ciclo mientras dure la desconexión. (`deviceSilence.test.ts` · «D4: el aviso ya cifrado no vuelve a la segunda pasada»)
+- [x] El umbral de silencio que dispara el aviso es explícito y configurable; no se infiere de un único evento perdido. (`DEVICE_SILENCE_ALERT_MINUTES`, default 45: `envConfig.test.ts` · «HU-028/D5: DEVICE_SILENCE_ALERT_MINUTES declarado se respeta»)
 
 ---
 

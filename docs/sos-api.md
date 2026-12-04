@@ -278,3 +278,61 @@ jamás reescritas por un reenvío ni por el «Atendida»).
 | `401` | `UNAUTHORIZED` | no hay sesión, o el token no sirve (las tres rutas: activar, leer y atender) |
 | `403` | `SOS_SENIOR_ONLY` | (sólo `POST …/sos`) la sesión es de un familiar **vinculado** al perfil —aunque sea el cuidador de confianza (`OWNER`)—: la activación es del adulto mayor con su propia sesión. No es un `404` porque quien pide ya sabe que el perfil existe, y nada se escribe |
 | `404` | `SENIOR_NOT_FOUND` | el perfil es ajeno, no existe, el id está mal formado o, en la lectura y en el attend (HU-026), una sesión `SENIOR` pregunta por otro perfil: **mismo status, mismo código y mismo mensaje en todos los casos**, sin `details` |
+
+## HU-028 — La desconexión del dispositivo: el latido y el aviso
+
+El dispositivo del adulto mayor no tiene un endpoint de «ping»: **el latido se deriva** — cada
+escritura que el teléfono del adulto ya envía con éxito (`POST …/location` y `POST …/sos`,
+actividad `SENIOR_SELF`) actualiza `deviceHeartbeat.lastSeenAt` del perfil del adulto mayor con el
+reloj del servidor, en la MISMA respuesta **y después** de la escritura principal — el latido se
+escribe **solo con el pedido ya ganado (201/200)**; un `404`, `403` o `400` no escribe. La marca
+también corre por el reenvío de un SOS sobre la alerta ya abierta (`200`): es igual actividad del
+teléfono.
+
+La escritura del latido es **un solo update** que también limpia `deviceHeartbeat.silenceNotifiedAt`
+a `null` — el retorno del dispositivo es la cancelación del aviso (D3), sin intervención del
+familiar. El subdocumento vive en el documento del perfil (`users`) junto con el consentimiento de
+ubicación, **invisible para el HTTP**: ninguna proyección del perfil lo expone.
+
+### El aviso de desconexión
+
+Un caso de uso interno recorre los perfiles con la cadena de tres pruebias:
+
+1. `linkStatus: LINKED` (un perfil nunca vinculado no prometió reportar);
+2. `lastSeenAt <= now − DEVICE_SILENCE_ALERT_MINUTES` (default **45**) — con el borde
+   inclusivo: un silencio de exactamente el umbral ya avisa;
+3. `deviceHeartbeat.silenceNotifiedAt` aún `null` — un aviso ya emitido no se repite mientras
+   dure el silencio (D4). Al emitir el aviso, el servicio marca
+   `silenceNotifiedAt` con el reloj del servidor.
+
+La pasada idempotente solo además marca sincronizadamente, así que **ningún reintent roto** puede
+emisión doble si la marca descrita.
+
+### El canal: `device:disconnected`
+
+El evento viaja por el MISMO canal autenticado de la HU-026: salas `user:<id>` calculadas al
+publicar en la audiencia de vínculos `ACTIVE` — con una excepción: **el propio adulto mayor no
+escucha su propio aviso** (el teléfono que calla no es el destinatario). El sobre:
+
+```json
+{
+  "seniorId": "<id del adulto mayor>",
+  "lastSeenAt": "2026-01-01T10:00:00.000Z"
+}
+```
+
+Push con la app cerrada: **el puerto `PushNotifierPort`** (la MISMA decisión del puerto de correo,
+HU-002) entrega el aviso por el canal console (`docker compose logs backend | grep push:`) hoy, y
+recibirá el adaptador FCM cuando exista el proyecto Firebase — sin tocar ni el evento ni el
+mantenimiento.
+
+### Barrido y configuración
+
+| Variable | Default | Qué controla |
+| --- | --- | --- |
+| `DEVICE_SILENCE_ALERT_MINUTES` | `45` | El umbral de silencio que dispara el aviso (D5: explícito y configurable) |
+| `DEVICE_SILENCE_SCAN_MINUTES` | `5` | Cada cuántos minutos corre el barrido del detector dentro del proceso (L3 del humano); `0` lo apaga |
+
+El comportamiento del ciclo completo es: avisar → mientras el silencio dura no repetir (D4) →
+un latido exitoso cancela la marca (D3) → si el callamiento vuelve a besar el umbral, avisa de
+nuevo.
