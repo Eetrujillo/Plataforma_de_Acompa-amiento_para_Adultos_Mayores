@@ -252,3 +252,38 @@ describe('desvincularCuidador · DELETE /api/seniors/:id/caregivers/:caregiverId
     });
   });
 });
+
+describe('desvincularDispositivo · DELETE /api/seniors/:id/device (P9, HU-012)', () => {
+  it('pide con el Bearer a la ruta del contrato; el 204 no espera cuerpo', async () => {
+    memoria.responder(`DELETE /api/seniors/${SENIOR}/device`, 204, undefined);
+
+    await expect(red.desvincularDispositivo(SENIOR)).resolves.toBeUndefined();
+
+    expect(memoria.pedidos[0]).toMatchObject({
+      metodo: 'DELETE',
+      url: `/api/seniors/${SENIOR}/device`,
+      sesion: { token: 'jwt-cuidador' },
+    });
+  });
+
+  it('un 404 SENIOR_NOT_FOUND sube tal cual, con SU mensaje del contrato (RG-2)', async () => {
+    memoria.responder(`DELETE /api/seniors/${SENIOR}/device`, 404, {
+      error: { code: 'SENIOR_NOT_FOUND', message: 'No encontramos ese perfil' },
+    });
+
+    await expect(red.desvincularDispositivo(SENIOR)).rejects.toMatchObject({
+      name: 'ErrorDelContrato',
+      estado: 404,
+      codigo: 'SENIOR_NOT_FOUND',
+      message: 'No encontramos ese perfil',
+    });
+  });
+
+  it('sin red no se disfraza de error del contrato (RG-4)', async () => {
+    memoria.cortar(`DELETE /api/seniors/${SENIOR}/device`);
+
+    await expect(red.desvincularDispositivo(SENIOR)).rejects.toMatchObject({
+      name: 'ErrorSinConexion',
+    });
+  });
+});

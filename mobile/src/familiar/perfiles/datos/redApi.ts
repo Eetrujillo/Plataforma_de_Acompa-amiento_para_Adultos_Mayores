@@ -64,6 +64,14 @@ export function crearRed(cliente: AxiosInstance): PuertoRed {
       // 204 No Content: el vínculo pasa a REVOKED y no se borra nada.
       await cliente.delete(`/api/seniors/${seniorId}/caregivers/${caregiverId}`);
     },
+
+    async desvincularDispositivo(seniorId: string): Promise<void> {
+      // 204 No Content: la sesión del teléfono deja de valer (sessionVersion
+      // sube) y `linkStatus` vuelve a 'PENDING'. Reintentar sobre lo ya
+      // desvinculado también responde `204` sin efectos nuevos; el cuerpo
+      // no existe en ninguno de los dos.
+      await cliente.delete(`/api/seniors/${seniorId}/device`);
+    },
   };
 }
 

@@ -54,4 +54,11 @@ export interface PuertoRed {
   asignarPrincipal(seniorId: string, caregiverId: string): Promise<AsignacionPrincipal>;
   /** HU-012: DELETE /api/seniors/:id/caregivers/:caregiverId — el vínculo pasa a REVOKED. */
   desvincularCuidador(seniorId: string, caregiverId: string): Promise<void>;
+  /**
+   * P9 (HU-012): DELETE /api/seniors/:id/device — el teléfono del adulto
+   * mayor deja de valer (sessionVersion sube) y `linkStatus` vuelve a
+   * 'PENDING'. No revoca vínculos, no borra actividades ni bitácora y el
+   * reintento sobre lo ya desvinculado también es `204`.
+   */
+  desvincularDispositivo(seniorId: string): Promise<void>;
 }
