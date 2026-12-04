@@ -50,6 +50,16 @@ export interface OpcionesMontajeVinculo {
   almacen: Almacen;
   /** El canje navega: al éxito, el navegador abre la rutina con la sesión (S5, S7). */
   alVincular(sesion: DatosSesionCanjeada): void;
+  /**
+   * P16a (RF-16.1): la frase EXACTA del aviso de desvinculación detectada.
+   * Nula significa «sin revocación».
+   */
+  aviso?: string | null;
+  /**
+   * P16b (RF-16.2, SN-10): el botón SOS REAL del binario para la banda
+   * reservada de la pantalla del vínculo.
+   */
+  botonSos?: ReactElement | null;
 }
 
 /**
@@ -64,6 +74,8 @@ export function PantallaVinculoMontada({
   secretos,
   almacen,
   alVincular,
+  aviso = null,
+  botonSos = null,
 }: OpcionesMontajeVinculo): ReactElement | null {
   /** El callback del escaneo en vuelo: `null` significa cámara apagada. */
   const alRecebirCodigo = useRef<((codigo: string) => void) | null>(null);
@@ -101,6 +113,8 @@ export function PantallaVinculoMontada({
   return (
     <PantallaVinculo
       estado={estado}
+      aviso={aviso}
+      botonSos={botonSos}
       visor={
         estado.tipo === 'escaneando' ? (
           <VisorVisionCamera

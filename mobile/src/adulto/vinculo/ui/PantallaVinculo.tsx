@@ -22,6 +22,18 @@ export interface PropsPantallaVinculo {
    * elige: el navegador la trae desde el adaptador de escaneo en composición.
    */
   visor?: ReactElement | null;
+  /**
+   * P16a (RF-16.1): la frase EXACTA del aviso de desvinculación detectada —
+   * mensaje del sobre más la única salida del adulto sin vínculo. Nula
+   * significa «sin revocación»: la pantalla queda como siempre (S7).
+   */
+  aviso?: string | null;
+  /**
+   * P16b (RF-16.2, SN-10): el botón SOS REAL del binario, sostenido por la
+   * banda reservada SIN scroll y SIN menú, en todos los estados del vínculo.
+   * Sin botón la banda queda como el hueco decorativo-oculto de la reserva.
+   */
+  botonSos?: ReactElement | null;
   onAceptar: () => void;
   onRechazar: () => void;
   onReintentar: () => void;
@@ -31,6 +43,8 @@ export interface PropsPantallaVinculo {
 export function PantallaVinculo({
   estado,
   visor,
+  aviso = null,
+  botonSos = null,
   onAceptar,
   onRechazar,
   onReintentar,
@@ -43,74 +57,110 @@ export function PantallaVinculo({
 
   return (
     <View style={estilos.pantalla}>
-      {estado.tipo === 'error' ? (
-        <TarjetaError frase={estado.frase} salida={estado.salida} onReintentar={onReintentar} onAbrirAjustes={onAbrirAjustes} />
-      ) : null}
+      <View style={estilos.contenido}>
+        {aviso !== null ? <TarjetaAviso frase={aviso} /> : null}
 
-      {estado.tipo === 'pidiendoPermiso' ? (
-        <Text style={estilos.texto} allowFontScaling>
-          Leyendo el permiso de la cámara...
-        </Text>
-      ) : null}
+        {estado.tipo === 'error' ? (
+          <TarjetaError frase={estado.frase} salida={estado.salida} onReintentar={onReintentar} onAbrirAjustes={onAbrirAjustes} />
+        ) : null}
 
-      {estado.tipo === 'escaneando' ? (
-        <View style={estilos.cuerpo}>
-          {/* Marco único: la cámara inyectada recorta y redondea acá.
-              Sin visor queda el marco provisional que ven los tests. */}
-          <View style={estilos.visor}>{visor ?? null}</View>
+        {estado.tipo === 'pidiendoPermiso' ? (
           <Text style={estilos.texto} allowFontScaling>
-            Apunta al QR que muestra tu familiar.
+            Leyendo el permiso de la cámara...
           </Text>
-        </View>
-      ) : null}
+        ) : null}
 
-      {estado.tipo === 'consintiendo' ? (
-        <View style={estilos.cuerpo}>
-          <Text style={estilos.titulo} accessibilityRole="header" allowFontScaling>
-            Reglas de tus datos
-          </Text>
-          <Text style={estilos.texto} allowFontScaling>
-            Tu familiar te acompaña desde esta app.
-          </Text>
-          <Text style={estilos.texto} allowFontScaling>
-            Esta app guarda tu bitácora y tus datos de salud.
-          </Text>
-          <Text style={estilos.texto} allowFontScaling>
-            Sólo los ve tu familiar autorizado.
-          </Text>
-          <Text style={estilos.texto} allowFontScaling>
-            ¿Autorizas el uso de tus datos?
-          </Text>
-          <View style={estilos.controles}>
-            <Pressable
-              style={[estilos.boton, estilos.botonPrincipal]}
-              accessibilityRole="button"
-              accessibilityLabel="Autorizar"
-              onPress={onAceptar}
-            >
-              <Text style={[estilos.textoBotonPrincipal]} allowFontScaling>
-                Autorizar
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[estilos.boton, estilos.botonSecundario]}
-              accessibilityRole="button"
-              accessibilityLabel="No por ahora"
-              onPress={onRechazar}
-            >
-              <Text style={estilos.textoBotonSecundario} allowFontScaling>
-                No por ahora
-              </Text>
-            </Pressable>
+        {estado.tipo === 'escaneando' ? (
+          <View style={estilos.cuerpo}>
+            {/* Marco único: la cámara inyectada recorta y redondea acá.
+                Sin visor queda el marco provisional que ven los tests. */}
+            <View style={estilos.visor}>{visor ?? null}</View>
+            <Text style={estilos.texto} allowFontScaling>
+              Apunta al QR que muestra tu familiar.
+            </Text>
           </View>
-        </View>
-      ) : null}
+        ) : null}
 
-      {estado.tipo === 'canjeando' ? (
-        <Text style={estilos.texto} allowFontScaling>
-          Registrando tu vínculo...
-        </Text>
-      ) : null}
+        {estado.tipo === 'consintiendo' ? (
+          <View style={estilos.cuerpo}>
+            <Text style={estilos.titulo} accessibilityRole="header" allowFontScaling>
+              Reglas de tus datos
+            </Text>
+            <Text style={estilos.texto} allowFontScaling>
+              Tu familiar te acompaña desde esta app.
+            </Text>
+            <Text style={estilos.texto} allowFontScaling>
+              Esta app guarda tu bitácora y tus datos de salud.
+            </Text>
+            <Text style={estilos.texto} allowFontScaling>
+              Sólo los ve tu familiar autorizado.
+            </Text>
+            <Text style={estilos.texto} allowFontScaling>
+              ¿Autorizas el uso de tus datos?
+            </Text>
+            <View style={estilos.controles}>
+              <Pressable
+                style={[estilos.boton, estilos.botonPrincipal]}
+                accessibilityRole="button"
+                accessibilityLabel="Autorizar"
+                onPress={onAceptar}
+              >
+                <Text style={[estilos.textoBotonPrincipal]} allowFontScaling>
+                  Autorizar
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[estilos.boton, estilos.botonSecundario]}
+                accessibilityRole="button"
+                accessibilityLabel="No por ahora"
+                onPress={onRechazar}
+              >
+                <Text style={estilos.textoBotonSecundario} allowFontScaling>
+                  No por ahora
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        {estado.tipo === 'canjeando' ? (
+          <Text style={estilos.texto} allowFontScaling>
+            Registrando tu vínculo...
+          </Text>
+        ) : null}
+      </View>
+
+      {/* P16b (SN-10): la banda reservada del SOS. Sin botón queda el hueco
+          decorativo-oculto de la reserva; cuando lo sostiene, es el control
+          real del binario: se ve sin scroll, sin menú y sin depender de
+          navegación. */}
+      {botonSos === null ? (
+        <View
+          style={estilos.bandaSos}
+          testID="banda-sos"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+      ) : (
+        <View style={estilos.bandaSos} testID="banda-sos">
+          {botonSos}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/**
+ * P16a: el aviso de desvinculación detectada. En tarjeta de superficie y
+ * tinta de aviso — nunca el rojo del SOS (SN-9) —, con su texto exacto y
+ * su `role="alert"` para el recorrido de TalkBack.
+ */
+function TarjetaAviso({ frase }: { frase: string }): ReactElement {
+  return (
+    <View style={[estilos.cuerpo, estilos.tarjeta, estilos.tarjetaAviso]}>
+      <Text style={[estilos.texto, estilos.textoError]} accessibilityRole="alert" allowFontScaling>
+        {frase}
+      </Text>
     </View>
   );
 }
@@ -153,9 +203,22 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
+    padding: espaciado.xl,
+  },
+  contenido: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: espaciado.xl,
+  },
+  bandaSos: {
+    marginTop: toque.separacion,
+    paddingTop: espaciado.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colores.linea,
+    width: '100%',
+  },
+  tarjetaAviso: {
+    marginBottom: espaciado.lg,
   },
   cuerpo: {
     width: '100%',

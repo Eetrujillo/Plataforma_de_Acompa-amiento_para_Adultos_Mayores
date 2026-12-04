@@ -1,6 +1,7 @@
 import { render, screen, type RenderResult } from '@testing-library/react-native';
 import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
 import { PantallaVinculo } from '../ui/PantallaVinculo';
+import { BotonSos } from '../../sos/ui/BotonSos';
 import { colores, cumpleAA, tipografia, toque } from '../../tema';
 import { CODIGO_AJENO, FRASES_VINCULO } from '../mensajes';
 import type { EstadoVinculo } from '../ui/useVinculo';
@@ -209,6 +210,136 @@ describe('PantallaVinculo · accesibilidad y tamaño (S8, SN-1, SN-2)', () => {
     expect(cumpleAA(colores.fondo, colores.tinta)).toBe(true);
     // El botón primario es tinta contra fondo: sus dos letras son claras.
     expect(cumpleAA(colores.tinta, colores.fondo)).toBe(true);
+  });
+});
+
+describe('P16 · desvinculación detectada en la pantalla de vínculo (P16a, P16b)', () => {
+  /** La frase EXACTA que compone el aviso: el mensaje del sobre del contrato
+    * más la única salida del adulto sin vínculo (el QR nuevo de HU-009). */
+  const FRASE_DESVINCULADA = 'La sesión no es válida. Pídele a tu familiar un QR nuevo.';
+
+  it('el aviso llega a la vista con el texto exacto y como alerta (RF-16.1, T1)', () => {
+    render(
+      <PantallaVinculo
+        {...props({ tipo: 'escaneando' })}
+        aviso={FRASE_DESVINCULADA}
+      />,
+    );
+
+    expect(screen.getByRole('alert', { name: FRASE_DESVINCULADA })).toBeTruthy();
+    expect(screen.getByText('Apunta al QR que muestra tu familiar.')).toBeTruthy();
+  });
+
+  it('sin aviso no se dibuja el rastro de la desvinculación (S7: funcionando normal)', () => {
+    const pantalla = render(<PantallaVinculo {...props({ tipo: 'escaneando' })} />);
+    const arbol = JSON.stringify(pantalla.toJSON());
+    expect(arbol).not.toContain('desvinculado');
+  });
+
+  it('el aviso no borra contenidos: el canje sigue a la vista en su estado', () => {
+    render(
+      <PantallaVinculo
+        {...props({ tipo: 'consintiendo' })}
+        aviso={FRASE_DESVINCULADA}
+      />,
+    );
+
+    expect(screen.getByText('Reglas de tus datos')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Autorizar' })).toBeTruthy();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+
+  it('el botón SOS es visible en la banda reservada de la pantalla (RF-16.2, T2, SN-10)', () => {
+    render(
+      <PantallaVinculo
+        {...props({ tipo: 'escaneando' })}
+        aviso={FRASE_DESVINCULADA}
+        botonSos={
+          <BotonSos estado={{ tipo: 'reposo' }} iniciarPresion={jest.fn()} soltarPresion={jest.fn()} />
+        }
+      />,
+    );
+
+    // El control existe para el recorrido de TalkBack, sin escondérselo.
+    expect(screen.getByRole('button', { name: 'Pedir ayuda' })).toBeTruthy();
+    expect(screen.getByText('Mantené presionado 3 segundos')).toBeTruthy();
+  });
+
+  it('la banda del SOS no está oculta cuando la sostiene el botón real (inspección de layout)', () => {
+    render(
+      <PantallaVinculo
+        {...props({ tipo: 'escaneando' })}
+        botonSos={
+          <BotonSos estado={{ tipo: 'reposo' }} iniciarPresion={jest.fn()} soltarPresion={jest.fn()} />
+        }
+      />,
+    );
+
+    const banda = screen.getByTestId('banda-sos', { includeHiddenElements: true });
+    expect(banda.props.accessibilityElementsHidden).toBeUndefined();
+    expect(banda.props.importantForAccessibility).toBeUndefined();
+    expect(banda.props['aria-hidden']).toBeUndefined();
+  });
+
+  it('sin botón, la banda queda como el hueco decorativo-oculto (preserva S11 de HU-018)', () => {
+    render(<PantallaVinculo {...props({ tipo: 'escaneando' })} />);
+
+    const banda = screen.getByTestId('banda-sos', { includeHiddenElements: true });
+    expect(banda.props.accessibilityElementsHidden).toBe(true);
+    expect(banda.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
+  it('la banda del SOS acompaña en TODOS los estados de la pantalla (sin scroll, sin menú)', () => {
+    for (const estado of [
+      { tipo: 'pidiendoPermiso' },
+      { tipo: 'escaneando' },
+      { tipo: 'consintiendo' },
+      { tipo: 'canjeando' },
+      { tipo: 'error', frase: CODIGO_AJENO, salida: 'reescanear' },
+    ] as EstadoVinculo[]) {
+      const pantallita = render(
+        <PantallaVinculo
+          {...props(estado)}
+          botonSos={
+            <BotonSos estado={{ tipo: 'reposo' }} iniciarPresion={jest.fn()} soltarPresion={jest.fn()} />
+          }
+        />,
+      );
+      expect(screen.getByRole('button', { name: 'Pedir ayuda' })).toBeTruthy();
+      pantallita.unmount();
+    }
+  });
+
+  it('la letra del aviso cumple el piso del binario y viaja escalable (SN-1)', () => {
+    render(
+      <PantallaVinculo
+        {...props({ tipo: 'escaneando' })}
+        aviso={FRASE_DESVINCULADA}
+      />,
+    );
+    const aviso = screen.getByText(FRASE_DESVINCULADA);
+    const plano = StyleSheet.flatten(aviso.props.style as StyleProp<TextStyle>) as
+      | Record<string, unknown>
+      | null;
+    expect(plano).toBeTruthy();
+    expect(typeof plano?.fontSize === 'number' && plano!.fontSize < tipografia.pisoCuerpo).toBe(false);
+    expect(aviso.props.allowFontScaling).not.toBe(false);
+  });
+
+  it('el aviso se dice en tinta de aviso, nunca en el rojo del SOS (SN-9, SN-3)', () => {
+    render(
+      <PantallaVinculo
+        {...props({ tipo: 'escaneando' })}
+        aviso={FRASE_DESVINCULADA}
+      />,
+    );
+    const aviso = screen.getByText(FRASE_DESVINCULADA);
+    const plano = StyleSheet.flatten(aviso.props.style as StyleProp<TextStyle>) as
+      | Record<string, unknown>
+      | null;
+    expect(typeof plano?.color === 'string' && plano!.color.toLowerCase() === colores.sos.toLowerCase()).toBe(false);
+    // Y el par que realmente usa mide AA: el color del texto contra la tarjeta.
+    expect(cumpleAA(colores.superficie, plano?.color as `#${string}`)).toBe(true);
   });
 });
 
