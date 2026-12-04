@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Almacen } from '../../../compartido/almacen/almacen';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
 import type { Actividad } from '../dominio/Actividad';
+import { esRevocacionDeVinculo } from '../../desvinculacion/guardia';
 import { guardarRutina, leerRutinaGuardada } from '../datos/almacenRutina';
 import type { RepositorioRutina } from '../datos/repositorioRutina';
 
@@ -20,6 +21,13 @@ export interface DependenciasRutina {
    * cuenta, así que el reloj es una decisión de quien compone la pantalla.
    */
   reloj?: () => number;
+  /**
+   * P16a (RF-16.1): un 401/sv (o `SENIOR_NOT_FOUND`) dice que el vínculo del
+   * dispositivo murió en el servidor. El gancho NOTICIA al navegador — la
+   * limpieza de la bóveda y el salto a P10 son DEL NAVEGADOR — y nada más:
+   * RG-4 del estado de la rutina queda intacto.
+   */
+  alRevocar?: ((error: ErrorDelContrato) => void) | undefined;
 }
 
 /**
@@ -65,7 +73,7 @@ function conActividadReal(estado: EstadoRutina, actividad: Actividad): EstadoRut
   return encontrada ? { ...estado, actividades } : estado;
 }
 
-export function useRutina({ repositorio, almacen, reloj = Date.now }: DependenciasRutina): {
+export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }: DependenciasRutina): {
   estado: EstadoRutina;
   recargar: () => void;
   /** S1: el toque marca en el instante, antes de que el PUT viaje. */
@@ -120,9 +128,14 @@ export function useRutina({ repositorio, almacen, reloj = Date.now }: Dependenci
         }
         guardarRutina(almacen, respuesta);
         setEstado(desdeElSobre(respuesta.date, respuesta.activities, false));
-      } catch {
+      } catch (error) {
         if (!vigente) {
           return;
+        }
+        // P16a: si el sobre dice vínculo muerto, el navegador se entera ANTES
+        // de que RG-4 pinte su salida — la transición a P10 se arma una vez.
+        if (esRevocacionDeVinculo(error)) {
+          alRevocar?.(error);
         }
         // Con copia local se sigue mostrando la rutina (SN-13); sin copia, hay
         // un solo error y una sola salida.
@@ -139,7 +152,7 @@ export function useRutina({ repositorio, almacen, reloj = Date.now }: Dependenci
     return () => {
       vigente = false;
     };
-  }, [almacen, repositorio, intento]);
+  }, [almacen, repositorio, intento, alRevocar]);
 
   /**
    * La expiración de la ventana (S8) es una poda de interfaz: quita el control
@@ -221,11 +234,16 @@ export function useRutina({ repositorio, almacen, reloj = Date.now }: Dependenci
             quedan.delete(actividadId);
             return quedan;
           });
+          // P16a: la escritura con la sesión muerta también notica la
+          // desvinculación — una sola transición, COLA RETENIDA (S11 de P14).
+          if (esRevocacionDeVinculo(error)) {
+            alRevocar?.(error);
+          }
           // S6: la frase del sobre, no una inventada.
           setAviso(fraseDeRechazo(error));
         });
     },
-    [repositorio],
+    [repositorio, alRevocar],
   );
 
   const deshacer = useCallback(
@@ -271,10 +289,15 @@ export function useRutina({ repositorio, almacen, reloj = Date.now }: Dependenci
             retirada.delete(actividadId);
             return retirada;
           });
+          // P16a: igual que la confirmación, el deshacer con la sesión muerta
+          // avisa al navegador una sola vez.
+          if (esRevocacionDeVinculo(error)) {
+            alRevocar?.(error);
+          }
           setAviso(fraseDeRechazo(error));
         });
     },
-    [repositorio, ventanas],
+    [repositorio, ventanas, alRevocar],
   );
 
   return {

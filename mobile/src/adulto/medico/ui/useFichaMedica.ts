@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorDelContrato } from '../../../compartido/http/errores';
+import { esRevocacionDeVinculo } from '../../desvinculacion/guardia';
 import type { CopiaFichaMedica } from '../datos/almacenFicha';
 import type { PuertoFichaMedica } from '../datos/repositorioFichaMedica';
 import type { FichaMedica } from '../dominio/fichaMedica';
@@ -26,6 +27,14 @@ export type EstadoFicha =
 export interface DependenciasFicha {
   ficha: PuertoFichaMedica;
   copia: CopiaFichaMedica;
+  /**
+   * P16a (RF-16.1): la revalidación con la sesión muerta (401/sv o
+   * `SENIOR_NOT_FOUND`) NOTICA al navegador — la limpieza de la bóveda y el
+   * salto a P10 son del navegador raíz; RG-4 del estado de la tarjeta queda
+   * intacto (S5). Mismo hilo «un 401 avisa al navegador» que el binario
+   * familiar.
+   */
+  alRevocar?: ((error: ErrorDelContrato) => void) | undefined;
 }
 
 export interface FichaEnMarcha {
@@ -69,7 +78,7 @@ async function limpiarCopiaSiVinculoMuerto(copia: CopiaFichaMedica): Promise<voi
   }
 }
 
-export function useFichaMedica({ ficha, copia }: DependenciasFicha): FichaEnMarcha {
+export function useFichaMedica({ ficha, copia, alRevocar }: DependenciasFicha): FichaEnMarcha {
   const fichaRef = useRef(ficha);
   const copiaRef = useRef(copia);
   fichaRef.current = ficha;
@@ -111,6 +120,12 @@ export function useFichaMedica({ ficha, copia }: DependenciasFicha): FichaEnMarc
           CODIGOS_SIN_REINTENTO.includes(error.codigo)
         ) {
           await limpiarCopiaSiVinculoMuerto(copiaRef.current);
+          // P16a: la desvinculación REAL se notica al navegador acá — el
+          // teléfono no adivina por push (R4 diferido): la transición a P10
+          // se arma UNA vez, y el par de sesión local lo retira el navegador.
+          if (esRevocacionDeVinculo(error)) {
+            alRevocar?.(error);
+          }
         }
         setEstado({ tipo: 'error', ...rechazo });
         return;
@@ -133,7 +148,7 @@ export function useFichaMedica({ ficha, copia }: DependenciasFicha): FichaEnMarc
       }
       setEstado({ tipo: 'error', frase: FRASE_SIN_CONEXION, salida: 'reintentar' });
     }
-  }, []);
+  }, [alRevocar]);
 
   /**
    * Al montar: primero lo guardado (S4, la app no espera la red) y después
