@@ -33,6 +33,12 @@ export interface PropsPanelFamiliar {
    * exigen vínculo `ACTIVE` del cuidador, no el teléfono vinculado del senior.
    */
   alVerRed?(perfil: PerfilSenior): void;
+  /**
+   * P9 · HU-012: entrada a la desvinculación del DISPOSITIVO del perfil
+   * (RF-9.1/9.2). Sólo se ofrece para un perfil ya `LINKED`: un perfil
+   * `PENDING` no tiene teléfono reclamado que quitar y se le dibuja... nada.
+   */
+  alDesvincularDispositivo?(perfil: PerfilSenior): void;
 }
 
 export function PantallaPanelFamiliar({
@@ -42,6 +48,7 @@ export function PantallaPanelFamiliar({
   alCrearPerfil,
   alEmitirQr,
   alVerRed,
+  alDesvincularDispositivo,
 }: PropsPanelFamiliar): ReactElement | null {
   if (estado.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador va al login.
@@ -75,6 +82,7 @@ export function PantallaPanelFamiliar({
               alRefrescarPerfil={alRefrescarPerfil}
               {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
               {...(alVerRed === undefined ? {} : { alVerRed })}
+              {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
             />
           ))}
           <Pressable
@@ -158,11 +166,13 @@ function Tarjeta({
   alRefrescarPerfil,
   alEmitirQr,
   alVerRed,
+  alDesvincularDispositivo,
 }: {
   perfil: PerfilSenior;
   alRefrescarPerfil(id: string): void;
   alEmitirQr?(perfil: PerfilSenior): void;
   alVerRed?(perfil: PerfilSenior): void;
+  alDesvincularDispositivo?(perfil: PerfilSenior): void;
 }): ReactElement {
   const pendiente = perfil.linkStatus !== 'LINKED';
   return (
@@ -213,6 +223,19 @@ function Tarjeta({
         >
           <Text style={estilos.textoChico} allowFontScaling>
             Red de cuidadores
+          </Text>
+        </Pressable>
+      ) : null}
+      {!pendiente && alDesvincularDispositivo !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Desvincular el dispositivo de ${perfil.fullName}`}
+          accessibilityHint="Abre la confirmación para quitar el teléfono de este perfil; las actividades y la bitácora se conservan"
+          onPress={() => alDesvincularDispositivo(perfil)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Desvincular el dispositivo
           </Text>
         </Pressable>
       ) : null}
