@@ -46,6 +46,7 @@ import { LOCATION_RETENTION_MS } from '../domain/locationRetention.ts';
 import type { LocationConsentPort } from './LocationConsentPort.ts';
 import type { LocationPointRepositoryPort } from './LocationPointRepositoryPort.ts';
 import type { SeniorActorPort } from './SeniorActorPort.ts';
+import type { DeviceHeartbeatPort } from '../../device/application/DeviceHeartbeatPort.ts';
 import {
   invalidBodyError,
   locationConsentRequiredError,
@@ -102,16 +103,25 @@ export class RecordLocation {
   private readonly seniorActors: SeniorActorPort;
   private readonly clock: { now(): Date };
 
+  /**
+   * HU-028/S1: el latido del dispositivo. Opcional en la clase para no
+   * partir los tests de HU-027, pero OBLIGATORIO en la composición real
+   * (`buildLocationUseCases` lo exige): un punto es latido.
+   */
+  private readonly deviceHeartbeat: DeviceHeartbeatPort | null;
+
   constructor(deps: {
     locationPoints: LocationPointRepositoryPort;
     consents: LocationConsentPort;
     seniorActors: SeniorActorPort;
     clock: { now(): Date };
+    deviceHeartbeat?: DeviceHeartbeatPort;
   }) {
     this.locationPoints = deps.locationPoints;
     this.consents = deps.consents;
     this.seniorActors = deps.seniorActors;
     this.clock = deps.clock;
+    this.deviceHeartbeat = deps.deviceHeartbeat ?? null;
   }
 
   async execute(command: RecordLocationCommand): Promise<RecordLocationResult> {
@@ -174,6 +184,17 @@ export class RecordLocation {
       recordedAt: now,
     });
     const created = await this.locationPoints.create(point);
+    // HU-028/S1: el punto del teléfono es TAMBIÉN el latido del dispositivo
+    // — UNA escritura mueve `lastSeenAt` y limpia el aviso de silencio
+    // pendiente (S3/D3). Va DESPUÉS de la del punto (S6: sólo un pedido que
+    // ya salió bien escribe el latido) y NUNCA rompe la respuesta.
+    if (this.deviceHeartbeat !== null) {
+      try {
+        await this.deviceHeartbeat.recordDeviceActivity(senior.id, now);
+      } catch {
+        // La marca del latido es secundaria: el punto ya quedó.
+      }
+    }
     return { location: created };
   }
 }

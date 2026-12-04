@@ -46,6 +46,7 @@ import type {
   LocationConsentPort,
   LocationPointRepositoryPort,
 } from '../location/index.ts';
+import type { DeviceHeartbeatPort } from '../device/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
 import type { LoginIpLimitPort } from '../auth/application/Login.ts';
@@ -206,6 +207,15 @@ export interface SeniorsDependencies {
    * olvido tiene que romper el arranque, no aparecer en el primer pedido.
    */
   locationConsents: LocationConsentPort;
+  /**
+   * HU-028/S1: el puerto del latido del dispositivo. **Puerto OBLIGATORIO**,
+   * por el mismo motivo que los de arriba: en producción es
+   * `createMongooseDeviceHeartbeatAdapter(logger)` (la colección `users`) y
+   * se instancia en el composition root. El SOS y el punto completado
+   * escriben el latido — una composición sin él no lo escribe nunca y el
+   * detector silenciaría perfiles vivos.
+   */
+  deviceHeartbeats: DeviceHeartbeatPort;
 }
 
 /**
@@ -329,6 +339,9 @@ export function buildSeniorsRouter(
     sosAlerts: deps.sosAlertRepository,
     seniorActors: deps.seniorActor,
     clock: { now: deps.clock },
+    // HU-028/S1: el SOS es latido del dispositivo; el puerto llega armado
+    // del composition root (obligatorio en SeniorsDependencies).
+    deviceHeartbeat: deps.deviceHeartbeats,
   });
   // HU-027/S3: recibir el punto de seguimiento (S2/S3). El puerto de
   // autoridad es la MISMA instancia `seniorActor` de arriba: una sola
@@ -343,6 +356,8 @@ export function buildSeniorsRouter(
     consents: deps.locationConsents,
     seniorActors: deps.seniorActor,
     clock: { now: deps.clock },
+    // HU-028/S1: el punto del teléfono es latido del dispositivo.
+    deviceHeartbeat: deps.deviceHeartbeats,
   });
   return createSeniorRoutes(
     composeSeniorsUseCases(deps),

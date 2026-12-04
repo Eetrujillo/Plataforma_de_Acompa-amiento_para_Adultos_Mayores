@@ -56,6 +56,7 @@ import {
 import type { SosAlertRecord } from '../domain/sosAlert.ts';
 import type { SeniorActorPort } from './SeniorActorPort.ts';
 import type { SosAlertRepositoryPort } from './SosAlertRepositoryPort.ts';
+import type { DeviceHeartbeatPort } from '../../device/application/DeviceHeartbeatPort.ts';
 import {
   invalidActivatedAtError,
   invalidBodyError,
@@ -111,14 +112,26 @@ export class ReportSos {
   private readonly seniorActors: SeniorActorPort;
   private readonly clock: { now(): Date };
 
+  /**
+   * HU-028/S1: el latido del dispositivo. Opcional a propósito en el objeto
+   * de dependencias (los tests de HU-024 lo arman sin él), pero SIEMPRE
+   * presente en la composición del slice (`buildSosUseCases` lo exige)
+   * — un activo SOS es actividad del teléfono del adulto y actualiza el
+   * latido del perfil; fallar la escritura del latido NUNCA rompe la alerta
+   * (el puerto no rechaza, y este guardia lo reasegura).
+   */
+  private readonly deviceHeartbeat: DeviceHeartbeatPort | null;
+
   constructor(deps: {
     sosAlerts: SosAlertRepositoryPort;
     seniorActors: SeniorActorPort;
     clock: { now(): Date };
+    deviceHeartbeat?: DeviceHeartbeatPort;
   }) {
     this.sosAlerts = deps.sosAlerts;
     this.seniorActors = deps.seniorActors;
     this.clock = deps.clock;
+    this.deviceHeartbeat = deps.deviceHeartbeat ?? null;
   }
 
   async execute(command: ReportSosCommand): Promise<ReportSosResult> {
@@ -186,7 +199,15 @@ export class ReportSos {
     // dominio decide si hay algo que escribir; reenviar no duplica.
     const open = await this.sosAlerts.findOpen(senior.id);
     if (open !== null) {
-      return { alert: await this.keepOrMove(open, activatedAt), created: false };
+      const result: ReportSosResult = {
+        alert: await this.keepOrMove(open, activatedAt),
+        created: false,
+      };
+      // HU-028/S1: el reenvío que found la alerta ya abierta TAMBIÉN es
+      // actividad del dispositivo (el teléfono se lo presentó al usuario y
+      // respondió): escribe el latido con la MISMA regla del 201.
+      await this.touchDevice(senior.id, now);
+      return result;
     }
 
     // S2: la fábrica del dominio arma el documento (status ACTIVE, los dos
@@ -199,7 +220,11 @@ export class ReportSos {
       location,
     });
     const created = await this.sosAlerts.create(alert);
-    if (created !== null) return { alert: created, created: true };
+    // HU-028/S1: el SOS que salió bien es un latido del teléfono del adulto.
+    if (created !== null) {
+      await this.touchDevice(senior.id, now);
+      return { alert: created, created: true };
+    }
 
     // S4: el índice único rechazó la inserción porque OTRA primera pulsación
     // simultánea creó la alerta entre la lectura y esta escritura. Se relee y se
@@ -209,6 +234,7 @@ export class ReportSos {
     // un toque posterior (regresión que encontró el validador dirigido).
     const winner = await this.sosAlerts.findOpen(senior.id);
     if (winner !== null) {
+      await this.touchDevice(senior.id, now);
       return { alert: await this.keepOrMove(winner, activatedAt), created: false };
     }
     // Si la que ganó ya se atendió (HU-026) entre la inserción fallida y la
@@ -217,10 +243,32 @@ export class ReportSos {
     const retried = await this.sosAlerts.create(alert);
     if (retried === null) {
       const last = await this.sosAlerts.findOpen(senior.id);
-      if (last !== null) return { alert: last, created: false };
+      if (last !== null) {
+        await this.touchDevice(senior.id, now);
+        return { alert: last, created: false };
+      }
       throw new AppError(409, 'SOS_CONFLICT', SOS_CONFLICT_MESSAGE);
     }
+    await this.touchDevice(senior.id, now);
     return { alert: retried, created: true };
+  }
+
+  /**
+   * HU-028/S1 — el latido del dispositivo, en su único lugar. Un SOS que
+   * salió bien (creado, reenvío sobre la alerta abierta o ganador de la
+   * carrera del índice) es actividad del teléfono del adulto y actualiza el
+   * latido del perfil. S6: va DESPUÉS de la escritura de la alerta — sólo
+   * un pedido que ya salió bien escribe el latido — y NUNCA rompe la
+   * respuesta: el contrato del puerto no rechaza y este guard es el
+   * cinturón de ese contrato.
+   */
+  private async touchDevice(seniorId: string, now: Date): Promise<void> {
+    if (this.deviceHeartbeat === null) return;
+    try {
+      await this.deviceHeartbeat.recordDeviceActivity(seniorId, now);
+    } catch {
+      // La marca del latido es secundaria: la emergencia ya quedó.
+    }
   }
 
   /**

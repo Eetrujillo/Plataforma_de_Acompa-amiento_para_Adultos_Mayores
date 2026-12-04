@@ -12,6 +12,7 @@ import { AttendSos } from './application/AttendSos.ts';
 import { ReportSos } from './application/ReportSos.ts';
 import type { SeniorActorPort } from './application/SeniorActorPort.ts';
 import type { SosAlertRepositoryPort } from './application/SosAlertRepositoryPort.ts';
+import type { DeviceHeartbeatPort } from '../device/application/DeviceHeartbeatPort.ts';
 
 export type { SosAlertRepositoryPort } from './application/SosAlertRepositoryPort.ts';
 export type { SeniorActorPort, SeniorActor } from './application/SeniorActorPort.ts';
@@ -69,6 +70,12 @@ export interface SosUseCasesDependencies {
    */
   seniorActors: SeniorActorPort;
   /**
+   * HU-028/S1: el latido del dispositivo — OBLIGATORIO en la composición
+   * del slice (el SOS que sale bien lo escribe). En producción es
+   * `createMongooseDeviceHeartbeatAdapter(logger)` del slice device.
+   */
+  deviceHeartbeat: DeviceHeartbeatPort;
+  /**
    * Reloj del servidor, como en el resto del repo. El caso de uso de la
    * escritura lo lee UNA vez por pedido: sella `reportedAt` y da el
    * `activatedAt` por defecto con el mismo instante (S3).
@@ -86,6 +93,7 @@ export function buildSosUseCases(deps: SosUseCasesDependencies): {
       sosAlerts: deps.sosAlerts,
       seniorActors: deps.seniorActors,
       clock: deps.clock,
+      deviceHeartbeat: deps.deviceHeartbeat,
     }),
     getOpenSos: new GetOpenSos({
       sosAlerts: deps.sosAlerts,

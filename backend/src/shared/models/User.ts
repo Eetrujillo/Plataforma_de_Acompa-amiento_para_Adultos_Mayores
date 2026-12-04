@@ -22,6 +22,19 @@ const locationConsentSchema = new Schema(
 );
 
 /**
+ * HU-028/S1/S2 — el latido del dispositivo vinculado, subdocumento del perfil
+ * (`_id: false`). Los dos campos nulos o el subdocumento ausente es lo mismo
+ * que «sin latido»: el perfil nunca fue vinculado o el dispositivo nunca
+ * reportó — el detector no lo lista (un `lastSeenAt` ausente no es silencio).
+ * NO lleva default: la clave queda AUSENTE hasta que un latido escriba, igual
+ * que `locationConsent`.
+ */
+const deviceHeartbeatSchema = new Schema(
+  { lastSeenAt: { type: Date }, silenceNotifiedAt: { type: Date } },
+  { _id: false },
+);
+
+/**
  * Modelo User. Espeja la referencia de datos de `backend/prisma/schema.prisma`
  * (Prisma queda descartado; este modelo es la traducción a Mongoose).
  */
@@ -66,6 +79,10 @@ const userSchema = new Schema(
     // Sin default: la clave queda AUSENTE hasta que el caso de uso escriba un acto
     // (S4); `null`/ausente es «nunca otorgado».
     locationConsent: locationConsentSchema,
+    // HU-028/S1/S2: el latido del dispositivo vinculado. Escrito por los
+    // casos de uso que reciben actividad del teléfono (ubicación y SOS);
+    // INVISIBLE para el HTTP (S6): los mapeos de proyección no lo leen.
+    deviceHeartbeat: deviceHeartbeatSchema,
     // Ley 1581: evidencia de consentimiento, fijada por el servidor al crear la cuenta.
     acceptedTermsAt: { type: Date, default: null },
     termsVersion: { type: String, default: null },

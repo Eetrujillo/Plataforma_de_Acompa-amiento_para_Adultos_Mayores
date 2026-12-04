@@ -31,6 +31,7 @@ import type {
   SeniorActorPort,
   SeniorActorRelation,
 } from './application/SeniorActorPort.ts';
+import type { DeviceHeartbeatPort } from '../device/application/DeviceHeartbeatPort.ts';
 
 export type { LocationConsentPort, LocationConsent } from './application/LocationConsentPort.ts';
 export type { LocationPointRepositoryPort };
@@ -79,6 +80,12 @@ export interface LocationUseCasesDependencies {
   seniorActors: SeniorActorPort;
   /** Reloj del servidor: UNA lectura por pedido sella `recordedAt`. */
   clock: { now(): Date };
+  /**
+   * HU-028/S1: el latido del dispositivo — OBLIGATORIO en la composición
+   * del slice (el punto del teléfono lo escribe). En producción es
+   * `createMongooseDeviceHeartbeatAdapter(logger)` del slice device.
+   */
+  deviceHeartbeat: DeviceHeartbeatPort;
 }
 
 export function buildLocationUseCases(deps: LocationUseCasesDependencies): {
@@ -95,6 +102,7 @@ export function buildLocationUseCases(deps: LocationUseCasesDependencies): {
       consents: deps.consents,
       seniorActors: deps.seniorActors,
       clock: deps.clock,
+      deviceHeartbeat: deps.deviceHeartbeat,
     }),
     grantLocationConsent: new GrantLocationConsent({
       consents: deps.consents,

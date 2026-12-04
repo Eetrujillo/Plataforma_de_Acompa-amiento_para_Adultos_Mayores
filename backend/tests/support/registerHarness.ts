@@ -31,6 +31,7 @@ import {
   InMemoryLocationConsentStore,
   InMemoryLocationPointRepository,
 } from './locationFakes.ts';
+import { InMemoryDeviceHeartbeats } from './deviceFakes.ts';
 import type { SosEvent } from '../../src/modules/sos/application/SosNotifierPort.ts';
 import type { SosNotifierPort } from '../../src/modules/sos/application/SosNotifierPort.ts';
 import type {
@@ -467,6 +468,8 @@ export interface Harness {
   locationPointRepo: InMemoryLocationPointRepository;
   /** HU-027/S4 (T3): doble del puerto del consentimiento de ubicación, compartido con la app. */
   locationConsents: InMemoryLocationConsentStore;
+  /** HU-028/S1: doble del puerto del latido del dispositivo, compartido con la app. */
+  deviceHeartbeats: InMemoryDeviceHeartbeats;
   /** HU-026/T3: los eventos que el notificador grabó, en orden. */
   readonly sosEvents: SosEvent[];
   hasher: PasswordHasherPort;
@@ -506,6 +509,8 @@ export interface HarnessOptions {
   locationPointRepository?: InMemoryLocationPointRepository;
   /** HU-027/S4: puerto del consentimiento compartido con la app (contar escrituras). */
   locationConsentStore?: InMemoryLocationConsentStore;
+  /** HU-028/S1: doble del puerto del latido del dispositivo (seed/contadores). */
+  deviceHeartbeats?: InMemoryDeviceHeartbeats;
   /** HU-011: INVITE_TOKEN_TTL_MINUTES (S2, default = la constante del dominio). */
   inviteTokenTtlMinutes?: number;
   /** HU-011: límite por cuidador invitador (S24). */
@@ -587,6 +592,10 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
   // HU-027/S4 (T3): el consentimiento vive en el documento del perfil; su
   // adaptador es el doble en memoria del puerto del slice location, acá.
   const locationConsents = options.locationConsentStore ?? new InMemoryLocationConsentStore();
+  // HU-028/S1: el latido del dispositivo vive en el documento del perfil; su
+  // adaptador es el doble en memoria del puerto del slice device, acá. Los
+  // tests lo siembran (seed) o lo observan por los contadores.
+  const deviceHeartbeats = options.deviceHeartbeats ?? new InMemoryDeviceHeartbeats();
   const app = buildApp(
     {
       userRepository: repo,
@@ -673,6 +682,9 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       // autoridad fina sigue siendo la MISMA instancia `seniorActor` (abajo):
       // otorgar y revocar son del adulto, la misma regla del punto (S3).
       locationConsents,
+      // HU-028/S1: el SOS y el punto del teléfono escriben el latido del
+      // dispositivo por el doble del puerto del slice device.
+      deviceHeartbeats,
       accessibleSenior: createAccessibleSeniorAdapter(seniorRepository),
       // HU-017/S7: la decisión usa el adaptador REAL del puerto de autoridad,
       // por el mismo motivo que el de arriba: el HTTP pinea el camino canónico
@@ -702,6 +714,8 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     sosNotifier,
     locationPointRepo: locationPointRepository,
     locationConsents: locationConsents,
+    // HU-028/S1: el doble del latido del dispositivo, compartido con la app.
+    deviceHeartbeats,
     // HU-026/T3: la lista que graba el notificador default; con un notificador
     // inyectado, los tests observan sus propias entregas.
     sosEvents: sosNotifier instanceof RecordingSosNotifier ? sosNotifier.events : [],
