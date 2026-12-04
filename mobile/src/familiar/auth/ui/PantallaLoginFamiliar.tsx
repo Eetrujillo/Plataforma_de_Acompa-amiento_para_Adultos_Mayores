@@ -23,6 +23,8 @@ export interface PropsPantallaLogin {
   alIrACrearCuenta(): void;
   /** S12: única salida de la 403_EMAIL_NOT_VERIFIED. */
   alIrAVerificarCorreo(): void;
+  /** P4: la salida a la recuperación de la clave. */
+  alOlvidarClave(): void;
 }
 
 export function PantallaLoginFamiliar({
@@ -35,6 +37,7 @@ export function PantallaLoginFamiliar({
   alEntrar,
   alIrACrearCuenta,
   alIrAVerificarCorreo,
+  alOlvidarClave,
 }: PropsPantallaLogin): ReactElement | null {
   if (estado.tipo === 'exito') {
     // El éxito no dibuja: el navegador lleva al panel (RG-4).
@@ -148,6 +151,17 @@ export function PantallaLoginFamiliar({
             </Text>
           </Pressable>
         ) : null}
+        <Pressable
+          style={[estilos.boton, estilos.botonSecundario]}
+          accessibilityRole="button"
+          accessibilityLabel="Olvidé la clave"
+          accessibilityHint="Va a la pantalla donde pides el enlace de recuperación"
+          onPress={alOlvidarClave}
+        >
+          <Text style={estilos.textoSecundario} allowFontScaling>
+            Olvidé la clave
+          </Text>
+        </Pressable>
       </View>
     </View>
   );

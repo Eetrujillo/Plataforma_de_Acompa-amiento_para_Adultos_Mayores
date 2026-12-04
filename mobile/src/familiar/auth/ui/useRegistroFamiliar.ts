@@ -23,7 +23,7 @@ export type EstadoRegistro =
     };
 
 /** RF-2.1: si la clave no llega, la frase guía el criterio del contrato. */
-const MENSAJE_CLAVE_LOCAL = 'La clave necesita al menos 8 caracteres, con una letra y un número.';
+export const MENSAJE_CLAVE_LOCAL = 'La clave necesita al menos 8 caracteres, con una letra y un número.';
 
 /** C1: lo que falta para seguir no es un no-op silencio, es una frase. */
 export const MENSAJE_SIN_CONSENTIMIENTO = 'Marcá la casilla para continuar';

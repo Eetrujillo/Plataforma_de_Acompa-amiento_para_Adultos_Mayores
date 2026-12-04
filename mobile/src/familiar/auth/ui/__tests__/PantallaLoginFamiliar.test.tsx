@@ -22,6 +22,7 @@ function propsPor(estado: EstadoLogin): PropsPantallaLogin {
     alEntrar: jest.fn(),
     alIrACrearCuenta: jest.fn(),
     alIrAVerificarCorreo: jest.fn(),
+    alOlvidarClave: jest.fn(),
   };
 }
 
@@ -123,8 +124,9 @@ describe('PantallaLoginFamiliar · el 401 es UNA frase genérica (S10)', () => {
     // los campos quedaron intactas: ninguna pista de campo.
     expect(screen.getByLabelText('Correo').props.value).toBe('ana@x.com');
     expect(screen.getByLabelText('Clave').props.value).toBe('otra-clave');
-    // El error no trae salida extra: sólo 'Entrar'.
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    // El error no trae salida extra: 'Entrar' y el acceso a la
+    // recuperación (P4); 'Crear cuenta' queda únicamente sin error.
+    expect(screen.getAllByRole('button')).toHaveLength(2);
   });
 
   it('la salida del error es reintentar con los campos: rol, etiqueta y pista (RG-6)', () => {
@@ -183,7 +185,7 @@ describe('PantallaLoginFamiliar · los dos bloqueos y la 403 (S11, S12)', () => 
     render(<PantallaLoginFamiliar {...propsPor(props)} correo="ana@x.com" clave="clave1234" />);
 
     expect(screen.getByRole('button', { name: 'Verificar el correo' })).toBeTruthy();
-    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getAllByRole('button')).toHaveLength(3);
   });
 });
 
@@ -259,6 +261,22 @@ describe('accesibilidad del login (S14, RG-6)', () => {
     expect(cumpleAA(colores.fondo, colores.aviso)).toBe(true);
     expect(cumpleAA(colores.fondo, colores.tintaSecundaria)).toBe(true);
     expect(tipografia.titulo).toBeGreaterThanOrEqual(24);
+  });
+});
+
+/**
+ * P4/T4: el login ofrece UNA salida extra para la clave olvidada: un
+ * control visible con sus atributos de accesibilidad (RG-6), nunca un
+ * texto discreto.
+ */
+describe('PantallaLoginFamiliar · la salida a la recuperación (P4)', () => {
+  it('hay un botón visible que navega a la recuperación', () => {
+    const props = propsPor({ tipo: 'escribiendo' });
+    render(<PantallaLoginFamiliar {...props} />);
+
+    const salida = screen.getByRole('button', { name: 'Olvidé la clave' });
+    fireEvent(salida, 'onPress');
+    expect(props.alOlvidarClave).toHaveBeenCalledTimes(1);
   });
 });
 
