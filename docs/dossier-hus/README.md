@@ -14,13 +14,14 @@ No reemplaza la documentación técnica de detalle (`docs/*-api.md` para los con
 | --- | --- |
 | `README.md` | Este archivo: índice, mapa de conexión entre historias y guía de lectura. |
 | `00-decisiones-transversales.md` | Decisiones técnicas que no pertenecen a una sola historia: arquitectura, base de datos, seguridad, tiempos reales, protección de datos personales. |
-| `hus/HU-001-registro-del-familiar.md` … `hus/HU-028-aviso-de-desconexion.md` | Un archivo por historia de usuario, con la misma estructura en todos. |
+| `hus/HU-001-registro-del-familiar.md` … `hus/HU-029-y-HU-030-funcionamiento-sin-conexion.md` | Un archivo por historia de usuario, con la misma estructura en todos. |
 
 Las historias siguen el orden en que se planificaron y construyeron, agrupadas en tres etapas del proyecto:
 
 1. **Identidad y vínculos** (HU-001 a HU-012): cuentas, sesiones, correos, vínculos entre familiares y el adulto mayor, y la conexión del teléfono mediante códigos QR.
 2. **Rutina diaria y registro** (HU-013 a HU-022): creación y seguimiento de actividades, avisos de omisión y bitácora compartida.
 3. **Seguridad personal y estado del dispositivo** (HU-023 a HU-028): botón de llamada, alertas de emergencia (SOS), ubicación consentida y aviso de desconexión.
+4. **Funcionamiento sin conexión** (HU-029 y HU-030): cola local del teléfono del adulto mayor para seguir funcionando sin señal; es infraestructura de cliente construida junto a las rutinas diarias.
 
 ## Mapa general: cómo se conectan las historias
 
@@ -53,13 +54,40 @@ Lectura del mapa en tres pasos:
 - **Los vínculos son la llave de autorización**: casi todas las rutas del sistema responden a la pregunta "¿este familiar está vinculado a este adulto mayor?". Esa relación vive en una colección propia (HU-005) y se alimenta de las invitaciones (HU-011) y del canje del código QR del dispositivo (HU-009).
 - **La rutina y el cuidado dependen de lo anterior**: para crear o confirmar una actividad (HU-013 a HU-019), registrar una nota (HU-021) o recibir una alerta de emergencia (HU-024 y HU-026) hace falta un vínculo válido. La ubicación (HU-027) y el aviso de desconexión (HU-028) solo funcionan mientras el dispositivo esté vinculado.
 
+## Alineamiento con el anteproyecto
+
+Este dossier se redactó sobre el estado real del código y los documentos internos del repositorio, y se verificó punto por punto contra el documento base del proyecto («Aplicaciones móviles de acompañamiento no presencial para personas adultas mayores», anteproyecto de grado, 2026). El alineamiento es el siguiente:
+
+**Coincidencias directas** (el anteproyecto declara lo que el código implementa):
+
+- La numeración y agrupación de historias por módulos (Tabla 1 del anteproyecto) corresponde a la de este dossier: cuentas (HU-001 a HU-006), perfil y ficha médica (HU-007), vinculación por QR y red de cuidadores (HU-008 a HU-012), actividades (HU-013 a HU-020), bitácora (HU-021 y HU-022), comunicación y emergencias (HU-023 a HU-026), ubicación y desconexión (HU-027 y HU-028); y el modo sin conexión (HU-029 y HU-030), documentado aquí también.
+- Accesibilidad del adulto mayor: texto mínimo de veinte puntos y áreas táctiles de 48 por 48 píxeles CSS; sin credenciales para esa persona.
+- Consentimientos de la Ley 1581 de 2012 registrados en el servidor, con fecha, hora y versión del documento aceptado.
+- Ubicación con consentimiento revocable, retención acotada por purga (el anteproyecto fija el envío cada treinta minutos; la purga actual de treinta días complementa esa decisión).
+- Botón de llamada sin pieza de servidor, SOS con presión sostenida y cancelación, aviso por desvinculación sin borrar el historial.
+- Arquitectura hexagonal con vertical slicing y una API central compartida por las dos aplicaciones.
+- Notificaciones push vía Firebase Cloud Messaging preparadas por puerto con adaptador de consola (el anteproyecto las declara en el marco tecnológico).
+
+**Divergencias adjudicadas** (el código tomó una decisión distinta a la del documento base, siempre con su sustento en la propia documentación interna):
+
+| Tema | Anteproyecto | Implementación actual | Sustento interno |
+| --- | --- | --- | --- |
+| Capa de datos | MongoDB 7 con Prisma 7 como capa de acceso | MongoDB 7 con Mongoose | El proyecto descartó Prisma porque su versión 7 no tiene conector para MongoDB en este despliegue (`docs/backlog.md`) |
+| Versión de Node | Node.js 20 | Node.js 22 (motor mínimo 22.18) | `backend/package.json` |
+| Gracia de omisión | Veinte minutos, configurable por el familiar | Treinta minutos, constante del dominio | `backend/src/modules/activities/domain/omission.ts` |
+| Aprobación de actividades | Control previo del familiar sobre actividades creadas por un cuidador, con estados pendiente/aprobada/rechazada | La actividad la crea el familiar y la aprueba el adulto mayor (o el cuidador de confianza), sin estado de rechazo: se retira con retiro suave | Documento de trabajo `odd/tasks/hu-017-aprobar-actividad.md` y su revisión |
+| Rol cuidador | Panel dual con roles diferenciados (familiar y cuidador) | El rol del sistema es el familiar vinculado; el «cuidador de confianza» es el educado principal con permisos ampliados | `odd/tasks/hu-011-red-cuidadores.md` |
+| Replicación de base | Replica Set rs0 para sobrevivir a la caída de un nodo | El clúster de única réplica existe para sostener las escrituras del motor; la disponibilidad es de un solo nodo | `backend/docs/database.md` |
+
+Estas divergencias no son incumplimientos del anteproyecto: son el resultado del trabajo de desarrollo, susttaniadas en los documentos internos citados. Si el documento final académico debe narrar las dos versiones (la prevista y la construida), esta tabla es la base de esa narración.
+
 ## Qué significa cada estado
 
 Al cierre de este análisis el código del servidor (backend) está terminado para todas las historias que le corresponden; lo que sigue pendiente son las pantallas del teléfono (el cliente móvil). En cada archivo se indica:
 
 - **Estado del servidor**: implementado y con pruebas.
 - **Estado en pantalla**: pendiente, o que no requiere trabajo del servidor porque es solo de la aplicación.
-- **Historias solo de pantalla**: HU-006, HU-023 y HU-025 no tienen lógica de servidor propia ni documento de tarea en el repositorio; se documentan igualmente porque explican decisiones de la aplicación.
+- **Historias solo de pantalla**: HU-006, HU-023, HU-025 y el bloque sin conexión (HU-029 y HU-030) no tienen lógica de servidor propia ni documento de tarea en el repositorio; se documentan igualmente porque explican decisiones de la aplicación.
 
 ## Guía de lectura sugerida
 

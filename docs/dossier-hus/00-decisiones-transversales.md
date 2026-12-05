@@ -76,4 +76,8 @@ Estas decisiones no pertenecen a una sola historia de usuario: son las reglas de
 
 **Qué se eligió**: los avisos (tiempo real y notificaciones móviles) salen por un puerto (`PushNotifierPort`) cuyo adaptador actual escribe en la consola del servidor.
 
-**Por qué**: el caso de uso no cambia cuando entre la infraestructura real de notificaciones (Firebase Cloud Messaging): solo se swap del adaptador. Se decidió no fingir la entrega con un mock ambiental antes de que exista el proyecto de nube; el estado del proyecto lo lleva documentado (HU-026/HU-028) y la pieza que falta es operativa, no de diseño.
+**Por qué**: el caso de uso no cambia cuando entra la infraestructura real de notificaciones (Firebase Cloud Messaging), tal como la declara el anteproyecto en su marco tecnológico: solo se cambia el adaptador. Se decidió no fingir la entrega con un mock ambiental antes de que exista el proyecto de nube; el estado del proyecto lo lleva documentado (HU-026/HU-028) y la pieza que falta es operativa, no de diseño.
+
+## 11. El anteproyecto y este dossier: qué hacer cuando difieren
+
+El anteproyecto es el documento académico base del proyecto, y este dossier documenta el sistema tal como está construido. Para el trabajo del equipo, el código y sus pruebas son la fuente de verdad; para el documento final de grado y la sustentación, el anteproyecto es el marco prometido. Cuando ambos difieren, el dossier registra la divergencia con su sustento interno en la sección «Alineamiento con el anteproyecto» del `README.md`, con una tabla temática y las referencias internas que la sostienen, para que el documento final pueda narrar la decisión (qué se previó, qué se construyó y por qué cambió) en lugar de presentar dos documentos contradictorios.

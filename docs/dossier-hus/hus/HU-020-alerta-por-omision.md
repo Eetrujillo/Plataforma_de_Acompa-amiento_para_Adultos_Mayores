@@ -16,7 +16,7 @@ El cuidado por comprometido a reaccionar: si la pastilla de las 8 no se marca a 
 
 - **Módulo**: `activities`.
 - **Ruta**: `GET /api/seniors/:id/omissions?date=YYYY-MM-DD` (ver `docs/activities-api.md`).
-- **Margen de gracia configurable** (`OMISSION_GRACE_MINUTES`): minutos que se le dan al adulto mayor después de la hora antes de declarar la omisión.
+- **Margen de gracia configurable**: `OMISSION_GRACE_MINUTES` es una constante del dominio del servidor (`OMISSION_GRACE_MINUTES = 30` en `backend/src/modules/activities/domain/omission.ts`): minutos que se le dan al adulto mayor después de la hora antes de declarar la omisión. El anteproyecto preveía veinte minutos ajustables por el familiar; la implementación actual los fijó en treinta como constante de dominio (ver la sección de alineamiento del `README.md` del dossier).
 
 ## Decisiones de diseño y su justificación
 

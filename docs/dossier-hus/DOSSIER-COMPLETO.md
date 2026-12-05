@@ -1,6 +1,6 @@
 # Dossier completo — Plataforma de Acompañamiento para Adultos Mayores
 
-> **Este archivo es compilatorio**: contiene, íntegro y sin resumir, el contenido de todos los archivos del dossier por historias de usuario (`README.md`, `00-decisiones-transversales.md` y los 26 archivos de `hus/`), concatenados en el orden del índice.
+> **Este archivo es compilatorio**: contiene, íntegro y sin resumir, el contenido de todos los archivos del dossier por historias de usuario (`README.md`, `00-decisiones-transversales.md` y los 27 archivos de `hus/`), concatenados en el orden del índice.
 >
 > La versión navegable (un archivo por historia) vive en la misma carpeta `docs/dossier-hus/`. Este compilado existe para lectura continua, impresión o entrega como documento único.
 >
@@ -36,12 +36,13 @@
 - [`hus/HU-026-recibir-y-atender-la-alerta.md`](#hu-026-recibir-y-atender-la-alerta-sos-canal-autenticado-en-tiempo-real)
 - [`hus/HU-027-ubicacion-y-seguimiento.md`](#hu-027-ubicacion-del-adulto-mayor-con-consentimiento-y-retencion)
 - [`hus/HU-028-aviso-de-desconexion.md`](#hu-028-aviso-de-desconexion-del-dispositivo)
+- [`hus/HU-029-y-HU-030-funcionamiento-sin-conexion.md`](#hu-029-y-hu-030-funcionamiento-sin-conexion-cola-local-solo-cliente)
 
 
 ## Metodología de compilación
 
 - El contenido se copió **literalmente** de cada archivo, sin resumen ni paráfrasis; ni siquiera se retocó el formato interno.
-- El orden sigue el del índice: primero la raíz del dossier (índice con mapa y decisiones transversales) y luego las historias en orden numérico.
+- El orden sigue el del índice: primero la raíz del dossier (índice, alineamiento con el anteproyecto y decisiones transversales) y luego las historias en orden numérico.
 - Los anclas del índice siguen la convención de encabezados de GitHub (minúsculas, sin acentos, guiones por espacios), de modo que los enlaces funcionan tanto en GitHub como en lectores compatibles.
 - Los separadores en comentarios HTML (`<!-- BEGIN: ruta -->` / `<!-- END: ruta -->`) permiten auditar de qué archivo proviene cada bloque y re-ensamblar el dossier si hiciera falta.
 
@@ -65,13 +66,14 @@ No reemplaza la documentación técnica de detalle (`docs/*-api.md` para los con
 | --- | --- |
 | `README.md` | Este archivo: índice, mapa de conexión entre historias y guía de lectura. |
 | `00-decisiones-transversales.md` | Decisiones técnicas que no pertenecen a una sola historia: arquitectura, base de datos, seguridad, tiempos reales, protección de datos personales. |
-| `hus/HU-001-registro-del-familiar.md` … `hus/HU-028-aviso-de-desconexion.md` | Un archivo por historia de usuario, con la misma estructura en todos. |
+| `hus/HU-001-registro-del-familiar.md` … `hus/HU-029-y-HU-030-funcionamiento-sin-conexion.md` | Un archivo por historia de usuario, con la misma estructura en todos. |
 
 Las historias siguen el orden en que se planificaron y construyeron, agrupadas en tres etapas del proyecto:
 
 1. **Identidad y vínculos** (HU-001 a HU-012): cuentas, sesiones, correos, vínculos entre familiares y el adulto mayor, y la conexión del teléfono mediante códigos QR.
 2. **Rutina diaria y registro** (HU-013 a HU-022): creación y seguimiento de actividades, avisos de omisión y bitácora compartida.
 3. **Seguridad personal y estado del dispositivo** (HU-023 a HU-028): botón de llamada, alertas de emergencia (SOS), ubicación consentida y aviso de desconexión.
+4. **Funcionamiento sin conexión** (HU-029 y HU-030): cola local del teléfono del adulto mayor para seguir funcionando sin señal; es infraestructura de cliente construida junto a las rutinas diarias.
 
 ## Mapa general: cómo se conectan las historias
 
@@ -104,13 +106,40 @@ Lectura del mapa en tres pasos:
 - **Los vínculos son la llave de autorización**: casi todas las rutas del sistema responden a la pregunta "¿este familiar está vinculado a este adulto mayor?". Esa relación vive en una colección propia (HU-005) y se alimenta de las invitaciones (HU-011) y del canje del código QR del dispositivo (HU-009).
 - **La rutina y el cuidado dependen de lo anterior**: para crear o confirmar una actividad (HU-013 a HU-019), registrar una nota (HU-021) o recibir una alerta de emergencia (HU-024 y HU-026) hace falta un vínculo válido. La ubicación (HU-027) y el aviso de desconexión (HU-028) solo funcionan mientras el dispositivo esté vinculado.
 
+## Alineamiento con el anteproyecto
+
+Este dossier se redactó sobre el estado real del código y los documentos internos del repositorio, y se verificó punto por punto contra el documento base del proyecto («Aplicaciones móviles de acompañamiento no presencial para personas adultas mayores», anteproyecto de grado, 2026). El alineamiento es el siguiente:
+
+**Coincidencias directas** (el anteproyecto declara lo que el código implementa):
+
+- La numeración y agrupación de historias por módulos (Tabla 1 del anteproyecto) corresponde a la de este dossier: cuentas (HU-001 a HU-006), perfil y ficha médica (HU-007), vinculación por QR y red de cuidadores (HU-008 a HU-012), actividades (HU-013 a HU-020), bitácora (HU-021 y HU-022), comunicación y emergencias (HU-023 a HU-026), ubicación y desconexión (HU-027 y HU-028); y el modo sin conexión (HU-029 y HU-030), documentado aquí también.
+- Accesibilidad del adulto mayor: texto mínimo de veinte puntos y áreas táctiles de 48 por 48 píxeles CSS; sin credenciales para esa persona.
+- Consentimientos de la Ley 1581 de 2012 registrados en el servidor, con fecha, hora y versión del documento aceptado.
+- Ubicación con consentimiento revocable, retención acotada por purga (el anteproyecto fija el envío cada treinta minutos; la purga actual de treinta días complementa esa decisión).
+- Botón de llamada sin pieza de servidor, SOS con presión sostenida y cancelación, aviso por desvinculación sin borrar el historial.
+- Arquitectura hexagonal con vertical slicing y una API central compartida por las dos aplicaciones.
+- Notificaciones push vía Firebase Cloud Messaging preparadas por puerto con adaptador de consola (el anteproyecto las declara en el marco tecnológico).
+
+**Divergencias adjudicadas** (el código tomó una decisión distinta a la del documento base, siempre con su sustento en la propia documentación interna):
+
+| Tema | Anteproyecto | Implementación actual | Sustento interno |
+| --- | --- | --- | --- |
+| Capa de datos | MongoDB 7 con Prisma 7 como capa de acceso | MongoDB 7 con Mongoose | El proyecto descartó Prisma porque su versión 7 no tiene conector para MongoDB en este despliegue (`docs/backlog.md`) |
+| Versión de Node | Node.js 20 | Node.js 22 (motor mínimo 22.18) | `backend/package.json` |
+| Gracia de omisión | Veinte minutos, configurable por el familiar | Treinta minutos, constante del dominio | `backend/src/modules/activities/domain/omission.ts` |
+| Aprobación de actividades | Control previo del familiar sobre actividades creadas por un cuidador, con estados pendiente/aprobada/rechazada | La actividad la crea el familiar y la aprueba el adulto mayor (o el cuidador de confianza), sin estado de rechazo: se retira con retiro suave | Documento de trabajo `odd/tasks/hu-017-aprobar-actividad.md` y su revisión |
+| Rol cuidador | Panel dual con roles diferenciados (familiar y cuidador) | El rol del sistema es el familiar vinculado; el «cuidador de confianza» es el educado principal con permisos ampliados | `odd/tasks/hu-011-red-cuidadores.md` |
+| Replicación de base | Replica Set rs0 para sobrevivir a la caída de un nodo | El clúster de única réplica existe para sostener las escrituras del motor; la disponibilidad es de un solo nodo | `backend/docs/database.md` |
+
+Estas divergencias no son incumplimientos del anteproyecto: son el resultado del trabajo de desarrollo, susttaniadas en los documentos internos citados. Si el documento final académico debe narrar las dos versiones (la prevista y la construida), esta tabla es la base de esa narración.
+
 ## Qué significa cada estado
 
 Al cierre de este análisis el código del servidor (backend) está terminado para todas las historias que le corresponden; lo que sigue pendiente son las pantallas del teléfono (el cliente móvil). En cada archivo se indica:
 
 - **Estado del servidor**: implementado y con pruebas.
 - **Estado en pantalla**: pendiente, o que no requiere trabajo del servidor porque es solo de la aplicación.
-- **Historias solo de pantalla**: HU-006, HU-023 y HU-025 no tienen lógica de servidor propia ni documento de tarea en el repositorio; se documentan igualmente porque explican decisiones de la aplicación.
+- **Historias solo de pantalla**: HU-006, HU-023, HU-025 y el bloque sin conexión (HU-029 y HU-030) no tienen lógica de servidor propia ni documento de tarea en el repositorio; se documentan igualmente porque explican decisiones de la aplicación.
 
 ## Guía de lectura sugerida
 
@@ -219,7 +248,11 @@ Estas decisiones no pertenecen a una sola historia de usuario: son las reglas de
 
 **Qué se eligió**: los avisos (tiempo real y notificaciones móviles) salen por un puerto (`PushNotifierPort`) cuyo adaptador actual escribe en la consola del servidor.
 
-**Por qué**: el caso de uso no cambia cuando entre la infraestructura real de notificaciones (Firebase Cloud Messaging): solo se swap del adaptador. Se decidió no fingir la entrega con un mock ambiental antes de que exista el proyecto de nube; el estado del proyecto lo lleva documentado (HU-026/HU-028) y la pieza que falta es operativa, no de diseño.
+**Por qué**: el caso de uso no cambia cuando entra la infraestructura real de notificaciones (Firebase Cloud Messaging), tal como la declara el anteproyecto en su marco tecnológico: solo se cambia el adaptador. Se decidió no fingir la entrega con un mock ambiental antes de que exista el proyecto de nube; el estado del proyecto lo lleva documentado (HU-026/HU-028) y la pieza que falta es operativa, no de diseño.
+
+## 11. El anteproyecto y este dossier: qué hacer cuando difieren
+
+El anteproyecto es el documento académico base del proyecto, y este dossier documenta el sistema tal como está construido. Para el trabajo del equipo, el código y sus pruebas son la fuente de verdad; para el documento final de grado y la sustentación, el anteproyecto es el marco prometido. Cuando ambos difieren, el dossier registra la divergencia con su sustento interno en la sección «Alineamiento con el anteproyecto» del `README.md`, con una tabla temática y las referencias internas que la sostienen, para que el documento final pueda narrar la decisión (qué se previó, qué se construyó y por qué cambió) en lugar de presentar dos documentos contradictorios.
 
 
 <!-- ============ END: 00-decisiones-transversales.md ============ -->
@@ -1030,7 +1063,7 @@ El cuidado por comprometido a reaccionar: si la pastilla de las 8 no se marca a 
 
 - **Módulo**: `activities`.
 - **Ruta**: `GET /api/seniors/:id/omissions?date=YYYY-MM-DD` (ver `docs/activities-api.md`).
-- **Margen de gracia configurable** (`OMISSION_GRACE_MINUTES`): minutos que se le dan al adulto mayor después de la hora antes de declarar la omisión.
+- **Margen de gracia configurable**: `OMISSION_GRACE_MINUTES` es una constante del dominio del servidor (`OMISSION_GRACE_MINUTES = 30` en `backend/src/modules/activities/domain/omission.ts`): minutos que se le dan al adulto mayor después de la hora antes de declarar la omisión. El anteproyecto preveía veinte minutos ajustables por el familiar; la implementación actual los fijó en treinta como constante de dominio (ver la sección de alineamiento del `README.md` del dossier).
 
 ## Decisiones de diseño y su justificación
 
@@ -1329,7 +1362,7 @@ Servidor implementado y probado (atención, canal autenticado, audiencia, idempo
 
 ## Resumen
 
-Con el consentimiento previo del adulto mayor, el teléfono envía periódicamente su ubicación; el familiar puede verla. La ubicación también viaja pegada a la alerta SOS del momento. Los puntos de seguimiento se **purgan a los 30 días**; el punto pegado a una alerta de emergencia no entra en esa purga. El titular puede revocar el consentimiento en cualquier momento.
+Con el consentimiento previo del adulto mayor, el teléfono envía periódicamente su ubicación —el anteproyecto fija la cadencia en **cada treinta minutos** (secciones 5.2, 5.4 y 5.6)—, y la del momento exacto de la alerta viaja también pegada a la alerta SOS. El familiar puede verla. Los puntos de seguimiento se **purgan a los 30 días**; el punto pegado a una alerta de emergencia no entra en esa purga. El titular puede revocar el consentimiento en cualquier momento.
 
 ## Quién la usa
 
@@ -1419,3 +1452,47 @@ Servidor implementado y probado. Notificación push real pendiente del proyecto 
 
 
 <!-- ============ END: hus/HU-028-aviso-de-desconexion.md ============ -->
+
+
+<!-- ============ BEGIN: hus/HU-029-y-HU-030-funcionamiento-sin-conexion.md ============ -->
+
+# HU-029 y HU-030 · Funcionamiento sin conexión (cola local, solo cliente)
+
+## Resumen
+
+Lo que el teléfono del adulto mayor deba enviar (cumplimientos de actividades, notas de estado, la ubicación pendiente) se guarda primero en una cola local dentro del dispositivo; si no hay red, espera; cuando la señal vuelve, la cola se vacía enviando todo en orden, y el aviso de desconexión (HU-028) entra en acción mientras tanto.
+
+## Quién la usa
+
+El adulto mayor, sin darse cuenta: su aplicación sigue funcionando igual con o sin señal; el familiar solo nota que los datos llegan tarde cuando la conexión regresa.
+
+## Qué problema resuelve y por qué se decidió
+
+En las zonas rurales del Cauca la cobertura es irregular. Sin esta capacidad, una conexión inestable convertiría la agenda en algo también inestable: un cumplimiento que no se registra se convierte en una falsa alerta por omisión, y una ubicación perdida en una emergencia fallida. El anteproyecto la integra **de forma explícita en el alcance** ("Funcionamiento sin conexión con cola local, HU-029 a HU-030", sección 5.2, Tabla 1) y la asigna al sprint 2, junto con las actividades y la bitácora, "porque es la infraestructura que ambas necesitan".
+
+## Cómo está hecho
+
+- **Todo el trabajo es del cliente móvil** (React Native): la cola vive en el almacenamiento local del teléfono y la sincronización es un proceso de la aplicación, no del servidor.
+- **Del servidor** no se agrega nada: la sincronización es cola FIFO (primero entra, primero sale) sobre los mismos endpoints ya existentes; el servidor tampoco puede saber que un mensaje llegó "con retraso" salvo por su propia marca de tiempo.
+- La conectividad a la API por HTTPS y el aviso de desconexión del servidor (HU-028) complementan la otra cara del problema (informar al familiar de la caída de señal).
+
+## Decisiones de diseño y su justificación
+
+| Decisión | Por qué |
+| --- | --- |
+| La cola es del cliente, no del servidor | El servidor no puede retener datos que no han llegado; la cola tiene que vivir donde nace el dato (el teléfono). |
+| Se construye junto a actividades y bitácora | El anteproyecto lo declara así en su Tabla 2: no es un módulo aislado, es la infraestructura que sostiene el uso cotidiano. |
+| La sincronización respeta el orden de envío | El cumplimiento de "a las 8" no puede llegar después de que el servidor procese el de "a las 9": el orden de la rutina es parte del registro. |
+| El aviso de desconexión se deriva del silencio del latido (HU-028) | La cola y el latido se coordinan: mientras hay cola pendiente, es señal de que faltó conexión; el familiar puede enterarse sin esperar a que la app se sincronice. |
+
+## Estado
+
+Cliente móvil pendiente; este es uno de los entregables clave de la aplicación del adulto mayor. Al cierre de este análisis no había lógica de servidor que implementar (por diseño).
+
+## Con qué se conecta
+
+- Alimenta HU-019 (cumplimientos entre varios intentos), HU-021 (el envío de ubicación pendiente) y HU-009/HU-012 (vínculo y desvinculación: la cola no envía datos si el vínculo ya no existe).
+- El anteproyecto la declara en los límites de conectividad de la sección 5.6.
+
+
+<!-- ============ END: hus/HU-029-y-HU-030-funcionamiento-sin-conexion.md ============ -->

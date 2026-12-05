@@ -2,7 +2,7 @@
 
 ## Resumen
 
-Con el consentimiento previo del adulto mayor, el teléfono envía periódicamente su ubicación; el familiar puede verla. La ubicación también viaja pegada a la alerta SOS del momento. Los puntos de seguimiento se **purgan a los 30 días**; el punto pegado a una alerta de emergencia no entra en esa purga. El titular puede revocar el consentimiento en cualquier momento.
+Con el consentimiento previo del adulto mayor, el teléfono envía periódicamente su ubicación —el anteproyecto fija la cadencia en **cada treinta minutos** (secciones 5.2, 5.4 y 5.6)—, y la del momento exacto de la alerta viaja también pegada a la alerta SOS. El familiar puede verla. Los puntos de seguimiento se **purgan a los 30 días**; el punto pegado a una alerta de emergencia no entra en esa purga. El titular puede revocar el consentimiento en cualquier momento.
 
 ## Quién la usa
 
