@@ -1,18 +1,37 @@
 {
-  "name": "acompanamiento-backend",
+  "name": "backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Database tooling for the platform: schema validation and application. The server runtime is added in a later slice, so this package intentionally contains only the Prisma CLI and client.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
-    "db:validate": "prisma validate",
-    "db:format": "prisma format",
-    "db:push": "prisma db push",
-    "db:generate": "prisma generate"
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
-    "@prisma/client": "6.19.3"
+    "bcryptjs": "^3.0.2",
+    "date-fns": "^4.4.0",
+    "date-fns-tz": "^3.2.0",
+    "express": "^4.22.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.0.0",
+    "nodemailer": "^10.6.1",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "prisma": "6.19.3"
+    "@types/express": "^4.17.25",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.0.0",
+    "@types/qrcode": "^1.5.6",
+    "socket.io-client": "^4.8.4",
+    "typescript": "^5.9.0"
+  },
+  "overrides": {
+    "qs": "^6.16.2"
   }
 }
