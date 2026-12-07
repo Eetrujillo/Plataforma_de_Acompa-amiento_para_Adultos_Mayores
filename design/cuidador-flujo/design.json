@@ -1,0 +1,97 @@
+{
+  "title": "App del familiar (cuidador) — flujo completo",
+  "brief": "Pantallas del binario del familiar/cuidador (P1–P9 y P17–P22 según docs/pantallas-front.md), con los mensajes exactos del contrato (docs/error-handling.md, auth-api.md) y las reglas globales RG-1..RG-6: el cliente nunca interpreta, el correo se normaliza a minúsculas, cero revelación de existencia de cuentas (202 en la invitación, mensaje único 429 del reenvío, 401 sin distinguir campo), estados RG-4 en toda pantalla y rol RF-8 de cuidador principal para desvincular y transferir. Paleta y tipografía comparten el sistema propuesto de adulto-mayor-flujo: mismo fondo #FAF8F3, tinta #24313B, verde #1B6B43, azul #1A5EA8, naranja #A2570B; el rojo SOS #B3261E solo en la alerta recibida. El 429 del reenvío no muestra cuenta regresiva: el contrato no la entrega.",
+  "artboards": [
+    {
+      "file": "hu-001-registro-familiar.html",
+      "title": "Registro del familiar",
+      "tradeoff": "Consentimiento explícito con casilla desmarcada y ventana opcional de teléfono; la validación de contraseña en vivo no reemplaza la del servidor",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-002-verificacion-correo.html",
+      "title": "Verificación de correo",
+      "tradeoff": "Estados pendiente, reenvío bloqueado 429 y éxito; vencido y ya usado comparten un único mensaje sin distinguir (RF-3.3)",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-003-login-familiar.html",
+      "title": "Login + bloqueo",
+      "tradeoff": "401 genérico sin revelar el campo y bloqueo de 15 minutos con cuenta regresiva; el texto del badge de intento restante puede inducir a prueba y error",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-004-recuperar-contrasena.html",
+      "title": "Recuperar contraseña",
+      "tradeoff": "Mensaje genérico exista o no el correo (RF-4.1); contraseña nueva desde el enlace una sola vez",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-005-panel-familiar.html",
+      "title": "Panel raíz",
+      "tradeoff": "Progreso del día de un adulto, lista de vinculados y navegación por pestañas; los pestañas incompletos se muestran apagados en el primer uso",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-007-ficha-medica.html",
+      "title": "Perfil y ficha médica",
+      "tradeoff": "Vista lectura y edición con límites del contrato (enum de grupo, 20 ítems, 80 caracteres); sin PIN en ningún formulario",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-008-qr-vinculacion.html",
+      "title": "QR de vinculación",
+      "tradeoff": "QR como imagen del backend con vencimiento real y estado ya vinculado sin botón de regenerar; el token viaja solo dentro del QR",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-011-red-cuidadores.html",
+      "title": "Red de cuidadores",
+      "tradeoff": "Roles de main/cuidador con menú para transferir, invitación en curso revocable y hoja de invitación con rol; siempre 202, no se dice si la cuenta existe",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-011b-aceptar-invitacion.html",
+      "title": "Aceptar invitación",
+      "tradeoff": "Canje con la sesión del invitado (RF-8.2); los cinco fallos caen en el único mensaje 409 del contrato",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-012-desvinculacion.html",
+      "title": "Desvinculación",
+      "tradeoff": "Modal antes del DELETE (RF-9.1) y ruta del 409 CURRENT_OWNER: transferir el cargo primero (RF-9.3)",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-013-crear-actividad.html",
+      "title": "Crear actividad con repetición",
+      "tradeoff": "Radios de repetición con fin o tope y días de la semana; la validación de repetibilidad fija la regla como en el back",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-017-rutina-familiar.html",
+      "title": "Rutina del familiar: lista, aprobación y retiro",
+      "tradeoff": "Estados por texto + forma, decisión de «por aprobar» (HU-017 🔴) y retiro con modal de conservación y Deshacer",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "hu-020-bitacora-alertas.html",
+      "title": "Bitácora y alerta SOS",
+      "tradeoff": "Bitácora con avance, notas propias y del sistema; alerta SOS recibida con mapa OSM y hora del toque (P20/P22 🔴 esperan Socket.IO/FCM)",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

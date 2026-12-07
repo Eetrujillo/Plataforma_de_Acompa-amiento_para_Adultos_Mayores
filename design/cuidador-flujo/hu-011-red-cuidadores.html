@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P8 · Red de cuidadores (HU-005/HU-011) — App del familiar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 22px 18px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 0 6px}
+.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.roles{font-size:14px;color:var(--ink-2);line-height:1.5;margin-bottom:12px;padding:0 4px}
+.roles b{color:var(--ink)}
+.person{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:12px 14px;display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.person .name{font-size:16px;font-weight:800;line-height:1.25}
+.person .sub{font-size:13px;color:var(--ink-2);margin-top:2px}
+.role{margin-left:auto;font-size:12.5px;font-weight:800;border-radius:999px;padding:5px 10px;flex:none;white-space:nowrap}
+.r-main{background:var(--ink);color:#fff}
+.r-car{background:var(--info-bg);color:var(--info)}
+.menu{border:none;background:none;font-family:inherit;font-size:18px;color:var(--ink-2);min-width:44px;min-height:44px}
+.tip{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:6px}
+.tip p{font-size:13.5px;line-height:1.45;flex:1}
+.btn{min-height:54px;border-radius:14px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.inv{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.inv .t{font-size:13px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.inv .who{font-size:16px;font-weight:700;margin-top:2px}
+.modal{position:absolute;inset:0;background:rgba(20,26,30,.42);display:flex;align-items:flex-end;padding:12px;border-radius:34px}
+.sheet{background:var(--bg);border-radius:22px;padding:18px 18px 20px;width:100%;position:relative}
+.sheet h2{font-size:20px;margin-bottom:4px}
+.sheet .sub{font-size:14px;color:var(--ink-2);line-height:1.5;margin-bottom:10px}
+.sheet label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:10px 2px 5px}
+.sheet input,.sheet select{width:100%;height:50px;border-radius:12px;background:var(--surface);border:2px solid var(--line);padding:0 12px;font-size:16px;font-family:inherit;color:var(--ink)}
+.sheet input:focus,.sheet select:focus{outline:none;border-color:var(--info)}
+.sheet .muted{font-size:12.5px;color:var(--ink-2);margin:6px 2px 0}
+.x{position:absolute;top:12px;right:12px;width:42px;height:42px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P8 · HU-005/HU-011 · red de cuidadores — la invitación no revela si la cuenta existe (RF-8.1: 202 siempre)</p>
+
+<label class="ql" for="a1">variante a · listado con invitación pendiente</label>
+<div class="phone" id="a1">
+  <div class="status"><span>19:04</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <header class="top">
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h1>Cuidadores de Rosa</h1>
+    </header>
+
+    <p class="roles">Cuidan a Rosa hoy <b>2 personas</b>. El <b>cuidador principal</b> puede desvincular el teléfono y transferir el cargo; el resto no.</p>
+
+    <div class="person">
+      <div class="av" aria-hidden="true">E</div>
+      <div><p class="name">Esteban Trujillo</p><p class="sub">Vos <small>· desde mayo 2024</small></p></div>
+      <span class="role r-main">Principal</span>
+      <button class="menu" type="button" aria-label="Opciones de tu rol">⋯</button>
+    </div>
+
+    <div class="person">
+      <div class="av" aria-hidden="true">M</div>
+      <div><p class="name">María González</p><p class="sub">Hija <small>· desde octubre 2025</small></p></div>
+      <span class="role r-car">Cuidadora</span>
+      <button class="menu" type="button" aria-label="Transferir el cargo principal o revocar">⋯</button>
+    </div>
+
+    <div class="inv">
+      <p class="t">Invitación en camino</p>
+      <p class="who">pablo@correo.cl</p>
+      <p style="font-size:13.5px;color:var(--ink-2);margin-top:2px">Llega por correo y abre en la sesión de él. Puedes revocarla antes de que la use.</p>
+      <button class="btn" type="button" style="margin-top:10px;min-height:48px;border-radius:12px;background:var(--surface);border:2px solid var(--warn);color:var(--warn);font-size:15px;font-weight:700;font-family:inherit" >Revocar la invitación</button>
+    </div>
+
+    <div class="tip">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="#1A5EA8" stroke-width="2.2"/><path d="M11 6.5v5.5" stroke="#1A5EA8" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="15.2" r="1.4" fill="#1A5EA8"/></svg>
+      <p>Solo quien está vinculado a Rosa ve su ficha médica. Para cualquier otro perfil, la app responde «no encontrado».</p>
+    </div>
+
+    <div style="flex:1"></div>
+    <button class="btn btn-prim" type="button">Invitar a otro familiar</button>
+  </div>
+</div>
+
+<label class="ql" for="a2">variante b · hoja de invitación (rol + correo, minúsculas al enviar)</label>
+<div class="phone" id="a2">
+  <div class="status"><span>19:04</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <header class="top">
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h1>Invitar cuidador</h1>
+    </header>
+    <div class="modal" style="inset:0;border-radius:34px;display:flex;align-items:flex-end">
+      <div class="sheet" role="dialog" aria-label="Invitar a otro familiar">
+        <button class="x" type="button" aria-label="Cerrar">✕</button>
+        <h2>Invitar a otro familiar</h2>
+        <p class="sub">Entra por correo con su propia sesión. Nunca con tus datos.</p>
+
+        <label for="correo">Correo electrónico</label>
+        <input id="correo" type="email" placeholder="persona@correo.cl">
+        <p class="muted">Se envía en minúsculas. No se dice si tiene cuenta o no: la respuesta es igual siempre.</p>
+
+        <label for="rol">Rol que tendrá (RF-8.4)</label>
+        <select id="rol"><option>Cuidador</option><option>Cuidador principal</option></select>
+        <p class="muted">El cargo de principal se asigna o se transfiere desde el menú de cada cuidador.</p>
+
+        <button class="btn btn-prim" type="button" style="margin-top:14px">Enviar la invitación</button>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
