@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P1 · Login (HU-003) — App del familiar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:4px 24px 16px}
+h1{font-size:28px;line-height:1.3;margin:2px 0 4px}
+.sub{font-size:16px;color:var(--ink-2);line-height:1.45;margin-bottom:14px}
+label{display:block;font-size:14px;font-weight:700;color:var(--ink-2);margin:12px 2px 6px}
+input{width:100%;height:52px;border-radius:14px;background:var(--surface);border:2px solid var(--line);padding:0 14px;font-size:17px;font-family:inherit;color:var(--ink)}
+input:focus{outline:none;border-color:var(--info)}
+.err{font-size:15px;color:var(--sos-bg,var(--warn));font-weight:700;background:var(--warn-bg);border-radius:10px;padding:9px 12px;margin:12px 0 0;line-height:1.45}
+.err b{color:var(--warn)}
+.link{font-size:15px;color:var(--info);font-weight:700;margin-top:12px;display:inline-block}
+.btn{min-height:56px;border-radius:16px;font-size:18px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.btn-prim.working{background:#5B6B76}
+.btn-prim .dot{width:18px;height:18px;border-radius:50%;border:3px solid #fff3;border-top-color:#fff;margin-right:10px}
+.alt{text-align:center;font-size:15px;color:var(--ink-2);margin-top:12px}
+.alt b{color:var(--info);font-weight:700}
+.locked{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:0 26px;text-align:center}
+.cd{font-variant-numeric:tabular-nums;font-size:46px;font-weight:800;color:var(--warn);margin:14px 0 6px}
+.muted{font-size:15px;color:var(--ink-2);margin-top:10px;line-height:1.5}
+:where(a,button,input):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P1 · HU-003 · ingreso — mensajes del contrato, sin señalar qué campo falló (RF-1.3)</p>
+
+<label class="ql" for="a1">variante a · credenciales inválidas (401, mensaje genérico único)</label>
+<div class="phone" id="a1">
+  <div class="status"><span>20:31</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <h1>Iniciá sesión</h1>
+    <p class="sub">Entrá con tu correo y contraseña.</p>
+
+    <label for="correoa">Correo electrónico</label>
+    <input id="correoa" value="esteban@correo.cl">
+
+    <label for="clavea">Contraseña</label>
+    <input id="clavea" type="password" value="••••••••">
+
+    <!-- Mensaje del contrato (D2 de auth-api): idéntico a correo inexistente o clave mala,
+         nunca revela cuál falló. -->
+    <p class="err" role="alert"><b>Credenciales inválidas.</b> Revisa tu correo y tu contraseña.</p>
+
+    <div style="margin-top:16px">
+      <button class="btn btn-prim working" type="button"><span class="dot" aria-hidden="true"></span>Ingresando…</button>
+    </div>
+    <a class="link" href="#recuperar">¿Olvidaste la contraseña?</a>
+    <p class="alt">¿Todavía no tenés cuenta? <b>Registrarse</b></p>
+  </div>
+</div>
+
+<label class="ql" for="a2">variante b · bloqueo por 5 fallos (429 ACCOUNT_LOCKED, cuenta regresiva del contrato)</label>
+<div class="phone" id="a2">
+  <div class="status"><span>20:41</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen locked">
+    <svg width="58" height="58" viewBox="0 0 58 58" aria-hidden="true"><rect x="6" y="6" width="46" height="46" rx="12" fill="none" stroke="#51616D" stroke-width="3.4"/><path d="M20 25a9 9 0 0 1 18 0v4" fill="none" stroke="#51616D" stroke-width="3.4" stroke-linecap="round"/><rect x="16" y="29" width="26" height="18" rx="5" fill="#51616D"/><circle cx="29" cy="38" r="2.6" fill="#FAF8F3"/></svg>
+    <h1 style="margin-top:12px">Cuenta bloqueada</h1>
+    <p style="font-size:16px;line-height:1.5">Hubo 5 intentos fallidos de ingreso. Por seguridad, tu cuenta queda bloqueada por 15 minutos.</p>
+    <p class="cd" role="timer" aria-label="Tiempo restante del bloqueo">14:03</p>
+    <p class="muted">Cuando el tiempo llegue a cero, volvé a ingresar acá.<br>Si no sos vos quien probó entrar, cambiá la contraseña desde el correo.</p>
+    <a class="link" href="#recuperar">Recuperar contraseña</a>
+  </div>
+</div>
+</body>
+</html>

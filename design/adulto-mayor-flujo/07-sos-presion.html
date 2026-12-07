@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P14 · SOS con presión sostenida — App del adulto mayor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --sos:#B3261E; --sos-deep:#951B14; --sos-light:#FBE9E7;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 22px 0 26px;font-size:19px;font-weight:600;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:8px 22px 0}
+p{font-size:21px;line-height:1.55}
+h1{font-size:30px;line-height:1.35;margin:6px 0 12px}
+.fade{opacity:.55}
+.press-wrap{margin-top:auto;padding-bottom:14px;display:flex;flex-direction:column;gap:12px}
+.press-state{background:var(--sos-light);border:2px solid var(--sos);border-radius:20px;padding:14px 18px}
+.press-state p{color:var(--ink);font-weight:700;font-size:22px}
+.penote{font-size:20px;color:var(--ink-2)}
+.ringbox{display:grid;place-items:center;margin:6px auto 2px;position:relative;width:120px;height:120px}
+.ring{transform:rotate(-90deg)}
+.big-sos{width:160px;height:160px;border-radius:50%;background:var(--sos);color:#fff;font-size:40px;font-weight:800;display:grid;place-items:center;border:none;font-family:inherit;box-shadow:inset 0 -8px 0 var(--sos-deep);margin:6px auto 4px}
+.count{font-size:24px;color:var(--sos);font-weight:800;text-align:center}
+.bar{border-top:2px solid var(--line);background:var(--surface);padding:12px 18px 20px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:stretch}
+.btn{flex:1;min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
+.btn-aux{background:var(--bg);color:var(--ink);border:2px solid var(--ink)}
+.btn-sos{background:var(--sos);color:#fff;min-height:84px;box-shadow:inset 0 -6px 0 var(--sos-deep)}
+.sos-hint{font-size:20px;color:var(--ink-2);text-align:center}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:18px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P14 · HU-024 · presión sostenida 3 s — instrucción visible y botón siempre visible (SN-10)</p>
+<div class="phone" role="group" aria-label="Pantalla de emergencia SOS del adulto mayor">
+  <div class="status"><span>16:20</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <!-- Contenido de fondo: la rutina queda visible y atenuada (el SOS nunca queda detrás de un modal) -->
+    <div class="fade" aria-hidden="true">
+      <p class="meta" style="text-align:left;font-size:19px;color:var(--ink-2)">Martes 18 dic.</p>
+      <h1 style="font-size:26px">Mi rutina</h1>
+      <p>10:00 Desayuno y remedios — Completada ✓</p>
+      <p>17:30 Visita al médico — Pendiente</p>
+    </div>
+
+    <div class="press-wrap">
+      <div class="press-state" role="status">
+        <p>Mantén presionado el botón rojo.</p>
+        <p class="penote">Suelta el botón y la alerta no sale.</p>
+      </div>
+
+      <div class="ringbox" role="img" aria-label="Presionando: faltan 2 segundos para enviar la alerta">
+        <svg class="ring" width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#E5C4C0" stroke-width="10"/>
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#B3261E" stroke-width="10"
+                  stroke-dasharray="326.7" stroke-dashoffset="217.8" stroke-linecap="round"/>
+        </svg>
+        <span class="count" aria-hidden="true">2 s</span>
+      </div>
+
+      <button class="big-sos" type="button" aria-label="SOS presionado, 3 segundos para enviar">SOS</button>
+    </div>
+  </div>
+  <div class="bar">
+    <p class="sos-hint">Mantén presionado el botón si es una emergencia</p>
+    <div class="row">
+      <button class="btn btn-aux" type="button">Llamar</button>
+      <button class="btn btn-sos" type="button">SOS</button>
+    </div>
+  </div>
+</body>
+</html>

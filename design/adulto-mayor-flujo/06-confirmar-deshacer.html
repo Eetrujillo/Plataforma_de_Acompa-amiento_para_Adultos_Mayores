@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P12 · Confirmar actividad + Deshacer 10 s — App del adulto mayor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E; --sos-deep:#951B14;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 22px 0 26px;font-size:19px;font-weight:600;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:8px 20px 0}
+.title{display:flex;justify-content:space-between;align-items:baseline;margin:4px 2px 12px}
+h1{font-size:30px}
+.date{font-size:21px;color:var(--ink-2)}
+.card{background:var(--ok-bg);border:2px solid var(--ok);border-radius:20px;padding:14px 16px;display:flex;gap:14px;align-items:center;min-height:100px}
+.st{width:52px;height:52px;border-radius:50%;background:#fff;border:2px solid var(--ok);display:grid;place-items:center;flex:none}
+.time{font-size:22px;font-weight:800}
+.name{font-size:21px;font-weight:700;line-height:1.35}
+.estado{font-size:20px;font-weight:700;color:var(--ok)}
+.undo{margin-top:18px;background:var(--surface);border:2px solid var(--ink);border-radius:18px;padding:14px 16px;display:flex;gap:12px;align-items:center}
+.undo .ic{flex:none}
+.undo p{font-size:20px;line-height:1.4}
+.undo strong{font-weight:800}
+.ubar{margin-top:10px;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.ubar i{display:block;height:100%;width:70%;background:var(--info);border-radius:6px}
+.note{font-size:20px;color:var(--ink-2);margin-top:14px}
+.bar{border-top:2px solid var(--line);background:var(--surface);padding:12px 18px 20px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:stretch}
+.btn{flex:1;min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
+.btn-aux{background:var(--bg);color:var(--ink);border:2px solid var(--ink)}
+.btn-sos{background:var(--sos);color:#fff;min-height:84px;box-shadow:inset 0 -6px 0 var(--sos-deep)}
+.sos-hint{font-size:20px;color:var(--ink-2);text-align:center}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P12 · HU-019 · toque = Completada al instante + Deshacer visible 10 s (SN-7)</p>
+<div class="phone" role="group" aria-label="Pantalla de confirmación de actividad del adulto mayor">
+  <div class="status"><span>10:02</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <div class="title">
+      <h1>Mi rutina</h1>
+      <span class="date">martes 18 dic.</span>
+    </div>
+
+    <div class="card" aria-live="polite">
+      <div class="st" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="none" stroke="#1B6B43" stroke-width="3"/><path d="M9 15.5l4 4 8-9" fill="none" stroke="#1B6B43" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <span class="time">10:00</span>
+        <span class="name">Desayuno y remedios</span><br>
+        <span class="estado">Completada ✓</span>
+      </div>
+    </div>
+
+    <div class="undo">
+      <svg class="ic" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M28 22c-2-7-8-12-15-12M6 5v8h8" fill="none" stroke="#1A5EA8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <p><strong>Deshacer</strong> este toque:<br>podés darlo atrás durante <strong>10 segundos</strong>.</p>
+    </div>
+
+    <div class="ubar" aria-hidden="true"><i></i></div>
+    <p class="note">Quedan 7 segundos para deshacer.</p>
+  </div>
+  <div class="bar">
+    <p class="sos-hint">Mantén presionado el botón si es una emergencia</p>
+    <div class="row">
+      <button class="btn btn-aux" type="button">Llamar</button>
+      <button class="btn btn-sos" type="button">SOS</button>
+    </div>
+  </div>
+</body>
+</html>

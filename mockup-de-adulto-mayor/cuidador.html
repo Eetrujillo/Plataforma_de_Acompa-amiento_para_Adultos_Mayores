@@ -1,0 +1,1419 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>App del familiar (cuidador) — flujo completo — maqueta</title>
+<meta name="viewport" content="width=device-width">
+<style>
+body{margin:0;background:#E9E5DB;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#24313B}
+header.top{padding:34px 30px 10px;max-width:900px}
+header.top h1{font-size:30px;margin:0 0 6px}
+header.top p{font-size:15px;line-height:1.55;color:#51616D;margin:0}
+header.top .badges span{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#4C556B;border:1.5px solid #CFC9BC;border-radius:999px;padding:4px 10px;margin:8px 8px 0 0}
+main{display:flex;flex-wrap:wrap;gap:26px;padding:24px 30px 60px;justify-content:center}
+.board{display:flex;flex-direction:column;gap:8px}
+.board header{display:flex;gap:10px;align-items:baseline;max-width:390px}
+.board .n{font-size:13px;font-weight:800;color:#8A94A3}
+.board h2{font-size:16px;margin:0}
+.board p{font-size:12.5px;color:#51616D;line-height:1.4;margin:3px 0 0}
+iframe{border-radius:24px;box-shadow:0 10px 30px rgba(40,35,20,.14);border:2px solid #CFC9BC;background:#FAF8F3}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>App del familiar (cuidador) — flujo completo</h1>
+  <p>Binario del familiar/cuidador · P1-P9 y P17-P22 de docs/pantallas-front.md. Mensajes exactos de docs/auth-api.md y docs/error-handling.md; sin revelar existencia de cuentas; HU-017/HU-020/HU-022 esperan backend (R2).</p>
+  <div class="badges"><span>maqueta estática</span><span>13 pantallas</span></div>
+</header>
+<main>
+  <section class="board">
+    <header><span class="n">01</span><div><h2>Registro del familiar</h2><p>Consentimiento explícito con casilla desmarcada y ventana opcional de teléfono; la validación de contraseña en vivo no reemplaza la del servidor</p></div></header>
+    <iframe title="Pantalla 01: Registro del familiar" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:4px 24px 16px;overflow:hidden}
+h1{font-size:28px;line-height:1.3;margin:2px 0 4px}
+.sub{font-size:16px;color:var(--ink-2);line-height:1.45;margin-bottom:14px}
+label{display:block;font-size:14px;font-weight:700;color:var(--ink-2);margin:12px 2px 6px;letter-spacing:.01em}
+input,select{width:100%;height:52px;border-radius:14px;background:var(--surface);border:2px solid var(--line);padding:0 14px;font-size:17px;font-family:inherit;color:var(--ink)}
+input:focus,select:focus{outline:none;border-color:var(--info)}
+.hint{font-size:13px;color:var(--ink-2);margin:5px 2px 0}
+.err{font-size:14px;color:var(--warn);font-weight:600;margin:5px 2px 0}
+input.bad{border-color:var(--warn)}
+.phone-field{display:flex;gap:10px}
+.phone-field input{flex:1}
+.terms{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px}
+.terms input[type=checkbox]{width:26px;height:26px;accent-color:var(--ok);flex:none;margin-top:1px}
+.terms label{margin:0;font-weight:600;font-size:15px;line-height:1.4}
+.terms a{color:var(--info);font-weight:700}
+.btn{min-height:56px;border-radius:16px;font-size:18px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.btn-prim[disabled]{background:#B9C2C7}
+.alt{text-align:center;font-size:15px;color:var(--ink-2);margin-top:12px}
+.alt b{color:var(--info);font-weight:700}
+.bottom-note{font-size:13px;color:var(--ink-2);margin-top:auto;padding-top:10px}
+:where(a,button,input):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P2 · HU-001 · registro del familiar — casilla desmarcada por defecto (Ley 1581)&lt;/p&gt;
+&lt;div class=&quot;phone&quot; role=&quot;group&quot; aria-label=&quot;Pantalla de registro del familiar&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:12&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;h1&gt;Creá tu cuenta&lt;/h1&gt;
+    &lt;p class=&quot;sub&quot;&gt;Cuidás, acompañás y recibís avisos de la rutina.&lt;/p&gt;
+
+    &lt;label for=&quot;nombre&quot;&gt;Nombre y apellido&lt;/label&gt;
+    &lt;input id=&quot;nombre&quot; value=&quot;Esteban Trujillo&quot;&gt;
+
+    &lt;label for=&quot;correo&quot;&gt;Correo electrónico&lt;/label&gt;
+    &lt;input id=&quot;correo&quot; type=&quot;email&quot; value=&quot;esteban@correo.cl&quot; style=&quot;text-transform:none&quot;&gt;
+    &lt;p class=&quot;hint&quot;&gt;Se envía en minúsculas, siempre.&lt;/p&gt;
+
+    &lt;label for=&quot;clave&quot;&gt;Contraseña&lt;/label&gt;
+    &lt;input id=&quot;clave&quot; type=&quot;password&quot; value=&quot;••••••••&quot;&gt;
+    &lt;p class=&quot;hint&quot;&gt;Mínimo 8 caracteres, con al menos una letra y un dígito.&lt;/p&gt;
+    &lt;p class=&quot;err&quot; id=&quot;errclave&quot;&gt;Falta un dígito en la contraseña&lt;/p&gt;
+
+    &lt;label for=&quot;celu&quot;&gt;Teléfono &lt;span style=&quot;font-weight:400&quot;&gt;(opcional)&lt;/span&gt;&lt;/label&gt;
+    &lt;div class=&quot;phone-field&quot;&gt;
+      &lt;input id=&quot;celu&quot; value=&quot;+56 9 4123 5566&quot;&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;terms&quot;&gt;
+      &lt;input type=&quot;checkbox&quot; id=&quot;acepto&quot; aria-describedby=&quot;acepto-hint&quot;&gt;
+      &lt;label for=&quot;acepto&quot; id=&quot;acepto-hint&quot;&gt;Leí y acepto la &lt;a href=&quot;#politica&quot;&gt;política de tratamiento de datos&lt;/a&gt; (Ley 1581 de 2012).&lt;/label&gt;
+    &lt;/div&gt;
+
+    &lt;div style=&quot;margin-top:14px&quot;&gt;
+      &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot; disabled aria-describedby=&quot;err-sin-consentimiento&quot;&gt;Crear cuenta&lt;/button&gt;
+      &lt;p class=&quot;err&quot; id=&quot;err-sin-consentimiento&quot; style=&quot;margin-top:6px&quot;&gt;Falta la casilla de la política.&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;p class=&quot;alt&quot;&gt;¿Ya tenés cuenta? &lt;b&gt;Iniciar sesión&lt;/b&gt;&lt;/p&gt;
+    &lt;p class=&quot;bottom-note&quot;&gt;Con tu cuenta guardamos fecha, versión de la política y tu dirección IP como prueba del consentimiento.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">02</span><div><h2>Verificación de correo</h2><p>Estados pendiente, reenvío bloqueado 429 y éxito; vencido y ya usado comparten un único mensaje sin distinguir (RF-3.3)</p></div></header>
+    <iframe title="Pantalla 02: Verificación de correo" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{padding:10px 24px 22px;display:flex;flex-direction:column}
+p{font-size:16px;line-height:1.5}
+h1{font-size:26px;line-height:1.3;margin:10px 0 8px}
+.icbox{width:64px;border-radius:50%;aspect-ratio:1;display:grid;place-items:center;margin-top:8px}
+.ic-info{background:var(--info-bg);border:2px solid var(--info)}
+.ic-ok{background:var(--ok-bg);border:2px solid var(--ok)}
+.ic-warn{background:var(--warn-bg);border:2px solid var(--warn)}
+.mail{font-size:16px;font-weight:700}
+.btn{min-height:52px;border-radius:14px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%;margin-top:12px}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600}
+.btn-sec[disabled]{opacity:.55}
+.spam{font-size:14px;color:var(--ink-2);margin-top:10px}
+.cooldown{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--warn);font-weight:600;margin-top:10px}
+.deep{margin-top:14px;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px}
+.deep .t{font-size:13px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin-bottom:6px}
+/* Contrato: vencido y usado responden lo mismo, sin distinguir (RF-3.3) */
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P3 · HU-002 · tres estados de la verificación + límite del reenvío (429)&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a1&quot;&gt;variante a · pendiente: revisá tu correo&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:14&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;div class=&quot;icbox ic-info&quot; aria-hidden=&quot;true&quot;&gt;
+      &lt;svg width=&quot;34&quot; height=&quot;34&quot; viewBox=&quot;0 0 34 34&quot;&gt;&lt;rect x=&quot;4&quot; y=&quot;8&quot; width=&quot;26&quot; height=&quot;18&quot; rx=&quot;4&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.6&quot;/&gt;&lt;path d=&quot;M5 10l12 9 12-9&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.6&quot;/&gt;&lt;/svg&gt;
+    &lt;/div&gt;
+    &lt;h1&gt;Revisá tu correo&lt;/h1&gt;
+    &lt;p&gt;Te mandamos un enlace para confirmar tu cuenta:&lt;/p&gt;
+    &lt;p class=&quot;mail&quot;&gt;esteban@correo.cl&lt;/p&gt;
+    &lt;p style=&quot;font-size:14px;color:var(--ink-2);margin-top:6px&quot;&gt;Tu cuenta queda esperando la confirmación. Sin ella no podés entrar.&lt;/p&gt;
+    &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Reenviar el enlace&lt;/button&gt;
+    &lt;p class=&quot;spam&quot;&gt;Mirá la carpeta de spam si no aparece en unos minutos.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a2&quot;&gt;variante b · reenvío bloqueado (429: 3 por hora, el 4.º falla)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a2&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:16&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;div class=&quot;icbox ic-warn&quot; aria-hidden=&quot;true&quot;&gt;
+      &lt;svg width=&quot;34&quot; height=&quot;34&quot; viewBox=&quot;0 0 34 34&quot;&gt;&lt;circle cx=&quot;17&quot; cy=&quot;17&quot; r=&quot;13&quot; fill=&quot;none&quot; stroke=&quot;#A2570B&quot; stroke-width=&quot;2.6&quot;/&gt;&lt;path d=&quot;M17 9v10&quot; stroke=&quot;#A2570B&quot; stroke-width=&quot;2.8&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;circle cx=&quot;17&quot; cy=&quot;24&quot; r=&quot;1.8&quot; fill=&quot;#A2570B&quot;/&gt;&lt;/svg&gt;
+    &lt;/div&gt;
+    &lt;h1&gt;Ya pediste varios reenvíos&lt;/h1&gt;
+    &lt;p&gt;Cada correo permite 3 reenvíos por hora. Tocá de nuevo cuando pase la ventana.&lt;/p&gt;
+    &lt;button class=&quot;btn btn-sec&quot; type=&quot;button&quot; disabled&gt;Reenviar el enlace&lt;/button&gt;
+    &lt;p class=&quot;cooldown&quot;&gt;
+      &lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;10&quot; cy=&quot;10&quot; r=&quot;8&quot; fill=&quot;none&quot; stroke=&quot;#A2570B&quot; stroke-width=&quot;2.4&quot;/&gt;&lt;path d=&quot;M10 5.5v5h3.5&quot; fill=&quot;none&quot; stroke=&quot;#A2570B&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;
+      Pasó 1 hora desde el último reenvío: inténtalo de nuevo.
+    &lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a3&quot;&gt;variante c · resultado del enlace (vencido o usado = mismo mensaje)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a3&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;09:02&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;div class=&quot;icbox ic-ok&quot; aria-hidden=&quot;true&quot;&gt;
+      &lt;svg width=&quot;34&quot; height=&quot;34&quot; viewBox=&quot;0 0 34 34&quot;&gt;&lt;circle cx=&quot;17&quot; cy=&quot;17&quot; r=&quot;13&quot; fill=&quot;none&quot; stroke=&quot;#1B6B43&quot; stroke-width=&quot;2.6&quot;/&gt;&lt;path d=&quot;M10.5 17.5l4.5 4.5 8-9.5&quot; fill=&quot;none&quot; stroke=&quot;#1B6B43&quot; stroke-width=&quot;3&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;
+    &lt;/div&gt;
+    &lt;h1&gt;Correo confirmado&lt;/h1&gt;
+    &lt;p&gt;Tu cuenta quedó lista. Iniciá sesión con tu correo y contraseña.&lt;/p&gt;
+    &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Iniciar sesión&lt;/button&gt;
+    &lt;div class=&quot;deep&quot;&gt;
+      &lt;p class=&quot;t&quot;&gt;Estado del enlace si falla&lt;/p&gt;
+      &lt;p style=&quot;font-size:15px;color:var(--ink-2)&quot;&gt;Cuando el enlace venció o ya se usó, la app muestra un solo mensaje sin decir cuál fue: &lt;b&gt;«El enlace de verificación no es válido o ya se usó»&lt;/b&gt;, con el botón de reenvío como salida (&lt;abbr style=&quot;cursor:help&quot; title=&quot;RF-3.3&quot;&gt;RF-3.3&lt;/abbr&gt;).&lt;/p&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">03</span><div><h2>Login + bloqueo</h2><p>401 genérico sin revelar el campo y bloqueo de 15 minutos con cuenta regresiva; el texto del badge de intento restante puede inducir a prueba y error</p></div></header>
+    <iframe title="Pantalla 03: Login + bloqueo" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:4px 24px 16px}
+h1{font-size:28px;line-height:1.3;margin:2px 0 4px}
+.sub{font-size:16px;color:var(--ink-2);line-height:1.45;margin-bottom:14px}
+label{display:block;font-size:14px;font-weight:700;color:var(--ink-2);margin:12px 2px 6px}
+input{width:100%;height:52px;border-radius:14px;background:var(--surface);border:2px solid var(--line);padding:0 14px;font-size:17px;font-family:inherit;color:var(--ink)}
+input:focus{outline:none;border-color:var(--info)}
+.err{font-size:15px;color:var(--sos-bg,var(--warn));font-weight:700;background:var(--warn-bg);border-radius:10px;padding:9px 12px;margin:12px 0 0;line-height:1.45}
+.err b{color:var(--warn)}
+.link{font-size:15px;color:var(--info);font-weight:700;margin-top:12px;display:inline-block}
+.btn{min-height:56px;border-radius:16px;font-size:18px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.btn-prim.working{background:#5B6B76}
+.btn-prim .dot{width:18px;height:18px;border-radius:50%;border:3px solid #fff3;border-top-color:#fff;margin-right:10px}
+.alt{text-align:center;font-size:15px;color:var(--ink-2);margin-top:12px}
+.alt b{color:var(--info);font-weight:700}
+.locked{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:0 26px;text-align:center}
+.cd{font-variant-numeric:tabular-nums;font-size:46px;font-weight:800;color:var(--warn);margin:14px 0 6px}
+.muted{font-size:15px;color:var(--ink-2);margin-top:10px;line-height:1.5}
+:where(a,button,input):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P1 · HU-003 · ingreso — mensajes del contrato, sin señalar qué campo falló (RF-1.3)&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a1&quot;&gt;variante a · credenciales inválidas (401, mensaje genérico único)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;20:31&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;h1&gt;Iniciá sesión&lt;/h1&gt;
+    &lt;p class=&quot;sub&quot;&gt;Entrá con tu correo y contraseña.&lt;/p&gt;
+
+    &lt;label for=&quot;correoa&quot;&gt;Correo electrónico&lt;/label&gt;
+    &lt;input id=&quot;correoa&quot; value=&quot;esteban@correo.cl&quot;&gt;
+
+    &lt;label for=&quot;clavea&quot;&gt;Contraseña&lt;/label&gt;
+    &lt;input id=&quot;clavea&quot; type=&quot;password&quot; value=&quot;••••••••&quot;&gt;
+
+    &lt;!-- Mensaje del contrato (D2 de auth-api): idéntico a correo inexistente o clave mala,
+         nunca revela cuál falló. --&gt;
+    &lt;p class=&quot;err&quot; role=&quot;alert&quot;&gt;&lt;b&gt;Credenciales inválidas.&lt;/b&gt; Revisa tu correo y tu contraseña.&lt;/p&gt;
+
+    &lt;div style=&quot;margin-top:16px&quot;&gt;
+      &lt;button class=&quot;btn btn-prim working&quot; type=&quot;button&quot;&gt;&lt;span class=&quot;dot&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;Ingresando…&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;a class=&quot;link&quot; href=&quot;#recuperar&quot;&gt;¿Olvidaste la contraseña?&lt;/a&gt;
+    &lt;p class=&quot;alt&quot;&gt;¿Todavía no tenés cuenta? &lt;b&gt;Registrarse&lt;/b&gt;&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a2&quot;&gt;variante b · bloqueo por 5 fallos (429 ACCOUNT_LOCKED, cuenta regresiva del contrato)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a2&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;20:41&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen locked&quot;&gt;
+    &lt;svg width=&quot;58&quot; height=&quot;58&quot; viewBox=&quot;0 0 58 58&quot; aria-hidden=&quot;true&quot;&gt;&lt;rect x=&quot;6&quot; y=&quot;6&quot; width=&quot;46&quot; height=&quot;46&quot; rx=&quot;12&quot; fill=&quot;none&quot; stroke=&quot;#51616D&quot; stroke-width=&quot;3.4&quot;/&gt;&lt;path d=&quot;M20 25a9 9 0 0 1 18 0v4&quot; fill=&quot;none&quot; stroke=&quot;#51616D&quot; stroke-width=&quot;3.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;rect x=&quot;16&quot; y=&quot;29&quot; width=&quot;26&quot; height=&quot;18&quot; rx=&quot;5&quot; fill=&quot;#51616D&quot;/&gt;&lt;circle cx=&quot;29&quot; cy=&quot;38&quot; r=&quot;2.6&quot; fill=&quot;#FAF8F3&quot;/&gt;&lt;/svg&gt;
+    &lt;h1 style=&quot;margin-top:12px&quot;&gt;Cuenta bloqueada&lt;/h1&gt;
+    &lt;p style=&quot;font-size:16px;line-height:1.5&quot;&gt;Hubo 5 intentos fallidos de ingreso. Por seguridad, tu cuenta queda bloqueada por 15 minutos.&lt;/p&gt;
+    &lt;p class=&quot;cd&quot; role=&quot;timer&quot; aria-label=&quot;Tiempo restante del bloqueo&quot;&gt;14:03&lt;/p&gt;
+    &lt;p class=&quot;muted&quot;&gt;Cuando el tiempo llegue a cero, volvé a ingresar acá.&lt;br&gt;Si no sos vos quien probó entrar, cambiá la contraseña desde el correo.&lt;/p&gt;
+    &lt;a class=&quot;link&quot; href=&quot;#recuperar&quot;&gt;Recuperar contraseña&lt;/a&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">04</span><div><h2>Recuperar contraseña</h2><p>Mensaje genérico exista o no el correo (RF-4.1); contraseña nueva desde el enlace una sola vez</p></div></header>
+    <iframe title="Pantalla 04: Recuperar contraseña" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:4px 24px 16px}
+h1{font-size:26px;line-height:1.3;margin:2px 0 4px}
+.sub{font-size:15px;color:var(--ink-2);line-height:1.5;margin-bottom:14px}
+label{display:block;font-size:14px;font-weight:700;color:var(--ink-2);margin:12px 2px 6px}
+input{width:100%;height:52px;border-radius:14px;background:var(--surface);border:2px solid var(--line);padding:0 14px;font-size:17px;font-family:inherit;color:var(--ink)}
+input:focus{outline:none;border-color:var(--info)}
+.icbox{width:64px;border-radius:50%;aspect-ratio:1;display:grid;place-items:center;margin-top:6px}
+.ic-info{background:var(--info-bg);border:2px solid var(--info)}
+.ic-ok{background:var(--ok-bg);border:2px solid var(--ok)}
+.btn{min-height:56px;border-radius:16px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.note{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:14px}
+.note p{font-size:13.5px;line-height:1.45;flex:1}
+.back{font-size:15px;color:var(--info);font-weight:700;margin-top:auto;padding:14px 0 6px;text-align:center}
+:where(button,input):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P4 · HU-004 · el mensaje es genérico exista o no el correo (RF-4.1)&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;b1&quot;&gt;variante a · pedir el enlace — respuesta indistinguible&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;b1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;20:44&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;h1&gt;Recuperar contraseña&lt;/h1&gt;
+    &lt;p class=&quot;sub&quot;&gt;Te enviamos un enlace para crear una contraseña nueva.&lt;/p&gt;
+
+    &lt;label for=&quot;mail&quot;&gt;Correo electrónico&lt;/label&gt;
+    &lt;input id=&quot;mail&quot; value=&quot;esteban@correo.cl&quot;&gt;
+
+    &lt;div style=&quot;margin-top:16px&quot;&gt;
+      &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Enviar el enlace&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;note&quot;&gt;
+      &lt;svg width=&quot;22&quot; height=&quot;22&quot; viewBox=&quot;0 0 22 22&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;11&quot; cy=&quot;11&quot; r=&quot;9&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.2&quot;/&gt;&lt;path d=&quot;M11 6.5v5.5&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;circle cx=&quot;11&quot; cy=&quot;15.2&quot; r=&quot;1.4&quot; fill=&quot;#1A5EA8&quot;/&gt;&lt;/svg&gt;
+      &lt;p&gt;La app responde lo mismo si el correo tiene cuenta o no: nadie puede usar esta pantalla para averiguarlo. Hasta 3 pedidos por hora.&lt;/p&gt;
+    &lt;/div&gt;
+    &lt;p class=&quot;back&quot;&gt;Volver a iniciar sesión&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;b2&quot;&gt;variante b · contraseña nueva desde el enlace (una sola vez)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;b2&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;21:02&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;div class=&quot;icbox ic-ok&quot; aria-hidden=&quot;true&quot;&gt;
+      &lt;svg width=&quot;34&quot; height=&quot;34&quot; viewBox=&quot;0 0 34 34&quot;&gt;&lt;rect x=&quot;8&quot; y=&quot;15&quot; width=&quot;18&quot; height=&quot;12&quot; rx=&quot;4&quot; fill=&quot;none&quot; stroke=&quot;#1B6B43&quot; stroke-width=&quot;2.8&quot;/&gt;&lt;path d=&quot;M12 15v-3a5 5 0 0 1 10 0v3&quot; fill=&quot;none&quot; stroke=&quot;#1B6B43&quot; stroke-width=&quot;2.8&quot;/&gt;&lt;/svg&gt;
+    &lt;/div&gt;
+    &lt;h1&gt;Crear tu contraseña nueva&lt;/h1&gt;
+    &lt;p class=&quot;sub&quot;&gt;El enlace abrió tu app una sola vez. Escribe la nueva y guarda.&lt;/p&gt;
+
+    &lt;label for=&quot;p1&quot;&gt;Contraseña nueva&lt;/label&gt;
+    &lt;input id=&quot;p1&quot; type=&quot;password&quot; value=&quot;••••••••&quot;&gt;
+    &lt;p style=&quot;font-size:12.5px;color:var(--ink-2);margin:4px 2px 0&quot;&gt;Mínimo 8 caracteres, con al menos una letra y un dígito.&lt;/p&gt;
+
+    &lt;label for=&quot;p2&quot;&gt;Repite la contraseña&lt;/label&gt;
+    &lt;input id=&quot;p2&quot; type=&quot;password&quot; value=&quot;••••••••&quot;&gt;
+
+    &lt;div style=&quot;margin-top:16px&quot;&gt;
+      &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Guardar y entrar&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;note&quot;&gt;
+      &lt;svg width=&quot;22&quot; height=&quot;22&quot; viewBox=&quot;0 0 22 22&quot; aria-hidden=&quot;true&quot;&gt;&lt;rect x=&quot;4&quot; y=&quot;8&quot; width=&quot;14&quot; height=&quot;10&quot; rx=&quot;3&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.2&quot;/&gt;&lt;path d=&quot;M7.5 8V6.5a3.5 3.5 0 0 1 7 0V8&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.2&quot;/&gt;&lt;/svg&gt;
+      &lt;p&gt;Al guardar, se cierran las sesiones viejas del teléfono. Si el enlace venció o ya se usó, la app muestra un solo mensaje con el botón de pedir otro enlace.&lt;/p&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">05</span><div><h2>Panel raíz</h2><p>Progreso del día de un adulto, lista de vinculados y navegación por pestañas; los pestañas incompletos se muestran apagados en el primer uso</p></div></header>
+    <iframe title="Pantalla 05: Panel raíz" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 20px 0;overflow:hidden}
+header.top{padding:2px 4px 8px;display:flex;justify-content:space-between;align-items:flex-start}
+h1{font-size:26px}
+.who{font-size:14px;color:var(--ink-2);text-align:right;line-height:1.3}
+.who b{color:var(--ink)}
+.new{display:flex;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:16px;padding:0 16px;min-height:52px;border:none;font-family:inherit;font-size:16px;font-weight:700;width:100%;margin:6px 0 12px}
+.senior{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:21px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.senior .name{font-size:17px;font-weight:800;line-height:1.25}
+.senior .sub{font-size:14px;color:var(--ink-2);margin-top:2px}
+.flag{margin-left:auto;font-size:13px;font-weight:700;border-radius:999px;padding:6px 11px;flex:none;white-space:nowrap}
+.f-ok{background:var(--ok-bg);color:var(--ok);border:1.5px solid var(--ok)}
+.f-pend{background:var(--warn-bg);color:var(--warn);border:1.5px solid var(--warn)}
+.today{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.today h2{font-size:15px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);margin-bottom:8px}
+.prog{display:flex;align-items:center;gap:12px}
+.prog b{font-size:28px;font-variant-numeric:tabular-nums}
+.prog span{font-size:14px;color:var(--ink-2)}
+.pbar{height:10px;border-radius:5px;background:var(--line);flex:1;overflow:hidden}
+.pbar i{display:block;height:100%;width:60%;background:var(--ok);border-radius:5px}
+.next{font-size:14px;color:var(--ink-2);margin-top:8px}
+.next b{color:var(--ink)}
+nav.tabs{border-top:2px solid var(--line);background:var(--surface);display:flex;padding:6px 10px 18px;gap:4px}
+nav.tabs button{flex:1;min-height:50px;border:none;background:none;font-family:inherit;font-size:13px;font-weight:700;color:var(--ink-2);display:flex;flex-direction:column;gap:2px;align-items:center;border-radius:12px;padding-top:6px}
+nav.tabs button[aria-current=page]{color:var(--info)}
+nav.tabs svg{display:block}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P5 · HU-005/HU-006 · inicio del familiar — sesión persistente: abre directo acá con token vigente (RF-1.7)&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a1&quot;&gt;variante a · con adultos vinculados y aviso pendiente&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:10&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;h1&gt;Inicio&lt;/h1&gt;
+      &lt;p class=&quot;who&quot;&gt;Esteban Trujillo&lt;br&gt;&lt;b style=&quot;color:var(--info)&quot;&gt;Mi cuenta&lt;/b&gt;&lt;/p&gt;
+    &lt;/header&gt;
+
+    &lt;div class=&quot;today&quot;&gt;
+      &lt;h2&gt;Rutina de hoy de Rosa&lt;/h2&gt;
+      &lt;div class=&quot;prog&quot;&gt;&lt;b&gt;3/5&lt;/b&gt;&lt;div class=&quot;pbar&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;/div&gt;&lt;span&gt;60 %&lt;/span&gt;&lt;/div&gt;
+      &lt;p class=&quot;next&quot;&gt;Próxima: &lt;b&gt;Visita al médico — 17:30&lt;/b&gt;&lt;/p&gt;
+      &lt;p class=&quot;next&quot; style=&quot;color:var(--warn);font-weight:600&quot;&gt;1 actividad quedó sin confirmar.&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;h2 style=&quot;font-size:15px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;margin:4px 4px 8px&quot;&gt;Mis adultos mayores&lt;/h2&gt;
+
+    &lt;button class=&quot;new&quot; type=&quot;button&quot;&gt;
+      &lt;svg width=&quot;22&quot; height=&quot;22&quot; viewBox=&quot;0 0 22 22&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M11 4v14M4 11h14&quot; stroke=&quot;#fff&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;
+      Vincular un adulto mayor
+    &lt;/button&gt;
+
+    &lt;div class=&quot;senior&quot; role=&quot;link&quot; tabindex=&quot;0&quot; aria-label=&quot;Rosa Jiménez, vinculada, ver detalles&quot;&gt;
+      &lt;div class=&quot;av&quot; aria-hidden=&quot;true&quot;&gt;R&lt;/div&gt;
+      &lt;div&gt;&lt;p class=&quot;name&quot;&gt;Rosa Jiménez&lt;/p&gt;&lt;p class=&quot;sub&quot;&gt;75 años · Cuidador principal&lt;/p&gt;&lt;/div&gt;
+      &lt;span class=&quot;flag f-ok&quot;&gt;Vinculada&lt;/span&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;senior&quot; role=&quot;link&quot; tabindex=&quot;0&quot; aria-label=&quot;Jorge Manríquez, esperando vinculación, pendiente de QR&quot;&gt;
+      &lt;div class=&quot;av&quot; aria-hidden=&quot;true&quot;&gt;J&lt;/div&gt;
+      &lt;div&gt;&lt;p class=&quot;name&quot;&gt;Jorge Manríquez&lt;/p&gt;&lt;p class=&quot;sub&quot;&gt;82 años · Cuidador&lt;/p&gt;&lt;/div&gt;
+      &lt;span class=&quot;flag f-pend&quot;&gt;Espera QR&lt;/span&gt;
+    &lt;/div&gt;
+
+    &lt;nav class=&quot;tabs&quot; aria-label=&quot;Navegación principal&quot;&gt;
+      &lt;button type=&quot;button&quot; aria-current=&quot;page&quot;&gt;&lt;svg width=&quot;24&quot; height=&quot;24&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2.2&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z&quot;/&gt;&lt;/svg&gt;Inicio&lt;/button&gt;
+      &lt;button type=&quot;button&quot;&gt;&lt;svg width=&quot;24&quot; height=&quot;24&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2.2&quot; aria-hidden=&quot;true&quot;&gt;&lt;rect x=&quot;4&quot; y=&quot;5&quot; width=&quot;16&quot; height=&quot;16&quot; rx=&quot;3&quot;/&gt;&lt;path d=&quot;M8 3v4M16 3v4M4 10h16&quot;/&gt;&lt;/svg&gt;Rutina&lt;/button&gt;
+      &lt;button type=&quot;button&quot;&gt;&lt;svg width=&quot;24&quot; height=&quot;24&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2.2&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M5 4h14v16H5z&quot;/&gt;&lt;path d=&quot;M8 8h8M8 12h8M8 16h5&quot;/&gt;&lt;/svg&gt;Bitácora&lt;/button&gt;
+      &lt;button type=&quot;button&quot;&gt;&lt;svg width=&quot;24&quot; height=&quot;24&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2.2&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;12&quot; cy=&quot;8&quot; r=&quot;4&quot;/&gt;&lt;path d=&quot;M4 20c1.5-4 5-6 8-6s6.5 2 8 6&quot;/&gt;&lt;/svg&gt;Familia&lt;/button&gt;
+    &lt;/nav&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a2&quot;&gt;variante b · primer uso: sin adultos todavía&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a2&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:10&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;&lt;h1&gt;Inicio&lt;/h1&gt;&lt;p class=&quot;who&quot;&gt;Esteban Trujillo&lt;br&gt;&lt;b style=&quot;color:var(--info)&quot;&gt;Mi cuenta&lt;/b&gt;&lt;/p&gt;&lt;/header&gt;
+    &lt;div style=&quot;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 26px&quot;&gt;
+      &lt;svg width=&quot;96&quot; height=&quot;96&quot; viewBox=&quot;0 0 96 96&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;48&quot; cy=&quot;48&quot; r=&quot;40&quot; fill=&quot;#E4EEF8&quot;/&gt;&lt;circle cx=&quot;38&quot; cy=&quot;42&quot; r=&quot;10&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;3&quot;/&gt;&lt;circle cx=&quot;58&quot; cy=&quot;42&quot; r=&quot;10&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;3&quot;/&gt;&lt;path d=&quot;M22 72c3-10 12-15 26-15s23 5 26 15&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;3&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;
+      &lt;p style=&quot;font-size:20px;font-weight:800;margin-top:12px&quot;&gt;Todavía no acompañás a nadie&lt;/p&gt;
+      &lt;p style=&quot;font-size:15px;color:var(--ink-2);margin-top:6px;line-height:1.5&quot;&gt;Creá el perfil del adulto mayor y generá su código QR para vincular su teléfono.&lt;/p&gt;
+      &lt;button class=&quot;btn&quot; style=&quot;margin-top:16px;min-height:52px;border-radius:14px;background:var(--ink);color:#fff;font-size:16px;font-weight:700;border:none;font-family:inherit;padding:0 22px&quot; type=&quot;button&quot;&gt;Crear el primer perfil&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;nav class=&quot;tabs&quot; aria-label=&quot;Navegación principal&quot;&gt;
+      &lt;button type=&quot;button&quot; aria-current=&quot;page&quot;&gt;&lt;svg width=&quot;24&quot; height=&quot;24&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2.2&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z&quot;/&gt;&lt;/svg&gt;Inicio&lt;/button&gt;
+      &lt;button type=&quot;button&quot; disabled style=&quot;opacity:.4&quot;&gt;&lt;svg width=&quot;24&quot; height=&quot;24&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2.2&quot; aria-hidden=&quot;true&quot;&gt;&lt;rect x=&quot;4&quot; y=&quot;5&quot; width=&quot;16&quot; height=&quot;16&quot; rx=&quot;3&quot;/&gt;&lt;path d=&quot;M8 3v4M16 3v4M4 10h16&quot;/&gt;&lt;/svg&gt;Rutina&lt;/button&gt;
+      &lt;button type=&quot;button&quot; disabled style=&quot;opacity:.4&quot;&gt;&lt;svg width=&quot;24&quot; height=&quot;24&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2.2&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M5 4h14v16H5z&quot;/&gt;&lt;path d=&quot;M8 8h8M8 12h8M8 16h5&quot;/&gt;&lt;/svg&gt;Bitácora&lt;/button&gt;
+      &lt;button type=&quot;button&quot; disabled style=&quot;opacity:.4&quot;&gt;&lt;svg width=&quot;24&quot; height=&quot;24&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2.2&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;12&quot; cy=&quot;8&quot; r=&quot;4&quot;/&gt;&lt;path d=&quot;M4 20c1.5-4 5-6 8-6s6.5 2 8 6&quot;/&gt;&lt;/svg&gt;Familia&lt;/button&gt;
+    &lt;/nav&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">06</span><div><h2>Perfil y ficha médica</h2><p>Vista lectura y edición con límites del contrato (enum de grupo, 20 ítems, 80 caracteres); sin PIN en ningún formulario</p></div></header>
+    <iframe title="Pantalla 06: Perfil y ficha médica" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 22px 16px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 0 6px}
+.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.avrow{display:flex;gap:14px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
+.av{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.avrow .name{font-size:19px;font-weight:800}
+.avrow .sub{font-size:14px;color:var(--ink-2);margin-top:2px}
+h2.sec{font-size:15px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;margin:4px 4px 10px;display:flex;justify-content:space-between;align-items:center}
+.edit{font-size:14px;font-weight:700;color:var(--info);border:none;background:none;font-family:inherit;min-height:44px}
+.field{background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px}
+.field .k{font-size:12.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+.field .v{font-size:17px;font-weight:600;margin-top:2px}
+.field .v small{font-weight:400;color:var(--ink-2)}
+.col{padding:2px 4px;flex:1;overflow:hidden}
+select,input,textarea{width:100%;min-height:50px;border-radius:12px;background:var(--surface);border:2px solid var(--line);padding:10px 12px;font-size:16px;font-family:inherit;color:var(--ink)}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--info)}
+label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:10px 2px 5px}
+.counter{font-size:12.5px;color:var(--ink-2);margin:4px 2px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:inline-flex;gap:8px;align-items:center;background:var(--info-bg);border:1.5px solid var(--info);color:var(--text,#1A5EA8);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600}
+.chip button{border:none;background:none;font-size:16px;color:inherit;font-family:inherit;min-width:32px;min-height:32px;display:grid;place-items:center}
+.save{display:flex;gap:10px;padding-top:12px}
+.btn{min-height:54px;border-radius:14px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
+.btn-prim{background:var(--ink);color:#fff;flex:1;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600;padding:0 18px}
+.nopin{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:12px}
+.nopin p{font-size:13.5px;line-height:1.45;flex:1}
+.nopin svg{flex:none;margin-top:2px}
+:where(button,input,select,textarea):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P6 · HU-007 · perfil + ficha médica — sin PIN en ningún formulario (L3, RF-6.1)&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a1&quot;&gt;variante a · vista de la ficha médica del adulto&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:08&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Volver&quot;&gt;&lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M12 4l-6 6 6 6&quot; fill=&quot;none&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Perfil de Rosa&lt;/h1&gt;
+    &lt;/header&gt;
+
+    &lt;div class=&quot;avrow&quot;&gt;
+      &lt;div class=&quot;av&quot; aria-hidden=&quot;true&quot;&gt;R&lt;/div&gt;
+      &lt;div&gt;
+        &lt;p class=&quot;name&quot;&gt;Rosa Jiménez&lt;/p&gt;
+        &lt;p class=&quot;sub&quot;&gt;75 años · Cumple 18 de marzo · Zona horaria America/Bogota&lt;/p&gt;
+      &lt;/div&gt;
+      &lt;button class=&quot;edit&quot; type=&quot;button&quot; style=&quot;margin-left:auto&quot;&gt;Editar&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;h2 class=&quot;sec&quot;&gt;Ficha médica &lt;button class=&quot;edit&quot; type=&quot;button&quot;&gt;Editar ficha&lt;/button&gt;&lt;/h2&gt;
+
+    &lt;div class=&quot;field&quot;&gt;&lt;p class=&quot;k&quot;&gt;Grupo sanguíneo&lt;/p&gt;&lt;p class=&quot;v&quot;&gt;O positivo&lt;/p&gt;&lt;/div&gt;
+    &lt;div class=&quot;field&quot;&gt;&lt;p class=&quot;k&quot;&gt;Alergias · 2&lt;/p&gt;&lt;p class=&quot;v&quot;&gt;Penicilina, mariscos&lt;/p&gt;&lt;/div&gt;
+    &lt;div class=&quot;field&quot;&gt;&lt;p class=&quot;k&quot;&gt;Condiciones&lt;/p&gt;&lt;p class=&quot;v&quot;&gt;Hipertensión&lt;/p&gt;&lt;/div&gt;
+    &lt;div class=&quot;field&quot;&gt;&lt;p class=&quot;k&quot;&gt;Medicación&lt;/p&gt;&lt;p class=&quot;v&quot;&gt;Enalapril 10 mg &lt;small&gt;· dos por día&lt;/small&gt;&lt;/p&gt;&lt;/div&gt;
+    &lt;div class=&quot;field&quot;&gt;&lt;p class=&quot;k&quot;&gt;Contacto de emergencia&lt;/p&gt;&lt;p class=&quot;v&quot;&gt;María González &lt;small&gt;· 300 111 2233&lt;/small&gt;&lt;/p&gt;&lt;/div&gt;
+
+    &lt;div class=&quot;nopin&quot;&gt;
+      &lt;svg width=&quot;22&quot; height=&quot;22&quot; viewBox=&quot;0 0 22 22&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;11&quot; cy=&quot;11&quot; r=&quot;9&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.2&quot;/&gt;&lt;path d=&quot;M11 6.5v5.5&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;circle cx=&quot;11&quot; cy=&quot;15.2&quot; r=&quot;1.4&quot; fill=&quot;#1A5EA8&quot;/&gt;&lt;/svg&gt;
+      &lt;p&gt;Esta ficha sale al lugar en el botón SOS del teléfono de Rosa. Se muestra solo lo que ella consintió compartir.&lt;/p&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a2&quot;&gt;variante b · edición de la ficha, con los límites del contrato&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a2&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:09&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Cerrar edición&quot;&gt;&lt;svg width=&quot;18&quot; height=&quot;18&quot; viewBox=&quot;0 0 18 18&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M4 4l10 10M14 4L4 14&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Editar ficha médica&lt;/h1&gt;
+    &lt;/header&gt;
+
+    &lt;label for=&quot;grupo&quot;&gt;Grupo sanguíneo&lt;/label&gt;
+    &lt;select id=&quot;grupo&quot;&gt;&lt;option&gt;O+ · O positivo&lt;/option&gt;&lt;option&gt;O− · O negativo&lt;/option&gt;&lt;option&gt;A+ · A positivo&lt;/option&gt;&lt;option&gt;A− · A negativo&lt;/option&gt;&lt;option&gt;B+ · B positivo&lt;/option&gt;&lt;option&gt;B− · B negativo&lt;/option&gt;&lt;option&gt;AB+ · AB positivo&lt;/option&gt;&lt;option&gt;AB− · AB negativo&lt;/option&gt;&lt;/select&gt;
+
+    &lt;label for=&quot;alergia&quot;&gt;Alergias&lt;/label&gt;
+    &lt;div class=&quot;chips&quot;&gt;
+      &lt;span class=&quot;chip&quot;&gt;Penicilina &lt;button type=&quot;button&quot; aria-label=&quot;Quitar penicilina&quot;&gt;✕&lt;/button&gt;&lt;/span&gt;
+      &lt;span class=&quot;chip&quot;&gt;Mariscos &lt;button type=&quot;button&quot; aria-label=&quot;Quitar mariscos&quot;&gt;✕&lt;/button&gt;&lt;/span&gt;
+    &lt;/div&gt;
+    &lt;input id=&quot;alergia&quot; placeholder=&quot;Escribí una y Enter (máx. 80 caracteres)&quot; aria-label=&quot;Agregar alergia&quot;&gt;
+    &lt;p class=&quot;counter&quot;&gt;Hasta 20 ítems · 2/20 en uso&lt;/p&gt;
+
+    &lt;label for=&quot;cond&quot;&gt;Condiciones&lt;/label&gt;
+    &lt;div class=&quot;chips&quot;&gt;&lt;span class=&quot;chip&quot;&gt;Hipertensión &lt;button type=&quot;button&quot; aria-label=&quot;Quitar hipertensión&quot;&gt;✕&lt;/button&gt;&lt;/span&gt;&lt;/div&gt;
+    &lt;input id=&quot;cond&quot; placeholder=&quot;Escribí una y Enter&quot; aria-label=&quot;Agregar condición&quot;&gt;
+
+    &lt;label for=&quot;medi&quot;&gt;Medicamentos&lt;/label&gt;
+    &lt;textarea id=&quot;medi&quot; rows=&quot;2&quot;&gt;Enalapril 10 mg, dos por día&lt;/textarea&gt;
+
+    &lt;div style=&quot;display:flex;gap:10px;flex-direction:row&quot;&gt;
+      &lt;div style=&quot;flex:1&quot;&gt;
+        &lt;label for=&quot;cdnom&quot;&gt;Nombre del contacto&lt;/label&gt;
+        &lt;input id=&quot;cdnom&quot; value=&quot;María González&quot;&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;label for=&quot;cdtel&quot;&gt;Teléfono de emergencia&lt;/label&gt;
+    &lt;input id=&quot;cdtel&quot; value=&quot;+57 300 111 2233&quot;&gt;
+    &lt;p class=&quot;counter&quot;&gt;6 a 20 caracteres: dígitos, espacios, guiones o +&lt;/p&gt;
+
+    &lt;div class=&quot;save&quot;&gt;
+      &lt;button class=&quot;btn btn-sec&quot; type=&quot;button&quot;&gt;Cancelar&lt;/button&gt;
+      &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Guardar ficha&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;p style=&quot;font-size:12.5px;color:var(--ink-2);margin-top:8px&quot;&gt;El servidor valida todo de vuelta; los mensajes de error son los del contrato.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">07</span><div><h2>QR de vinculación</h2><p>QR como imagen del backend con vencimiento real y estado ya vinculado sin botón de regenerar; el token viaja solo dentro del QR</p></div></header>
+    <iframe title="Pantalla 07: QR de vinculación" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 22px 18px}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 0 6px}
+.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.qrbox{background:var(--surface);border:2px solid var(--ink);border-radius:22px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:8px}
+.qr{width:210px;height:210px;display:grid;grid-template-columns:repeat(13,1fr);gap:2.5px}
+.qr i{background:var(--ink);border-radius:2px}
+.qr i.o{background:transparent}
+.expires{display:flex;gap:10px;align-items:center;font-size:15px;font-weight:700;color:var(--warn)}
+.expires .ic{flex:none}
+.steps{display:flex;gap:8px;align-items:flex-start;margin:14px 4px 0}
+.steps li{font-size:14.5px;line-height:1.5;color:var(--ink-2);list-style:none;padding-left:20px;position:relative}
+.steps li::before{content:&quot;1&quot;;position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:var(--info-bg);color:var(--info);font-size:12px;font-weight:800;display:grid;place-items:center}
+.steps li:nth-child(2)::before{content:&quot;2&quot;}
+.steps li:nth-child(3)::before{content:&quot;3&quot;}
+.steps li b{color:var(--ink)}
+.privacy{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:12px}
+.privacy p{font-size:13.5px;line-height:1.45;flex:1}
+.actions{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.btn{min-height:56px;border-radius:16px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600}
+.linked{background:var(--ok-bg);border:2px solid var(--ok);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center}
+.linked p{font-size:15px;font-weight:700;color:var(--ok)}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P7 · HU-008/HU-010 · el QR viaja como imagen del backend; el token nunca se muestra (RF-7.6)&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a1&quot;&gt;variante a · QR activo, con vencimiento real (RF-7.2)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:06&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Volver&quot;&gt;&lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M12 4l-6 6 6 6&quot; fill=&quot;none&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Código QR de Rosa&lt;/h1&gt;
+    &lt;/header&gt;
+
+    &lt;div class=&quot;qrbox&quot;&gt;
+      &lt;div class=&quot;qr&quot; role=&quot;img&quot; aria-label=&quot;Código QR de vinculación de Rosa&quot;&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+        &lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+        &lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+        &lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;&lt;i class=&quot;o&quot;&gt;&lt;/i&gt;&lt;i&gt;&lt;/i&gt;
+      &lt;/div&gt;
+      &lt;p style=&quot;font-size:14px;color:var(--ink-2);text-align:center;line-height:1.4&quot;&gt;Se muestra como imagen tal como la devuelve el backend.&lt;br&gt;El token nunca aparece como texto.&lt;/p&gt;
+      &lt;p class=&quot;expires&quot;&gt;
+        &lt;svg class=&quot;ic&quot; width=&quot;22&quot; height=&quot;22&quot; viewBox=&quot;0 0 22 22&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;11&quot; cy=&quot;11&quot; r=&quot;9&quot; fill=&quot;none&quot; stroke=&quot;#A2570B&quot; stroke-width=&quot;2.4&quot;/&gt;&lt;path d=&quot;M11 5.5v5.5l3.5 2.5&quot; fill=&quot;none&quot; stroke=&quot;#A2570B&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;
+        Vence mañana 19 de diciembre, 6:53 p.m. (hora del perfil)
+      &lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;ul class=&quot;steps&quot;&gt;
+      &lt;li&gt;Rosa abre la app del adulto mayor y elige &lt;b&gt;Escanear código&lt;/b&gt;.&lt;/li&gt;
+      &lt;li&gt;Aparece el &lt;b&gt;consentimiento&lt;/b&gt; y ella acepta con un botón grande.&lt;/li&gt;
+      &lt;li&gt;Aparece &lt;b&gt;vinculada&lt;/b&gt; y su teléfono abre la rutina solo.&lt;/li&gt;
+    &lt;/ul&gt;
+
+    &lt;div class=&quot;privacy&quot;&gt;
+      &lt;svg width=&quot;22&quot; height=&quot;22&quot; viewBox=&quot;0 0 22 22&quot; aria-hidden=&quot;true&quot;&gt;&lt;rect x=&quot;4&quot; y=&quot;8&quot; width=&quot;14&quot; height=&quot;10&quot; rx=&quot;3&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.2&quot;/&gt;&lt;path d=&quot;M7.5 8V6.5a3.5 3.5 0 0 1 7 0V8&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.2&quot;/&gt;&lt;/svg&gt;
+      &lt;p&gt;Cada QR sirve una sola vez y dura 24 horas. Generar uno nuevo invalida el anterior.&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;actions&quot;&gt;
+      &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Regenerar el código&lt;/button&gt;
+      &lt;button class=&quot;btn btn-sec&quot; type=&quot;button&quot; aria-label=&quot;Compartir la pantalla del QR&quot;&gt;Guardar imagen · Compartir con Rosa&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a2&quot;&gt;variante b · perfil ya vinculado (409: no se emite nuevo QR, RF-7.4)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a2&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:06&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Volver&quot;&gt;&lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M12 4l-6 6 6 6&quot; fill=&quot;none&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Código QR de Rosa&lt;/h1&gt;
+    &lt;/header&gt;
+
+    &lt;div class=&quot;linked&quot; style=&quot;margin-top:10px&quot;&gt;
+      &lt;svg width=&quot;34&quot; height=&quot;34&quot; viewBox=&quot;0 0 34 34&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;17&quot; cy=&quot;17&quot; r=&quot;15&quot; fill=&quot;none&quot; stroke=&quot;#1B6B43&quot; stroke-width=&quot;2.8&quot;/&gt;&lt;path d=&quot;M10 17.5l4.5 4.5 9-10.5&quot; fill=&quot;none&quot; stroke=&quot;#1B6B43&quot; stroke-width=&quot;3&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;
+      &lt;p&gt;El teléfono de Rosa ya está vinculado&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;div style=&quot;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;margin-top:14px&quot;&gt;
+      &lt;p style=&quot;font-size:15px;font-weight:700&quot;&gt;¿Se la van a dar a otra persona?&lt;/p&gt;
+      &lt;p style=&quot;font-size:14px;color:var(--ink-2);margin-top:6px;line-height:1.5&quot;&gt;Primero desvincula el teléfono actual de Rosa. El perfil queda pendiente y ahí sí puedes generar un QR nuevo para el nuevo teléfono.&lt;/p&gt;
+      &lt;button class=&quot;btn btn-sec&quot; type=&quot;button&quot; style=&quot;margin-top:10px&quot;&gt;Ir a desvincular el teléfono&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;p style=&quot;font-size:14px;color:var(--ink-2);margin-top:14px;line-height:1.5&quot;&gt;Si el teléfono de Rosa cambia, un código sirve una sola vez: se desvincula el teléfono actual en el panel, el perfil queda pendiente y ahí sí se genera un QR nuevo para que Rosa lo escanee.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">08</span><div><h2>Red de cuidadores</h2><p>Roles de main/cuidador con menú para transferir, invitación en curso revocable y hoja de invitación con rol; siempre 202, no se dice si la cuenta existe</p></div></header>
+    <iframe title="Pantalla 08: Red de cuidadores" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 22px 18px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 0 6px}
+.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.roles{font-size:14px;color:var(--ink-2);line-height:1.5;margin-bottom:12px;padding:0 4px}
+.roles b{color:var(--ink)}
+.person{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:12px 14px;display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.person .name{font-size:16px;font-weight:800;line-height:1.25}
+.person .sub{font-size:13px;color:var(--ink-2);margin-top:2px}
+.role{margin-left:auto;font-size:12.5px;font-weight:800;border-radius:999px;padding:5px 10px;flex:none;white-space:nowrap}
+.r-main{background:var(--ink);color:#fff}
+.r-car{background:var(--info-bg);color:var(--info)}
+.menu{border:none;background:none;font-family:inherit;font-size:18px;color:var(--ink-2);min-width:44px;min-height:44px}
+.tip{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:6px}
+.tip p{font-size:13.5px;line-height:1.45;flex:1}
+.btn{min-height:54px;border-radius:14px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.inv{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.inv .t{font-size:13px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.inv .who{font-size:16px;font-weight:700;margin-top:2px}
+.modal{position:absolute;inset:0;background:rgba(20,26,30,.42);display:flex;align-items:flex-end;padding:12px;border-radius:34px}
+.sheet{background:var(--bg);border-radius:22px;padding:18px 18px 20px;width:100%;position:relative}
+.sheet h2{font-size:20px;margin-bottom:4px}
+.sheet .sub{font-size:14px;color:var(--ink-2);line-height:1.5;margin-bottom:10px}
+.sheet label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:10px 2px 5px}
+.sheet input,.sheet select{width:100%;height:50px;border-radius:12px;background:var(--surface);border:2px solid var(--line);padding:0 12px;font-size:16px;font-family:inherit;color:var(--ink)}
+.sheet input:focus,.sheet select:focus{outline:none;border-color:var(--info)}
+.sheet .muted{font-size:12.5px;color:var(--ink-2);margin:6px 2px 0}
+.x{position:absolute;top:12px;right:12px;width:42px;height:42px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P8 · HU-005/HU-011 · red de cuidadores — la invitación no revela si la cuenta existe (RF-8.1: 202 siempre)&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a1&quot;&gt;variante a · listado con invitación pendiente&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:04&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Volver&quot;&gt;&lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M12 4l-6 6 6 6&quot; fill=&quot;none&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Cuidadores de Rosa&lt;/h1&gt;
+    &lt;/header&gt;
+
+    &lt;p class=&quot;roles&quot;&gt;Cuidan a Rosa hoy &lt;b&gt;2 personas&lt;/b&gt;. El &lt;b&gt;cuidador principal&lt;/b&gt; puede desvincular el teléfono y transferir el cargo; el resto no.&lt;/p&gt;
+
+    &lt;div class=&quot;person&quot;&gt;
+      &lt;div class=&quot;av&quot; aria-hidden=&quot;true&quot;&gt;E&lt;/div&gt;
+      &lt;div&gt;&lt;p class=&quot;name&quot;&gt;Esteban Trujillo&lt;/p&gt;&lt;p class=&quot;sub&quot;&gt;Vos &lt;small&gt;· desde mayo 2024&lt;/small&gt;&lt;/p&gt;&lt;/div&gt;
+      &lt;span class=&quot;role r-main&quot;&gt;Principal&lt;/span&gt;
+      &lt;button class=&quot;menu&quot; type=&quot;button&quot; aria-label=&quot;Opciones de tu rol&quot;&gt;⋯&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;person&quot;&gt;
+      &lt;div class=&quot;av&quot; aria-hidden=&quot;true&quot;&gt;M&lt;/div&gt;
+      &lt;div&gt;&lt;p class=&quot;name&quot;&gt;María González&lt;/p&gt;&lt;p class=&quot;sub&quot;&gt;Hija &lt;small&gt;· desde octubre 2025&lt;/small&gt;&lt;/p&gt;&lt;/div&gt;
+      &lt;span class=&quot;role r-car&quot;&gt;Cuidadora&lt;/span&gt;
+      &lt;button class=&quot;menu&quot; type=&quot;button&quot; aria-label=&quot;Transferir el cargo principal o revocar&quot;&gt;⋯&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;inv&quot;&gt;
+      &lt;p class=&quot;t&quot;&gt;Invitación en camino&lt;/p&gt;
+      &lt;p class=&quot;who&quot;&gt;pablo@correo.cl&lt;/p&gt;
+      &lt;p style=&quot;font-size:13.5px;color:var(--ink-2);margin-top:2px&quot;&gt;Llega por correo y abre en la sesión de él. Puedes revocarla antes de que la use.&lt;/p&gt;
+      &lt;button class=&quot;btn&quot; type=&quot;button&quot; style=&quot;margin-top:10px;min-height:48px;border-radius:12px;background:var(--surface);border:2px solid var(--warn);color:var(--warn);font-size:15px;font-weight:700;font-family:inherit&quot; &gt;Revocar la invitación&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;tip&quot;&gt;
+      &lt;svg width=&quot;22&quot; height=&quot;22&quot; viewBox=&quot;0 0 22 22&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;11&quot; cy=&quot;11&quot; r=&quot;9&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.2&quot;/&gt;&lt;path d=&quot;M11 6.5v5.5&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;circle cx=&quot;11&quot; cy=&quot;15.2&quot; r=&quot;1.4&quot; fill=&quot;#1A5EA8&quot;/&gt;&lt;/svg&gt;
+      &lt;p&gt;Solo quien está vinculado a Rosa ve su ficha médica. Para cualquier otro perfil, la app responde «no encontrado».&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;div style=&quot;flex:1&quot;&gt;&lt;/div&gt;
+    &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Invitar a otro familiar&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a2&quot;&gt;variante b · hoja de invitación (rol + correo, minúsculas al enviar)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a2&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:04&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Volver&quot;&gt;&lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M12 4l-6 6 6 6&quot; fill=&quot;none&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Invitar cuidador&lt;/h1&gt;
+    &lt;/header&gt;
+    &lt;div class=&quot;modal&quot; style=&quot;inset:0;border-radius:34px;display:flex;align-items:flex-end&quot;&gt;
+      &lt;div class=&quot;sheet&quot; role=&quot;dialog&quot; aria-label=&quot;Invitar a otro familiar&quot;&gt;
+        &lt;button class=&quot;x&quot; type=&quot;button&quot; aria-label=&quot;Cerrar&quot;&gt;✕&lt;/button&gt;
+        &lt;h2&gt;Invitar a otro familiar&lt;/h2&gt;
+        &lt;p class=&quot;sub&quot;&gt;Entra por correo con su propia sesión. Nunca con tus datos.&lt;/p&gt;
+
+        &lt;label for=&quot;correo&quot;&gt;Correo electrónico&lt;/label&gt;
+        &lt;input id=&quot;correo&quot; type=&quot;email&quot; placeholder=&quot;persona@correo.cl&quot;&gt;
+        &lt;p class=&quot;muted&quot;&gt;Se envía en minúsculas. No se dice si tiene cuenta o no: la respuesta es igual siempre.&lt;/p&gt;
+
+        &lt;label for=&quot;rol&quot;&gt;Rol que tendrá (RF-8.4)&lt;/label&gt;
+        &lt;select id=&quot;rol&quot;&gt;&lt;option&gt;Cuidador&lt;/option&gt;&lt;option&gt;Cuidador principal&lt;/option&gt;&lt;/select&gt;
+        &lt;p class=&quot;muted&quot;&gt;El cargo de principal se asigna o se transfiere desde el menú de cada cuidador.&lt;/p&gt;
+
+        &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot; style=&quot;margin-top:14px&quot;&gt;Enviar la invitación&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">09</span><div><h2>Aceptar invitación</h2><p>Canje con la sesión del invitado (RF-8.2); los cinco fallos caen en el único mensaje 409 del contrato</p></div></header>
+    <iframe title="Pantalla 09: Aceptar invitación" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:12px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:6px 24px 18px}
+h1{font-size:26px;line-height:1.3;margin:2px 0 6px}
+.sub{font-size:15px;color:var(--ink-2);line-height:1.5;margin-bottom:14px}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.card .name{font-size:18px;font-weight:800}
+.card .sub{font-size:13.5px;color:var(--ink-2);margin-top:2px}
+.points{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px 14px 6px;margin-bottom:14px}
+.points li{font-size:14.5px;line-height:1.6;color:var(--ink-2);list-style:disc;margin-left:2px}
+.points li b{color:var(--ink)}
+.okbar{display:flex;gap:10px;align-items:center;background:var(--ok-bg);border:2px solid var(--ok);border-radius:14px;padding:12px 14px;margin-top:6px}
+.okbar p{font-size:15px;font-weight:700;color:var(--ok)}
+.errbar{display:flex;gap:10px;align-items:flex-start;background:var(--warn-bg);border:2px solid var(--warn);border-radius:14px;padding:12px 14px;margin-top:6px}
+.errbar p{font-size:14px;line-height:1.5;flex:1}
+.btn{min-height:56px;border-radius:16px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600;margin-top:10px}
+.gate{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--ink-2);line-height:1.45;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P8b · HU-011 · el invitado canjea con su propia sesión; 5 casos caen en un único mensaje 409&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;d1&quot;&gt;variante a · pantalla de bienvenida a la invitación (deep link)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;d1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;09:30&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;h1&gt;Te invitaron a cuidar&lt;/h1&gt;
+    &lt;p class=&quot;sub&quot;&gt;Abriste el enlace del correo con tu propia sesión. Confirma los datos y acepta.&lt;/p&gt;
+
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;div class=&quot;av&quot; aria-hidden=&quot;true&quot;&gt;R&lt;/div&gt;
+      &lt;div&gt;
+        &lt;p class=&quot;name&quot;&gt;Rosa Jiménez&lt;/p&gt;
+        &lt;p class=&quot;sub&quot;&gt;Te invita &lt;b&gt;Esteban Trujillo&lt;/b&gt; · rol: Cuidadora&lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;p class=&quot;gate&quot;&gt;Si todavía no tienes cuenta, el enlace llega después del registro: crea la tuya y abre el enlace de nuevo con tu sesión ya iniciada.&lt;/p&gt;
+
+    &lt;ul class=&quot;points&quot;&gt;
+      &lt;li&gt;La invitación abre desde el correo con la sesión del invitado (RF-8.2): nunca con credenciales de otra persona.&lt;/li&gt;
+      &lt;li&gt;Acepta y quedas vinculado a Rosa con el rol que te asignaron.&lt;/li&gt;
+      &lt;li&gt;La invitación sirve una vez y tiene fecha de vencimiento.&lt;/li&gt;
+    &lt;/ul&gt;
+
+    &lt;div style=&quot;flex:1&quot;&gt;&lt;/div&gt;
+    &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Aceptar la invitación&lt;/button&gt;
+    &lt;button class=&quot;btn btn-sec&quot; type=&quot;button&quot; aria-label=&quot;Ignorar la invitación&quot;&gt;Ahora no&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;d2&quot;&gt;variante b · resultados: éxito y fallo&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;d2&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;09:34&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;div class=&quot;okbar&quot;&gt;
+      &lt;svg width=&quot;30&quot; height=&quot;30&quot; viewBox=&quot;0 0 30 30&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;15&quot; cy=&quot;15&quot; r=&quot;13&quot; fill=&quot;none&quot; stroke=&quot;#1B6B43&quot; stroke-width=&quot;2.6&quot;/&gt;&lt;path d=&quot;M9 15.5l4 4 8-9&quot; fill=&quot;none&quot; stroke=&quot;#1B6B43&quot; stroke-width=&quot;2.8&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;
+      &lt;p&gt;Ya cuidas de Rosa ✅&lt;/p&gt;
+    &lt;/div&gt;
+    &lt;p style=&quot;font-size:15px;color:var(--ink-2);line-height:1.5;margin:10px 2px 0&quot;&gt;Rosa aparece en tu inicio con el estado &lt;b&gt;Vinculada&lt;/b&gt;. Su perfil y su ficha quedan visibles para ti y para los demás cuidadores que la tienen.&lt;/p&gt;
+
+    &lt;div class=&quot;errbar&quot; style=&quot;margin-top:16px&quot;&gt;
+      &lt;svg width=&quot;26&quot; height=&quot;26&quot; viewBox=&quot;0 0 26 26&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;13&quot; cy=&quot;13&quot; r=&quot;9&quot; fill=&quot;none&quot; stroke=&quot;#A2570B&quot; stroke-width=&quot;2.6&quot;/&gt;&lt;path d=&quot;M13 8v6&quot; stroke=&quot;#A2570B&quot; stroke-width=&quot;2.8&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;circle cx=&quot;13&quot; cy=&quot;17.6&quot; r=&quot;1.4&quot; fill=&quot;#A2570B&quot;/&gt;&lt;/svg&gt;
+      &lt;p&gt;Si el enlace ya se usó, venció, fue revocado o no es para tu sesión, la app muestra &lt;b&gt;un solo mensaje&lt;/b&gt; del contrato (409 INVITATION_NOT_USABLE) — sin decir cuál de los cinco fue (RF-8.3): «La invitación no está disponible».&lt;/p&gt;
+    &lt;/div&gt;
+    &lt;p style=&quot;font-size:14px;color:var(--ink-2);margin-top:10px;line-height:1.5&quot;&gt;En ese caso, pide a Esteban que te revise y comparta una invitación nueva por correo.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">10</span><div><h2>Desvinculación</h2><p>Modal antes del DELETE (RF-9.1) y ruta del 409 CURRENT_OWNER: transferir el cargo primero (RF-9.3)</p></div></header>
+    <iframe title="Pantalla 10: Desvinculación" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 20px 16px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 2px 6px}
+.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.person{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center;margin:2px 0 14px}
+.av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:21px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.person .name{font-size:18px;font-weight:800}
+.person .sub{font-size:13.5px;color:var(--ink-2);margin-top:2px}
+.warn409{display:flex;gap:10px;align-items:flex-start;background:var(--warn-bg);border:2px solid var(--warn);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.warn409 b{color:var(--warn)}
+.warn409 p{font-size:14px;line-height:1.5;flex:1}
+.steps{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.steps p.t{font-size:13px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin-bottom:8px}
+.steps ol{margin-left:20px}
+.steps li{font-size:14.5px;line-height:1.6;color:var(--ink-2)}
+.steps li b{color:var(--ink)}
+.modal{position:absolute;inset:0;background:rgba(20,26,30,.45);display:flex;align-items:flex-end;padding:12px;border-radius:34px}
+.sheet{background:var(--bg);border-radius:22px;padding:18px;width:100%;position:relative}
+.sheet .x{position:absolute;top:12px;right:12px;width:42px;height:42px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit}
+.sheet h2{font-size:21px;line-height:1.3;padding-right:44px}
+.sheet .sub{font-size:15px;color:var(--ink-2);line-height:1.55;margin-top:10px}
+.sheet .sub b{color:var(--ink)}
+.btns{display:flex;gap:10px;margin-top:18px}
+.btn{min-height:54px;border-radius:14px;font-size:16px;font-weight:700;border:none;font-family:inherit}
+.btn-prim{background:var(--warn);color:#fff;flex:1}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);flex:1;font-weight:600}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P9 · HU-012 · desvincular con confirmación y ruta del 409 CURRENT_OWNER&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;c1&quot;&gt;variante a · pantalla de gestión del teléfono vinculado&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;c1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:16&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Volver&quot;&gt;&lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M12 4l-6 6 6 6&quot; fill=&quot;none&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Teléfono de Rosa&lt;/h1&gt;
+    &lt;/header&gt;
+
+    &lt;div class=&quot;person&quot;&gt;
+      &lt;div class=&quot;av&quot; aria-hidden=&quot;true&quot;&gt;R&lt;/div&gt;
+      &lt;div&gt;&lt;p class=&quot;name&quot;&gt;Rosa Jiménez&lt;/p&gt;&lt;p class=&quot;sub&quot;&gt;Teléfono vinculado desde 14 nov 2025&lt;/p&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;warn409&quot;&gt;
+      &lt;svg width=&quot;26&quot; height=&quot;26&quot; viewBox=&quot;0 0 26 26&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M13 3 24 23 H2 Z&quot; fill=&quot;none&quot; stroke=&quot;#A2570B&quot; stroke-width=&quot;2.6&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;rect x=&quot;11.9&quot; y=&quot;10&quot; width=&quot;2.2&quot; height=&quot;7&quot; rx=&quot;1.1&quot; fill=&quot;#A2570B&quot;/&gt;&lt;circle cx=&quot;13&quot; cy=&quot;19.8&quot; r=&quot;1.5&quot; fill=&quot;#A2570B&quot;/&gt;&lt;/svg&gt;
+      &lt;p&gt;No puedes desvincular el teléfono si &lt;b&gt;no eres el cuidador principal&lt;/b&gt;. El 409 &lt;b&gt;CURRENT_OWNER&lt;/b&gt; del contrato se muestra con la ruta para transferir el cargo primero (RF-9.3).&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;steps&quot;&gt;
+      &lt;p class=&quot;t&quot;&gt;Qué pasa al desvincular&lt;/p&gt;
+      &lt;ol&gt;
+        &lt;li&gt;El teléfono de Rosa vuelve a la &lt;b&gt;pantalla de vínculo&lt;/b&gt; (P10) con un aviso claro.&lt;/li&gt;
+        &lt;li&gt;&lt;b&gt;El perfil queda pendiente&lt;/b&gt; y conserva toda su historia: actividades y bitácora no se borran.&lt;/li&gt;
+        &lt;li&gt;Para volver a vincular, se genera un &lt;b&gt;QR nuevo&lt;/b&gt; y Rosa lo escanea.&lt;/li&gt;
+      &lt;/ol&gt;
+    &lt;/div&gt;
+
+    &lt;div style=&quot;flex:1&quot;&gt;&lt;/div&gt;
+    &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot; style=&quot;width:100%;background:var(--warn)&quot;&gt;Desvincular teléfono&lt;/button&gt;
+    &lt;button class=&quot;btn btn-sec&quot; type=&quot;button&quot; style=&quot;width:100%;margin-top:10px&quot;&gt;Transferir el cargo principal&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;c2&quot;&gt;variante b · confirmación antes del DELETE (RF-9.1)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;c2&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:18&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Volver&quot;&gt;&lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M12 4l-6 6 6 6&quot; fill=&quot;none&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Teléfono de Rosa&lt;/h1&gt;
+    &lt;/header&gt;
+    &lt;div class=&quot;modal&quot;&gt;
+      &lt;div class=&quot;sheet&quot; role=&quot;dialog&quot; aria-label=&quot;Confirmar desvinculación&quot;&gt;
+        &lt;button class=&quot;x&quot; type=&quot;button&quot; aria-label=&quot;Cerrar&quot;&gt;✕&lt;/button&gt;
+        &lt;h2&gt;¿Desvincular el teléfono de Rosa?&lt;/h2&gt;
+        &lt;p class=&quot;sub&quot;&gt;El teléfono dejará de enviar &lt;b&gt;SOS y avisos&lt;/b&gt; hasta que se vincule de nuevo con un QR.&lt;/p&gt;
+        &lt;p class=&quot;sub&quot;&gt;La historia se conserva: &lt;b&gt;nada se borra&lt;/b&gt; — actividades, bitácoras y ficha médica quedan guardadas.&lt;/p&gt;
+        &lt;div class=&quot;btns&quot;&gt;
+          &lt;button class=&quot;btn btn-sec&quot; type=&quot;button&quot; aria-label=&quot;No desvincular&quot;&gt;Cancelar&lt;/button&gt;
+          &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Sí, desvincular&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">11</span><div><h2>Crear actividad con repetición</h2><p>Radios de repetición con fin o tope y días de la semana; la validación de repetibilidad fija la regla como en el back</p></div></header>
+    <iframe title="Pantalla 11: Crear actividad con repetición" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 22px 18px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 0 6px}
+.x{margin-left:auto;width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.for{font-size:13.5px;color:var(--ink-2);margin-bottom:8px}
+.for b{color:var(--ink)}
+label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:12px 2px 5px}
+input,select,textarea{width:100%;min-height:52px;border-radius:12px;background:var(--surface);border:2px solid var(--line);padding:10px 12px;font-size:16px;font-family:inherit;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--info)}
+.duo{display:flex;gap:10px}
+.duo&gt;div{flex:1}
+.counter{font-size:12.5px;color:var(--ink-2);margin:4px 2px 0}
+legend{font-size:13.5px;font-weight:700;color:var(--ink-2);margin:14px 2px 8px}
+fieldset{border:none;padding:0}
+.radio{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.radio input{width:22px;height:22px;accent-color:var(--info);margin-top:2px}
+.radio.sel{border-color:var(--info);background:var(--info-bg)}
+.radio .t{font-size:15.5px;font-weight:700;line-height:1.3}
+.radio .d{font-size:13px;color:var(--ink-2);margin-top:2px;line-height:1.4}
+.days{display:flex;gap:6px;margin-top:10px}
+.days button{flex:1;min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--surface);font-family:inherit;font-size:13.5px;font-weight:700;color:var(--ink-2)}
+.days button.on{background:var(--info);border-color:var(--info);color:#fff}
+.ends{display:flex;gap:8px;margin-top:10px}
+.ends&gt;div{flex:1;background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:10px 12px}
+.ends .k{font-size:12px;color:var(--ink-2);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.ends input,.ends select{margin-top:6px;min-height:44px}
+.wexp{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:12px}
+.wexp p{font-size:13.5px;line-height:1.45;flex:1}
+.save{margin-top:auto;padding-top:12px}
+.btn{min-height:56px;border-radius:16px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+:where(button,input,select,textarea):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:10px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P17 · HU-013/HU-014 · una vez / todos los días / días sueltos + fin o tope (contrato repeat)&lt;/p&gt;
+&lt;div class=&quot;phone&quot; role=&quot;group&quot; aria-label=&quot;Pantalla de creación de actividad del familiar&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:02&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;h1&gt;Nueva actividad&lt;/h1&gt;
+      &lt;button class=&quot;x&quot; type=&quot;button&quot; aria-label=&quot;Cerrar crear actividad&quot;&gt;&lt;svg width=&quot;18&quot; height=&quot;18&quot; viewBox=&quot;0 0 18 18&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M4 4l10 10M14 4L4 14&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+    &lt;/header&gt;
+    &lt;p class=&quot;for&quot;&gt;Para &lt;b&gt;Rosa Jiménez&lt;/b&gt; · hora mostrada en America/Bogota&lt;/p&gt;
+
+    &lt;label for=&quot;tit&quot;&gt;¿Qué va a hacer Rosa?&lt;/label&gt;
+    &lt;input id=&quot;tit&quot; value=&quot;Remedios de la mañana&quot;&gt;
+    &lt;p class=&quot;counter&quot;&gt;Hasta 60 caracteres · 24/60&lt;/p&gt;
+
+    &lt;div class=&quot;duo&quot;&gt;
+      &lt;div&gt;
+        &lt;label for=&quot;fecha&quot;&gt;Fecha de la primera&lt;/label&gt;
+        &lt;input id=&quot;fecha&quot; type=&quot;date&quot; value=&quot;2025-12-19&quot;&gt;
+      &lt;/div&gt;
+      &lt;div&gt;
+        &lt;label for=&quot;hora&quot;&gt;Hora&lt;/label&gt;
+        &lt;input id=&quot;hora&quot; type=&quot;time&quot; value=&quot;08:00&quot;&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;p class=&quot;counter&quot; style=&quot;color:var(--warn);font-weight:600&quot;&gt;Elegiste una fecha pasada: se crea igual, pero Rosa no la verá entre las de hoy.&lt;/p&gt;
+
+    &lt;fieldset&gt;
+      &lt;legend&gt;¿Se repite?&lt;/legend&gt;
+
+      &lt;label class=&quot;radio&quot; for=&quot;r-una&quot;&gt;
+        &lt;input type=&quot;radio&quot; name=&quot;rep&quot; id=&quot;r-una&quot;&gt;
+        &lt;span&gt;&lt;span class=&quot;t&quot;&gt;Una sola vez&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;d&quot;&gt;Solo ese día y hora, sin fin ni tope.&lt;/span&gt;&lt;/span&gt;
+      &lt;/label&gt;
+
+      &lt;label class=&quot;radio sel&quot; for=&quot;r-todos&quot;&gt;
+        &lt;input type=&quot;radio&quot; name=&quot;rep&quot; id=&quot;r-todos&quot; checked&gt;
+        &lt;span&gt;&lt;span class=&quot;t&quot;&gt;Todos los días&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;d&quot;&gt;Se repite cada día hasta su fin o su tope.&lt;/span&gt;&lt;/span&gt;
+      &lt;/label&gt;
+
+      &lt;label class=&quot;radio&quot; for=&quot;r-dias&quot;&gt;
+        &lt;input type=&quot;radio&quot; name=&quot;rep&quot; id=&quot;r-dias&quot;&gt;
+        &lt;span&gt;&lt;span class=&quot;t&quot;&gt;Días sueltos&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;d&quot;&gt;Los días de la semana que elijas, hasta su fin o su tope.&lt;/span&gt;&lt;/span&gt;
+      &lt;/label&gt;
+
+      &lt;div class=&quot;days&quot; role=&quot;group&quot; aria-label=&quot;Días de la semana (se repite en los marcados)&quot;&gt;
+        &lt;button type=&quot;button&quot;&gt;L&lt;/button&gt;&lt;button type=&quot;button&quot;&gt;M&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;on&quot; aria-pressed=&quot;true&quot;&gt;X&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;on&quot; aria-pressed=&quot;true&quot;&gt;J&lt;/button&gt;&lt;button type=&quot;button&quot;&gt;V&lt;/button&gt;&lt;button type=&quot;button&quot;&gt;S&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;on&quot; aria-pressed=&quot;true&quot;&gt;D&lt;/button&gt;
+      &lt;/div&gt;
+
+      &lt;div class=&quot;ends&quot;&gt;
+        &lt;div&gt;
+          &lt;p class=&quot;k&quot;&gt;Termina el&lt;/p&gt;
+          &lt;input type=&quot;date&quot; value=&quot;2026-06-19&quot; aria-label=&quot;Fecha de fin de la serie&quot;&gt;
+        &lt;/div&gt;
+        &lt;div&gt;
+          &lt;p class=&quot;k&quot;&gt;— o — después de&lt;/p&gt;
+          &lt;select aria-label=&quot;Número de repeticiones&quot;&gt;&lt;option&gt;20 repeticiones&lt;/option&gt;&lt;option&gt;50 repeticiones&lt;/option&gt;&lt;option&gt;366 repeticiones (máximo)&lt;/option&gt;&lt;/select&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/fieldset&gt;
+
+    &lt;div class=&quot;wexp&quot;&gt;
+      &lt;svg width=&quot;22&quot; height=&quot;22&quot; viewBox=&quot;0 0 22 22&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;11&quot; cy=&quot;11&quot; r=&quot;9&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.2&quot;/&gt;&lt;path d=&quot;M11 6.5v5.5&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;circle cx=&quot;11&quot; cy=&quot;15.2&quot; r=&quot;1.4&quot; fill=&quot;#1A5EA8&quot;/&gt;&lt;/svg&gt;
+      &lt;p&gt;Toda serie debe tener un fin: fecha límite o número de repeticiones, nunca abierto. Si una hora cae en un hueco del cambio de horario, esa cita se omite y el resto sigue.&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;save&quot;&gt;&lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Crear actividad&lt;/button&gt;&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">12</span><div><h2>Rutina del familiar: lista, aprobación y retiro</h2><p>Estados por texto + forma, decisión de «por aprobar» (HU-017 🔴) y retiro con modal de conservación y Deshacer</p></div></header>
+    <iframe title="Pantalla 12: Rutina del familiar: lista, aprobación y retiro" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 20px 16px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 2px 6px}
+.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.daynav{display:flex;gap:8px;align-items:center;margin:2px 2px 10px}
+.daynav .d{flex:1;font-size:16px;font-weight:800}
+.daynav button{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;font-size:18px;font-family:inherit}
+.act{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:10px}
+.ah{display:flex;gap:10px;align-items:baseline}
+.ah .t{font-size:17px;font-weight:800;line-height:1.3;flex:1}
+.ah .time{font-size:15px;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.st{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;border-radius:999px;padding:4px 10px;margin-top:8px}
+.st-pend{background:var(--info-bg);color:var(--info);border:1.5px solid var(--info)}
+.st-ok{background:var(--ok-bg);color:var(--ok);border:1.5px solid var(--ok)}
+.st-venc{background:var(--warn-bg);color:var(--warn);border:1.5px solid var(--warn)}
+.st-apro{background:var(--ink);color:#fff}
+.by{font-size:13px;color:var(--ink-2);margin-top:6px;line-height:1.45}
+.by b{color:var(--ink)}
+.rowbtns{display:flex;gap:8px;margin-top:10px}
+.btn-sm{flex:1;min-height:48px;border-radius:12px;font-size:15px;font-weight:700;border:none;font-family:inherit;padding:0 10px}
+.b-prim{background:var(--ok);color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.22)}
+.b-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600}
+.b-del{background:var(--surface);color:var(--warn);border:2px solid var(--warn)}
+.new{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--ink);color:#fff;border-radius:16px;min-height:54px;border:none;font-size:16px;font-weight:700;font-family:inherit;width:100%;margin-top:8px}
+.modal{position:absolute;inset:0;background:rgba(20,26,30,.45);display:flex;align-items:flex-end;padding:12px;border-radius:34px}
+.sheet{background:var(--bg);border-radius:22px;padding:18px;width:100%}
+.sheet h2{font-size:20px;line-height:1.35;padding-right:28px}
+.sheet .sub{font-size:15px;color:var(--ink-2);line-height:1.55;margin-top:8px}
+.sheet .sub b{color:var(--ink)}
+.btns{display:flex;gap:10px;margin-top:16px}
+.btn{min-height:54px;border-radius:14px;font-size:16px;font-weight:700;border:none;font-family:inherit}
+.btn-prim{background:var(--ink);color:#fff;flex:1}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);flex:1;font-weight:600}
+.x{float:right;width:42px;height:42px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit}
+.toast{position:absolute;left:14px;right:14px;bottom:18px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:10px;align-items:center;font-size:14.5px;font-weight:600}
+.toast button{background:none;border:none;color:#8fe3b5;font-family:inherit;font-size:14.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;min-height:44px;margin-left:auto}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P17-P19 · rutina en la vista del familiar · estados + «por aprobar» (HU-017, 🔴 espera backend)&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a1&quot;&gt;variante a · lista del día con la actividad por aprobar&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:10&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Volver&quot;&gt;&lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M12 4l-6 6 6 6&quot; fill=&quot;none&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Rutina de Rosa&lt;/h1&gt;
+    &lt;/header&gt;
+
+    &lt;div class=&quot;daynav&quot;&gt;
+      &lt;button type=&quot;button&quot; aria-label=&quot;Día anterior&quot;&gt;‹&lt;/button&gt;
+      &lt;p class=&quot;d&quot;&gt;Viernes 19 de diciembre&lt;/p&gt;
+      &lt;button type=&quot;button&quot; aria-label=&quot;Día siguiente&quot;&gt;›&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;act&quot;&gt;
+      &lt;div class=&quot;ah&quot;&gt;&lt;p class=&quot;t&quot;&gt;Remedios de la mañana&lt;/p&gt;&lt;span class=&quot;time&quot;&gt;8:00&lt;/span&gt;&lt;/div&gt;
+      &lt;span class=&quot;st st-apro&quot;&gt;Por aprobar&lt;/span&gt;
+      &lt;p class=&quot;by&quot;&gt;Rosa la marcó como cumplida a las &lt;b&gt;8:04 a.m.&lt;/b&gt;&lt;/p&gt;
+      &lt;div class=&quot;rowbtns&quot;&gt;
+        &lt;button class=&quot;btn-sm b-prim&quot; type=&quot;button&quot;&gt;Aprobar&lt;/button&gt;
+        &lt;button class=&quot;btn-sm b-sec&quot; type=&quot;button&quot; aria-label=&quot;Marcar como no cumplida&quot;&gt;No la hizo&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;p class=&quot;by&quot; style=&quot;color:var(--ink-2)&quot;&gt;El estado por aprobar espera que tú la revises.&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;act&quot;&gt;
+      &lt;div class=&quot;ah&quot;&gt;&lt;p class=&quot;t&quot;&gt;Desayuno y remedios&lt;/p&gt;&lt;span class=&quot;time&quot;&gt;10:00&lt;/span&gt;&lt;/div&gt;
+      &lt;span class=&quot;st st-ok&quot;&gt;Cumplida · confirmada por la app&lt;/span&gt;
+      &lt;p class=&quot;by&quot;&gt;Confirmada por Rosa a las &lt;b&gt;10:11 a.m.&lt;/b&gt;&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;act&quot;&gt;
+      &lt;div class=&quot;ah&quot;&gt;&lt;p class=&quot;t&quot;&gt;Caminar 30 minutos&lt;/p&gt;&lt;span class=&quot;time&quot;&gt;6:30&lt;/span&gt;&lt;/div&gt;
+      &lt;span class=&quot;st st-venc&quot;&gt;Vencida&lt;/span&gt;
+      &lt;p class=&quot;by&quot;&gt;Sin confirmar. Avisamos por la bitácora.&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;button class=&quot;new&quot; type=&quot;button&quot;&gt;
+      &lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M10 4v12M4 10h12&quot; stroke=&quot;#fff&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;
+      Nueva actividad
+    &lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a2&quot;&gt;variante b · retiro suave: modal + conservación del historial&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a2&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;19:12&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Volver&quot;&gt;&lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M12 4l-6 6 6 6&quot; fill=&quot;none&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Rutina de Rosa&lt;/h1&gt;
+    &lt;/header&gt;
+    &lt;div class=&quot;modal&quot;&gt;
+      &lt;div class=&quot;sheet&quot; role=&quot;dialog&quot; aria-label=&quot;Retirar actividad&quot;&gt;
+        &lt;button class=&quot;x&quot; type=&quot;button&quot; aria-label=&quot;Cerrar&quot;&gt;✕&lt;/button&gt;
+        &lt;h2&gt;Retirar «Caminar 30 minutos»&lt;/h2&gt;
+        &lt;p class=&quot;sub&quot;&gt;Sale de la rutina desde hoy. &lt;b&gt;El pasado queda como historia:&lt;/b&gt; las fechas ya vividas se conservan con su estado y su hora.&lt;/p&gt;
+        &lt;p class=&quot;sub&quot;&gt;Si era repetida, se guarda con el mismo título y Rosa no la ve más. Volver a crearla con el mismo nombre es una actividad nueva.&lt;/p&gt;
+        &lt;div class=&quot;btns&quot;&gt;
+          &lt;button class=&quot;btn btn-sec&quot; type=&quot;button&quot; aria-label=&quot;Dejar la actividad como está&quot;&gt;Dejarla como está&lt;/button&gt;
+          &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Retirar&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;toast&quot; role=&quot;status&quot;&gt;
+      &lt;span&gt;Actividad retirada.&lt;/span&gt;
+      &lt;button type=&quot;button&quot;&gt;Deshacer&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section>
+  <section class="board">
+    <header><span class="n">13</span><div><h2>Bitácora y alerta SOS</h2><p>Bitácora con avance, notas propias y del sistema; alerta SOS recibida con mapa OSM y hora del toque (P20/P22 🔴 esperan Socket.IO/FCM)</p></div></header>
+    <iframe title="Pantalla 13: Bitácora y alerta SOS" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&#x27;es&#x27;&gt;&lt;head&gt;&lt;meta charset=&#x27;utf-8&#x27;&gt;&lt;meta name=&#x27;viewport&#x27; content=&#x27;width=device-width&#x27;&gt;&lt;style&gt;
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E; --sos-deep:#951B14;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,&#x27;Segoe UI&#x27;,Roboto,&#x27;Noto Sans&#x27;,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:2px 20px 16px;overflow:hidden}
+header.top{display:flex;align-items:center;gap:10px;padding:8px 2px 6px}
+.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:24px}
+.sum{display:flex;gap:10px;margin:2px 2px 12px}
+.sum&gt;div{flex:1;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px 12px}
+.sum b{font-size:22px;display:block;font-variant-numeric:tabular-nums}
+.sum small{font-size:12.5px;color:var(--ink-2);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.note{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.note .h{display:flex;gap:8px;align-items:baseline}
+.note .who{font-size:14.5px;font-weight:800}
+.note .when{font-size:13px;color:var(--ink-2);margin-left:auto;font-variant-numeric:tabular-nums}
+.note .txt{font-size:15px;line-height:1.5;margin-top:4px}
+.note .tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--info-bg);color:var(--info)}
+.note .tag.aler{background:var(--warn-bg);color:var(--warn)}
+.note .tag.sys{background:#ECEEF1;color:var(--ink-2)}
+.note .sysline{display:flex;gap:8px;align-items:center}
+.note .sysline svg{flex:none}
+.composer{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px;margin-top:auto}
+.composer textarea{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;font-family:inherit;min-height:66px;color:var(--ink);background:var(--bg)}
+.composer textarea:focus{outline:none;border-color:var(--info)}
+.composer .row{display:flex;gap:10px;align-items:center;margin-top:10px}
+.composer .who{font-size:13px;color:var(--ink-2);flex:1}
+.btn{min-height:50px;border-radius:13px;font-size:15.5px;font-weight:700;border:none;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;padding:0 18px}
+.btn-prim{background:var(--ink);color:#fff}
+.alert{position:absolute;top:0;left:0;right:0;background:var(--sos);color:#fff;border-radius:34px 34px 0 0;padding-top:52px;display:flex;flex-direction:column}
+.alert .in{padding:14px 18px 18px}
+.aha{display:flex;gap:12px;align-items:flex-start}
+.aha h2{font-size:21px;line-height:1.3}
+.aha p{font-size:14.5px;line-height:1.45;margin-top:4px;opacity:.95}
+.aha svg{flex:none;margin-top:3px}
+.who-sos{background:rgba(0,0,0,.16);border-radius:12px;padding:10px 12px;margin-top:12px}
+.who-sos p{font-size:14.5px;font-weight:700;line-height:1.45}
+.who-sos small{font-size:13px;opacity:.85;font-weight:400;display:block;margin-top:2px}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btn-s{flex:1;min-height:56px;border-radius:13px;font-size:15.5px;font-weight:700;border:none;font-family:inherit}
+.b-w{background:#fff;color:var(--sos)}
+.b-o{background:rgba(255,255,255,.14);color:#fff;border:2px solid rgba(255,255,255,.55)}
+.map{flex:1;margin:0}
+.map svg{display:block;width:100%;height:100%}
+.geol{display:flex;gap:10px;align-items:center;background:var(—surface,var(--surface));border:2px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;margin:8px 18px 14px}
+.geol p{font-size:14px;font-weight:600;line-height:1.4;flex:1}
+.geol small{display:block;font-weight:400;color:var(--ink-2)}
+:where(button):focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;p class=&quot;meta&quot;&gt;P20 · bitácora (nota, avance, historial) + P22 · alerta SOS atendida · 🔴 espera Socket.IO/FCM&lt;/p&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a1&quot;&gt;variante a · bitácora de hoy: notas, sistema y avance&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a1&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;18:22&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+      &lt;button class=&quot;back&quot; type=&quot;button&quot; aria-label=&quot;Volver&quot;&gt;&lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M12 4l-6 6 6 6&quot; fill=&quot;none&quot; stroke=&quot;#24313B&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+      &lt;h1&gt;Bitácora de Rosa&lt;/h1&gt;
+    &lt;/header&gt;
+
+    &lt;div class=&quot;sum&quot;&gt;
+      &lt;div&gt;&lt;b&gt;3/5&lt;/b&gt;&lt;small&gt;Confirmadas&lt;/small&gt;&lt;/div&gt;
+      &lt;div&gt;&lt;b&gt;1&lt;/b&gt;&lt;small&gt;Por aprobar&lt;/small&gt;&lt;/div&gt;
+      &lt;div&gt;&lt;b&gt;1&lt;/b&gt;&lt;small&gt;Sin confirmar&lt;/small&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;note&quot;&gt;
+      &lt;div class=&quot;h&quot;&gt;&lt;p class=&quot;who&quot;&gt;Rosa&lt;/p&gt;&lt;span class=&quot;tag sys&quot;&gt;Sistema&lt;/span&gt;&lt;p class=&quot;when&quot;&gt;10:11 a.m.&lt;/p&gt;&lt;/div&gt;
+      &lt;div class=&quot;sysline&quot;&gt;
+        &lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;10&quot; cy=&quot;10&quot; r=&quot;8&quot; fill=&quot;none&quot; stroke=&quot;#1B6B43&quot; stroke-width=&quot;2.2&quot;/&gt;&lt;path d=&quot;M6.5 10.5l2.5 2.5 4.5-5.5&quot; fill=&quot;none&quot; stroke=&quot;#1B6B43&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;
+        &lt;p class=&quot;txt&quot; style=&quot;font-weight:700&quot;&gt;Confirmó «Desayuno y remedios».&lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;note&quot;&gt;
+      &lt;div class=&quot;h&quot;&gt;&lt;p class=&quot;who&quot;&gt;Rosa&lt;/p&gt;&lt;span class=&quot;tag&quot; style=&quot;background:var(--info-bg);color:var(--info)&quot;&gt;Nota&lt;/span&gt;&lt;p class=&quot;when&quot;&gt;10:15 a.m.&lt;/p&gt;&lt;/div&gt;
+      &lt;p class=&quot;txt&quot;&gt;Hoy probé el pan de la tienda que me trajo Esteban. Me gustó mucho.&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;note&quot;&gt;
+      &lt;div class=&quot;h&quot;&gt;&lt;p class=&quot;who&quot;&gt;Rosa&lt;/p&gt;&lt;span class=&quot;tag sys&quot;&gt;Sistema&lt;/span&gt;&lt;p class=&quot;when&quot;&gt;6:35 a.m.&lt;/p&gt;&lt;/div&gt;
+      &lt;div class=&quot;sysline&quot;&gt;
+        &lt;svg width=&quot;20&quot; height=&quot;20&quot; viewBox=&quot;0 0 20 20&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M10 3l10 17H0z&quot; fill=&quot;none&quot; stroke=&quot;#A2570B&quot; stroke-width=&quot;2.2&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;
+        &lt;p class=&quot;txt&quot; style=&quot;font-weight:700&quot;&gt;No confirmó «Caminar 30 minutos».&lt;/p&gt;
+      &lt;/div&gt;
+      &lt;p class=&quot;txt&quot; style=&quot;font-size:13.5px;color:var(--ink-2)&quot;&gt;Aviso enviado a todos los cuidadores conectados. | 🔴 El aviso en vivo espera backend (R2).&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;composer&quot;&gt;
+      &lt;textarea placeholder=&quot;Escribí una nota de hoy por Rosa…&quot; aria-label=&quot;Nueva nota de la bitácora&quot;&gt;&lt;/textarea&gt;
+      &lt;div class=&quot;row&quot;&gt;
+        &lt;p class=&quot;who&quot;&gt;Cómo Esteban Trujillo · cuidador principal&lt;/p&gt;
+        &lt;button class=&quot;btn btn-prim&quot; type=&quot;button&quot;&gt;Guardar nota&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;label class=&quot;ql&quot; for=&quot;a2&quot;&gt;variante b · una SOS llega: atender o avisar ya (🔴 espera backend)&lt;/label&gt;
+&lt;div class=&quot;phone&quot; id=&quot;a2&quot; style=&quot;--tw:0&quot;&gt;
+  &lt;div class=&quot;status&quot;&gt;&lt;span&gt;16:21&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;▮▮▮ ⌁&lt;/span&gt;&lt;/div&gt;
+  &lt;div style=&quot;flex:1;display:flex;flex-direction:column;background:var(--bg);position:relative&quot;&gt;
+    &lt;div style=&quot;display:flex;flex-direction:column;flex:1&quot;&gt;
+      &lt;div class=&quot;alert&quot;&gt;
+        &lt;div class=&quot;in&quot;&gt;
+          &lt;div class=&quot;aha&quot;&gt;
+            &lt;svg width=&quot;40&quot; height=&quot;40&quot; viewBox=&quot;0 0 40 40&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M20 5l26 40H-6z&quot; style=&quot;display:none&quot;/&gt;&lt;circle cx=&quot;20&quot; cy=&quot;20&quot; r=&quot;17&quot; fill=&quot;none&quot; stroke=&quot;#fff&quot; stroke-width=&quot;3&quot;/&gt;&lt;path d=&quot;M20 10v12&quot; stroke=&quot;#fff&quot; stroke-width=&quot;3.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;circle cx=&quot;20&quot; cy=&quot;28.4&quot; r=&quot;2.4&quot; fill=&quot;#fff&quot;/&gt;&lt;/svg&gt;
+            &lt;div&gt;
+              &lt;p style=&quot;text-transform:uppercase;letter-spacing:.09em;font-size:12.5px;font-weight:800;opacity:.9&quot;&gt;Alerta SOS enviada&lt;/p&gt;
+              &lt;h2&gt;Botón SOS de  Rosa&lt;/h2&gt;
+              &lt;p&gt;Se mantuvo presionado 3 segundos y salió con su ubicación.&lt;/p&gt;
+            &lt;/div&gt;
+          &lt;/div&gt;
+          &lt;div class=&quot;who-sos&quot;&gt;
+            &lt;p&gt;Rosa Jiménez · 75 años&lt;/p&gt;
+            &lt;small&gt;Alerta tomada hoy 4:20 p.m. · hora del toque, no la de la entrega&lt;/small&gt;
+          &lt;/div&gt;
+          &lt;div class=&quot;btns&quot;&gt;
+            &lt;button class=&quot;btn-s b-w&quot; type=&quot;button&quot;&gt;Ya atendí&lt;/button&gt;
+            &lt;button class=&quot;btn-s b-o&quot; type=&quot;button&quot;&gt;Llamar a Rosa&lt;/button&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div class=&quot;map&quot; role=&quot;img&quot; aria-label=&quot;Mapa con la ubicación de Rosa. Teselas de OpenStreetMap en la app real.&quot;&gt;
+        &lt;svg viewBox=&quot;0 0 390 420&quot; preserveAspectCatio=&quot;xMidYMid slice&quot; style=&quot;height:100%&quot;&gt;
+          &lt;rect width=&quot;390&quot; height=&quot;420&quot; fill=&quot;#EAE6DA&quot;/&gt;
+          &lt;path d=&quot;M0 90 L390 60 M0 190 L390 170 M0 300 L390 280 M0 390 L390 370&quot; stroke=&quot;#CFC9BC&quot; stroke-width=&quot;10&quot;/&gt;
+          &lt;path d=&quot;M70 0 L60 420 M170 0 L160 420 M280 0 L270 420&quot; stroke=&quot;#CFC9BC&quot; stroke-width=&quot;12&quot;/&gt;
+          &lt;path d=&quot;M0 90 L390 60&quot; stroke=&quot;#F5F2EA&quot; stroke-width=&quot;6&quot;/&gt;
+          &lt;path d=&quot;M70 0 L60 420&quot; stroke=&quot;#F5F2EA&quot; stroke-width=&quot;7&quot;/&gt;
+          &lt;rect x=&quot;180&quot; y=&quot;200&quot; width=&quot;60&quot; height=&quot;44&quot; rx=&quot;4&quot; fill=&quot;#DEDACD&quot;/&gt;
+          &lt;rect x=&quot;90&quot; y=&quot;220&quot; width=&quot;50&quot; height=&quot;40&quot; rx=&quot;4&quot; fill=&quot;#DEDACD&quot;/&gt;
+          &lt;circle cx=&quot;235&quot; cy=&quot;238&quot; r=&quot;26&quot; fill=&quot;#B3261E&quot; opacity=&quot;.16&quot;/&gt;
+          &lt;circle cx=&quot;235&quot; cy=&quot;238&quot; r=&quot;13&quot; fill=&quot;#B3261E&quot;/&gt;
+          &lt;circle cx=&quot;235&quot; cy=&quot;238&quot; r=&quot;4.5&quot; fill=&quot;#fff&quot;/&gt;
+          &lt;text x=&quot;20&quot; y=&quot;404&quot; font-size=&quot;13&quot; fill=&quot;#6B6F72&quot; font-family=&quot;system-ui&quot;&gt;Teselas de OpenStreetMap · react-native-maps en la app real&lt;/text&gt;
+        &lt;/svg&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;geol&quot;&gt;
+        &lt;svg width=&quot;26&quot; height=&quot;26&quot; viewBox=&quot;0 0 26 26&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M13 2a8 8 0 0 1 8 8c0 6-8 14-8 14S5 16 5 10a8 8 0 0 1 8-8z&quot; fill=&quot;none&quot; stroke=&quot;#1A5EA8&quot; stroke-width=&quot;2.4&quot;/&gt;&lt;circle cx=&quot;13&quot; cy=&quot;10&quot; r=&quot;2.8&quot; fill=&quot;#1A5EA8&quot;/&gt;&lt;/svg&gt;
+        &lt;p&gt;Ubicación del toque: &lt;b&gt;Cra 15 # 88‑32, Bogotá&lt;/b&gt;&lt;small&gt; coarse si el GPS no llegó · GPS exacto en el momento de la alerta (HU-027, 🔴)&lt;/small&gt;&lt;/p&gt;
+        &lt;button class=&quot;btn&quot; type=&quot;button&quot; style=&quot;background:var(--ink);color:#fff;min-height:46px&quot; aria-label=&quot;Abrir la ubicación en el mapa del teléfono&quot;&gt;Abrir&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;" style="width:390px;height:844px;border:0"></iframe>
+  </section></main>
+</body>
+</html>
