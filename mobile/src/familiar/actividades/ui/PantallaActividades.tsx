@@ -1,0 +1,472 @@
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ReactElement } from 'react';
+import type { EstadoActividades } from './useActividades';
+import type { Actividad } from '../datos/puertoActividades';
+import { horaDePared } from '../dominio/hora';
+import { colores, espaciado, radio, tipografia, toque } from '../../tema';
+
+/**
+ * Pantalla P18 · rutina del día del familiar (HU-016 + HU-018). El estado
+ * lo lleva el gancho (`useActividades`): la rutina llega tal cual del
+ * servidor con SU `date` y SU orden, y nada se agrega ni reordena acá
+ * (RG-2). El retiro es SUAVE (HU-016): el modal lo confirma y el 204 deja
+ * el pasado como historia; la lista se recarga DEL SERVIDOR y el aviso es
+ * un texto fijo del estado, no una interpretación del código (RG-4, RG-2).
+ * Las acciones de aprobación (P19) viven en su propio slice.
+ */
+export interface PropsPantallaActividades {
+  /** El encabezado: de qué adulto mayor es esta rutina. */
+  nombreSenior: string;
+  estado: EstadoActividades;
+  /** RG-4: la ÚNICA salida del error. */
+  alReintentar(): void;
+  /** Regreso al panel. */
+  alRegresar(): void;
+  /** P17a: abrir el formulario de creación. */
+  alCrear(): void;
+  /** P17b: abrir el formulario de edición de una actividad. */
+  alEditar(actividad: Actividad): void;
+  /** El toque CONFIRMADO del retiro: el gancho manda el DELETE. */
+  alRetirarConfirmado(activityId: string): void;
+}
+
+const ETIQUETA_DE_ESTADO: Record<Actividad['status'], string> = {
+  PENDING_APPROVAL: 'Por aprobar',
+  APPROVED: 'Aprobada',
+  REJECTED: 'Rechazada',
+};
+
+const COLOR_DE_ESTADO = {
+  PENDING_APPROVAL: { fondo: colores.avisoFondo, tinta: colores.aviso },
+  APPROVED: { fondo: colores.exitoFondo, tinta: colores.exito },
+  REJECTED: { fondo: colores.avisoFondo, tinta: colores.aviso },
+} as const;
+
+export function PantallaActividades({
+  nombreSenior,
+  estado,
+  alReintentar,
+  alRegresar,
+  alCrear,
+  alEditar,
+  alRetirarConfirmado,
+}: PropsPantallaActividades): ReactElement | null {
+  const [porRetirar, setPorRetirar] = useState<Actividad | null>(null);
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: nada de una rutina que mienta; el navegador va al login.
+    return null;
+  }
+
+  if (estado.tipo === 'cargando') {
+    return (
+      <View style={estilos.pantalla}>
+        <Encabezado nombreSenior={nombreSenior} alRegresar={alRegresar} />
+        <Text style={estilos.estado} allowFontScaling>
+          Mirando la rutina de {(nombreSenior.split(' ')[0] ?? nombreSenior)}...
+        </Text>
+      </View>
+    );
+  }
+
+  if (estado.tipo === 'error') {
+    return (
+      <View style={estilos.pantalla}>
+        <Encabezado nombreSenior={nombreSenior} alRegresar={alRegresar} />
+        <View style={estilos.cuerpoDeEstado}>
+          <Text style={[estilos.estado, estilos.textoAviso]} accessibilityRole="alert" allowFontScaling>
+            {estado.mensaje}
+          </Text>
+          <Pressable
+            style={estilos.botonPrincipal}
+            accessibilityRole="button"
+            accessibilityLabel="Volver a intentar"
+            accessibilityHint="Vuelve a pedir la rutina al servidor"
+            onPress={alReintentar}
+          >
+            <Text style={estilos.textoBotonPrincipal} allowFontScaling>
+              Volver a intentar
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  const fechaDelDia = estado.fecha;
+  const conAviso = estado.aviso === 'actividadRetirada';
+
+  return (
+    <View style={estilos.pantalla}>
+      <Encabezado nombreSenior={nombreSenior} alRegresar={alRegresar} />
+
+      <ScrollView contentContainerStyle={estilos.contenido}>
+        {conAviso ? (
+          <Text style={estilos.avisoRetiro} accessibilityRole="status" allowFontScaling>
+            Actividad retirada. Sale de la rutina desde hoy; el pasado queda como historia.
+          </Text>
+        ) : null}
+
+        <Text style={estilos.contadorDia} allowFontScaling accessibilityLabel={`Fecha del día: ${fechaDelDia}`}>
+          La rutina del día {fechaDelDia}
+        </Text>
+
+        {estado.actividades.length === 0 ? (
+          <View style={estilos.cuerpoDeEstado}>
+            <Text style={estilos.estado} allowFontScaling>
+              No hay actividades para este día.
+            </Text>
+            <Pressable
+              style={estilos.botonPrincipal}
+              accessibilityRole="button"
+              accessibilityLabel="Nueva actividad"
+              accessibilityHint="Abre el formulario para crear la primera actividad del día"
+              onPress={alCrear}
+            >
+              <Text style={estilos.textoBotonPrincipal} allowFontScaling>
+                Nueva actividad
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          estado.actividades.map(actividad => (
+            <TarjetaDeActividad
+              key={actividad.id}
+              actividad={actividad}
+              alEditar={() => alEditar(actividad)}
+              alPedirRetiro={() => setPorRetirar(actividad)}
+            />
+          ))
+        )}
+      </ScrollView>
+
+      {estado.actividades.length > 0 ? (
+        <Pressable
+          style={estilos.botonFlotante}
+          accessibilityRole="button"
+          accessibilityLabel="Nueva actividad"
+          accessibilityHint="Abre el formulario de creación en hora de pared sin zona"
+          onPress={alCrear}
+        >
+          <Text style={estilos.textoBotonPrincipal} allowFontScaling>
+            Nueva actividad
+          </Text>
+        </Pressable>
+      ) : null}
+
+      <Modal
+        visible={porRetirar !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPorRetirar(null)}
+      >
+        <View style={estilos.fondoModal}>
+          <View
+            style={estilos.hoja}
+            accessibilityRole="dialog"
+            accessibilityLabel={porRetirar === null ? undefined : 'Retirar actividad'}
+          >
+            <Text style={estilos.tituloModal} accessibilityRole="header" allowFontScaling>
+              Retirar «{porRetirar?.title ?? ''}»
+            </Text>
+            <Text style={estilos.textoModal} allowFontScaling>
+              Sale de la rutina desde hoy. <Text style={estilos.textoModalFuerte}>El pasado queda como historia:</Text> las
+              fechas ya vividas se conservan con su estado y su hora.
+            </Text>
+            <Text style={estilos.textoModal} allowFontScaling>
+              Si era repetida, se guarda con el mismo título. Volver a crearla con el mismo nombre es una actividad nueva.
+            </Text>
+            <View style={estilos.filasModal}>
+              <Pressable
+                style={[estilos.botonModal, estilos.botonModalSecundario]}
+                accessibilityRole="button"
+                accessibilityLabel="Dejar la actividad como está"
+                onPress={() => setPorRetirar(null)}
+              >
+                <Text style={estilos.textoBotonSecundario} allowFontScaling>
+                  Dejarla como está
+                </Text>
+              </Pressable>
+              <Pressable
+                style={estilos.botonModal}
+                accessibilityRole="button"
+                accessibilityLabel="Retirar"
+                accessibilityHint="El 204 marca el retiro suave; el pasado queda conservado"
+                onPress={() => {
+                  if (porRetirar !== null) {
+                    alRetirarConfirmado(porRetirar.id);
+                  }
+                  setPorRetirar(null);
+                }}
+              >
+                <Text style={estilos.textoBotonPrincipal} allowFontScaling>
+                  Retirar
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+function Encabezado({ nombreSenior, alRegresar }: { nombreSenior: string; alRegresar(): void }): ReactElement {
+  return (
+    <View style={estilos.encabezado}>
+      <Pressable
+        style={estilos.regreso}
+        accessibilityRole="button"
+        accessibilityLabel="Volver"
+        accessibilityHint="Regresa al panel del familiar"
+        onPress={alRegresar}
+      >
+        <Text style={estilos.letraRegreso} allowFontScaling>
+          ‹
+        </Text>
+      </Pressable>
+      <Text style={estilos.titulo} accessibilityRole="header" allowFontScaling>
+        Rutina de {nombreSenior}
+      </Text>
+    </View>
+  );
+}
+
+function TarjetaDeActividad({
+  actividad,
+  alEditar,
+  alPedirRetiro,
+}: {
+  actividad: Actividad;
+  alEditar(): void;
+  alPedirRetiro(): void;
+}): ReactElement {
+  const pared = horaDePared(actividad.scheduledAt, actividad.timezone);
+  const hora = pared.slice(11, 16);
+  const paleta = COLOR_DE_ESTADO[actividad.status];
+  const cumplida = actividad.completedAt !== undefined;
+  const etiquetaDeEstado = cumplida
+    ? `Cumplida a las ${horaDePared(actividad.completedAt as string, actividad.timezone).slice(11, 16)}`
+    : ETIQUETA_DE_ESTADO[actividad.status];
+
+  return (
+    <View style={estilos.tarjeta}>
+      <View style={estilos.cabezaDeTarjeta}>
+        <Text style={estilos.tituloDeTarjeta} allowFontScaling>
+          {actividad.title}
+        </Text>
+        <Text style={estilos.horaDeTarjeta} allowFontScaling>
+          {hora}
+        </Text>
+      </View>
+      <Text style={[estilos.chipDeEstado, { backgroundColor: paleta.fondo, color: paleta.tinta }]} allowFontScaling>
+        {etiquetaDeEstado}
+      </Text>
+      <View style={estilos.filaDeBotones}>
+        <Pressable
+          style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaPrimario]}
+          accessibilityRole="button"
+          accessibilityLabel={`Editar ${actividad.title}`}
+          accessibilityHint="Abre el formulario con los valores de pared que guardó el servidor"
+          onPress={alEditar}
+        >
+          <Text style={estilos.textoBotonPrincipal} allowFontScaling>
+            Editar
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaSecundario]}
+          accessibilityRole="button"
+          accessibilityLabel={`Retirar ${actividad.title}`}
+          accessibilityHint="Sale de la rutina desde hoy; el pasado queda como historia"
+          onPress={alPedirRetiro}
+        >
+          <Text style={estilos.textoBotonSecundario} allowFontScaling>
+            Retirar
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  pantalla: {
+    flex: 1,
+    backgroundColor: colores.fondo,
+    padding: espaciado.lg,
+    gap: espaciado.sm,
+  },
+  encabezado: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaciado.sm,
+  },
+  regreso: {
+    minHeight: toque.minimo,
+    minWidth: toque.minimo,
+    borderRadius: radio.chico,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colores.linea,
+    backgroundColor: colores.superficie,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  letraRegreso: {
+    fontSize: tipografia.titulo,
+    color: colores.tinta,
+  },
+  titulo: {
+    fontSize: tipografia.titulo,
+    fontWeight: '700',
+    color: colores.tinta,
+    flex: 1,
+  },
+  contenido: {
+    gap: espaciado.md,
+    paddingBottom: espaciado.xxl,
+  },
+  estado: {
+    fontSize: tipografia.cuerpo,
+    color: colores.tintaSecundaria,
+  },
+  textoAviso: {
+    color: colores.aviso,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  cuerpoDeEstado: {
+    padding: espaciado.xl,
+    gap: espaciado.md,
+    alignItems: 'center',
+  },
+  contadorDia: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.tintaSecundaria,
+  },
+  avisoRetiro: {
+    fontSize: tipografia.cuerpoSecundario,
+    fontWeight: '700',
+    color: colores.exito,
+    backgroundColor: colores.exitoFondo,
+    borderRadius: radio.chico,
+    padding: espaciado.md,
+  },
+  tarjeta: {
+    backgroundColor: colores.superficie,
+    borderRadius: radio.chico,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colores.linea,
+    padding: espaciado.md,
+    gap: espaciado.sm,
+  },
+  cabezaDeTarjeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaciado.sm,
+  },
+  tituloDeTarjeta: {
+    flex: 1,
+    fontSize: tipografia.cuerpo,
+    fontWeight: '700',
+    color: colores.tinta,
+  },
+  horaDeTarjeta: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.tintaSecundaria,
+  },
+  chipDeEstado: {
+    alignSelf: 'flex-start',
+    fontSize: 13,
+    fontWeight: '700',
+    borderRadius: radio.chico,
+    paddingHorizontal: espaciado.sm,
+  },
+  filaDeBotones: {
+    flexDirection: 'row',
+    gap: espaciado.sm,
+  },
+  botonDeTarjeta: {
+    flex: 1,
+    minHeight: toque.minimo,
+    borderRadius: radio.chico,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  botonDeTarjetaPrimario: {
+    backgroundColor: colores.tinta,
+  },
+  botonDeTarjetaSecundario: {
+    backgroundColor: colores.superficie,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colores.tinta,
+  },
+  textoBotonPrincipal: {
+    fontSize: tipografia.cuerpo,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  textoBotonSecundario: {
+    fontSize: tipografia.cuerpo,
+    fontWeight: '700',
+    color: colores.tinta,
+  },
+  botonPrincipal: {
+    minHeight: toque.minimo,
+    borderRadius: radio.grande,
+    backgroundColor: colores.tinta,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  botonFlotante: {
+    minHeight: toque.minimo,
+    borderRadius: radio.grande,
+    backgroundColor: colores.tinta,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fondoModal: {
+    flex: 1,
+    backgroundColor: 'rgba(36, 49, 59, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  hoja: {
+    backgroundColor: colores.superficie,
+    borderTopLeftRadius: radio.grande,
+    borderTopRightRadius: radio.grande,
+    padding: espaciado.xl,
+    gap: espaciado.md,
+  },
+  tituloModal: {
+    fontSize: tipografia.titulo,
+    fontWeight: '700',
+    color: colores.tinta,
+  },
+  textoModal: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.tintaSecundaria,
+  },
+  textoModalFuerte: {
+    color: colores.tinta,
+    fontWeight: '700',
+  },
+  filasModal: {
+    flexDirection: 'row',
+    gap: espaciado.sm,
+    marginTop: espaciado.sm,
+  },
+  botonModal: {
+    flex: 1,
+    minHeight: toque.minimo,
+    borderRadius: radio.grande,
+    backgroundColor: colores.tinta,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  botonModalSecundario: {
+    backgroundColor: colores.superficie,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colores.tinta,
+  },
+});
