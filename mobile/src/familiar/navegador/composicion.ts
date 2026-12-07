@@ -14,6 +14,8 @@ import { crearAutenticacion, type PuertoAutenticacion } from '../auth/datos/aute
 import { crearPerfiles, type PuertoPerfiles } from '../perfiles/datos/perfilesApi';
 import { crearPairing, type PuertoPairing } from '../pairing/datos/pairingApi';
 import { crearRed, type PuertoRed } from '../perfiles/datos/redApi';
+import { crearActividades } from '../actividades/datos/actividadesApi';
+import type { PuertoActividades } from '../actividades/datos/puertoActividades';
 import type { Programador, Reloj } from '../auth/ui/useCuentaRegresiva';
 
 /**
@@ -75,6 +77,13 @@ export const PAIRING: PuertoPairing = crearPairing(cliente);
  * HU-005 + HU-011 y el desvincular de HU-012).
  */
 export const RED: PuertoRed = crearRed(cliente);
+
+/**
+ * P18: las actividades de un perfil usan el MISMO cliente con el Bearer de
+ * la sesión (`docs/activities-api.md`, HU-013/HU-014/HU-015/HU-016 y la
+ * rutina de HU-018 que comparten las dos apps).
+ */
+export const ACTIVIDADES: PuertoActividades = crearActividades(cliente);
 
 /** Los dos tics del estado bloqueado (S8): sistema en producción, dobles en test. */
 export const RELOJ: Reloj = { ahora: () => Date.now() };

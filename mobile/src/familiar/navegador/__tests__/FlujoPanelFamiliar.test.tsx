@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react-nativ
 import { clienteMemoria } from '../../auth/__tests__/soporte';
 import { crearPerfiles } from '../../perfiles/datos/perfilesApi';
 import { crearRed } from '../../perfiles/datos/redApi';
+import { crearActividades } from '../../actividades/datos/actividadesApi';
 import type { PerfilSenior, PuertoPerfiles } from '../../perfiles/datos/puertoPerfiles';
 import { FlujoPanelFamiliar, type PropsFlujoPanelFamiliar } from '../FlujoPanelFamiliar';
 
@@ -24,6 +25,7 @@ let memoria: ReturnType<typeof clienteMemoria>;
 let alSesionVencida: jest.Mock;
 let puertos: PuertoPerfiles;
 let red: ReturnType<typeof crearRed>;
+let gustosActividades: ReturnType<typeof crearActividades>;
 
 beforeEach(() => {
   memoria = clienteMemoria();
@@ -31,10 +33,11 @@ beforeEach(() => {
   alSesionVencida = jest.fn();
   puertos = crearPerfiles(memoria.cliente);
   red = crearRed(memoria.cliente);
+  gustosActividades = crearActividades(memoria.cliente);
 });
 
 function props(): PropsFlujoPanelFamiliar {
-  return { perfiles: puertos, red, alSesionVencida };
+  return { perfiles: puertos, red, actividades: gustosActividades, alSesionVencida };
 }
 
 function listarPedidos(): number {
@@ -272,5 +275,89 @@ describe('panel ⇄ desvinculación del dispositivo (P9 · HU-012)', () => {
     expect(
       screen.queryByRole('button', { name: 'Desvincular el dispositivo de Rosa Pérez' }),
     ).toBeNull();
+  }, 15_000);
+});
+
+describe('panel ⇄ rutina (P18 · HU-016/HU-018)', () => {
+  it('la tarjeta abre la rutina del día, que pide SIN ?date y muestra SU día', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: `Ver la rutina de ${ROSA.fullName}` })).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: `Ver la rutina de ${ROSA.fullName}` }));
+
+    expect(await screen.findByText('La rutina del día 2026-03-14')).toBeTruthy();
+    expect(
+      memoria.pedidos.some(
+        pedido =>
+          pedido.metodo === 'GET' &&
+          pedido.url === `/api/seniors/${ROSA.id}/activities` &&
+          !/date=/.test(pedido.url),
+      ),
+    ).toBe(true);
+  }, 15_000);
+
+  it('Nueva actividad abre el formulario de crear; el éxito vuelve al listado y RECARGA del servidor', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+    fireEvent.press(await screen.findByText('Nueva actividad'));
+    expect(screen.getByRole('header', { name: 'Nueva actividad' })).toBeTruthy();
+
+    memoria.responder(`POST /api/seniors/${ROSA.id}/activities`, 201, {
+      activity: {
+        id: '6710f2a41b2c3d4e5f607182',
+        seniorId: ROSA.id,
+        title: 'Remedios de la mañana',
+        scheduledAt: '2026-03-15T13:00:00.000Z',
+        timezone: ROSA.timezone,
+        status: 'PENDING_APPROVAL',
+        createdBy: '507f1f77bcf86cd799439012',
+        createdAt: '2026-03-14T10:00:00.000Z',
+        updatedAt: '2026-03-14T10:00:00.000Z',
+      },
+      warnings: [],
+    });
+
+    fireEvent.changeText(screen.getByLabelText('Título de la actividad para Rosa Pérez'), 'Remedios de la mañana');
+    fireEvent.changeText(screen.getByLabelText('Fecha de la primera actividad'), '2026-03-15');
+    fireEvent.changeText(screen.getByLabelText('Hora de la actividad'), '08:00');
+    fireEvent.press(screen.getByLabelText('Crear actividad'));
+
+    // El éxito remonta la RUTINA (no se agrega nada a mano): el listado
+    // vuelve a preguntar al servidor.
+    await waitFor(() =>
+      expect(
+        memoria.pedidos.filter(
+          pedido => pedido.metodo === 'GET' && pedido.url === `/api/seniors/${ROSA.id}/activities`,
+        ).length,
+      ).toBeGreaterThanOrEqual(2),
+    );
+  }, 15_000);
+
+  it('un 401 de la rutina cierra la sesión por medio del navegador — S12', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.usarSesion({ token: 'jwt-que-dejaba-de-valer' });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 401, {
+      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+
+    await waitFor(() => expect(alSesionVencida).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('header', { name: `Rutina de ${ROSA.fullName}` })).toBeNull();
   }, 15_000);
 });

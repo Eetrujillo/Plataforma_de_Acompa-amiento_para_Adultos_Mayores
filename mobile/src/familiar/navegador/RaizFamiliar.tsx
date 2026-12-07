@@ -18,6 +18,7 @@ import {
   leerSesion,
 } from './composicion';
 import { FlujoPanelFamiliar } from './FlujoPanelFamiliar';
+import { ACTIVIDADES } from './composicion';
 import { FlujoQrVinculacion } from './FlujoQrVinculacion';
 import type { PerfilSenior } from '../perfiles/datos/puertoPerfiles';
 import { PantallaLoginFamiliar } from '../auth/ui/PantallaLoginFamiliar';
@@ -116,6 +117,7 @@ export function RaizFamiliar(): ReactElement {
         <FlujoPanelFamiliar
           perfiles={PERFILES}
           red={RED}
+          actividades={ACTIVIDADES}
           alSesionVencida={cerrarSesionYVolverAlLogin}
           alEmitirQr={setPerfilAVincular}
         />

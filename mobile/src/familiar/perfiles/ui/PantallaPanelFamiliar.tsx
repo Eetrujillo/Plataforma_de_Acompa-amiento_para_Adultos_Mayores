@@ -33,6 +33,8 @@ export interface PropsPanelFamiliar {
    * exigen vínculo `ACTIVE` del cuidador, no el teléfono vinculado del senior.
    */
   alVerRed?(perfil: PerfilSenior): void;
+  /** P18: abrir la rutina del día de este perfil. */
+  alAbrirRutina?(perfil: PerfilSenior): void;
   /**
    * P9 · HU-012: entrada a la desvinculación del DISPOSITIVO del perfil
    * (RF-9.1/9.2). Sólo se ofrece para un perfil ya `LINKED`: un perfil
@@ -49,6 +51,7 @@ export function PantallaPanelFamiliar({
   alEmitirQr,
   alVerRed,
   alDesvincularDispositivo,
+  alAbrirRutina,
 }: PropsPanelFamiliar): ReactElement | null {
   if (estado.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador va al login.
@@ -83,6 +86,7 @@ export function PantallaPanelFamiliar({
               {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
               {...(alVerRed === undefined ? {} : { alVerRed })}
               {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
+              {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
             />
           ))}
           <Pressable
@@ -167,11 +171,14 @@ function Tarjeta({
   alEmitirQr,
   alVerRed,
   alDesvincularDispositivo,
+  alAbrirRutina,
 }: {
   perfil: PerfilSenior;
   alRefrescarPerfil(id: string): void;
   alEmitirQr?(perfil: PerfilSenior): void;
   alVerRed?(perfil: PerfilSenior): void;
+  /** P18: abrir la rutina del día de este perfil. */
+  alAbrirRutina?(perfil: PerfilSenior): void;
   alDesvincularDispositivo?(perfil: PerfilSenior): void;
 }): ReactElement {
   const pendiente = perfil.linkStatus !== 'LINKED';
@@ -223,6 +230,19 @@ function Tarjeta({
         >
           <Text style={estilos.textoChico} allowFontScaling>
             Red de cuidadores
+          </Text>
+        </Pressable>
+      ) : null}
+      {alAbrirRutina !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Ver la rutina de ${perfil.fullName}`}
+          accessibilityHint="Abre la rutina del día de este perfil, con crear, editar y retirar"
+          onPress={() => alAbrirRutina(perfil)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Ver rutina
           </Text>
         </Pressable>
       ) : null}
