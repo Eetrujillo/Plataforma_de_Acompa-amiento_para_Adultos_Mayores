@@ -7,6 +7,7 @@ import type { SeniorsDependencies } from './modules/seniors/index.ts';
 import { buildPairingRouter } from './modules/pairing/index.ts';
 import type { PairingDependencies } from './modules/pairing/index.ts';
 import { errorHandler } from './shared/middlewares/errorHandler.ts';
+import { verifyEmailPageHandler } from './modules/auth/infrastructure/VerifyEmailPage.ts';
 
 export type { AuthDependencies } from './modules/auth/index.ts';
 export type { SeniorsDependencies } from './modules/seniors/index.ts';
@@ -37,6 +38,9 @@ export function buildApp(
   app.use(express.json({ limit: '100kb' }));
 
   app.use('/api/auth', buildAuthRouter(deps));
+  // HU-002: la página destino del enlace del correo (`${APP_URL}/verify-email?token=...`).
+  // El GET nunca confirma: la página sólo ofrece el botón que llama a la API.
+  app.get('/verify-email', verifyEmailPageHandler);
   // HU-005/HU-007: el router de seniors lleva siempre sesión + rol CAREGIVER;
   // el guard de sesión sale del módulo auth con las mismas dependencias.
   app.use('/api/seniors', buildSeniorsRouter({ ...deps, requireSession: buildSessionGuard(deps) }));

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P2 · Registro (HU-001) — App del familiar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
+.screen{flex:1;display:flex;flex-direction:column;padding:4px 24px 16px;overflow:hidden}
+h1{font-size:28px;line-height:1.3;margin:2px 0 4px}
+.sub{font-size:16px;color:var(--ink-2);line-height:1.45;margin-bottom:14px}
+label{display:block;font-size:14px;font-weight:700;color:var(--ink-2);margin:12px 2px 6px;letter-spacing:.01em}
+input,select{width:100%;height:52px;border-radius:14px;background:var(--surface);border:2px solid var(--line);padding:0 14px;font-size:17px;font-family:inherit;color:var(--ink)}
+input:focus,select:focus{outline:none;border-color:var(--info)}
+.hint{font-size:13px;color:var(--ink-2);margin:5px 2px 0}
+.err{font-size:14px;color:var(--warn);font-weight:600;margin:5px 2px 0}
+input.bad{border-color:var(--warn)}
+.phone-field{display:flex;gap:10px}
+.phone-field input{flex:1}
+.terms{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px}
+.terms input[type=checkbox]{width:26px;height:26px;accent-color:var(--ok);flex:none;margin-top:1px}
+.terms label{margin:0;font-weight:600;font-size:15px;line-height:1.4}
+.terms a{color:var(--info);font-weight:700}
+.btn{min-height:56px;border-radius:16px;font-size:18px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
+.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.btn-prim[disabled]{background:#B9C2C7}
+.alt{text-align:center;font-size:15px;color:var(--ink-2);margin-top:12px}
+.alt b{color:var(--info);font-weight:700}
+.bottom-note{font-size:13px;color:var(--ink-2);margin-top:auto;padding-top:10px}
+:where(a,button,input):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<p class="meta">P2 · HU-001 · registro del familiar — casilla desmarcada por defecto (Ley 1581)</p>
+<div class="phone" role="group" aria-label="Pantalla de registro del familiar">
+  <div class="status"><span>19:12</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
+  <div class="screen">
+    <h1>Creá tu cuenta</h1>
+    <p class="sub">Cuidás, acompañás y recibís avisos de la rutina.</p>
+
+    <label for="nombre">Nombre y apellido</label>
+    <input id="nombre" value="Esteban Trujillo">
+
+    <label for="correo">Correo electrónico</label>
+    <input id="correo" type="email" value="esteban@correo.cl" style="text-transform:none">
+    <p class="hint">Se envía en minúsculas, siempre.</p>
+
+    <label for="clave">Contraseña</label>
+    <input id="clave" type="password" value="••••••••">
+    <p class="hint">Mínimo 8 caracteres, con al menos una letra y un dígito.</p>
+    <p class="err" id="errclave">Falta un dígito en la contraseña</p>
+
+    <label for="celu">Teléfono <span style="font-weight:400">(opcional)</span></label>
+    <div class="phone-field">
+      <input id="celu" value="+56 9 4123 5566">
+    </div>
+
+    <div class="terms">
+      <input type="checkbox" id="acepto" aria-describedby="acepto-hint">
+      <label for="acepto" id="acepto-hint">Leí y acepto la <a href="#politica">política de tratamiento de datos</a> (Ley 1581 de 2012).</label>
+    </div>
+
+    <div style="margin-top:14px">
+      <button class="btn btn-prim" type="button" disabled aria-describedby="err-sin-consentimiento">Crear cuenta</button>
+      <p class="err" id="err-sin-consentimiento" style="margin-top:6px">Falta la casilla de la política.</p>
+    </div>
+
+    <p class="alt">¿Ya tenés cuenta? <b>Iniciar sesión</b></p>
+    <p class="bottom-note">Con tu cuenta guardamos fecha, versión de la política y tu dirección IP como prueba del consentimiento.</p>
+  </div>
+</body>
+</html>
