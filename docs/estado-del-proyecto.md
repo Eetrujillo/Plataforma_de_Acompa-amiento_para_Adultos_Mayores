@@ -11,6 +11,27 @@
 > árbol con los comandos que se citan en cada sección, con la suite completa al 100 % en verde
 > (667/667 con Mongo). Las cifras viejas de cortes anteriores no se conservan ni se referencian:
 > lo que se imprime acá es lo medido, y el anexo de verificación regresa el script en `/tmp`.
+>
+> **Adenda — 9 de diciembre de 2026, rama `dev-kevin`.** Se integró `origin/prod` (`549ebd8`, merge
+> limpio) en `dev-kevin`. Lo que trae sobre el corte `8c1c272` de arriba:
+> 1. **HU-002 — página destino del enlace de verificación.** `GET /verify-email` (ruta raíz, fuera de
+>    `/api`, en `backend/src/modules/auth/infrastructure/VerifyEmailPage.ts`) sirve la página HTML que
+>    ofrece el botón «Confirmar mi correo», que llama a `POST /api/auth/verify-email`. El GET **nunca
+>    confirma por sí solo** (D1: los escáneres de correo lo abrirían y quemarían el token); sin token
+>    responde la misma página con el aviso de enlace no válido, y el token de la query jamás se
+>    interpola en el HTML. Contrato en `docs/auth-api.md` (sección «Página destino del enlace»).
+>    Prueba: `backend/tests/verifyEmailPage.test.ts`.
+> 2. **Cifras de prueba medidas hoy sobre este árbol** (sin `MONGO_URL`): 803 casos, **671 pasan,
+>    0 fallan, 132 saltados** (los pines contra Mongo) en ≈153 s; 115 archivos de prueba, 25 de ellos
+>    contra MongoDB real. Las secciones 1–16 conservan el corte `8c1c272` de `main`; estas cifras
+>    incluyen además el trabajo posterior acumulado en `dev-kevin`.
+> 3. **Ahora trackeados en esta rama** (antes estaban sin trackear o fuera del corte): los contratos
+>    de pantalla del cliente (`docs/pantallas-front.md`, `docs/backlog-front.md`), los artboards de
+>    diseño (`design/adulto-mayor-flujo/`, `design/cuidador-flujo/`), los mockups
+>    (`mockup-de-adulto-mayor/`) y el proyecto del cliente (`mobile-app/`), en construcción en
+>    `dev-kevin` y todavía sin integrar a `main`.
+> 4. **`docs/sos-api.md`** quedó actualizado con la redacción de la desconexión del dispositivo
+>    (HU-028, contrato del latido derivado).
 
 ---
 
