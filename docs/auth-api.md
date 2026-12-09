@@ -132,8 +132,10 @@ casillas premarcadas, el silencio o la inacción no son consentimiento.
   que ofrece el botón «Confirmar mi correo»; el clic llama a `POST /api/auth/verify-email` con el
   token leído de la query. El GET **nunca confirma por sí solo** (D1): los escáneres antispam abren
   los enlaces con GET y una confirmación automática quemaría el token de un solo uso. Sin token
-  responde la misma página con el aviso de que el enlace no es válido. El token de la query **jamás
-  se interpola en el HTML** (no hay reflexión del parámetro: la página es idéntica con o sin token).
+  responde la misma página, pero muestra el aviso de que el enlace no es válido en lugar del botón
+  de confirmación. El token de la query **jamás se interpola en el HTML**: el JS de la página lo lee
+  de la query en el momento del clic, y ningún valor del parámetro aparece nunca reflejado en el
+  cuerpo de la respuesta (un token malicioso no puede inyectar markup).
   La página es pública y no consulta el repositorio. La confirmación real sigue siendo el `POST`;
   esta página es el puente entre el enlace del correo y la API.
 - Pedir un enlace nuevo **invalida el anterior**: sólo sirve el último emitido.
