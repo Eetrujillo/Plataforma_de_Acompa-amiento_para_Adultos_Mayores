@@ -191,3 +191,12 @@ producción cambia el arranque del deploy, así que no se decide acá.
   **50/50 tests**, `typecheck` y `build` verdes, dos revisiones nativas aprobadas y una verificación
   independiente con un CRITICAL real corregido (C1). Nada pusheado: el deploy sigue siendo decisión
   del humano.
+- **L13.** Unidad posterior: la página destino del enlace (`GET /verify-email`, antes caía en 404).
+  El GET **jamás confirma** (D1: los prefetchers de correo lo quemarían); sirve HTML que ofrece el
+  botón que llama al `POST /api/auth/verify-email` real, y el token del query no se interpola en el
+  HTML (leído por JS al clic). Commits `c125de7` (feat) y `5ce65b8` (fix advisory R3-001: fallback
+  cuando el cuerpo de error no trae `message`). Tests propios 4/4, suite completa 671 pass / 0 fail,
+  typecheck verde. Revisión nativa `review-d00bbf152d440382` (tier alto, lentes risk+reliability):
+  **aprobada**, autoridad quemada, 2 advisory: `R3-002` (aserción directa del invariante D1 en el
+  harness) queda diferido; `R3-001` cerrado en `5ce65b8`. El humano aprobó que la unidad entre al
+  deploy a producción.
