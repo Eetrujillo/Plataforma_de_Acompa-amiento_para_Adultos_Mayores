@@ -115,7 +115,7 @@ const PAGE_HTML = `<!doctype html>
         status.className = 'ok';
         button.style.display = 'none';
       } else {
-        var message = result.body && result.body.error
+        var message = result.body && result.body.error && result.body.error.message
           ? result.body.error.message
           : 'No se pudo verificar el correo. Intentá de nuevo.';
         status.textContent = message;
