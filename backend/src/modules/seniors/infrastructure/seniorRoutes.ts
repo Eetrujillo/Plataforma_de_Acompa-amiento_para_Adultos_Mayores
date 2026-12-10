@@ -151,6 +151,17 @@ export function createSeniorRoutes(
   // adulto y el dato es SUYO: por eso un cuidador vinculado tampoco manda
   // puntos.
   router.post('/:id/location', requireSession, requireActivityActor, locationController.record);
+  // HU-027/T4 (S1-S6): la lectura del día de la ubicación, junto al envío
+  // (sub-recurso del PERFIL, igual que el resto). NO lleva `requireCaregiver`
+  // a propósito: las TRES relaciones leen — el adulto mayor ve su propia
+  // ubicación con su sesión (nunca un guard de cuidador a secas) y toda la
+  // red de cuidadores también, porque acompañar exige saber dónde está. La
+  // autoridad fina la resuelve el caso de uso con el `404 SENIOR_NOT_FOUND`
+  // uniforme para ajeno, inexistente, mal formado y la sesión `SENIOR` que
+  // no es la suya; la `?date` inválida es el MISMO `400 INVALID_DATE` de la
+  // rutina y de la bitácora, juzgado ANTES de la autoridad. Es lectura
+  // pura: no escribe nada (S4) y no exige el consentimiento (S5).
+  router.get('/:id/location', requireSession, requireActivityActor, locationController.list);
   // HU-027/S4 (T3): las rutas del consentimiento, juntas del punto y con los
   // MISMOS dos guards `requireSession` + `requireActivityActor`: la
   // autoridad fina — sólo `SENIOR_SELF` otorga y revoca, C4/C6 — la
