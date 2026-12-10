@@ -1043,6 +1043,11 @@ agota su techo de salida razonando.
 **Método confirmado:** candidato chico (≈900 líneas, ≈58 KB de prompt) y el `baseRef` explícito en el
 `START`. Con eso el lente crítico que encontró R3-001 vuelve a estar disponible.
 
+**Umbral medido (dato nuevo):** el mismo lente falló sobre candidatos de 1.216 líneas (colas de P25)
+y 1.479 (P20c), y terminó sobre 910 (P24) y 1.459 (P20a). El tamaño no es la única variable, pero con
+~1.200 líneas o más la corrida se cae por techo de razonamiento de forma intermitente. Para la cola que
+queda, partir en candidatos de **~400–500 líneas** (una pieza y su prueba) es lo que da margen.
+
 **Hallazgos informativos (no bloquean nada, son trabajo posterior):** R2-001/R3-001 el ref `vivo` se
 apaga al desmontar y no se re-arma (StrictMode/Fast Refresh dejaría las suscripciones sordas); R2-002
 la zona por defecto escrita como literal; R3-002 un evento fuera de orden puede pisar un aviso más
