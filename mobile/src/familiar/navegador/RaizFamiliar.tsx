@@ -119,6 +119,9 @@ export function RaizFamiliar(): ReactElement {
           red={RED}
           actividades={ACTIVIDADES}
           bitacora={BITACORA}
+          // P19 · S2: el id de la sesión es el que se cruza contra la red
+          // del perfil para saber si esta sesión es el OWNER.
+          usuario={arranque.sesion.usuario}
           alSesionVencida={cerrarSesionYVolverAlLogin}
           alEmitirQr={setPerfilAVincular}
         />

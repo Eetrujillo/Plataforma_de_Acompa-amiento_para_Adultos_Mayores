@@ -1,5 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { clienteMemoria } from '../../auth/__tests__/soporte';
+import type { UsuarioFamiliar } from '../../../compartido/sesion/sesionFamiliar';
+import type { Actividad } from '../../actividades/datos/puertoActividades';
 import { crearPerfiles } from '../../perfiles/datos/perfilesApi';
 import { crearRed } from '../../perfiles/datos/redApi';
 import { crearActividades } from '../../actividades/datos/actividadesApi';
@@ -362,5 +364,80 @@ describe('panel ⇄ rutina (P18 · HU-016/HU-018)', () => {
 
     await waitFor(() => expect(alSesionVencida).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('header', { name: `Rutina de ${ROSA.fullName}` })).toBeNull();
+  }, 15_000);
+});
+
+describe('panel ⇄ rutina: quién decide (P19 · HU-017, S2)', () => {
+  const POR_APROBAR: Actividad = {
+    id: '6710f2a41b2c3d4e5f607182',
+    seniorId: ROSA.id,
+    title: 'Remedios de la mañana',
+    scheduledAt: '2026-03-14T13:00:00.000Z',
+    timezone: ROSA.timezone,
+    status: 'PENDING_APPROVAL',
+    createdBy: '507f1f77bcf86cd799439012',
+    createdAt: '2026-03-14T10:00:00.000Z',
+    updatedAt: '2026-03-14T10:00:00.000Z',
+  };
+  const JUAN: UsuarioFamiliar = {
+    id: '507f1f77bcf86cd799439012',
+    email: 'juan@example.com',
+    fullName: 'Juan Gómez',
+  };
+
+  beforeEach(() => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [POR_APROBAR],
+    });
+    // La etiqueta la dice el servidor: la red del perfil con SU role.
+    memoria.responder(`GET /api/seniors/${ROSA.id}/caregivers`, 200, {
+      caregivers: [
+        {
+          id: JUAN.id,
+          fullName: JUAN.fullName,
+          role: 'OWNER',
+          linkedAt: '2026-10-01T10:00:00.000Z',
+        },
+      ],
+    });
+  });
+
+  it('la sesión del OWNER de la red ve Aprobar y Rechazar en la rutina (S2)', async () => {
+    render(<FlujoPanelFamiliar {...props()} usuario={JUAN} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+
+    expect(await screen.findByLabelText(`Aprobar ${POR_APROBAR.title}`)).toBeTruthy();
+    expect(screen.getByLabelText(`Rechazar ${POR_APROBAR.title}`)).toBeTruthy();
+  }, 15_000);
+
+  it('un vinculado que NO es el OWNER no los ve: no se dibuja lo que el 403 va a rechazar (S2)', async () => {
+    memoria.responder(`GET /api/seniors/${ROSA.id}/caregivers`, 200, {
+      caregivers: [
+        {
+          id: JUAN.id,
+          fullName: JUAN.fullName,
+          role: 'FAMILY',
+          linkedAt: '2026-10-01T10:00:00.000Z',
+        },
+      ],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} usuario={JUAN} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+    await screen.findByText('La rutina del día 2026-03-14');
+    expect(screen.queryByLabelText(`Aprobar ${POR_APROBAR.title}`)).toBeNull();
+    expect(screen.queryByLabelText(`Rechazar ${POR_APROBAR.title}`)).toBeNull();
+  }, 15_000);
+
+  it('sin la sesión no se dibuja NINGÚN control de decisión (S2, conservador)', async () => {
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+    await screen.findByText('La rutina del día 2026-03-14');
+    expect(screen.queryByLabelText(`Aprobar ${POR_APROBAR.title}`)).toBeNull();
   }, 15_000);
 });

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { ReactElement } from 'react';
 import type { PerfilSenior, PuertoPerfiles } from '../perfiles/datos/puertoPerfiles';
 import type { PuertoRed } from '../perfiles/datos/redApi';
+import type { UsuarioFamiliar } from '../../compartido/sesion/sesionFamiliar';
 import { usePanelPerfiles } from '../perfiles/ui/usePanelPerfiles';
 import { PantallaPanelFamiliar } from '../perfiles/ui/PantallaPanelFamiliar';
 import { useAltaPerfil } from '../perfiles/ui/useAltaPerfil';
@@ -42,6 +43,13 @@ export interface PropsFlujoPanelFamiliar {
   actividades: PuertoActividades;
   /** P20: el puerto de la bitácora (leer las notas del día y escribir una). */
   bitacora: PuertoBitacora;
+  /**
+   * P19 · S2: la sesión del cuidador. Sin ella (o sin id que cruzar contra
+   * la red) no se dibuja NINGÚN control de decisión: el control ausente es
+   * la salida conservadora, nunca un botón que el `403
+   * NOT_TRUSTED_CAREGIVER` va a rechazar.
+   */
+  usuario?: UsuarioFamiliar;
   /** S12: limpia la bóveda del cuidador y vuelve al login. */
   alSesionVencida(): void | Promise<void>;
   /** P7/T3: el panel avisa qué perfil se quiere vincular; el navegador raíz abre el QR. */
@@ -50,7 +58,7 @@ export interface PropsFlujoPanelFamiliar {
 
 type Vista = 'panel' | 'alta' | 'red' | 'desvincular' | 'actividades' | 'bitacora';
 
-export function FlujoPanelFamiliar({ perfiles, red, actividades, bitacora, alSesionVencida, alEmitirQr }: PropsFlujoPanelFamiliar): ReactElement {
+export function FlujoPanelFamiliar({ perfiles, red, actividades, bitacora, usuario, alSesionVencida, alEmitirQr }: PropsFlujoPanelFamiliar): ReactElement {
   const [vista, setVista] = useState<Vista>('panel');
   const [perfilEnRed, setPerfilEnRed] = useState<PerfilSenior | null>(null);
   const [perfilADesvincular, setPerfilADesvincular] = useState<PerfilSenior | null>(null);
@@ -103,6 +111,8 @@ export function FlujoPanelFamiliar({ perfiles, red, actividades, bitacora, alSes
       <RutinaQueLista
         senior={perfilEnRutina}
         actividades={actividades}
+        red={red}
+        usuario={usuario}
         alSesionVencida={alSesionVencida}
         alCrear={() => setActividadAEditar(ACTIVIDAD_VACIA)}
         alEditar={setActividadAEditar}
@@ -183,9 +193,53 @@ const ACTIVIDAD_VACIA: Actividad = {
   updatedAt: '',
 };
 
+/**
+ * S2: la etiqueta de confianza la dice el SERVIDOR — `GET …/caregivers`
+ * trae el `role` de cada vínculo — y se cruza con el id de la propia
+ * sesión. Sin campo nuevo, sin endpoint nuevo y sin regla inventada acá:
+ * la misma etiqueta que HU-005 declaró informativa es la que autoriza
+ * decidir. Antes de saberlo, y si la red no se pudo leer, devuelve falso:
+ * un control oculto de más se recupera recargando; un botón que el
+ * contrato rechaza con `403 NOT_TRUSTED_CAREGIVER` mentiría al usuario.
+ */
+function useEsElPrincipal(
+  seniorId: string,
+  usuarioId: string | null,
+  red: PuertoRed,
+): boolean {
+  const [esElPrincipal, setEsElPrincipal] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    if (usuarioId === null) {
+      setEsElPrincipal(false);
+      return () => {
+        vivo = false;
+      };
+    }
+    red
+      .listarCuidadores(seniorId)
+      .then(cuidadores => {
+        if (vivo) {
+          setEsElPrincipal(cuidadores.some(c => c.id === usuarioId && c.role === 'OWNER'));
+        }
+      })
+      .catch(() => {
+        if (vivo) {
+          setEsElPrincipal(false);
+        }
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [seniorId, usuarioId, red]);
+  return esElPrincipal;
+}
+
 interface PropsRutinaQueLista {
   senior: PerfilSenior;
   actividades: PuertoActividades;
+  red: PuertoRed;
+  usuario?: UsuarioFamiliar | undefined;
   alSesionVencida(): void | Promise<void>;
   alCrear(): void;
   alEditar(actividad: Actividad): void;
@@ -196,16 +250,21 @@ interface PropsRutinaQueLista {
 function RutinaQueLista({
   senior,
   actividades,
+  red,
+  usuario,
   alSesionVencida,
   alCrear,
   alEditar,
   alRegresar,
 }: PropsRutinaQueLista): ReactElement | null {
-  const { estado, recargar, retirar } = useActividades({
+  const { estado, recargar, retirar, decidir } = useActividades({
     seniorId: senior.id,
     actividades,
     alSesionVencida,
   });
+  // P19 · S2: quién puede decidir lo dice la red del perfil cruzada con la
+  // sesión — no una etiqueta local ni una regla del cliente.
+  const puedeDecidir = useEsElPrincipal(senior.id, usuario?.id ?? null, red);
 
   if (estado.tipo === 'sesionVencida') {
     // S12: el navegador raíz limpia la bóveda y va al login.
@@ -221,6 +280,7 @@ function RutinaQueLista({
       alCrear={alCrear}
       alEditar={alEditar}
       alRetirarConfirmado={retirar}
+      {...(puedeDecidir ? { puedeDecidir: true, alDecidir: decidir } : {})}
     />
   );
 }
