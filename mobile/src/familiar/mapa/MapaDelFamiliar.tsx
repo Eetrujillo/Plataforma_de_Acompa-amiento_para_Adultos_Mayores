@@ -1,14 +1,16 @@
 import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 import MapView, { Marker, UrlTile } from 'react-native-maps';
-import { radio } from '../../tema';
+import { radio } from '../tema';
 
 /**
- * El mapa de la alerta SOS en el panel del familiar (P22 · T3, HU-026).
- * Presentacional y sordo: le llegan las coordenadas que el servidor trajo y
- * dibuja. NO calcula, NO pide nada y NO conoce ninguna clave.
+ * El mapa del binario FAMILIAR, como UNA sola pieza compartida (P23 · T1,
+ * S5): el centro de alertas y la lectura de la ubicación montan ESTE
+ * componente — no hay dos copias del mismo `MapView`. Presentacional y
+ * sordo: le llegan las coordenadas que el servidor trajo y dibuja. NO
+ * calcula, NO pide nada y NO conoce ninguna clave.
  *
- * Las dos decisiones que la spec dejaba abiertas y hoy están tomadas:
+ * Las dos decisiones que la spec P22 dejó abiertas y hoy están tomadas:
  *
  * · PROVEEDOR NATIVO: Google Maps SDK. Es el proveedor que
  *   `react-native-maps` trae por defecto en Android y el que el manifiesto
@@ -26,36 +28,58 @@ import { radio } from '../../tema';
  *
  * Lo que este componente NO promete: que las teselas se dibujen en un
  * dispositivo depende de que la clave existió en el build y de que haya
- * red — queda como verificación manual, no como prueba de esta suite.
+ * red — queda como verificación manual, no como prueba de esta suite. El
+ * doble anfitrión para Jest vive en
+ * `sos/ui/__tests__/dobleDelMapa.tsx`, mapeado globalmente desde
+ * `jest.config.js`.
  */
 
-export interface PropsMapaDeAlerta {
+export interface PropsMapaDelFamiliar {
   /** El punto que el servidor midió: sin derivación ni redondeo (RG-2). */
-  location: { lat: number; lng: number };
+  lat: number;
+  lng: number;
+  /** RG-6: lo que TalkBack lee del mapa — cada pantalla lo dice en su voz. */
+  etiquetaDelMapa: string;
+  /** El rótulo del pin, en la voz de la pantalla que lo usa. */
+  tituloDelMarcador: string;
+  descripcionDelMarcador: string;
+  /**
+   * Distingue los testIDs del mapa en el árbol de cada pantalla
+   * (`mapa-…`, `marcador-…`, `teselas-…`), para que dos pantallas puedan
+   * montar la pieza sin pisar las pruebas de la otra.
+   */
+  sufijoDeTestId: string;
 }
 
-export function MapaDeAlerta({ location }: PropsMapaDeAlerta): ReactElement {
+export function MapaDelFamiliar({
+  lat,
+  lng,
+  etiquetaDelMapa,
+  tituloDelMarcador,
+  descripcionDelMarcador,
+  sufijoDeTestId,
+}: PropsMapaDelFamiliar): ReactElement {
   return (
     <MapView
-      testID="mapa-de-la-alerta"
+      testID={`mapa-${sufijoDeTestId}`}
       style={estilos.mapa}
       mapType="none"
-      accessibilityLabel="Mapa de la ubicación de la emergencia"
+      accessibilityLabel={etiquetaDelMapa}
       initialRegion={{
-        latitude: location.lat,
-        longitude: location.lng,
+        latitude: lat,
+        longitude: lng,
         latitudeDelta: DELTA,
         longitudeDelta: DELTA,
       }}
     >
       <Marker
-        testID="marcador-de-la-alerta"
-        coordinate={{ latitude: location.lat, longitude: location.lng }}
-        title="Emergencia"
-        description="Última ubicación del adulto mayor"
+        testID={`marcador-${sufijoDeTestId}`}
+        coordinate={{ latitude: lat, longitude: lng }}
+        title={tituloDelMarcador}
+        description={descripcionDelMarcador}
       />
       <UrlTile
-        testID="teselas-de-la-alerta"
+        testID={`teselas-${sufijoDeTestId}`}
         urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         maximumZ={19}
       />

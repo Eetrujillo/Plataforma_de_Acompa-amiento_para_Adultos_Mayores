@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 import { coordenadasDeLaAlerta, instanteDeLaAlerta } from './descripcionDeAlerta';
-import { MapaDeAlerta } from './MapaDeAlerta';
+import { MapaDelFamiliar } from '../../mapa/MapaDelFamiliar';
 import type { EstadoCentro } from './useCentroAlertas';
 
 /**
@@ -132,8 +132,17 @@ export function PantallaCentroAlertas({
                 <>
                   {/* S6 · T3: el mapa es la vista RICA y va ARRIBA; el
                   texto de abajo es el camino garantizado — la pantalla
-                  nunca queda sin la ubicación aunque el mapa no cargue. */}
-                  <MapaDeAlerta location={estado.alerta.location} />
+                  nunca queda sin la ubicación aunque el mapa no cargue.
+                  P23 · T1: el mapa es la PIEZA compartida del binario
+                  familiar; esta pantalla le dice el rótulo en su voz. */}
+                  <MapaDelFamiliar
+                    lat={estado.alerta.location.lat}
+                    lng={estado.alerta.location.lng}
+                    etiquetaDelMapa="Mapa de la ubicación de la emergencia"
+                    tituloDelMarcador="Emergencia"
+                    descripcionDelMarcador="Última ubicación del adulto mayor"
+                    sufijoDeTestId="de-la-alerta"
+                  />
                   <Text style={estilos.coordenadas} allowFontScaling>
                     {`Ubicación: ${coordenadasDeLaAlerta(estado.alerta.location)}`}
                   </Text>
