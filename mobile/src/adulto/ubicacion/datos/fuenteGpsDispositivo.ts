@@ -1,4 +1,3 @@
-import Geolocation from '@react-native-community/geolocation';
 import type { MedicionUbicacion } from '../dominio/medicion';
 import type { FuenteGps } from './adaptadorMedidor';
 
@@ -22,7 +21,11 @@ const OPCIONES_DE_MEDICION = {
 
 export function crearFuenteGps(): FuenteGps {
   return {
-    medir(): Promise<MedicionUbicacion | null> {
+    async medir(): Promise<MedicionUbicacion | null> {
+      // Import perezoso a propósito: el módulo nativo revienta al cargarse
+      // cuando no está enlazado (el runner de pruebas no lo enlaza), así que se
+      // toca SOLO cuando de verdad hay que medir. Los tests usan su doble.
+      const { default: Geolocation } = await import('@react-native-community/geolocation');
       return new Promise(resuelto => {
         Geolocation.getCurrentPosition(
           posicion => {
