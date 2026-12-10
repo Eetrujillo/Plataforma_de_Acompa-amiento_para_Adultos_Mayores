@@ -68,19 +68,27 @@ en el Keystore.
 
 | ID | Specs | Tarea | Ruta | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1, S2, S3, S4, S5, S6, S7 | Slice `mobile/src/familiar/bitacora/` (datos + dominio + ui): leer las notas del día y escribir una nota nueva, con los cuatro estados de RG-4 y la fecha del perfil | inline | `feat(bitacora): the family reads and writes the day's logbook` |
-| T2 | S8 | Tarjeta de avance (`day`/`week`/`month`) con las cifras del servidor, en el panel del familiar | inline | `feat(bitacora): the progress card reads the server's four figures` |
-| T3 | S9, S10 | Pantalla de la bitácora del día en el binario del adulto mayor (muro SN) y su entrada de navegación | inline | `feat(bitacora): the senior mayor reads his own logbook` |
+| T1 | S1, S2, S3, S4, S5, S6, S7 | Slice `mobile/src/familiar/bitacora/` (datos + dominio + ui): leer las notas del día y escribir una nota nueva, con los cuatro estados de RG-4 y la fecha del perfil | inline | `feat(bitacora): the family reads and writes the day's logbook` || T2 | S8 | Tarjeta de avance (`day`/`week`/`month`) con las cifras del servidor, en el panel del familiar | inline | `feat(bitacora): the progress card shows the server's four figures` |
+| T3 | S9, S10 | Pantalla de la bitácora del día en el binario del adulto mayor (muro SN) y su entrada de navegación | inline | `feat(bitacora): the senior reads his own logbook of the day` |
 
 Riesgo declarado: los tres tramos son **front puro sobre un contrato cerrado**; no tocan
 `backend/`, ni `docker-compose.yml`, ni el modelo de datos (R3 de `docs/backlog-front.md`). No hay
 elemento de riesgo alto: no hay migración, no hay contrato nuevo consumido por otros, no hay
-concurrencia y las pruebas de componente cubren cada criterio.
+concurrencia y las pruebas de componente cubren cada criterio. `Risk: none`.
+
+Cortes de revisión: `a7fee97` el puerto compartido (447 líneas), `a211ebe` la pantalla del familiar
+(870 líneas — sobre el presupuesto de ~400 porque lleva sus dos suites), `1cc30ae` el cableado del
+navegador (138 líneas). El tramo de 870 se entrega con sus pruebas y se revisa solo: la forma de
+entrega (PR encadenada) se decide al publicar.
 
 Pruebas: Jest + `@testing-library/react-native`, colocadas en `__tests__/` junto al módulo, más
 `npm run typecheck` y `npm run lint` en `mobile/`. La prueba manual en dispositivo (teléfono en mano,
 40 cm, 100 % y 200 %) queda como deuda declarada del tramo T3, igual que en los tramos senior
 anteriores.
+
+**Evidencia de cierre:** `npx jest` en `mobile/` → 85 suites, **917 casos en verde**; `typecheck` y
+`lint` limpios. Deuda manual declarada del T3 (no medida, no se afirma): legibilidad a 40 cm, escalado
+de fuente al 100 % y 200 %, recorrido por TalkBack y medidor de contraste en dispositivo.
 
 ## Log
 

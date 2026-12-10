@@ -63,6 +63,13 @@ módulo más `npm run typecheck` y `npm run lint`.
 
 ## Log
 
+**L3** — cierre de la ronda. Evidencia: `npx jest` en `mobile/` → 85 suites, **933 casos en verde**;
+`typecheck` y `lint` limpios. Commits: `feat(actividades): the approval decision travels through the
+port` (puerto, adaptador, gancho y pantalla) y `feat(actividades): the trusted caregiver decides an
+occurrence` (el gating por `OWNER` en el flujo). La propiedad se resolvió cruzando el id de la sesión
+con `GET …/caregivers` (`role === 'OWNER'`), sin endpoint ni campo nuevo; una sesión que no se puede
+cruzar oculta el control en vez de ofrecer lo que el contrato rechazaría con `403`.
+
 **L1** — pedido del humano, verbatim:
 
 > trabaja en oreden todo lo que este pendiente hay que que terminar pero ten en cuenta cono estamos trabajando
