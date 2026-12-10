@@ -3,6 +3,7 @@ import { clienteMemoria } from '../../auth/__tests__/soporte';
 import { crearPerfiles } from '../../perfiles/datos/perfilesApi';
 import { crearRed } from '../../perfiles/datos/redApi';
 import { crearActividades } from '../../actividades/datos/actividadesApi';
+import { crearBitacora } from '../../../compartido/bitacora/bitacoraApi';
 import type { PerfilSenior, PuertoPerfiles } from '../../perfiles/datos/puertoPerfiles';
 import { FlujoPanelFamiliar, type PropsFlujoPanelFamiliar } from '../FlujoPanelFamiliar';
 
@@ -26,6 +27,7 @@ let alSesionVencida: jest.Mock;
 let puertos: PuertoPerfiles;
 let red: ReturnType<typeof crearRed>;
 let gustosActividades: ReturnType<typeof crearActividades>;
+let gustosBitacora: ReturnType<typeof crearBitacora>;
 
 beforeEach(() => {
   memoria = clienteMemoria();
@@ -34,10 +36,11 @@ beforeEach(() => {
   puertos = crearPerfiles(memoria.cliente);
   red = crearRed(memoria.cliente);
   gustosActividades = crearActividades(memoria.cliente);
+  gustosBitacora = crearBitacora(memoria.cliente);
 });
 
 function props(): PropsFlujoPanelFamiliar {
-  return { perfiles: puertos, red, actividades: gustosActividades, alSesionVencida };
+  return { perfiles: puertos, red, actividades: gustosActividades, bitacora: gustosBitacora, alSesionVencida };
 }
 
 function listarPedidos(): number {

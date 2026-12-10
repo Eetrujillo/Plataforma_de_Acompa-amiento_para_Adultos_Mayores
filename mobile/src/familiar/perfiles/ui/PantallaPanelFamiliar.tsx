@@ -36,6 +36,11 @@ export interface PropsPanelFamiliar {
   /** P18: abrir la rutina del día de este perfil. */
   alAbrirRutina?(perfil: PerfilSenior): void;
   /**
+   * P20 · HU-021/HU-022: abrir la bitácora del día de este perfil — las notas
+   * que la familia escribió y el compositor para agregar una nueva.
+   */
+  alVerBitacora?(perfil: PerfilSenior): void;
+  /**
    * P9 · HU-012: entrada a la desvinculación del DISPOSITIVO del perfil
    * (RF-9.1/9.2). Sólo se ofrece para un perfil ya `LINKED`: un perfil
    * `PENDING` no tiene teléfono reclamado que quitar y se le dibuja... nada.
@@ -52,6 +57,7 @@ export function PantallaPanelFamiliar({
   alVerRed,
   alDesvincularDispositivo,
   alAbrirRutina,
+  alVerBitacora,
 }: PropsPanelFamiliar): ReactElement | null {
   if (estado.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador va al login.
@@ -87,6 +93,7 @@ export function PantallaPanelFamiliar({
               {...(alVerRed === undefined ? {} : { alVerRed })}
               {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
               {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
+              {...(alVerBitacora === undefined ? {} : { alVerBitacora })}
             />
           ))}
           <Pressable
@@ -172,6 +179,7 @@ function Tarjeta({
   alVerRed,
   alDesvincularDispositivo,
   alAbrirRutina,
+  alVerBitacora,
 }: {
   perfil: PerfilSenior;
   alRefrescarPerfil(id: string): void;
@@ -179,6 +187,8 @@ function Tarjeta({
   alVerRed?(perfil: PerfilSenior): void;
   /** P18: abrir la rutina del día de este perfil. */
   alAbrirRutina?(perfil: PerfilSenior): void;
+  /** P20: abrir la bitácora del día de este perfil (HU-021/HU-022). */
+  alVerBitacora?(perfil: PerfilSenior): void;
   alDesvincularDispositivo?(perfil: PerfilSenior): void;
 }): ReactElement {
   const pendiente = perfil.linkStatus !== 'LINKED';
@@ -243,6 +253,19 @@ function Tarjeta({
         >
           <Text style={estilos.textoChico} allowFontScaling>
             Ver rutina
+          </Text>
+        </Pressable>
+      ) : null}
+      {alVerBitacora !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Bitácora de ${perfil.fullName}`}
+          accessibilityHint="Abre las notas del día de este adulto mayor, con el espacio para escribir una nueva"
+          onPress={() => alVerBitacora(perfil)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Bitácora
           </Text>
         </Pressable>
       ) : null}

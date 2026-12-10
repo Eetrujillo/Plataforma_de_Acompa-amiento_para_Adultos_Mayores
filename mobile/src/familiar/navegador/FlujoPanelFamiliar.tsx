@@ -13,6 +13,9 @@ import { PantallaDesvinculacionDispositivo } from '../perfiles/ui/PantallaDesvin
 import type { PuertoActividades, Actividad, SobreDeActividad } from '../actividades/datos/puertoActividades';
 import { useActividades } from '../actividades/ui/useActividades';
 import { PantallaActividades } from '../actividades/ui/PantallaActividades';
+import type { PuertoBitacora } from '../../compartido/bitacora/puertoBitacora';
+import { useBitacora } from '../bitacora/ui/useBitacora';
+import { PantallaBitacora } from '../bitacora/ui/PantallaBitacora';
 import {
   useFormularioActividad,
   type PuertosFormularioActividad,
@@ -37,19 +40,23 @@ export interface PropsFlujoPanelFamiliar {
   red: PuertoRed;
   /** P18: el puerto de actividades (rutina, crear, editar y retirar suaves). */
   actividades: PuertoActividades;
+  /** P20: el puerto de la bitácora (leer las notas del día y escribir una). */
+  bitacora: PuertoBitacora;
   /** S12: limpia la bóveda del cuidador y vuelve al login. */
   alSesionVencida(): void | Promise<void>;
   /** P7/T3: el panel avisa qué perfil se quiere vincular; el navegador raíz abre el QR. */
   alEmitirQr?(perfil: PerfilSenior): void;
 }
 
-type Vista = 'panel' | 'alta' | 'red' | 'desvincular' | 'actividades';
+type Vista = 'panel' | 'alta' | 'red' | 'desvincular' | 'actividades' | 'bitacora';
 
-export function FlujoPanelFamiliar({ perfiles, red, actividades, alSesionVencida, alEmitirQr }: PropsFlujoPanelFamiliar): ReactElement {
+export function FlujoPanelFamiliar({ perfiles, red, actividades, bitacora, alSesionVencida, alEmitirQr }: PropsFlujoPanelFamiliar): ReactElement {
   const [vista, setVista] = useState<Vista>('panel');
   const [perfilEnRed, setPerfilEnRed] = useState<PerfilSenior | null>(null);
   const [perfilADesvincular, setPerfilADesvincular] = useState<PerfilSenior | null>(null);
   const [perfilEnRutina, setPerfilEnRutina] = useState<PerfilSenior | null>(null);
+  /** P20: el perfil cuya bitácora del día se está leyendo y escribiendo. */
+  const [perfilEnBitacora, setPerfilEnBitacora] = useState<PerfilSenior | null>(null);
   const [actividadAEditar, setActividadAEditar] = useState<Actividad | null>(null);
 
   if (vista === 'alta') {
@@ -107,6 +114,20 @@ export function FlujoPanelFamiliar({ perfiles, red, actividades, alSesionVencida
     );
   }
 
+  if (vista === 'bitacora' && perfilEnBitacora !== null) {
+    return (
+      <BitacoraQueEscribe
+        senior={perfilEnBitacora}
+        bitacora={bitacora}
+        alSesionVencida={alSesionVencida}
+        alRegresar={() => {
+          setPerfilEnBitacora(null);
+          setVista('panel');
+        }}
+      />
+    );
+  }
+
   if (vista === 'desvincular' && perfilADesvincular !== null) {
     return (
       <DesvinculacionQueConfirma
@@ -140,6 +161,10 @@ export function FlujoPanelFamiliar({ perfiles, red, actividades, alSesionVencida
         setPerfilEnRutina(perfil);
         setActividadAEditar(null);
         setVista('actividades');
+      }}
+      alVerBitacora={perfil => {
+        setPerfilEnBitacora(perfil);
+        setVista('bitacora');
       }}
     />
   );
@@ -196,6 +221,47 @@ function RutinaQueLista({
       alCrear={alCrear}
       alEditar={alEditar}
       alRetirarConfirmado={retirar}
+    />
+  );
+}
+
+interface PropsBitacoraQueEscribe {
+  senior: PerfilSenior;
+  bitacora: PuertoBitacora;
+  alSesionVencida(): void | Promise<void>;
+  /** El regreso al panel REMONTA el navegador: el estado del servidor manda. */
+  alRegresar(): void;
+}
+
+function BitacoraQueEscribe({
+  senior,
+  bitacora,
+  alSesionVencida,
+  alRegresar,
+}: PropsBitacoraQueEscribe): ReactElement | null {
+  const { estado, recargar, retrocederDia, avanzarDia, enviarNota } = useBitacora({
+    seniorId: senior.id,
+    bitacora,
+    alSesionVencida,
+  });
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: el navegador raíz limpia la bóveda y va al login.
+    return null;
+  }
+
+  return (
+    <PantallaBitacora
+      nombreSenior={senior.fullName}
+      // RG-5: la hora de cada nota se muestra en la zona del PERFIL, que es
+      // la que el servidor usó para resolver el día — nunca la del teléfono.
+      zonaDelPerfil={senior.timezone}
+      estado={estado}
+      alReintentar={recargar}
+      alRegresar={alRegresar}
+      alRetrocederDia={retrocederDia}
+      alAvanzarDia={avanzarDia}
+      alEnviarNota={enviarNota}
     />
   );
 }
@@ -270,6 +336,8 @@ interface PropsPanelQueLista {
   alVerRed(perfil: PerfilSenior): void;
   /** P18: la tarjeta abre la rutina del día (HU-016/HU-018). */
   alAbrirRutina(perfil: PerfilSenior): void;
+  /** P20: la tarjeta abre la bitácora del día (HU-021/HU-022). */
+  alVerBitacora?(perfil: PerfilSenior): void;
 }
 
 function PanelQueLista({
@@ -280,6 +348,7 @@ function PanelQueLista({
   alDesvincularDispositivo,
   alVerRed,
   alAbrirRutina,
+  alVerBitacora,
 }: PropsPanelQueLista): ReactElement | null {
   const { estado, recargar, refrescarPerfil } = usePanelPerfiles({
     listar: perfiles.listar,
@@ -302,6 +371,7 @@ function PanelQueLista({
       {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
       alVerRed={alVerRed}
       {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
+      {...(alVerBitacora === undefined ? {} : { alVerBitacora })}
     />
   );
 }

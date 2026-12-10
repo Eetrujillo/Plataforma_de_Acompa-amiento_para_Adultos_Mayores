@@ -16,6 +16,8 @@ import { crearPairing, type PuertoPairing } from '../pairing/datos/pairingApi';
 import { crearRed, type PuertoRed } from '../perfiles/datos/redApi';
 import { crearActividades } from '../actividades/datos/actividadesApi';
 import type { PuertoActividades } from '../actividades/datos/puertoActividades';
+import { crearBitacora } from '../../compartido/bitacora/bitacoraApi';
+import type { PuertoBitacora } from '../../compartido/bitacora/puertoBitacora';
 import type { Programador, Reloj } from '../auth/ui/useCuentaRegresiva';
 
 /**
@@ -84,6 +86,13 @@ export const RED: PuertoRed = crearRed(cliente);
  * rutina de HU-018 que comparten las dos apps).
  */
 export const ACTIVIDADES: PuertoActividades = crearActividades(cliente);
+
+/**
+ * P20: la bitácora del día de un perfil usa el MISMO cliente con el Bearer
+ * de la sesión (`docs/logbook-api.md`, HU-021 escritura + HU-022 lectura;
+ * el contrato sirve la misma ruta a los dos binarios).
+ */
+export const BITACORA: PuertoBitacora = crearBitacora(cliente);
 
 /** Los dos tics del estado bloqueado (S8): sistema en producción, dobles en test. */
 export const RELOJ: Reloj = { ahora: () => Date.now() };

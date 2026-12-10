@@ -216,3 +216,31 @@ describe('la entrada al QR (P7/T3, S4 del tramo C)', () => {
     expect(screen.queryByRole('button', { name: /Emitir el código QR/ })).toBeNull();
   });
 });
+
+/**
+ * P20 · HU-021/HU-022: la entrada a la bitácora del día vive junto a la
+ * entrada de la rutina: el toque avisa con ESE perfil y sin la prop nada se
+ * dibuja — el panel no promete lo que no cablea.
+ */
+describe('la entrada a la bitácora (P20 · HU-021/HU-022)', () => {
+  it('cada tarjeta ofrece la bitácora del perfil, y el toque avisa con ESE perfil', () => {
+    const alVerBitacora = jest.fn();
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [ROSA] })}
+        alVerBitacora={alVerBitacora}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: `Bitácora de ${ROSA.fullName}` }));
+
+    expect(alVerBitacora).toHaveBeenCalledTimes(1);
+    expect(alVerBitacora).toHaveBeenCalledWith(ROSA);
+  });
+
+  it('sin la prop no aparece ningún control de bitácora: el panel no promete lo que no cablea', () => {
+    render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.queryByRole('button', { name: /Bitácora/ })).toBeNull();
+  });
+});
