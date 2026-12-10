@@ -414,7 +414,7 @@ espera. Estado al corte de `main` en `34de52c` (cliente React Native ya integrad
 | --- | --- | --- | --- |
 | P17 · Crear/editar/repetir actividad | 013–015 | ✅ implementada (`mobile/src/familiar/actividades/`) | — |
 | P18 · Retirar actividad (modal + 204 idempotente) | 016 | ✅ implementada (misma pantalla) | — |
-| P19 · Aprobación / cuidador de confianza | 017 | ⚪ falta el control | El `PUT …/approval` del contrato (`docs/activities-api.md:327`) no tiene UI: hoy sólo se muestra el chip «Por aprobar» |
+| P19 · Aprobación / cuidador de confianza | 017 | ✅ implementada (`mobile/src/familiar/actividades/`) | Por decisión de producto, **sólo el cuidador de confianza decide y sólo desde el binario familiar**: el adulto mayor no decide desde el teléfono, así que no hay pantalla senior de aprobación |
 | P20 · Bitácora (nota + avance + historial) | 021–022 | 🟡 en curso | `odd/tasks/p20-bitacora-front.md`, tres tramos |
 | P21 · Alerta de omisión para el familiar | 020 | ⚪ falta realtime | El emisor del aviso (realtime + push) es deuda declarada del backend (`ConsolePushNotifier`) |
 | P22 · Panel de alertas SOS + mapa | 026 | ⚪ falta realtime y mapa | `socket.io-client` y `react-native-maps` no están en `mobile/package.json` |

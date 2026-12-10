@@ -51,17 +51,22 @@ estado se ve por texto además de por color (RG-4).
 | T1 | S1, S3, S4 | `decidir()` en el puerto y el adaptador de actividades + el gancho que relee del servidor tras el `200` | inline | `feat(actividades): the approval decision travels through the port` |
 | T2 | S2, S5, S6, S7, S8 | Botones «Aprobar»/«Rechazar» en P18, ofrecidos sólo al `OWNER`, con los mensajes del sobre y los cuatro estados | inline | `feat(actividades): the trusted caregiver decides an occurrence` |
 
-**Fuera de alcance, por decisión abierta:** el adulto mayor también decide (`SENIOR_SELF`) sobre su
+**Fuera de alcance, por decisión ya tomada:** el adulto mayor también decide (`SENIOR_SELF`) sobre su
 propio perfil, pero su rutina lee **sólo** `APPROVED`, así que una ocurrencia por aprobar nunca aparece
-en P11: la superficie del binario senior para decidir no está especificada en `docs/pantallas-front.md`
-y no se inventa acá. Se resuelve cuando el humano elija la superficie (lista «por aprobar» propia,
-aviso al abrir, o ninguna y el senior decide en el familiar).
+en P11. El humano decidió —L4— que **el adulto mayor no decide desde el teléfono**: decide el cuidador
+de confianza desde el binario familiar, que es exactamente lo que esta ronda entrega. No hay pantalla
+senior de aprobación y no se va a construir.
 
 Riesgo declarado: front puro sobre un contrato cerrado. No hay migración, ni contrato nuevo, ni
 concurrencia; el riesgo alto no aplica (`Risk: none`), y la verificación es la suite de Jest del
 módulo más `npm run typecheck` y `npm run lint`.
 
 ## Log
+
+**L4** — decisión del humano, verbatim del cuestionario: *«Sólo desde el familiar — El adulto mayor no
+decide desde el teléfono; decide el cuidador de confianza.»* Cierra la superficie senior de aprobación:
+no se construye. La ruta del contrato sigue aceptando `SENIOR_SELF` —el servidor no cambia—, pero el
+cliente no la ofrece.
 
 **L3** — cierre de la ronda. Evidencia: `npx jest` en `mobile/` → 85 suites, **933 casos en verde**;
 `typecheck` y `lint` limpios. Commits: `feat(actividades): the approval decision travels through the
