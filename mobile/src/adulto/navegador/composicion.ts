@@ -32,6 +32,7 @@ import {
   type PuertoUbicacion,
 } from '../ubicacion/datos/repositorioUbicacion';
 import { crearMedidorDispositivo } from '../ubicacion/datos/adaptadorMedidor';
+import { crearFuenteGps } from '../ubicacion/datos/fuenteGpsDispositivo';
 import {
   useConsentimientoUbicacion,
   type ConsentimientoEnMarcha,
@@ -168,7 +169,8 @@ const PUERTO_UBICACION_SIN_SESION: PuertoUbicacion = {
  * de medición es deuda declarada (ver `adaptadorMedidor`): mientras no
  * exista, no hay medición y NUNCA coordenadas inventadas.
  */
-const MEDIDOR_UBICACION = crearMedidorDispositivo();
+// P23 · S5: el GPS real entra por composición; los tests siguen con su doble.
+const MEDIDOR_UBICACION = crearMedidorDispositivo(crearFuenteGps());
 
 /**
  * P23: lo que la pantalla de ubicación necesita de este binario — el
