@@ -3,6 +3,7 @@ import { crearAlmacenEnMemoria, CLAVES } from '../../../compartido/almacen/almac
 import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
 import { VENTANA_DESHACER_MS } from '../ui/useRutina';
 import { leerRutinaGuardada } from '../datos/almacenRutina';
+import { leerColaConfirmaciones } from '../datos/colaConfirmaciones';
 import { repositorioConPromesasPendientes } from './soporte';
 import { actividadRutina, formaDeEstado, sobreRutina } from './fabricas';
 import { useRutina, type EstadoRutina } from '../ui/useRutina';
@@ -232,7 +233,7 @@ describe('useRutina · confirmar y deshacer (S1, S2, S5, S6, S7, S8, S9)', () =>
   });
 
   it('S3: al responder el PUT, la hora es la del servidor y la marca optimista se retira', async () => {
-    const { result, escrituras } = prepararEscritura();
+    const { result, escrituras, almacen } = prepararEscritura();
 
     act(() => {
       result.current.confirmar('a-1');
@@ -245,6 +246,8 @@ describe('useRutina · confirmar y deshacer (S1, S2, S5, S6, S7, S8, S9)', () =>
     expect(comoLista(result.current.estado).actividades[0]?.completedAt).toBe(
       COMPLETADA_DEL_SERVIDOR,
     );
+    // P25 S1: la entrega directa también saca el toque de la cola persistida.
+    expect(leerColaConfirmaciones(almacen)).toEqual([]);
   });
 
   it('S2: al confirmar se abre la ventana de Deshacer de 10 s, con el reloj que recibió', () => {
@@ -318,7 +321,7 @@ describe('useRutina · confirmar y deshacer (S1, S2, S5, S6, S7, S8, S9)', () =>
   });
 
   it('un rechazo del PUT revierte la tarjeta sola y dice la frase del servidor (S1, S6)', async () => {
-    const { result, escrituras } = prepararEscritura();
+    const { result, escrituras, almacen } = prepararEscritura();
 
     act(() => {
       result.current.confirmar('a-1');
@@ -335,6 +338,9 @@ describe('useRutina · confirmar y deshacer (S1, S2, S5, S6, S7, S8, S9)', () =>
     expect(result.current.ventanas.has('a-1')).toBe(false);
     expect(result.current.aviso).toBe('La actividad no está aprobada.');
     expect(comoLista(result.current.estado).actividades[0]?.status).toBe('APPROVED');
+    // P25 S3: un rechazo del contrato retira el ítem de la cola, no lo deja
+    // reintentándose en bucle.
+    expect(leerColaConfirmaciones(almacen)).toEqual([]);
   });
 
   it.each([
@@ -358,8 +364,8 @@ describe('useRutina · confirmar y deshacer (S1, S2, S5, S6, S7, S8, S9)', () =>
     expect(result.current.sobreescrituras.has('a-1')).toBe(false);
   });
 
-  it('una respuesta que no es del contrato carga el aviso genérico, sin inventarse (S6)', async () => {
-    const { result, escrituras } = prepararEscritura();
+  it('P25 S1: una caída de red deja el toque en cola: la tarjeta no revierte y el aviso es el genérico', async () => {
+    const { result, escrituras, almacen } = prepararEscritura();
 
     act(() => {
       result.current.confirmar('a-1');
@@ -368,8 +374,14 @@ describe('useRutina · confirmar y deshacer (S1, S2, S5, S6, S7, S8, S9)', () =>
       escrituras[0]?.rechazar(new ErrorSinConexion());
     });
 
+    // El aviso sigue siendo la frase genérica, nunca una inventada.
     expect(result.current.aviso).toBe('sin conexión');
-    expect(result.current.sobreescrituras.has('a-1')).toBe(false);
+    // P25 S1: el toque quedó en la cola persistida y la tarjeta sigue
+    // marcada — retirar la marca mentiría «no se pidió».
+    expect(result.current.sobreescrituras.get('a-1')).toBe(true);
+    expect(leerColaConfirmaciones(almacen)).toEqual([
+      { actividadId: 'a-1', tocadaEn: '2024-03-15T15:00:00.000Z' },
+    ]);
   });
 
   it('un 401 se dice en la frase y NO se reintenta en bucle (S6)', async () => {
@@ -490,5 +502,176 @@ describe('useRutina · confirmar y deshacer (S1, S2, S5, S6, S7, S8, S9)', () =>
     });
 
     expect(escrituras).toHaveLength(2);
+  });
+});
+
+describe('useRutina · la cola de confirmaciones sin red (P25: S1, S2, S3)', () => {
+  const INSTANTE = Date.parse('2024-03-15T15:00:00.000Z');
+  const TOCADA_EN = '2024-03-15T15:00:00.000Z';
+  const COMPLETADA_DEL_SERVIDOR = '2024-03-15T15:32:07.000Z';
+
+  interface ProgramadoDePrueba {
+    ejecutar: () => void;
+    ms: number;
+    cancelado: boolean;
+  }
+
+  /** Doble del scheduler del drenador: captura esperas y avanza a mano. */
+  function programadorDePrueba() {
+    const programados: ProgramadoDePrueba[] = [];
+    const programar = (ejecutar: () => void, ms: number) => {
+      const item: ProgramadoDePrueba = { ejecutar, ms, cancelado: false };
+      programados.push(item);
+      return () => {
+        item.cancelado = true;
+      };
+    };
+    return {
+      programados,
+      programar,
+      avanzar: async () => {
+        const proximo = programados.find(item => !item.cancelado);
+        if (proximo === undefined) {
+          throw new Error('no hay reintento programado que avanzar');
+        }
+        proximo.cancelado = true;
+        proximo.ejecutar();
+        await new Promise<void>(resolve => { setImmediate(() => resolve()); });
+      },
+    };
+  }
+
+  /** Gancho con reloj inyectado, copia guardada y scheduler inyectado. */
+  function prepararCola() {
+    let instante = INSTANTE;
+    const almacen = crearAlmacenEnMemoria({
+      [CLAVES.rutinaDelDia]: JSON.stringify(
+        sobreRutina([actividadRutina({ id: 'a-1', scheduledAt: '2024-03-15T15:00:00.000Z' })]),
+      ),
+    });
+    const { repositorio, pendientes, escrituras } = repositorioConPromesasPendientes();
+    const temporizador = programadorDePrueba();
+    const rendered = renderHook(() =>
+      useRutina({ repositorio, almacen, reloj: () => instante, programar: temporizador.programar }),
+    );
+    return {
+      almacen,
+      pendientes,
+      escrituras,
+      temporizador,
+      result: rendered.result,
+      avanzarReloj: (ms: number) => {
+        instante += ms;
+      },
+    };
+  }
+
+  it('P25 S1/S3: el toque sin red queda en cola y el drenador agenda su reintento con espera', async () => {
+    const { result, escrituras, almacen, temporizador } = prepararCola();
+
+    act(() => {
+      result.current.confirmar('a-1');
+    });
+    // El PUT directo de siempre salió; con la red caída, falla.
+    expect(escrituras).toHaveLength(1);
+    await act(async () => {
+      escrituras[0]?.rechazar(new ErrorSinConexion());
+    });
+
+    // S1: el toque quedó persistido con el instante del toque.
+    expect(leerColaConfirmaciones(almacen)).toEqual([
+      { actividadId: 'a-1', tocadaEn: TOCADA_EN },
+    ]);
+    // S3: el fallo del PUT directo se anota y el drenador agenda el
+    // reintento con la espera base — nada viaja de inmediato.
+    expect(temporizador.programados).toHaveLength(1);
+    expect(temporizador.programados[0]?.ms).toBe(2_000);
+    expect(escrituras).toHaveLength(1);
+  });
+
+  it('P25 S1/S2: la confirmación en cola se entrega y la rutina se relee del servidor', async () => {
+    const { result, escrituras, almacen, pendientes, temporizador } = prepararCola();
+
+    act(() => {
+      result.current.confirmar('a-1');
+    });
+    await act(async () => {
+      escrituras[0]?.rechazar(new ErrorSinConexion());
+    });
+
+    // Vuelve la red: el reintento del drenador sale con la espera base.
+    await temporizador.avanzar();
+    expect(escrituras[1]?.tipo).toBe('confirmar');
+    await act(async () => {
+      escrituras[1]?.resolver(actividadRutina({ id: 'a-1', completedAt: COMPLETADA_DEL_SERVIDOR }));
+    });
+
+    // La cola queda vacía y el drenador pide la relectura DEL SERVIDOR —
+    // un GET completo, nunca un parche de la fila.
+    expect(leerColaConfirmaciones(almacen)).toEqual([]);
+    expect(pendientes).toHaveLength(2);
+    await act(async () => {
+      pendientes[1]?.resolver(
+        sobreRutina([actividadRutina({ id: 'a-1', completedAt: COMPLETADA_DEL_SERVIDOR })]),
+      );
+    });
+
+    expect(comoLista(result.current.estado).actividades[0]?.completedAt).toBe(
+      COMPLETADA_DEL_SERVIDOR,
+    );
+  });
+
+  it('P25 S3: un 4xx en el drenado retira el ítem, revierte la tarjeta y dice la frase del sobre', async () => {
+    const { result, escrituras, almacen, temporizador } = prepararCola();
+
+    act(() => {
+      result.current.confirmar('a-1');
+    });
+    await act(async () => {
+      escrituras[0]?.rechazar(new ErrorSinConexion());
+    });
+
+    await temporizador.avanzar();
+    await act(async () => {
+      escrituras[1]?.rechazar(
+        new ErrorDelContrato(404, {
+          error: { code: 'ACTIVITY_NOT_FOUND', message: 'La actividad no existe.' },
+        }),
+      );
+    });
+
+    // El ítem salió de la cola: reintentar un 4xx en bucle esconde el problema.
+    expect(leerColaConfirmaciones(almacen)).toEqual([]);
+    // La frase del sobre entra por el aviso que la pantalla ya tiene.
+    expect(result.current.aviso).toBe('La actividad no existe.');
+    // Y la tarjeta vuelve a la verdad del servidor: nada quedó mintiendo.
+    expect(result.current.sobreescrituras.has('a-1')).toBe(false);
+  });
+
+  it('P25 S1: un segundo toque del mismo día no duplica la cola ni manda otro PUT', async () => {
+    const { result, escrituras, almacen, avanzarReloj } = prepararCola();
+
+    act(() => {
+      result.current.confirmar('a-1');
+    });
+    await act(async () => {
+      escrituras[0]?.rechazar(new ErrorSinConexion());
+    });
+
+    avanzarReloj(30_000);
+    act(() => {
+      result.current.confirmar('a-1');
+    });
+
+    // Sigue el PRIMER instante del toque y un solo ítem: el PUT es
+    // idempotente y no define campos, repetirlo no agrega nada.
+    expect(leerColaConfirmaciones(almacen)).toEqual([
+      { actividadId: 'a-1', tocadaEn: TOCADA_EN },
+    ]);
+    // La entrega de este toque la maneja el drenador: no hay segundo PUT
+    // directo del mismo ítem en la mano del drenador.
+    expect(escrituras).toHaveLength(1);
+    // La tarjeta sigue marcada y la ventana de Deshacer se reabre.
+    expect(result.current.sobreescrituras.get('a-1')).toBe(true);
   });
 });

@@ -5,6 +5,15 @@ import type { Actividad } from '../dominio/Actividad';
 import { esRevocacionDeVinculo } from '../../desvinculacion/guardia';
 import { guardarRutina, leerRutinaGuardada } from '../datos/almacenRutina';
 import type { RepositorioRutina } from '../datos/repositorioRutina';
+import type { Programador } from '../datos/colaConfirmaciones';
+import {
+  agendarConTimeout,
+  encolarConfirmacion,
+  esRechazoDelContrato,
+  iniciarDrenadorConfirmaciones,
+  leerColaConfirmaciones,
+  retirarConfirmacion,
+} from '../datos/colaConfirmaciones';
 
 /** Los cuatro estados de RG-4, con el matiz de SN-13 en `desactualizada`. */
 export type EstadoRutina =
@@ -21,6 +30,12 @@ export interface DependenciasRutina {
    * cuenta, así que el reloj es una decisión de quien compone la pantalla.
    */
   reloj?: () => number;
+  /**
+   * P25 (S3): el scheduler del drenado de la cola de confirmaciones,
+   * INYECTADO — ninguna prueba espera tiempo real. Por defecto agenda con
+   * setTimeout.
+   */
+  programar?: Programador;
   /**
    * P16a (RF-16.1): un 401/sv (o `SENIOR_NOT_FOUND`) dice que el vínculo del
    * dispositivo murió en el servidor. El gancho NOTICIA al navegador — la
@@ -73,7 +88,13 @@ function conActividadReal(estado: EstadoRutina, actividad: Actividad): EstadoRut
   return encontrada ? { ...estado, actividades } : estado;
 }
 
-export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }: DependenciasRutina): {
+export function useRutina({
+  repositorio,
+  almacen,
+  reloj = Date.now,
+  programar = agendarConTimeout,
+  alRevocar,
+}: DependenciasRutina): {
   estado: EstadoRutina;
   recargar: () => void;
   /** S1: el toque marca en el instante, antes de que el PUT viaje. */
@@ -94,6 +115,16 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
 } {
   const relojRef = useRef(reloj);
   relojRef.current = reloj;
+
+  /**
+   * P25 (S1): el drenador de la cola de confirmaciones, montado por el
+   * efecto de más abajo. `confirmar` le anota los fallos de red de su PUT
+   * directo para que él tome la entrega con espera creciente.
+   */
+  const drenadorRef = useRef<
+    | { reintentar(): void; anotarFalloDeRed(): void; detener(): void }
+    | null
+  >(null);
 
   const [estado, setEstado] = useState<EstadoRutina>(() => estadoInicial(almacen));
   const [intento, setIntento] = useState(0);
@@ -155,6 +186,59 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
   }, [almacen, repositorio, intento, alRevocar]);
 
   /**
+   * P25 (S1): el drenador vive mientras el gancho vive. Al montar entrega lo
+   * que quedó de una sesión anterior — reiniciar la app no borra el toque —
+   * y mientras corre es el único emisor de lo que espera en cola (S2): en
+   * orden, de a una, y drenada la cola la rutina se relee DEL SERVIDOR.
+   */
+  useEffect(() => {
+    const drenador = iniciarDrenadorConfirmaciones({
+      almacen,
+      repositorio,
+      programar,
+      alRechazarContrato: (error, actividadId) => {
+        if (!vivoRef.current) {
+          return;
+        }
+        // S3: el contrato habló y dijo no — el ítem salió de la cola y la
+        // tarjeta vuelve a la verdad del servidor; el aviso dice la frase
+        // del sobre, y el vínculo muerto se notica como en el camino directo.
+        setSobreescrituras(previa => {
+          const retirada = new Map(previa);
+          retirada.delete(actividadId);
+          return retirada;
+        });
+        setVentanas(previa => {
+          const quedan = new Map(previa);
+          quedan.delete(actividadId);
+          return quedan;
+        });
+        if (esRevocacionDeVinculo(error)) {
+          alRevocar?.(error);
+        }
+        setAviso(fraseDeRechazo(error));
+      },
+      alDrenar: () => {
+        if (!vivoRef.current) {
+          return;
+        }
+        // S2: la relectura es la carga completa que ya existe — recargar
+        // repite el GET del servidor. Las sobreescrituras no se fuerzan
+        // aquí: retirar la marca antes de la relectura podría pintar la
+        // tarjeta sin su marca mientras el GET viaja, y la marca `true` de
+        // un toque entregado no miente contra la verdad del servidor.
+        recargar();
+      },
+    });
+    drenadorRef.current = drenador;
+    drenador.reintentar();
+    return () => {
+      drenadorRef.current = null;
+      drenador.detener();
+    };
+  }, [almacen, repositorio, programar, alRevocar, recargar]);
+
+  /**
    * La expiración de la ventana (S8) es una poda de interfaz: quita el control
    * y nada más. No reintenta, no deshace y no habla con el servidor.
    */
@@ -203,9 +287,31 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
         new Map(previa).set(actividadId, relojRef.current() + VENTANA_DESHACER_MS),
       );
 
+      /**
+       * P25 (S1): el toque se persiste con su instante ANTES de que el PUT
+       * salga — un cierre de la app no lo borra. Si el id ya espera su turno
+       * en cola, la cola no crece: el PUT es idempotente y su cuerpo no
+       * define campos, repetir el instante no agrega nada.
+       */
+      const yaEsperaba = leerColaConfirmaciones(almacen).some(
+        item => item.actividadId === actividadId,
+      );
+      encolarConfirmacion(almacen, actividadId, new Date(relojRef.current()).toISOString());
+      if (yaEsperaba) {
+        // S2: la entrega de este toque ya la maneja el drenador — el único
+        // emisor de lo que espera en cola —; un PUT directo duplicaría el
+        // pedido en vuelo de la misma ocurrencia.
+        vuelosRef.current.delete(actividadId);
+        return;
+      }
+
       repositorio
         .confirmarCumplimiento(actividadId)
         .then(actividad => {
+          // P25 (S1): la entrega es un hecho del dispositivo — el ítem sale
+          // de la cola esté la pantalla o no, para que el drenador no lo
+          // repita después.
+          retirarConfirmacion(almacen, actividadId);
           if (!vivoRef.current) {
             return;
           }
@@ -223,27 +329,51 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
             return;
           }
           vuelosRef.current.delete(actividadId);
-          // S1: un rechazo revierte solo; nada queda mintiendo.
-          setSobreescrituras(previa => {
-            const retirada = new Map(previa);
-            retirada.delete(actividadId);
-            return retirada;
-          });
+          if (esRechazoDelContrato(error)) {
+            /**
+             * P25 (S3): el contrato habló y dijo no — reintentar un 4xx en
+             * bucle esconde el problema. El ítem sale de la cola, la
+             * tarjeta vuelve sola a la verdad del servidor y el aviso dice
+             * la frase del sobre (RG-2).
+             */
+            retirarConfirmacion(almacen, actividadId);
+            setSobreescrituras(previa => {
+              const retirada = new Map(previa);
+              retirada.delete(actividadId);
+              return retirada;
+            });
+            setVentanas(previa => {
+              const quedan = new Map(previa);
+              quedan.delete(actividadId);
+              return quedan;
+            });
+            // P16a: la escritura con la sesión muerta también notica la
+            // desvinculación — una sola transición, COLA RETENIDA (S11 de P14).
+            if (esRevocacionDeVinculo(error)) {
+              alRevocar?.(error);
+            }
+            // S6: la frase del sobre, no una inventada.
+            setAviso(fraseDeRechazo(error));
+            return;
+          }
+          /**
+           * P25 (S1): una caída de red no retira nada — el toque ya está
+           * persistido en la cola y la tarjeta sigue marcada: retirar la
+           * marca mentiría «no se pidió». La ventana de Deshacer sí se
+           * cierra: no se ofrece deshacer un toque que el servidor todavía
+           * no aceptó. El drenador toma la entrega con espera creciente
+           * (S3); el aviso dice la frase genérica, no una inventada.
+           */
           setVentanas(previa => {
             const quedan = new Map(previa);
             quedan.delete(actividadId);
             return quedan;
           });
-          // P16a: la escritura con la sesión muerta también notica la
-          // desvinculación — una sola transición, COLA RETENIDA (S11 de P14).
-          if (esRevocacionDeVinculo(error)) {
-            alRevocar?.(error);
-          }
-          // S6: la frase del sobre, no una inventada.
           setAviso(fraseDeRechazo(error));
+          drenadorRef.current?.anotarFalloDeRed();
         });
     },
-    [repositorio, alRevocar],
+    [repositorio, almacen, alRevocar],
   );
 
   const deshacer = useCallback(
