@@ -2,8 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { CLAVES, crearAlmacenEnMemoria } from '../../../../compartido/almacen/almacen';
 import type { Almacen } from '../../../../compartido/almacen/almacen';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../../compartido/http/errores';
-import { encolarSos, leerColaSos } from '../../datos/colaSos';
-import type { PuertoSos } from '../../datos/repositorioSos';
+import { encolarSos, leerColaSos } from '../../datos/colaSos';import type { PuertoSos } from '../../datos/repositorioSos';
 import { aInstanteContrato } from '../../dominio/instante';
 import type { AlertaSos } from '../../dominio/alerta';
 import type { MedidorUbicacion, MedicionUbicacion } from '../../../ubicacion/dominio/medicion';
@@ -135,6 +134,10 @@ function presionCompleta(reloj: ReturnType<typeof relojManual>): void {
   });
 }
 
+/**
+ * Avanza más que cualquier espera temprana de la escala creciente: los
+ * primeros reintentos salgan cuando les toque, no a los 15 s fijos de antes.
+ */
 function reintento(): void {
   act(() => {
     jest.advanceTimersByTime(15_000);
@@ -265,8 +268,8 @@ describe('useSos · la prensa completa dispara la alerta (S2, S4, S5, S6)', () =
   });
 });
 
-describe('useSos · la cola persistente y el reintento de 15 s (S5, S11, S12)', () => {
-  it('S5: sin red la frase exacta es del contrato y reintenta cada 15 s, sin descartar', async () => {
+describe('useSos · la cola persistente y la espera creciente (S4, S5, S11, S12)', () => {
+  it('S4: sin red la frase exacta es del contrato y la espera CRECE: 2 s, 4 s, 8 s… sin descartar', async () => {
     const almacen = crearAlmacenEnMemoria();
     const reloj = relojManual(HORA_INICIAL);
     const { result, puerto } = armar(almacen, { reloj });
@@ -291,11 +294,11 @@ describe('useSos · la cola persistente y el reintento de 15 s (S5, S11, S12)', 
     // S5/S11: la cola NO se descartó.
     expect(leerColaSos(almacen)).toEqual([{ activatedAt: instante }]);
 
-    // A los 14,999 s aún no; a los 15 s exactos, el segundo intento con EL
+    // A los 1,999 s aún no; a los 2 s exactos, el segundo intento con EL
     // MISMO instante del toque (S4), jamás el del reintento.
     act(() => {
-      reloj.avanzar(14_999);
-      jest.advanceTimersByTime(14_999);
+      reloj.avanzar(1_999);
+      jest.advanceTimersByTime(1_999);
     });
     expect(puerto.esperas).toHaveLength(1);
 
@@ -305,6 +308,78 @@ describe('useSos · la cola persistente y el reintento de 15 s (S5, S11, S12)', 
     });
     expect(puerto.esperas).toHaveLength(2);
     expect(puerto.esperas[1]?.instante).toBe(instante);
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: instante }]);
+
+    // El segundo fallo espera el doble: la pausa crece con cada fallo
+    // seguido, pero la emergencia sigue intentando.
+    await act(async () => {
+      puerto.esperas[1]?.rechazar(new ErrorSinConexion());
+    });
+    act(() => {
+      reloj.avanzar(3_999);
+      jest.advanceTimersByTime(3_999);
+    });
+    expect(puerto.esperas).toHaveLength(2);
+
+    act(() => {
+      reloj.avanzar(1);
+      jest.advanceTimersByTime(1);
+    });
+    expect(puerto.esperas).toHaveLength(3);
+
+    await act(async () => {
+      puerto.esperas[2]?.rechazar(new ErrorSinConexion());
+    });
+    act(() => {
+      reloj.avanzar(7_999);
+      jest.advanceTimersByTime(7_999);
+    });
+    expect(puerto.esperas).toHaveLength(3);
+    act(() => {
+      reloj.avanzar(1);
+      jest.advanceTimersByTime(1);
+    });
+    expect(puerto.esperas).toHaveLength(4);
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: instante }]);
+
+    // La escala sigue: 16 s, 32 s, tope de 60 s — y NO hay último intento:
+    // al agotar la escala, la emergencia sigue intentando cada 60 s.
+    await act(async () => {
+      puerto.esperas[3]?.rechazar(new ErrorSinConexion());
+    });
+    act(() => {
+      reloj.avanzar(16_000);
+      jest.advanceTimersByTime(16_000);
+    });
+    expect(puerto.esperas).toHaveLength(5);
+    await act(async () => {
+      puerto.esperas[4]?.rechazar(new ErrorSinConexion());
+    });
+    act(() => {
+      reloj.avanzar(32_000);
+      jest.advanceTimersByTime(32_000);
+    });
+    expect(puerto.esperas).toHaveLength(6);
+    await act(async () => {
+      puerto.esperas[5]?.rechazar(new ErrorSinConexion());
+    });
+    act(() => {
+      reloj.avanzar(60_000);
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(puerto.esperas).toHaveLength(7);
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: instante }]);
+
+    // Agotada la escala, cada reintento sigue esperando el tope: para
+    // siempre, nunca un último intento.
+    await act(async () => {
+      puerto.esperas[6]?.rechazar(new ErrorSinConexion());
+    });
+    act(() => {
+      reloj.avanzar(60_000);
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(puerto.esperas).toHaveLength(8);
     expect(leerColaSos(almacen)).toEqual([{ activatedAt: instante }]);
   });
 
@@ -601,6 +676,179 @@ describe('useSos · la ventana del contrato en la cola (S4, S5)', () => {
       puerto.lecturas[0]?.resolver(null);
     });
     expect(almacen.leer(CLAVES.sosPendiente)).toBeNull();
+  });
+});
+
+describe('useSos · la alerta que no sale no frena a la siguiente (S4)', () => {
+  it('dos en cola, la primera falla con red y la SEGUNDA sale en el primer turno', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const I1 = aInstanteContrato(HORA_INICIAL);
+    const I2 = aInstanteContrato(HORA_INICIAL + 2000);
+    encolarSos(almacen, I1);
+    encolarSos(almacen, I2);
+    const { puerto } = armar(almacen, { reloj: relojManual(HORA_INICIAL) });
+
+    arrancar();
+    expect(puerto.esperas[0]?.instante).toBe(I1);
+
+    // La primera se cae con la red; la espera crece, pero el turno NO vuelve
+    // a la cabeza: la siguiente sale aunque la primera siga esperando.
+    await act(async () => {
+      puerto.esperas[0]?.rechazar(new ErrorSinConexion());
+    });
+    act(() => {
+      jest.advanceTimersByTime(2_000);
+    });
+
+    expect(puerto.esperas).toHaveLength(2);
+    expect(puerto.esperas[1]?.instante).toBe(I2);
+    // Nada se descartó: las dos siguen en su orden.
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: I1 }, { activatedAt: I2 }]);
+
+    // La segunda sale y el turno vuelve a la cabeza: la primera reintenta.
+    await act(async () => {
+      puerto.esperas[1]?.resolver(alertaDelServidor(I2));
+    });
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: I1 }]);
+    act(() => {
+      jest.advanceTimersByTime(2_000);
+    });
+    expect(puerto.esperas).toHaveLength(3);
+    expect(puerto.esperas[2]?.instante).toBe(I1);
+  });
+
+  it('dos en cola, la primera rechazada 400 INVALID_ACTIVATED_AT: la segunda sale EN EL ACTO', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const I1 = aInstanteContrato(HORA_INICIAL);
+    const I2 = aInstanteContrato(HORA_INICIAL + 2000);
+    encolarSos(almacen, I1);
+    encolarSos(almacen, I2);
+    const { result, puerto } = armar(almacen, { reloj: relojManual(HORA_INICIAL) });
+
+    arrancar();
+    expect(puerto.esperas[0]?.instante).toBe(I1);
+
+    const rechazo = new ErrorDelContrato(400, {
+      error: {
+        code: 'INVALID_ACTIVATED_AT',
+        message: 'La hora de activación no es válida: mandá una fecha y hora ISO-8601 con zona, no más de 60 segundos en el futuro ni más de 24 horas en el pasado',
+      },
+    });
+    await act(async () => {
+      puerto.esperas[0]?.rechazar(rechazo);
+    });
+
+    // El rechazo es de ESA alerta, no de la red: la siguiente no espera ni
+    // un reintento.
+    expect(puerto.esperas).toHaveLength(2);
+    expect(puerto.esperas[1]?.instante).toBe(I2);
+    // La rechazada queda marcada en la cola — no se borra (S5) —.
+    expect(leerColaSos(almacen)).toEqual([
+      { activatedAt: I1, noEnviada: true },
+      { activatedAt: I2 },
+    ]);
+
+    // Servida la segunda, lo que queda es la no enviada: se dice con el
+    // mensaje del sobre — no se borra — y no queda ningún reintento andando.
+    await act(async () => {
+      puerto.esperas[1]?.resolver(alertaDelServidor(I2));
+    });
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: I1, noEnviada: true }]);
+    expect(result.current.estado).toEqual({
+      tipo: 'pendiente',
+      frase: 'La hora de activación no es válida: mandá una fecha y hora ISO-8601 con zona, no más de 60 segundos en el futuro ni más de 24 horas en el pasado',
+    });
+  });
+
+  it('una vieja fuera de ventana no traba a la nueva que sí puede salir', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const vieja = aInstanteContrato(HORA_INICIAL - 25 * 60 * 60 * 1000);
+    const fresca = aInstanteContrato(HORA_INICIAL - 5000);
+    encolarSos(almacen, vieja);
+    encolarSos(almacen, fresca);
+    const { result, puerto } = armar(almacen, { reloj: relojManual(HORA_INICIAL) });
+
+    arrancar();
+
+    // La cabeza está fuera de ventana, la de atrás no: la fila no espera a
+    // la que ya no puede salir.
+    expect(puerto.esperas).toHaveLength(1);
+    expect(puerto.esperas[0]?.instante).toBe(fresca);
+    expect(puerto.lecturas).toHaveLength(0);
+
+    await act(async () => {
+      puerto.esperas[0]?.resolver(alertaDelServidor(fresca));
+    });
+
+    // Servida la fresca, queda la vieja: se dice, no se borra (S5).
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: vieja }]);
+    expect(result.current.estado).toEqual({
+      tipo: 'pendiente',
+      frase: 'La alerta lleva más de un día pendiente.',
+    });
+  });
+});
+
+describe('useSos · la alerta fuera de la ventana se dice y no se borra (S5)', () => {
+  const MENSAJE_DEL_CONTRATO =
+    'La hora de activación no es válida: mandá una fecha y hora ISO-8601 con zona, no más de 60 segundos en el futuro ni más de 24 horas en el pasado';
+
+  function rechazo400(): ErrorDelContrato {
+    return new ErrorDelContrato(400, {
+      error: { code: 'INVALID_ACTIVATED_AT', message: MENSAJE_DEL_CONTRATO },
+    });
+  }
+
+  it('el 400 INVALID_ACTIVATED_AT deja de reintentar la alerta, la marca y NUNCA la borra', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const reloj = relojManual(HORA_INICIAL);
+    const { result, puerto } = armar(almacen, { reloj });
+    arrancar();
+    await act(async () => {
+      puerto.lecturas[0]?.resolver(null);
+    });
+    act(() => {
+      result.current.iniciarPresion();
+    });
+    presionCompleta(reloj);
+    const instante = aInstanteContrato(HORA_INICIAL + 3000);
+
+    await act(async () => {
+      puerto.esperas[0]?.rechazar(rechazo400());
+    });
+
+    // El mensaje del sobre, no una frase inventada (S12).
+    expect(result.current.estado).toEqual({ tipo: 'pendiente', frase: MENSAJE_DEL_CONTRATO });
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: instante, noEnviada: true }]);
+
+    // Pasa la escala entera y más: no hay reintento para una alerta que el
+    // contrato rechazaría para siempre.
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(puerto.esperas).toHaveLength(1);
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: instante, noEnviada: true }]);
+  });
+
+  it('tras un reinicio la no enviada sigue en la cola, se dice y no se reintenta', () => {
+    // Los mismos bytes que la sesión anterior dejó escritos al recibir el
+    // 400: un reinicio real abre el mismo MMKV en una instancia nueva.
+    const vieja = aInstanteContrato(HORA_INICIAL - 25 * 60 * 60 * 1000);
+    const despues = crearAlmacenEnMemoria({
+      [CLAVES.sosPendiente]: JSON.stringify([{ activatedAt: vieja, noEnviada: true }]),
+    });
+    const { result, puerto } = armar(despues, { reloj: relojManual(HORA_INICIAL) });
+
+    arrancar();
+
+    // No se reintenta ni se lee por arriba: la no enviada se dice.
+    expect(puerto.esperas).toHaveLength(0);
+    expect(puerto.lecturas).toHaveLength(0);
+    expect(result.current.estado).toEqual({ tipo: 'pendiente', frase: 'Una alerta no pudo enviarse.' });
+    expect(leerColaSos(despues)).toEqual([{ activatedAt: vieja, noEnviada: true }]);
   });
 });
 
