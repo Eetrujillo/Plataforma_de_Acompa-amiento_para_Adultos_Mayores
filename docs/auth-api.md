@@ -43,6 +43,17 @@ El registro **no** emite JWT: la cuenta nace sin verificar y el login se habilit
 cuando se confirma el correo (HU-002). Al cerrar el registro se emite el token de
 verificación de una sola uso (ver la sección siguiente).
 
+**Requisito del flujo en la app (implementado en el binario móvil, rama
+`chore/scaffold-rn-doble-binario`, pendiente de integrar a `main`):** la
+pantalla «Revisá tu correo» del registro no puede ser un callejón sin salida.
+Debe ofrecer siempre la acción «Ya verifiqué mi correo → Iniciar sesión», que
+llama al login: un `403 EMAIL_NOT_VERIFIED` significa «todavía no confirmaste»
+y la pantalla vuelve al aviso con opción de reenvío (`resend-verification`, 3
+intentos por correo); un éxito avanza directo a la sesión. La confirmación por
+la web NO emite sesión ni la entrega a la app (decisión D1 de HU-002/HU-003:
+la verificación nunca emite JWT): el usuario vuelve a la app y pasa por el
+login, que ya funciona en el mismo instante del `POST /api/auth/verify-email`.
+
 Errores:
 
 | Situación | Status | `error.code` | `error.message` |

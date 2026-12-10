@@ -13,11 +13,19 @@ El backend existe y compila: `backend/src/` está en construcción por slices ve
 hexagonal y escribe con **Mongoose** sobre MongoDB. Prisma no está en el proyecto y
 `backend/prisma/` no existe.
 
-- **Existe:** `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile` + `nginx.conf`
-  (estos dos últimos quedaron fuera de alcance), workflow de deploy, `backend/package.json`,
+- **Existe:** `docker-compose.yml`, `backend/Dockerfile`, workflow de deploy, `backend/package.json`,
   `backend/src/`, `backend/tests/`, plantillas de entorno, `docs/` (contratos HTTP y estado),
-  `.agents/skills/` y `odd/tasks/`.
-- **No existe todavía:** el proyecto React Native; los dos APK son la entrega pendiente.
+  `.agents/skills/` y `odd/tasks/`. `frontend/` ya salió del compose; sólo queda el residuo de
+  `node_modules`/`dist` por borrar.
+- **El proyecto React Native existe:** rama `chore/scaffold-rn-doble-binario` en el worktree
+  `.worktrees/adulto-mayor` (52 commits sobre `main` al corte de esta nota), con los dos binarios
+  (`index.adulto.js` / `index.familiar.js` por flavors de Gradle), auth completa (registro, login,
+  pendiente de verificación con «Ir a entrar» tras confirmar, olvido/nueva clave), rutina del día,
+  vínculo QR, SOS, ficha médica y su suite. Hay dos APK compilados: `app-adulto-release.apk` y
+  `app-familiar-release.apk`. La rama sigue sin mergear a `main`: integrarla es la tarea abierta.
+- **Sprint 3 del servidor ya está en `main`:** HU-024 (SOS), HU-026 (atender alerta), HU-027
+  (ubicación) y HU-028 (desconexión) integradas, más la página `GET /verify-email` del enlace del
+  correo (desplegada y verificada con deploy en verde).
 - **Punto de recuperación:** el código anterior vive en la historia, en `25672da` y anteriores
   (`git show 25672da:backend/src/...`). Es consulta, no base: el rewrite no hereda esa estructura.
 
@@ -86,6 +94,9 @@ Las skills de `project/` son obligatorias, no sugerencias:
 | `qr-adapter` | payload y presentación del QR |
 | `pairing-link` | canje en el teléfono (sin PIN) |
 | `senior-ui-wcag` | accesibilidad de la app del adulto mayor |
+| `bitacora-hexagonal` | nota y lectura de bitácora: hora/autor del servidor, avance por RELACIÓN |
+| `sos-hexagonal` | alerta SOS: una abierta por perfil, instante del cliente, SENIOR_SELF activa |
+| `device-hexagonal` | latido derivado de la actividad, detector por lectura, aviso realtime + push |
 | `activities-hexagonal` | crear una actividad: propiedad, zona horaria, título y estado |
 | `activities-scheduler` | repetir una actividad: regla, hora de pared, tope y ocurrencias |
 | `soft-delete` | retirar una actividad: `deletedAt` / `deletedBy`, frontera de día y `204` idempotente |
