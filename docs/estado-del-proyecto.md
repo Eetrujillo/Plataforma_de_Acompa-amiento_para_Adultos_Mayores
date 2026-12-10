@@ -988,3 +988,17 @@ senior (40 cm, 100 %/200 %, TalkBack, modo avión, app reiniciada), declaradas y
 revisor (`lens_context_budget_exceeded`, acción nativa `stop`). La recuperación indicada por el
 proveedor es revisar candidatos más chicos —por unidad de trabajo, en secuencia encadenada—, no
 reintentar el candidato completo.
+
+### Revisión nativa: dos intentos, un stop del proveedor
+
+- **Intento 1** (candidato `main..feat/bitacora-front`, 86 rutas): `lens_context_budget_exceeded`,
+  acción nativa `stop`, sin autoridad creada.
+- **Intento 2** (reducido a la unidad P20a: `git checkout 1cc30ae`, inspect con
+  `baseRef=main, committedOnly`, 15 rutas): el `inspect` aceptó el alcance reducido, pero el `START`
+  volvió a proyectar el candidato completo —su `next_transition` resolvió `base-ref=549ebd8` y
+  `base_tree=30e13e1`— y volvió a fallar con el mismo código.
+- **Consecuencia:** la revisión de esta rama **queda debida**. El proveedor indica revisar candidatos
+  más chicos y prohíbe reintentar el mismo; para que eso funcione, el alcance reducido tiene que llegar
+  al `START`, cosa que hoy no ocurre (`inspect` lo respeta, `START` lo descarta).
+- **No se mergeó nada por esto:** la rama queda pendiente de revisión y la decisión de integrarla
+  vuelve al humano, con el defecto del alcance anotado.
