@@ -953,3 +953,17 @@ sumaron al índice las skills `bitacora-hexagonal`, `sos-hexagonal` y `device-he
   del cliente se marcan al integrar la rama de la app.
 - Advisory de la página `verify-email` (tres, arriba) y los diferidos históricos del canal `console`
   en producción (decisión del humano: fallar cerrado cambia el arranque).
+
+### Re-vincular el teléfono (rama `feat/revincular-dispositivo`)
+
+Implementado y verificado: emitir un QR sobre un perfil ya vinculado deja de responder `409`, y el
+cambio de dispositivo ocurre **al canjear** —el teléfono nuevo adopta el perfil, sube el
+`sessionVersion` y el JWT del viejo muere en ese acto—. `819/819` con Mongo; `docs/error-handling.md`
+y las skills `pairing-generator` y `pairing-link` actualizadas con el `409` que ya no aplica.
+
+**Revisión nativa, intento fallido:** candidato `main..HEAD` (16 archivos, 706 líneas, tier `medium`),
+lentes `risk` + `resilience`. El lente `review-risk` **agotó su techo de salida razonando** (43.499
+tokens, `stopReason: length`, cero texto) y el grupo se rechazó; el proveedor aclara que **no se infiere
+ningún defecto del candidato**. Es el mismo modo de falla que ya se vio con `reliability` en P20c y
+P25/1: con el modelo configurado hoy, los lentes `risk` y `reliability` se caen por razonamiento en
+candidatos de ~700 líneas o más. La lineage queda `reviewing` con el slot pendiente.
