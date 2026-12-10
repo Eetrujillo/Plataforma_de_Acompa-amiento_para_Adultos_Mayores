@@ -65,3 +65,19 @@ export function invalidBodyError(field?: string): AppError {
     field === undefined ? undefined : { field },
   );
 }
+
+/**
+ * HU-027/T4 — `?date` de la lectura que no es un día de calendario
+ * `YYYY-MM-DD`. El mensaje nombra el FORMATO y nada más — el texto es propio
+ * del slice por la DECISIÓN DE FRONTERA de arriba: habla del seguimiento,
+ * no de la rutina ni de la nota. El código (`INVALID_DATE`), el `details`
+ * (`field: "date"`) y la regla (`isCalendarDay`, la MISMA de la rutina y de
+ * la bitácora) SÍ son los del contrato de `docs/error-handling.md`.
+ */
+export const INVALID_DATE_MESSAGE =
+  'La fecha de la ubicación no es válida: usá el formato AAAA-MM-DD';
+
+/** S1: el `400` de la fecha de la lectura, en UN constructor — el mismo criterio de la rutina. */
+export function invalidDateError(): AppError {
+  return new AppError(400, 'INVALID_DATE', INVALID_DATE_MESSAGE, { field: 'date' });
+}

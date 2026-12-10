@@ -18,6 +18,7 @@ import { INVALID_SESSION_MESSAGE } from '../../../shared/middlewares/authMiddlew
 import type { GrantLocationConsent } from '../application/GrantLocationConsent.ts';
 import type { RevokeLocationConsent } from '../application/RevokeLocationConsent.ts';
 import type { LocationConsent } from '../application/LocationConsentPort.ts';
+import type { ListPoints } from '../application/ListPoints.ts';
 import type { RecordLocation } from '../application/RecordLocation.ts';
 import type { LocationPointRecord } from '../domain/locationPoint.ts';
 
@@ -28,6 +29,8 @@ export interface LocationUseCases {
   grantLocationConsent: GrantLocationConsent;
   /** S4 (T3): revocarlo — y borrar los puntos del perfil en el mismo acto. */
   revokeLocationConsent: RevokeLocationConsent;
+  /** T4 (S1-S6): la lectura del día de la ubicación, `{ date, points }`. */
+  listPoints: ListPoints;
 }
 
 
@@ -159,6 +162,35 @@ export function createLocationController(useCases: LocationUseCases) {
         res
           .status(200)
           .json({ locationConsent: toLocationConsentResponse(result.locationConsent) });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    /**
+     * T4 (S1-S6): la lectura del día de la ubicación. El `date` sale de la
+     * query SIN normalizar: la forma la juzga el caso de uso, que es el
+     * único que conoce el código del contrato. El sobre es `{ date, points }
+     * —con el día que se devolvió, sea el pedido o el hoy del perfil— y cada
+     * punto se serializa con el MISMO mapeo de la escritura (S2): `accuracy`
+     * sale sólo cuando existe, y `recordedAt` viaja intacto — la lectura no
+     * escribe nada (S4).
+     */
+    async list(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const actor = sessionActor(req);
+        const result = await useCases.listPoints.execute({
+          seniorId: seniorIdOf(req),
+          actorId: actor.id,
+          actorRole: actor.role,
+          query: { date: req.query['date'] },
+        });
+        // S1: el sobre es `{ date, points }` con los puntos del día, en el
+        // orden de la línea de tiempo que puso el repositorio.
+        res.status(200).json({
+          date: result.date,
+          points: result.points.map(toLocationPointResponse),
+        });
       } catch (error: unknown) {
         next(error);
       }

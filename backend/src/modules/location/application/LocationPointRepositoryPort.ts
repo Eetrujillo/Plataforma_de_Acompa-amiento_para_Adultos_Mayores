@@ -44,4 +44,23 @@ export interface LocationPointRepositoryPort {
    * alerta no es un punto de seguimiento.
    */
   deletePointsOfSenior(seniorId: string): Promise<number>;
+
+  /**
+   * HU-027/T4 (S1/S6): la lectura del día — los puntos del perfil capturados
+   * dentro de la ventana SEMIABIERTA `[from, to)` del día local, en orden de
+   * `capturedAt` ASCENDENTE, que es el de la línea de tiempo. Es la consulta
+   * exacta del índice `{ seniorId, capturedAt: -1 }` que el modelo ya
+   * declaró para esto, con el sort EXPLÍCITO: Mongo no garantiza orden sin
+   * él (R3-001 de la bitácora).
+   *
+   * La ventana llega ya resuelta por el caso de uso (`dayWindow` con la zona
+   * del perfil — la MISMA frontera de la rutina): un rango que no resuelve
+   * no consulta. Y el id mal formado no llega al driver, igual que en la
+   * purga por perfil: no hay puntos de un perfil mal formado y la lectura
+   * honesta es `[]`. La lectura NO escribe nada (S4).
+   */
+  listByDay(
+    seniorId: string,
+    window: { readonly from: Date; readonly to: Date },
+  ): Promise<readonly LocationPointRecord[]>;
 }

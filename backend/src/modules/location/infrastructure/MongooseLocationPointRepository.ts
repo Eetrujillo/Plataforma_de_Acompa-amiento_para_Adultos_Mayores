@@ -93,5 +93,27 @@ export function createMongooseLocationPointRepository(): LocationPointRepository
       const result = await LocationPointModel.deleteMany({ seniorId });
       return result.deletedCount ?? 0;
     },
+
+    // HU-027/T4 (S1/S6): la lectura del día — perfil + ventana semiabierta
+    // `[from, to)` de la captura, ordenada por `capturedAt` ASCENDENTE.
+    // Es la consulta exacta del índice `{ seniorId, capturedAt: -1 }` que el
+    // modelo declaró para esto; el sort es EXPLÍCITO porque Mongo no
+    // garantiza orden sin él (R3-001), y el orden de inserción no es el de
+    // la línea de tiempo (un punto puede venir con `capturedAt` anterior al
+    // del anterior). La ventana ya viene resuelta por el caso de uso
+    // (`dayWindow` con la zona del perfil, la misma frontera de la rutina).
+    async listByDay(
+      seniorId: string,
+      window: { readonly from: Date; readonly to: Date },
+    ): Promise<readonly LocationPointRecord[]> {
+      // Misma forma de guard que la purga: lo que no es un ObjectId no tiene
+      // puntos, y no se consulta para no ganar un 500 por un id mal formado.
+      if (!isObjectIdHex(seniorId)) return [];
+      const docs = await LocationPointModel.find({
+        seniorId,
+        capturedAt: { $gte: window.from, $lt: window.to },
+      }).sort({ capturedAt: 1 });
+      return docs.map((doc) => mapLocationPoint(doc.toObject() as PersistedLocationPoint));
+    },
   };
 }

@@ -17,6 +17,11 @@ import type {
   RevokeLocationConsentCommand,
   RevokeLocationConsentResult,
 } from './application/RevokeLocationConsent.ts';
+import { ListPoints } from './application/ListPoints.ts';
+import type {
+  ListPointsCommand,
+  ListPointsResult,
+} from './application/ListPoints.ts';
 import { PurgeLocationPoints } from './application/PurgeLocationPoints.ts';
 import type { PurgeLocationPointsResult } from './application/PurgeLocationPoints.ts';
 import { RecordLocation } from './application/RecordLocation.ts';
@@ -42,6 +47,7 @@ export type {
   SeniorActor,
   SeniorActorRelation,
 };
+export type { ListPointsCommand, ListPointsResult };
 export type {
   GrantLocationConsentCommand,
   GrantLocationConsentResult,
@@ -92,10 +98,11 @@ export function buildLocationUseCases(deps: LocationUseCasesDependencies): {
   recordLocation: RecordLocation;
   grantLocationConsent: GrantLocationConsent;
   revokeLocationConsent: RevokeLocationConsent;
+  listPoints: ListPoints;
 } {
-  // S3/S4: los TRES casos de uso comparten la MISMA autoridad (`seniorActors`)
-  // y el MISMO reloj; el punto y la revocación comparten el mismo repositorio
-  // de puntos (ésta borra, aquél escribe).
+  // S3/S4: los TRES casos de uso de ESCRITURA comparten la MISMA autoridad
+  // (`seniorActors`) y el MISMO reloj; el punto y la revocación comparten el
+  // mismo repositorio de puntos (ésta borra, aquél escribe).
   return {
     recordLocation: new RecordLocation({
       locationPoints: deps.locationPoints,
@@ -111,6 +118,15 @@ export function buildLocationUseCases(deps: LocationUseCasesDependencies): {
     }),
     revokeLocationConsent: new RevokeLocationConsent({
       consents: deps.consents,
+      locationPoints: deps.locationPoints,
+      seniorActors: deps.seniorActors,
+      clock: deps.clock,
+    }),
+    // HU-027/T4 (S1-S6): la lectura del día. La MISMA autoridad por
+    // RELACIÓN y el MISMO repositorio de puntos — y NADA más: la lectura no
+    // consulta el consentimiento (S5, el consentimiento gobierna la
+    // captura), no escribe (S4) y comparte el reloj para el hoy del perfil.
+    listPoints: new ListPoints({
       locationPoints: deps.locationPoints,
       seniorActors: deps.seniorActors,
       clock: deps.clock,
