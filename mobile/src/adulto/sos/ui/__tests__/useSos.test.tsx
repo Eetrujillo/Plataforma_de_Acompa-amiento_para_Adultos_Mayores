@@ -6,6 +6,7 @@ import { encolarSos, leerColaSos } from '../../datos/colaSos';
 import type { PuertoSos } from '../../datos/repositorioSos';
 import { aInstanteContrato } from '../../dominio/instante';
 import type { AlertaSos } from '../../dominio/alerta';
+import type { MedidorUbicacion, MedicionUbicacion } from '../../../ubicacion/dominio/medicion';
 import { useSos, type EstadoSos } from '../useSos';
 
 /** P14 con el cronómetro EXPLÍCITO: el reloj y el timer entran por parámetro,
@@ -26,6 +27,7 @@ function relojManual(horaInicial: number): { ahora: () => number; avanzar: (ms: 
 
 interface EsperaActivar {
   instante: string | undefined;
+  location: MedicionUbicacion | undefined;
   resolver: (alerta: AlertaSos) => void;
   rechazar: (error: unknown) => void;
 }
@@ -35,14 +37,14 @@ interface EsperaLeer {
   rechazar: (error: unknown) => void;
 }
 
-/** Doble del puerto: cada intento queda pendiente, con el instante que viajó. */
+/** Doble del puerto: cada intento queda pendiente, con el cuerpo que viajó. */
 function puertoSosDePrueba(): { sos: PuertoSos; esperas: EsperaActivar[]; lecturas: EsperaLeer[] } {
   const esperas: EsperaActivar[] = [];
   const lecturas: EsperaLeer[] = [];
   const sos: PuertoSos = {
-    activar: instante =>
+    activar: (instante, location) =>
       new Promise<AlertaSos>((resolver, rechazar) => {
-        esperas.push({ instante, resolver, rechazar });
+        esperas.push({ instante, location, resolver, rechazar });
       }),
     leerAlerta: () =>
       new Promise<AlertaSos | null>((resolver, rechazar) => {
@@ -66,18 +68,55 @@ function tipoDeEstado(estado: EstadoSos): string {
   return estado.tipo;
 }
 
+const UBICACION_TOQUE: MedicionUbicacion = {
+  lat: 4.711,
+  lng: -74.0721,
+  accuracy: 8,
+  capturedAt: '2026-01-01T00:00:02.000Z',
+};
+
+interface MedidorDePrueba extends MedidorUbicacion {
+  medicion: MedicionUbicacion | null;
+  /** `null` significa «la medición nunca llega»: la promesa queda en vuelo. */
+  nunca: boolean;
+}
+
+function medidorDePrueba(
+  opciones: { medicion?: MedicionUbicacion | null; nunca?: boolean } = {},
+): MedidorDePrueba {
+  const medidor: MedidorDePrueba = {
+    medicion: opciones.medicion !== undefined ? opciones.medicion : UBICACION_TOQUE,
+    nunca: opciones.nunca === true,
+    consultarPermiso: () => Promise.resolve('concedido'),
+    pedirPermiso: () => Promise.resolve('concedido'),
+    medir: jest.fn((): Promise<MedicionUbicacion | null> => {
+      if (medidor.nunca) {
+        return new Promise<MedicionUbicacion | null>(() => undefined);
+      }
+      const medicion = medidor.medicion;
+      return medicion === null ? Promise.resolve(null) : Promise.resolve(medicion);
+    }),
+  };
+  return medidor;
+}
+
 function armar(
   almacen: Almacen,
   opciones: {
     reloj?: ReturnType<typeof relojManual>;
     puerto?: ReturnType<typeof puertoSosDePrueba>;
+    medidor?: MedidorDePrueba;
   } = {},
 ) {
   const reloj = opciones.reloj ?? relojManual(HORA_INICIAL);
   const puerto = opciones.puerto ?? puertoSosDePrueba();
-  const rendered = renderHook(() =>
-    useSos({ sos: puerto.sos, almacen, reloj: reloj.ahora }),
-  );
+  const rendered = renderHook(() => {
+    // exactOptionalPropertyTypes: la clave `medidor` sólo existe cuando la
+    // prueba de verdad inyecta un medidor.
+    return opciones.medidor === undefined
+      ? useSos({ sos: puerto.sos, almacen, reloj: reloj.ahora })
+      : useSos({ sos: puerto.sos, almacen, reloj: reloj.ahora, medidor: opciones.medidor });
+  });
   return { reloj, puerto, ...rendered };
 }
 
@@ -562,5 +601,153 @@ describe('useSos · la ventana del contrato en la cola (S4, S5)', () => {
       puerto.lecturas[0]?.resolver(null);
     });
     expect(almacen.leer(CLAVES.sosPendiente)).toBeNull();
+  });
+});
+
+/** Vacía las microtareas: la medición del medidor llega en un turno. */
+async function vaciar(): Promise<void> {
+  await act(async () => {
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+    }
+  });
+}
+
+describe('useSos · la ubicación del toque viaja en la alerta (S6, HU-027)', () => {
+  it('la medición que llegó a tiempo viaja como `location` del toque', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const reloj = relojManual(HORA_INICIAL + 1000);
+    const { puerto, result } = armar(almacen, { reloj, medidor: medidorDePrueba() });
+    arrancar();
+    await act(async () => {
+      puerto.lecturas[0]?.resolver(null);
+    });
+
+    act(() => {
+      result.current.iniciarPresion();
+    });
+    await vaciar(); // la medición del teléfono llega durante la prensa
+    presionCompleta(reloj);
+    await vaciar();
+
+    expect(puerto.esperas).toHaveLength(1);
+    const esperan = puerto.esperas[0];
+    expect(esperan).toBeDefined();
+    expect(esperan!.instante).toBe(aInstanteContrato(HORA_INICIAL + 4000));
+    expect(esperan!.location).toEqual(UBICACION_TOQUE);
+  });
+
+  it('la medición que NO llega no frena la alerta: el SOS nunca espera (S6)', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const reloj = relojManual(HORA_INICIAL + 1000);
+    const { puerto, result } = armar(almacen, {
+      reloj,
+      medidor: medidorDePrueba({ nunca: true }),
+    });
+    arrancar();
+    await act(async () => {
+      puerto.lecturas[0]?.resolver(null);
+    });
+
+    act(() => {
+      result.current.iniciarPresion();
+    });
+    presionCompleta(reloj);
+    await vaciar();
+
+    // La alerta SALIÓ con la medición todavía en vuelo — sin location y sin
+    // esperarla: SN-10, la emergencia no depende de otra cosa.
+    expect(puerto.esperas).toHaveLength(1);
+    expect(puerto.esperas[0]?.location).toBeUndefined();
+    expect(tipoDeEstado(result.current.estado)).toBe('pendiente');
+  });
+
+  it('el reintento de la cola sale SIN location: nada de coordenadas persistidas (S8)', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const reloj = relojManual(HORA_INICIAL + 1000);
+    const { puerto, result } = armar(almacen, { reloj, medidor: medidorDePrueba() });
+    arrancar();
+    await act(async () => {
+      puerto.lecturas[0]?.resolver(null);
+    });
+
+    act(() => {
+      result.current.iniciarPresion();
+    });
+    await vaciar();
+    presionCompleta(reloj);
+    await vaciar();
+    await act(async () => {
+      puerto.esperas[0]?.rechazar(new ErrorSinConexion());
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve();
+      }
+    });
+    expect(tipoDeEstado(result.current.estado)).toBe('pendiente');
+
+    reintento();
+    await vaciar();
+
+    expect(puerto.esperas).toHaveLength(2);
+    // El reintento reusa el instante del toque y NO arrastra coordenadas:
+    // la cola SÓLO lleva activatedAt (S8, nada persistido).
+    expect(puerto.esperas[1]?.instante).toBe(aInstanteContrato(HORA_INICIAL + 4000));
+    expect(puerto.esperas[1]?.location).toBeUndefined();
+  });
+
+  it('la siguiente prensa vuelve a medir: cada toque lleva SU coordenada', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const reloj = relojManual(HORA_INICIAL + 1000);
+    const medidor = medidorDePrueba();
+    const { puerto, result } = armar(almacen, { reloj, medidor });
+    arrancar();
+    await act(async () => {
+      puerto.lecturas[0]?.resolver(null);
+    });
+
+    act(() => {
+      result.current.iniciarPresion();
+    });
+    await vaciar();
+    presionCompleta(reloj);
+    await vaciar();
+    await act(async () => {
+      puerto.esperas[0]?.resolver(alertaDelServidor(aInstanteContrato(HORA_INICIAL + 4000)));
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve();
+      }
+    });
+    expect(tipoDeEstado(result.current.estado)).toBe('activa');
+
+    reloj.avanzar(60_000);
+    act(() => {
+      result.current.iniciarPresion();
+    });
+    await vaciar();
+    presionCompleta(reloj);
+    await vaciar();
+
+    expect(medidor.medir).toHaveBeenCalledTimes(2);
+    expect(puerto.esperas).toHaveLength(2);
+    expect(puerto.esperas[1]?.location).toEqual(UBICACION_TOQUE);
+  });
+
+  it('sin medidor la alerta sale como siempre, sin location y sin esperar nada', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const reloj = relojManual(HORA_INICIAL + 1000);
+    const { puerto, result } = armar(almacen, { reloj });
+    arrancar();
+    await act(async () => {
+      puerto.lecturas[0]?.resolver(null);
+    });
+
+    act(() => {
+      result.current.iniciarPresion();
+    });
+    presionCompleta(reloj);
+    await vaciar();
+
+    expect(puerto.esperas).toHaveLength(1);
+    expect(puerto.esperas[0]?.location).toBeUndefined();
   });
 });

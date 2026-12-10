@@ -8,12 +8,15 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PantallaRutina } from '../rutina/ui/PantallaRutina';
 import { PantallaFichaMedica } from '../medico/ui/PantallaFichaMedica';
 import { PantallaBitacora } from '../bitacora/ui/PantallaBitacora';
+import { PantallaUbicacion } from '../ubicacion/ui/PantallaUbicacion';
 import { EntradaBitacora } from '../bitacora/ui/EntradaBitacora';
+import { EntradaUbicacion } from '../ubicacion/ui/EntradaUbicacion';
 import { BotonSos } from '../sos/ui/BotonSos';
 import type { EstadoSos } from '../sos/ui/useSos';
 import type { SesionSenior } from '../../compartido/sesion/sesion';
-import { colores, espaciado, tipografia } from '../tema';
-import { USE_RUTINA, USE_FICHA, USE_BITACORA, USE_SOS_VINCULO, CANJE_VINCULO, almacen, cargarSesion, secretos, limpiarVinculoMuerto } from './composicion';
+import { colores, espaciado, tipografia, toque } from '../tema';
+import { USE_RUTINA, USE_FICHA, USE_BITACORA, USE_UBICACION, USE_SOS_VINCULO, CANJE_VINCULO, almacen, cargarSesion, secretos, limpiarVinculoMuerto } from './composicion';
+import type { UbicacionCompuesta } from './composicion';
 import { PantallaVinculoMontada } from '../vinculo/adaptadorVisionCamera';
 import { avisoDeRevocacion } from '../desvinculacion/guardia';
 import { ErrorDelContrato } from '../../compartido/http/errores';
@@ -78,6 +81,7 @@ type PantallasTablero = {
   Rutina: undefined;
   Ficha: undefined;
   Bitacora: undefined;
+  Ubicacion: undefined;
 };
 
 type Arranque =
@@ -112,6 +116,13 @@ function TableroVivo({
     sos,
   } = USE_RUTINA(sesion, alRevocar);
 
+  /**
+   * P23 (S3): el envío periódico y el consentimiento viven AQUÍ — en el
+   * tablero, mientras la app está viva — y la pantalla de ubicación recibe
+   * LA MISMA instancia: un solo reloj de envío, no uno por pantalla.
+   */
+  const ubicacion = USE_UBICACION(sesion, alRevocar);
+
   return (
     <PilaTablero.Navigator screenOptions={{ headerShown: false }}>
       <PilaTablero.Screen name="Rutina">
@@ -121,11 +132,25 @@ function TableroVivo({
            * SN-11) que no roba el lugar del SOS (SN-10), que sigue al pie
            * de la rutina, dentro de PantallaRutina. */
           <View style={estilos.columnaTablero}>
-            <EntradaBitacora
-              onAbrir={() => {
-                navigation.navigate('Bitacora');
-              }}
-            />
+            {/* P23: las dos entradas del tablero van en una fila — el alto
+             * vertical no crece y la banda del SOS (SN-10) sigue al pie de
+             * la rutina, tan visible como antes. */}
+            <View style={estilos.filaEntradas}>
+              <View style={estilos.entradaMitad}>
+                <EntradaBitacora
+                  onAbrir={() => {
+                    navigation.navigate('Bitacora');
+                  }}
+                />
+              </View>
+              <View style={estilos.entradaMitad}>
+                <EntradaUbicacion
+                  onAbrir={() => {
+                    navigation.navigate('Ubicacion');
+                  }}
+                />
+              </View>
+            </View>
             <PantallaRutina
               estado={estado}
               onRecargar={recargar}
@@ -173,6 +198,16 @@ function TableroVivo({
           />
         )}
       </PilaTablero.Screen>
+      <PilaTablero.Screen name="Ubicacion">
+        {({ navigation }: { navigation: NavegacionDelTablero }) => (
+          <UbicacionViva
+            sesion={sesion}
+            ubicacion={ubicacion}
+            sos={sos}
+            volver={() => navigation.goBack()}
+          />
+        )}
+      </PilaTablero.Screen>
     </PilaTablero.Navigator>
   );
 }
@@ -181,6 +216,40 @@ interface SosMontado {
   estado: EstadoSos;
   iniciarPresion: () => void;
   soltarPresion: () => void;
+}
+
+/**
+ * P23: la pantalla de ubicación del adulto. Se monta SÓLO al llegar por la
+ * entrada de la rutina — el par del consentimiento y el estado del envío
+ * llegan de la MISMA compuesta del tablero, el envío no se duplica — y su
+ * SOS comparte la prensa del binario (SN-10).
+ */
+function UbicacionViva({
+  sesion,
+  ubicacion,
+  sos,
+  volver,
+}: {
+  sesion: SesionSenior;
+  ubicacion: UbicacionCompuesta;
+  sos: SosMontado;
+  volver: () => void;
+}): ReactElement {
+  return (
+    <PantallaUbicacion
+      zonaDelPerfil={sesion.timezone}
+      consentimiento={ubicacion.consentimiento}
+      envio={ubicacion.envio}
+      alRegresar={volver}
+      botonSos={
+        <BotonSos
+          estado={sos.estado}
+          iniciarPresion={sos.iniciarPresion}
+          soltarPresion={sos.soltarPresion}
+        />
+      }
+    />
+  );
 }
 
 /**
@@ -397,6 +466,14 @@ const estilos = StyleSheet.create({
     backgroundColor: colores.fondo,
     paddingHorizontal: espaciado.xl,
     paddingTop: espaciado.sm,
+  },
+  filaEntradas: {
+    flexDirection: 'row',
+    gap: toque.separacion,
+    marginBottom: espaciado.md,
+  },
+  entradaMitad: {
+    flex: 1,
   },
   centro: {
     flex: 1,

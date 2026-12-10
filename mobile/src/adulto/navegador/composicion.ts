@@ -27,6 +27,20 @@ import { crearCopiaFichaMedica } from '../medico/datos/almacenFicha';
 import { useFichaMedica, type EstadoFicha } from '../medico/ui/useFichaMedica';
 import { crearBovedaFichaMedica } from '../../compartido/sesion/adaptadorKeychain';
 import { quitarSesion } from '../../compartido/sesion/sesion';
+import {
+  crearRepositorioUbicacion,
+  type PuertoUbicacion,
+} from '../ubicacion/datos/repositorioUbicacion';
+import { crearMedidorDispositivo } from '../ubicacion/datos/adaptadorMedidor';
+import {
+  useConsentimientoUbicacion,
+  type ConsentimientoEnMarcha,
+} from '../ubicacion/ui/useConsentimientoUbicacion';
+import {
+  useEnvioUbicacion,
+  type EnvioEnMarcha,
+} from '../ubicacion/ui/useEnvioUbicacion';
+import { tieneConsentimientoVigente } from '../ubicacion/dominio/consentimiento';
 
 /**
  * Composición del binario ADULTO MAYOR: el único lugar donde se atan los
@@ -137,6 +151,74 @@ export interface FichaCompuesta {
 const BITACORA_SIN_SESION: PuertoBitacoraSenior = {
   leerElDia: () => Promise.reject(new Error('sin sesión de adulto mayor')),
 };
+
+/**
+ * P23: puerto de ubicación sin sesión — los actos rechazan limpio, sin
+ * inventar ni un par de instantes. Las tres rutas son `SENIOR_SELF`: este
+ * puerto no existe en el binario del familiar.
+ */
+const PUERTO_UBICACION_SIN_SESION: PuertoUbicacion = {
+  otorgarConsentimiento: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+  revocarConsentimiento: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+  enviarPunto: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+};
+
+/**
+ * P23 · T2 (S5): el GPS del teléfono es el único medidor. La fuente nativa
+ * de medición es deuda declarada (ver `adaptadorMedidor`): mientras no
+ * exista, no hay medición y NUNCA coordenadas inventadas.
+ */
+const MEDIDOR_UBICACION = crearMedidorDispositivo();
+
+/**
+ * P23: lo que la pantalla de ubicación necesita de este binario — el
+ * consentimiento de T1 y el envío periódico de T2, los dos con LA MISMA
+ * instancia: el envío vive mientras la app está viva, no mientras la
+ * pantalla está abierta.
+ */
+export interface UbicacionCompuesta {
+  consentimiento: ConsentimientoEnMarcha;
+  envio: EnvioEnMarcha;
+}
+
+export function USE_UBICACION(
+  sesion: SesionSenior | null,
+  alRevocar?: (error: ErrorDelContrato) => void,
+): UbicacionCompuesta {
+  const puerto = useMemo<PuertoUbicacion>(() => {
+    if (sesion === null) {
+      return PUERTO_UBICACION_SIN_SESION;
+    }
+    const cliente = crearCliente({ baseURL: APP_URL, sesion: () => sesion });
+    return crearRepositorioUbicacion(cliente);
+  }, [sesion]);
+
+  /**
+   * T1 (S1, S3): el par de instantes sólo llega por un acto — el contrato
+   * no tiene lectura del consentimiento — y de ahí sale la señal que el
+   * envío obedece: otorgado y no revocado reanuda, revocado corta (S3).
+   */
+  const consentimiento = useConsentimientoUbicacion({
+    puerto,
+    seniorId: sesion?.seniorId ?? '',
+    alRevocar,
+  });
+
+  const consentimientoVigente =
+    consentimiento.estado.tipo === 'exito'
+      ? tieneConsentimientoVigente(consentimiento.estado.consentimiento)
+      : null;
+
+  const envio = useEnvioUbicacion({
+    puerto,
+    medidor: MEDIDOR_UBICACION,
+    seniorId: sesion?.seniorId ?? '',
+    consentimientoVigente,
+    alRevocar,
+  });
+
+  return { consentimiento, envio };
+}
 
 export interface BitacoraCompuesta {
   estado: EstadoBitacora;

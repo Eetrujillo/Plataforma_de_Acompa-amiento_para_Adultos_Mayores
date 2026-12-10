@@ -108,6 +108,10 @@ jest.mock('../composicion', () => {
     USE_RUTINA: () => rutina,
     USE_FICHA: () => ficha,
     USE_BITACORA: () => bitacora,
+    USE_UBICACION: () => ({
+      consentimiento: { estado: { tipo: 'inicial' } as const, otorgar: jest.fn(), revocar: jest.fn() },
+      envio: { estado: { tipo: 'consultando' } as const, habilitarPermiso: jest.fn(), enviarAhora: jest.fn() },
+    }),
     cargarSesion: () => Promise.resolve(sesion),
     CANJE_VINCULO: {},
     bovedaFicha: {},
