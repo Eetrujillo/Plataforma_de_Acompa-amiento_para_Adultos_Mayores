@@ -1,4 +1,4 @@
-import { useState } from 'react';
+
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ReactElement } from 'react';
 import type { PeriodoDeAvance } from '../../../compartido/bitacora/puertoBitacora';
@@ -42,8 +42,12 @@ export interface PropsPantallaBitacora {
   alRegresar(): void;
   alRetrocederDia(): void;
   alAvanzarDia(): void;
-  /** El texto que el familiar escribió y confirmó con el botón. */
-  alEnviarNota(contenido: string): void;
+  /** R3-001: el borrador lo gobierna el GANCHO — sólo se limpia con la nota aceptada. */
+  borrador: string;
+  /** Un envío en vuelo: el botón se deshabilita, nada se pierde por tocar de nuevo. */
+  enviando: boolean;
+  alCambiarBorrador(texto: string): void;
+  alEnviarNota(): void;
   /** S8: pedir otro alcance — el rango nuevo lo calcula el SERVIDOR. */
   alCambiarAlcance(periodo: PeriodoDeAvance): void;
 }
@@ -59,11 +63,12 @@ export function PantallaBitacora({
   alRegresar,
   alRetrocederDia,
   alAvanzarDia,
+  borrador,
+  enviando,
+  alCambiarBorrador,
   alEnviarNota,
   alCambiarAlcance,
 }: PropsPantallaBitacora): ReactElement | null {
-  const [borrador, setBorrador] = useState('');
-
   if (estado.tipo === 'sesionVencida') {
     // S12: nada de una bitácora que mienta; el navegador va al login.
     return null;
@@ -192,7 +197,7 @@ export function PantallaBitacora({
             accessibilityLabel="Nota del día"
             accessibilityHint="Escribí lo que pasó en el día del adulto mayor"
             value={borrador}
-            onChangeText={setBorrador}
+            onChangeText={alCambiarBorrador}
             multiline
             allowFontScaling
             placeholder="Escribí lo que pasó"
@@ -208,10 +213,9 @@ export function PantallaBitacora({
             accessibilityRole="button"
             accessibilityLabel="Agregar nota"
             accessibilityHint="Agrega la nota al día que estás viendo"
-            onPress={() => {
-              alEnviarNota(borrador);
-              setBorrador('');
-            }}
+            accessibilityState={{ disabled: enviando }}
+            disabled={enviando}
+            onPress={alEnviarNota}
             style={estilos.botonPrimario}
           >
             <Text style={estilos.textoBotonPrimario} allowFontScaling>

@@ -57,10 +57,20 @@ export interface PuertosBitacora {
 
 export interface Bitacora {
   estado: EstadoBitacora;
+  /**
+   * R3-001: el borrador es del GANCHO, no de la pantalla. Sólo se limpia
+   * cuando el servidor aceptó la nota; un rechazo o un envío en vuelo lo
+   * conserva, así que nada de lo que el familiar escribió se pierde.
+   */
+  borrador: string;
+  /** Un `POST` en vuelo: la pantalla deshabilita el botón mientras dure. */
+  enviando: boolean;
+  cambiarBorrador(texto: string): void;
   recargar(): void;
   retrocederDia(): void;
   avanzarDia(): void;
-  enviarNota(contenido: string): Promise<void>;
+  /** Envía lo que hay en el borrador; no recibe el texto por parámetro. */
+  enviarNota(): Promise<void>;
   /** S8: el alcance activo del avance, el que la tarjeta marca. */
   alcance: PeriodoDeAvance;
   /** S8: la pieza separada del avance — cuatro estados propios (RG-4). */
@@ -74,6 +84,10 @@ export interface Bitacora {
 export function useBitacora(puertos: PuertosBitacora): Bitacora {
   const { seniorId, bitacora, alSesionVencida } = puertos;
   const [estado, setEstado] = useState<EstadoBitacora>({ tipo: 'cargando' });
+  // R3-001: el borrador y el envío en vuelo viven acá para que la pantalla no
+  // pueda borrar un texto que el servidor todavía no aceptó.
+  const [borrador, setBorrador] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const [estadoAvance, setEstadoAvance] = useState<EstadoAvance>({ tipo: 'cargando' });
   const [alcance, setAlcance] = useState<PeriodoDeAvance>('day');
   const vivo = useRef(true);
@@ -164,21 +178,31 @@ export function useBitacora(puertos: PuertosBitacora): Bitacora {
   }, [cargarAvance, alcance]);
 
   const enviarNota = useCallback(
-    async (contenido: string): Promise<void> => {
-      const mensajeLocal = validarContenido(contenido);
+    async (): Promise<void> => {
+      const mensajeLocal = validarContenido(borrador);
       if (mensajeLocal !== null) {
-        // S2: el cliente ayuda y este caso no gasta un pedido.
+        // S2: el cliente ayuda y este caso no gasta un pedido. El texto se queda.
         setEstado(actual =>
           actual.tipo === 'exito' ? { ...actual, errorDeCampo: mensajeLocal } : actual,
         );
         return;
       }
       if (enVuelo.current) {
+        // R3-001: un segundo envío mientras el primero vuela no borra nada.
         return;
       }
       enVuelo.current = true;
+      setEnviando(true);
+      // El texto que este pedido lleva: lo que el familiar escriba mientras vuela
+      // no es de este envío y no se limpia con su respuesta.
+      const textoEnviado = borrador;
       try {
-        await bitacora.crearNota(seniorId, cuerpoDe(contenido, diaPedido.current));
+        await bitacora.crearNota(seniorId, cuerpoDe(textoEnviado, diaPedido.current));
+        // R3-001: la ÚNICA limpieza del borrador es la confirmación del servidor,
+        // y limpia SÓLO el texto que se envió.
+        if (vivo.current) {
+          setBorrador(actual => (actual === textoEnviado ? '' : actual));
+        }
         enVuelo.current = false;
         // El `201` ya escribió: la lista nueva lee DEL SERVIDOR.
         await cargar(diaPedido.current, 'notaAgregada');
@@ -188,7 +212,8 @@ export function useBitacora(puertos: PuertosBitacora): Bitacora {
           return;
         }
         if (error instanceof ErrorDelContrato && error.codigo === 'INVALID_NOTE') {
-          // El 400 del contenido es del CAMPO: la lista que ya está no se borra.
+          // El 400 del contenido es del CAMPO: la lista que ya está no se borra
+          // y el texto escrito sigue en el borrador para corregirlo.
           setEstado(actual =>
             actual.tipo === 'exito'
               ? { ...actual, errorDeCampo: error.message }
@@ -197,9 +222,13 @@ export function useBitacora(puertos: PuertosBitacora): Bitacora {
           return;
         }
         setEstado(estadoDeError(error, alSesionVencida));
+      } finally {
+        if (vivo.current) {
+          setEnviando(false);
+        }
       }
     },
-    [seniorId, bitacora, cargar, alSesionVencida],
+    [borrador, seniorId, bitacora, cargar, alSesionVencida],
   );
 
   const retrocederDia = useCallback((): void => {
@@ -218,6 +247,9 @@ export function useBitacora(puertos: PuertosBitacora): Bitacora {
 
   return {
     estado,
+    borrador,
+    enviando,
+    cambiarBorrador: setBorrador,
     recargar: () => cargar(diaPedido.current),
     retrocederDia,
     avanzarDia,

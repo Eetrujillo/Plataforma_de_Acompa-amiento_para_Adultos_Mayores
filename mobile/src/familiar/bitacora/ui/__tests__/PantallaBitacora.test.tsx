@@ -61,6 +61,9 @@ function montar(props: Partial<PropsPantallaBitacora> = {}): ReactElement {
     alRegresar: jest.fn(),
     alRetrocederDia: jest.fn(),
     alAvanzarDia: jest.fn(),
+    borrador: '',
+    enviando: false,
+    alCambiarBorrador: jest.fn(),
     alEnviarNota: jest.fn(),
     alCambiarAlcance: jest.fn(),
     alReintentarAvance: jest.fn(),
@@ -117,14 +120,26 @@ describe('PantallaBitacora · los cuatro estados de RG-4', () => {
 });
 
 describe('PantallaBitacora · escribir la nota', () => {
-  it('el botón manda lo escrito y el campo es el del contrato', () => {
+  it('el cambio del texto y el envío avisan al gancho, que es el dueño del borrador', () => {
     const alEnviarNota = jest.fn();
-    const pantalla = render(montar({ alEnviarNota }));
+    const alCambiarBorrador = jest.fn();
+    const pantalla = render(montar({ alEnviarNota, alCambiarBorrador, borrador: 'Salió al parque' }));
 
-    fireEvent.changeText(pantalla.getByLabelText('Nota del día'), 'Salió al parque');
+    fireEvent.changeText(pantalla.getByLabelText('Nota del día'), 'Salió al parque y volvió');
     fireEvent.press(pantalla.getByLabelText('Agregar nota'));
 
-    expect(alEnviarNota).toHaveBeenCalledWith('Salió al parque');
+    expect(alCambiarBorrador).toHaveBeenCalledWith('Salió al parque y volvió');
+    expect(alEnviarNota).toHaveBeenCalledTimes(1);
+  });
+
+  it('R3-001: con un envío en vuelo el botón está deshabilitado y no borra el texto', () => {
+    const alEnviarNota = jest.fn();
+    const pantalla = render(montar({ alEnviarNota, enviando: true, borrador: 'Almuerzo completo' }));
+
+    fireEvent.press(pantalla.getByLabelText('Agregar nota'));
+
+    expect(alEnviarNota).not.toHaveBeenCalled();
+    expect(pantalla.getByLabelText('Nota del día').props.value).toBe('Almuerzo completo');
   });
 
   it('el error del campo se muestra tal como llega (local o del sobre)', () => {

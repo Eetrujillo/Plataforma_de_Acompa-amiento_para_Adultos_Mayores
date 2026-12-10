@@ -209,8 +209,13 @@ describe('useBitacora · escribir agrega', () => {
     const result = await montar();
     memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', notes: [MANANA, TARDE] });
 
+    // R3-001: el borrador vive en el gancho, así que se escribe primero y se
+      // envía después — el envío lee el borrador del render vigente.
+    act(() => {
+        result.current.cambiarBorrador('Almuerzo completo');
+    });
     await act(async () => {
-      await result.current.enviarNota('Almuerzo completo');
+        await result.current.enviarNota();
     });
     await asentar();
 
@@ -231,8 +236,13 @@ describe('useBitacora · escribir agrega', () => {
 
     const result = await montar();
 
+    // R3-001: el borrador vive en el gancho, así que se escribe primero y se
+      // envía después — el envío lee el borrador del render vigente.
+    act(() => {
+        result.current.cambiarBorrador('   ');
+    });
     await act(async () => {
-      await result.current.enviarNota('   ');
+        await result.current.enviarNota();
     });
 
     expect(urlsDe('POST')).toEqual([]);
@@ -256,8 +266,13 @@ describe('useBitacora · escribir agrega', () => {
 
     const result = await montar();
 
+    // R3-001: el borrador vive en el gancho, así que se escribe primero y se
+      // envía después — el envío lee el borrador del render vigente.
+    act(() => {
+        result.current.cambiarBorrador('x');
+    });
     await act(async () => {
-      await result.current.enviarNota('x');
+        await result.current.enviarNota();
     });
 
     expect(result.current.estado).toEqual({
@@ -276,8 +291,13 @@ describe('useBitacora · escribir agrega', () => {
 
     const result = await montar();
 
+    // R3-001: el borrador vive en el gancho, así que se escribe primero y se
+      // envía después — el envío lee el borrador del render vigente.
+    act(() => {
+        result.current.cambiarBorrador('Caminata');
+    });
     await act(async () => {
-      await result.current.enviarNota('Caminata');
+        await result.current.enviarNota();
     });
 
     expect(result.current.estado).toEqual({ tipo: 'error', mensaje: 'Esa fecha no existe.' });
@@ -317,5 +337,98 @@ describe('useBitacora · moverse de día', () => {
       [RUTA, `${RUTA}?date=2026-03-15`, `${RUTA_AVANCE}?period=day`].sort(),
     );
     expect(result.current.estado).toEqual({ tipo: 'exito', dia: '2026-03-15', notas: [] });
+  });
+});
+
+describe('useBitacora · el borrador es del gancho (R3-001)', () => {
+  it('un 201 limpia el borrador: la nota se fue', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', notes: [] });
+    memoria.responder(`POST ${RUTA}`, 201, { note: TARDE });
+
+    const result = await montar();
+    act(() => {
+      result.current.cambiarBorrador('Almuerzo completo');
+    });
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', notes: [TARDE] });
+
+    await act(async () => {
+      await result.current.enviarNota();
+    });
+
+    expect(result.current.borrador).toBe('');
+  });
+
+  it('un 400 INVALID_NOTE NO borra lo que el familiar escribió', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', notes: [] });
+    memoria.responder(`POST ${RUTA}`, 400, {
+      error: {
+        code: 'INVALID_NOTE',
+        message: 'La nota tiene que tener entre 1 y 1000 caracteres.',
+        details: { field: 'content' },
+      },
+    });
+
+    const result = await montar();
+    act(() => {
+      result.current.cambiarBorrador('x');
+    });
+
+    await act(async () => {
+      await result.current.enviarNota();
+    });
+
+    expect(result.current.borrador).toBe('x');
+  });
+
+  it('un envío en vuelo no dispara un segundo pedido ni pierde el texto nuevo', async () => {
+    let resolver: (sobre: { note: Nota }) => void = () => {};
+    const enVuelo = new Promise<{ note: Nota }>(resolverPromesa => {
+      resolver = resolverPromesa;
+    });
+    let pedidos = 0;
+    const puerto: PuertoBitacora = {
+      listarNotas: async () => ({ date: '2026-03-14', notes: [] }),
+      leerAvance: async () => SOBRE_AVANCE_DIA,
+
+      crearNota: () => {
+        pedidos += 1;
+        return enVuelo;
+      },
+    };
+
+    const { result } = renderHook(() =>
+      useBitacora({ seniorId: SENIOR, bitacora: puerto, alSesionVencida }),
+    );
+    await asentar();
+
+    act(() => {
+      result.current.cambiarBorrador('primera');
+    });
+    let primera: Promise<void> = Promise.resolve();
+    act(() => {
+      primera = result.current.enviarNota();
+    });
+    await asentar();
+
+    // La segunda nota se escribe mientras la primera sigue en vuelo.
+    act(() => {
+      result.current.cambiarBorrador('segunda');
+    });
+    await act(async () => {
+      await result.current.enviarNota();
+    });
+
+    expect(pedidos).toBe(1);
+    expect(result.current.borrador).toBe('segunda');
+    expect(result.current.enviando).toBe(true);
+
+    resolver({ note: TARDE });
+    await act(async () => {
+      await primera;
+    });
+
+    // La primera terminó: ya no hay envío en vuelo y el texto nuevo sigue ahí.
+    expect(result.current.enviando).toBe(false);
+    expect(result.current.borrador).toBe('segunda');
   });
 });

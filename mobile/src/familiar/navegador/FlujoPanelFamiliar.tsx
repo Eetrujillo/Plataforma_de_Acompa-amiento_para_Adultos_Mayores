@@ -330,7 +330,20 @@ function BitacoraQueEscribe({
   alSesionVencida,
   alRegresar,
 }: PropsBitacoraQueEscribe): ReactElement | null {
-  const { estado, recargar, retrocederDia, avanzarDia, enviarNota, estadoAvance, alcance, cambiarAlcance, reintentarAvance } = useBitacora({
+  const {
+    estado,
+    borrador,
+    enviando,
+    cambiarBorrador,
+    recargar,
+    retrocederDia,
+    avanzarDia,
+    enviarNota,
+    estadoAvance,
+    alcance,
+    cambiarAlcance,
+    reintentarAvance,
+  } = useBitacora({
     seniorId: senior.id,
     bitacora,
     alSesionVencida,
@@ -352,7 +365,11 @@ function BitacoraQueEscribe({
       alRegresar={alRegresar}
       alRetrocederDia={retrocederDia}
       alAvanzarDia={avanzarDia}
-      alEnviarNota={enviarNota}
+      // R3-001: el borrador es del gancho; la pantalla sólo lo pinta y avisa.
+      borrador={borrador}
+      enviando={enviando}
+      alCambiarBorrador={cambiarBorrador}
+      alEnviarNota={() => enviarNota()}
       // S8: la tarjeta de avance vive acá, en el panel del familiar, con las
       // cuatro cifras del servidor y los tres alcances del enumerado.
       estadoAvance={estadoAvance}
