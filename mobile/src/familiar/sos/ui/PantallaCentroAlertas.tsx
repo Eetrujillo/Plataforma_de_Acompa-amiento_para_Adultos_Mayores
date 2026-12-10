@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 import { coordenadasDeLaAlerta, instanteDeLaAlerta } from './descripcionDeAlerta';
+import { MapaDeAlerta } from './MapaDeAlerta';
 import type { EstadoCentro } from './useCentroAlertas';
 
 /**
@@ -13,10 +14,12 @@ import type { EstadoCentro } from './useCentroAlertas';
  * emergencia» es el estado de ÉXITO, no un error (S1, RG-4); el «Atendida»
  * es un POST sin cuerpo y la pantalla muestra EL SOBRE que llega, nunca un
  * estado inventado (S4); el `404 SENIOR_NOT_FOUND` uniforme es SU mensaje —
- * nunca «sin permiso» (S5, RG-2); la ubicación es texto porque el mapa es
- * otra unidad (S6); la hora es la del servidor resuelta en la zona del
- * PERFIL (RG-5); el canal caído se DICE y la pantalla sigue trabajando por
- * HTTP (S3); cada control declara rol, etiqueta y pista (RG-6).
+ * nunca «sin permiso» (S5, RG-2); la ubicación es TEXTO legible con el mapa
+ * ARRIBA de ella (S6 · T3): el texto es el camino garantizado cuando el
+ * mapa no puede cargar — sin clave en el build, sin datos o sin red —; la
+ * hora es la del servidor resuelta en la zona del PERFIL (RG-5); el canal
+ * caído se DICE y la pantalla sigue trabajando por HTTP (S3); cada control
+ * declara rol, etiqueta y pista (RG-6).
  */
 export interface PropsPantallaCentroAlertas {
   /** El encabezado: de qué adulto mayor es este centro de alertas. */
@@ -126,9 +129,15 @@ export function PantallaCentroAlertas({
                 {`Activada el ${instanteDeLaAlerta(estado.alerta.activatedAt, zonaDelPerfil)}`}
               </Text>
               {estado.alerta.location === undefined ? null : (
-                <Text style={estilos.coordenadas} allowFontScaling>
-                  {`Ubicación: ${coordenadasDeLaAlerta(estado.alerta.location)}`}
-                </Text>
+                <>
+                  {/* S6 · T3: el mapa es la vista RICA y va ARRIBA; el
+                  texto de abajo es el camino garantizado — la pantalla
+                  nunca queda sin la ubicación aunque el mapa no cargue. */}
+                  <MapaDeAlerta location={estado.alerta.location} />
+                  <Text style={estilos.coordenadas} allowFontScaling>
+                    {`Ubicación: ${coordenadasDeLaAlerta(estado.alerta.location)}`}
+                  </Text>
+                </>
               )}
               {/* S4: el botón manda el POST SIN cuerpo — el gancho se
               ocupa; el sobre que vuelva decide lo que se muestra. */}

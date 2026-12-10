@@ -11,9 +11,15 @@ import type { EstadoCentro } from '../useCentroAlertas';
  * y las reglas globales — «sin emergencia» es un ÉXITO y no un error (S1,
  * RG-4), el «Atendida» muestra el sobre que llega sin inventar estado (S4),
  * el `404` es SU mensaje del sobre y nunca «sin permiso» (S5, RG-2), la
- * ubicación es texto porque el mapa no es de esta ronda (S6), la hora es la
+ * ubicación es texto legible con el mapa ARRIBA de ella (S6 · T3), la hora es la
  * del servidor resuelta en la zona del PERFIL (RG-5) y cada control declara
  * rol, etiqueta y pista (RG-6).
+ *
+ * El mapa (S6 · T3) se prueba contra el DOBLE global de
+ * `react-native-maps` (`__tests__/dobleDelMapa.tsx`, mapeado desde
+ * `jest.config.js`): el nodo anfitrión conserva las props que la pantalla
+ * le pasó, y con eso se clava el centro, el marcador y las teselas OSM —
+ * no el dibujo, que es del dispositivo y de la clave del build.
  */
 
 const NOMBRE = 'Rosa Jiménez';
@@ -85,7 +91,7 @@ describe('PantallaCentroAlertas · los cuatro estados de RG-4', () => {
     expect(pantalla.getByText('Activada el 14/03/2026 08:00')).toBeTruthy();
   });
 
-  it('con alerta: la ubicación es TEXTO legible; no hay mapa en esta ronda (S6)', () => {
+  it('con alerta: la ubicación es TEXTO legible aunque el mapa ya esté encima (S6, C3)', () => {
     const pantalla = render(montar({ estado: EXITO_CON_ALERTA }));
 
     expect(pantalla.getByText('Ubicación: 4.711, -74.0721')).toBeTruthy();
@@ -99,6 +105,71 @@ describe('PantallaCentroAlertas · los cuatro estados de RG-4', () => {
 
     expect(pantalla.getByText('Emergencia activa')).toBeTruthy();
     expect(pantalla.queryByText(/Ubicación/)).toBeNull();
+  });
+});
+
+describe('PantallaCentroAlertas · el mapa de la alerta (S6 · T3)', () => {
+  /** El doble del mapa es un View anfitrión: el nodo HOST lleva las props
+   * que la pantalla le pasó; el compuesto de encima repite el testID. */
+  function porTestId(raiz: Instancia, id: string): Instancia[] {
+    return raiz.findAll(nodo => typeof nodo.type === 'string' && nodo.props.testID === id);
+  }
+
+  /** El único anfitrión con ese testID: si no está, falla con causa clara. */
+  function primero(instancias: Instancia[]): Instancia {
+    const [instancia] = instancias;
+    if (instancia === undefined) {
+      throw new Error('el nodo del mapa no se montó en el árbol');
+    }
+    return instancia;
+  }
+
+  it('con ubicación: el mapa se centra en la alerta, con su marcador y las teselas OSM sobre la capa nula', () => {
+    const pantalla = render(montar({ estado: EXITO_CON_ALERTA }));
+
+    const mapa = porTestId(raizDe(pantalla), 'mapa-de-la-alerta');
+    expect(mapa).toHaveLength(1);
+    const vistaDelMapa = primero(mapa);
+    expect(vistaDelMapa.props.mapType).toBe('none');
+    expect(vistaDelMapa.props.initialRegion).toEqual({
+      latitude: 4.711,
+      longitude: -74.0721,
+      latitudeDelta: 0.01,
+      longitudeDelta: 0.01,
+    });
+
+    const marcador = porTestId(raizDe(pantalla), 'marcador-de-la-alerta');
+    expect(marcador).toHaveLength(1);
+    expect(primero(marcador).props.coordinate).toEqual({ latitude: 4.711, longitude: -74.0721 });
+
+    const teselas = porTestId(raizDe(pantalla), 'teselas-de-la-alerta');
+    expect(teselas).toHaveLength(1);
+    const vistaDeTeselas = primero(teselas);
+    expect(vistaDeTeselas.props.urlTemplate).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    expect(vistaDeTeselas.props.maximumZ).toBe(19);
+  });
+
+  it('sin ubicación: no hay mapa y la tarjeta queda exactamente como siempre', () => {
+    const sinUbicacion: AlertaSos = { ...ALERTA };
+    delete sinUbicacion.location;
+
+    const pantalla = render(montar({ estado: { tipo: 'exito', alerta: sinUbicacion } }));
+
+    expect(
+      porTestId(raizDe(pantalla), 'mapa-de-la-alerta'),
+    ).toHaveLength(0);
+    expect(pantalla.queryByText(/Ubicación/)).toBeNull();
+    expect(pantalla.getByText('Emergencia activa')).toBeTruthy();
+  });
+
+  it('el mapa va ARRIBA del texto: las coordenadas son el camino garantizado cuando el mapa no carga', () => {
+    const pantalla = render(montar({ estado: EXITO_CON_ALERTA }));
+
+    // El TEXTO está aunque el mapa falte: sin clave, sin datos o sin red,
+    // el familiar sigue sabiendo DÓNDE (el orden visual lo cubre la suite
+    // de estilo; acá se clava que ambos aparecen juntos).
+    expect(pantalla.getByText('Ubicación: 4.711, -74.0721')).toBeTruthy();
+    expect(porTestId(raizDe(pantalla), 'mapa-de-la-alerta')).toHaveLength(1);
   });
 });
 
