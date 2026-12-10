@@ -21,7 +21,8 @@
     "react-native-mmkv": "^3.2.0",
     "react-native-safe-area-context": "^5.5.2",
     "react-native-screens": "^4.9.2",
-    "react-native-vision-camera": "^4.7.3"
+    "react-native-vision-camera": "^4.7.3",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
