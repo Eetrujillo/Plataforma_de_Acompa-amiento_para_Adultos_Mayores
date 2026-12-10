@@ -1053,3 +1053,28 @@ apaga al desmontar y no se re-arma (StrictMode/Fast Refresh dejaría las suscrip
 la zona por defecto escrita como literal; R3-002 un evento fuera de orden puede pisar un aviso más
 nuevo; R3-003 un `lastSeenAt` o una zona inválidos lanzan `RangeError` durante el render y tumban el
 panel.
+
+### Cómo se construyen los dos APK (medido en esta máquina)
+
+```bash
+export JAVA_HOME=$(mise where java@21.0.13+9.0.LTS)   # java no tiene default global acá
+export PATH="$JAVA_HOME/bin:$PATH"
+export ANDROID_HOME="$HOME/Android/Sdk"
+cd mobile/android
+./gradlew assembleAdultoRelease   -Pbinario=adulto   --no-daemon
+./gradlew assembleFamiliarRelease -Pbinario=familiar --no-daemon
+```
+
+- **Una variante por invocación y con `-Pbinario` explícito.** Sin la propiedad el proyecto cae
+  en `adulto`; pedir las dos tareas en un mismo comando lo bloquea el `build.gradle` a propósito
+  (los dos APK saldrían con el mismo JS). En esta ronda se emitió un `app-familiar-release.apk` sin
+  la propiedad y llevaba el JS del adulto: se detectó leyendo el bundle y se rehizo.
+- **La clave del mapa no está en el repo**: `MAPS_API_KEY` en `~/.gradle/gradle.properties` alimenta
+  el `manifestPlaceholder` y se verifica en el APK con
+  `aapt2 dump xmltree <apk> --file AndroidManifest.xml | grep -A2 geo.API_KEY`.
+- **Verificación del bundle:** `unzip -p <apk> assets/index.android.bundle` y buscar cadenas
+  exclusivas de cada binario («Pedir ayuda» / «Probar de vuelta» en el adulto; «Panel del familiar»,
+  «Agregar nota», «Aprobar» en el familiar). Ojo: el bytecode de Hermes escapa los acentos, así que
+  las cadenas con tilde no aparecen como UTF-8 — usar cadenas ASCII para sondear.
+- Firma: `apksigner verify --print-certs` → `CN=Acompanamiento Adultos Mayores`,
+  SHA-1 `0226e1fdff93abaa7b8ec196648e7d8803b3c8e1` en los dos.
