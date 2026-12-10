@@ -15,14 +15,16 @@ hexagonal y escribe con **Mongoose** sobre MongoDB. Prisma no está en el proyec
 
 - **Existe:** `docker-compose.yml`, `backend/Dockerfile`, workflow de deploy, `backend/package.json`,
   `backend/src/`, `backend/tests/`, plantillas de entorno, `docs/` (contratos HTTP y estado),
-  `.agents/skills/` y `odd/tasks/`. `frontend/` ya salió del compose; sólo queda el residuo de
-  `node_modules`/`dist` por borrar.
-- **El proyecto React Native existe:** rama `chore/scaffold-rn-doble-binario` en el worktree
-  `.worktrees/adulto-mayor` (52 commits sobre `main` al corte de esta nota), con los dos binarios
+  `.agents/skills/`, `odd/tasks/` y `mobile/` (las dos apps). `frontend/` ya salió del compose; sólo
+  queda el residuo de `node_modules`/`dist` por borrar.
+- **El proyecto React Native existe y ya está en `main`:** vive en `mobile/` desde el merge `34de52c`
+  (`merge: bring the two React Native binaries into main`), con los dos binarios
   (`index.adulto.js` / `index.familiar.js` por flavors de Gradle), auth completa (registro, login,
   pendiente de verificación con «Ir a entrar» tras confirmar, olvido/nueva clave), rutina del día,
-  vínculo QR, SOS, ficha médica y su suite. Hay dos APK compilados: `app-adulto-release.apk` y
-  `app-familiar-release.apk`. La rama sigue sin mergear a `main`: integrarla es la tarea abierta.
+  vínculo QR, SOS, ficha médica y su suite (Jest + `@testing-library/react-native`). Hay dos APK
+  compilados: `app-adulto-release.apk` y `app-familiar-release.apk`. El worktree
+  `.worktrees/adulto-mayor` queda como historia de la rama; el código fuente es el de `mobile/`.
+  Lo que falta del cliente está en `docs/pantallas-front.md` §5.
 - **Sprint 3 del servidor ya está en `main`:** HU-024 (SOS), HU-026 (atender alerta), HU-027
   (ubicación) y HU-028 (desconexión) integradas, más la página `GET /verify-email` del enlace del
   correo (desplegada y verificada con deploy en verde).
