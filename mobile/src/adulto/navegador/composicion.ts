@@ -17,6 +17,12 @@ import { useRutina, type EstadoRutina } from '../rutina/ui/useRutina';
 import { crearRepositorioSos, type PuertoSos } from '../sos/datos/repositorioSos';
 import { useSos, type EstadoSos, type SosEnMarcha } from '../sos/ui/useSos';
 import { crearRepositorioFichaMedica, type PuertoFichaMedica } from '../medico/datos/repositorioFichaMedica';
+import { crearBitacora } from '../../compartido/bitacora/bitacoraApi';
+import {
+  crearRepositorioBitacora,
+  type PuertoBitacoraSenior,
+} from '../bitacora/datos/repositorioBitacora';
+import { useBitacora, type EstadoBitacora } from '../bitacora/ui/useBitacora';
 import { crearCopiaFichaMedica } from '../medico/datos/almacenFicha';
 import { useFichaMedica, type EstadoFicha } from '../medico/ui/useFichaMedica';
 import { crearBovedaFichaMedica } from '../../compartido/sesion/adaptadorKeychain';
@@ -122,6 +128,43 @@ export interface FichaCompuesta {
   reintentar: () => void;
   /** P13 (S6, S8): el navegador del sistema; el número viaja EXACTO. */
   abrirMarcador: (url: string) => void;
+}
+
+/**
+ * P20 · T3: puerto de la bitácora sin sesión — la lectura rechaza limpio y
+ * la pantalla no queda colgada en «cargando».
+ */
+const BITACORA_SIN_SESION: PuertoBitacoraSenior = {
+  leerElDia: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+};
+
+export interface BitacoraCompuesta {
+  estado: EstadoBitacora;
+  reintentar: () => void;
+}
+
+/**
+ * P20 (S9, S10): la bitácora del día con la sesión DEL PROPIO adulto
+ * (`SENIOR_SELF`). La lectura va por el puerto compartido
+ * (`compartido/bitacora`); el atado con `seniorId` queda en
+ * `bitacora/datos/repositorioBitacora` y de ahí sale un puerto de SOLO
+ * LECTURA: el `POST` de su sesión sería `403` (S7) y la composición no lo
+ * ata siquiera. Nada se persiste (S10): las notas viven en memoria del
+ * gancho, y el JWT sigue sólo en el Keystore.
+ */
+export function USE_BITACORA(
+  sesion: SesionSenior | null,
+  alRevocar?: (error: ErrorDelContrato) => void,
+): BitacoraCompuesta {
+  const repositorio = useMemo<PuertoBitacoraSenior>(() => {
+    if (sesion === null) {
+      return BITACORA_SIN_SESION;
+    }
+    const cliente = crearCliente({ baseURL: APP_URL, sesion: () => sesion });
+    return crearRepositorioBitacora(crearBitacora(cliente), sesion.seniorId);
+  }, [sesion]);
+
+  return useBitacora({ repositorio, alRevocar });
 }
 
 const FICHA_SIN_SESION: PuertoFichaMedica = {

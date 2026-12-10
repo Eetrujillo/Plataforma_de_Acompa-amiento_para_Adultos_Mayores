@@ -95,10 +95,16 @@ jest.mock('../composicion', () => {
     abrirMarcador: jest.fn(),
   };
 
+  const bitacora = {
+    estado: { tipo: 'exito', dia: '2026-01-15', notas: [] } as const,
+    reintentar: jest.fn(),
+  };
+
   return {
     __esModule: true,
     USE_RUTINA: () => rutina,
     USE_FICHA: () => ficha,
+    USE_BITACORA: () => bitacora,
     USE_SOS_VINCULO: () => ({
       estado: { tipo: 'reposo' } as const,
       iniciarPresion: jest.fn(),
