@@ -33,6 +33,10 @@ local.properties
 .cxx/
 *.keystore
 !debug.keystore
+# Credenciales de la firma de release: viven fuera del repo (~/.android-keys)
+keystore.properties
+*.p12
+*.jks
 .kotlin/
 
 # node.js

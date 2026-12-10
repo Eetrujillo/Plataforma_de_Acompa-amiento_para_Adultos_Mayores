@@ -132,6 +132,17 @@ android {
         versionCode 1
         versionName "1.0"
     }
+
+    // Firma real: se lee de ~/.android-keys/keystore.properties, fuera del
+    // repositorio (KEYSTORE_PROPERTIES lo puede mover). Declaradas acá, en el
+    // cuerpo de android{}, para que las vean signingConfigs y buildTypes.
+    def rutaPropiedades = System.getenv('KEYSTORE_PROPERTIES')
+        ?: "${System.properties['user.home']}/.android-keys/keystore.properties"
+    def archivoPropiedades = file(rutaPropiedades)
+
+    // Sólo se declara la firma de release si el archivo existe; el build de
+    // release sin él falla con un mensaje claro (ver el final del archivo) en
+    // vez de firmar con el keystore de debug.
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -139,15 +150,28 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (archivoPropiedades.exists()) {
+            def firma = new Properties()
+            archivoPropiedades.withInputStream { firma.load(it) }
+            release {
+                storeFile file(firma['storeFile'])
+                storePassword firma['storePassword']
+                keyAlias firma['keyAlias']
+                keyPassword firma['keyPassword']
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Sin keystore propio no hay signingConfig de release: el APK no se
+            // firma con debug nunca. El error lo da el bloque del final del
+            // archivo, antes de que el empaquetado empiece.
+            if (archivoPropiedades.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
@@ -162,5 +186,30 @@ dependencies {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation jscFlavor
+    }
+}
+
+// --- Puerta de la firma de release ------------------------------------------
+// Un APK de release firmado con el keystore de debug es un binario que después
+// NO se puede reemplazar por el de verdad: Android rechaza un cambio de
+// certificado en una actualización. Por eso, si falta el archivo de credenciales
+// el build de release se detiene acá, con la ruta a la vista.
+//
+// La ruta se repite a propósito (también aparece en signingConfigs): este bloque
+// corre en otro ámbito de closure y no puede leer la variable de allá arriba.
+// Si cambiás una, cambiá la otra.
+tasks.configureEach { tarea ->
+    if (tarea.name ==~ /(assemble|bundle)(Adulto|Familiar)?Release/) {
+        tarea.doFirst {
+            def ruta = System.getenv('KEYSTORE_PROPERTIES')
+                ?: "${System.properties['user.home']}/.android-keys/keystore.properties"
+            if (!file(ruta).exists()) {
+                throw new GradleException(
+                    "Falta el keystore de release: no existe $ruta. Generálo con\n" +
+                    "  android/generar-keystore-release.sh\n" +
+                    "y volvé a correr la tarea. Sin keystore propio no se firma un APK de release."
+                )
+            }
+        }
     }
 }

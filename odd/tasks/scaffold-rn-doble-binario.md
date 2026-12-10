@@ -79,3 +79,14 @@ No entrega pantallas; entrega el esqueleto que las demás ramas heredan.
   `chore/pantallas-front-base` (especificación congelada + artboards) como base de esta rama.
 - **L4.** Aislamiento: trabajo en `.worktrees/adulto-mayor` porque en paralelo otra sesión toca
   `backend/`. `.worktrees/` pasa a `.gitignore` (defecto conocido del `git add -A`).
+- **L5.** Deuda de entrega pagada: **firma de release**. `android/generar-keystore-release.sh` genera un
+  keystore PKCS12 (RSA 4096, 10.000 días) **fuera del repo**, en `~/.android-keys/` (chmod 600/700), con
+  contraseña aleatoria escrita sólo en `keystore.properties` y nunca impresa. `app/build.gradle` lee ese
+  archivo (o la ruta de `KEYSTORE_PROPERTIES`) y `assembleRelease` **falla** si falta, en vez de firmar
+  con el keystore de debug: un APK de release con certificado de debug no se puede actualizar después
+  (Android rechaza el cambio de firma). Verificado: `signingReport` muestra `adultoRelease` y
+  `familiarRelease` con alias `acompanamiento-release` y los debug intactos; build real de los dos
+  flavors; `apksigner verify --print-certs` → `CN=Acompanamiento Adultos Mayores`, SHA-256
+  `A3:09:00:8C:...` igual en ambos; caso negativo sin keystore → `BUILD FAILED` con el mensaje y exit 1.
+  Documentado en `android/FIRMA-RELEASE.md`; `.gitignore` excluye el properties de firma y los patrones
+  de keystore. **Pendiente del humano**: respaldar `~/.android-keys/` fuera de la máquina.
