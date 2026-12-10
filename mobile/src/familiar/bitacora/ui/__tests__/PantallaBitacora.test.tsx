@@ -1,10 +1,10 @@
 import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import type { Nota } from '../../../../compartido/bitacora/puertoBitacora';
+import type { Nota, SobreDeAvance } from '../../../../compartido/bitacora/puertoBitacora';
 import { MENSAJE_NOTA_LOCAL } from '../../../../compartido/bitacora/nota';
 import { raizDe, type Instancia } from '../../../auth/__tests__/soporte';
 import { PantallaBitacora, type PropsPantallaBitacora } from '../PantallaBitacora';
-import type { EstadoBitacora } from '../useBitacora';
+import type { EstadoAvance, EstadoBitacora } from '../useBitacora';
 
 /**
  * Pantalla P20 presentacional (HU-021/HU-022 en el binario familiar): el
@@ -34,16 +34,36 @@ const TARDE = notaDe('6710f2a41b2c3d4e5f607183', '2026-03-14T23:00:00.000Z', 'Al
 
 const EXITO: EstadoBitacora = { tipo: 'exito', dia: '2026-03-14', notas: [MANANA, TARDE] };
 
+/** Las cuatro cifras con un `pending` que NO cierra el invariante: si la
+ * pantalla derivara `pending`, este test lo vería cambiar. */
+const SOBRE_AVANCE: SobreDeAvance = {
+  period: 'week',
+  from: '2026-03-09',
+  to: '2026-03-15',
+  summary: { total: 10, completed: 4, expired: 1, pending: 2 },
+};
+const SOBRE_AVANCE_VACIO: SobreDeAvance = {
+  period: 'week',
+  from: '2026-03-09',
+  to: '2026-03-15',
+  summary: { total: 0, completed: 0, expired: 0, pending: 0 },
+};
+const AVANCE_EXITO: EstadoAvance = { tipo: 'exito', sobre: SOBRE_AVANCE };
+
 function montar(props: Partial<PropsPantallaBitacora> = {}): ReactElement {
   const completas: PropsPantallaBitacora = {
     nombreSenior: NOMBRE,
     zonaDelPerfil: ZONA,
     estado: EXITO,
+    estadoAvance: AVANCE_EXITO,
+    alcance: 'day',
     alReintentar: jest.fn(),
     alRegresar: jest.fn(),
     alRetrocederDia: jest.fn(),
     alAvanzarDia: jest.fn(),
     alEnviarNota: jest.fn(),
+    alCambiarAlcance: jest.fn(),
+    alReintentarAvance: jest.fn(),
     ...props,
   };
   return <PantallaBitacora {...completas} />;
@@ -125,6 +145,100 @@ describe('PantallaBitacora · escribir la nota', () => {
     );
 
     expect(pantalla.getByText('Nota agregada al día')).toBeTruthy();
+  });
+});
+
+describe('PantallaBitacora · la tarjeta de avance (S8)', () => {
+  it('las cuatro cifras y el rango son TAL CUAL el sobre: nada se recalcula', () => {
+    const pantalla = render(montar());
+
+    expect(pantalla.getByText('Total: 10')).toBeTruthy();
+    expect(pantalla.getByText('Completadas: 4')).toBeTruthy();
+    expect(pantalla.getByText('Vencidas: 1')).toBeTruthy();
+    // `pending` 2 NO es `total − completed − expired`: se muestra como vino.
+    expect(pantalla.getByText('Pendientes: 2')).toBeTruthy();
+    expect(pantalla.getByText('2026-03-09 a 2026-03-15')).toBeTruthy();
+  });
+
+  it('presionar «Semana» pide el alcance `week`; los otros dos igual', () => {
+    const alCambiarAlcance = jest.fn();
+    const pantalla = render(montar({ alCambiarAlcance }));
+
+    fireEvent.press(pantalla.getByLabelText('Semana'));
+    expect(alCambiarAlcance).toHaveBeenLastCalledWith('week');
+    fireEvent.press(pantalla.getByLabelText('Día'));
+    expect(alCambiarAlcance).toHaveBeenLastCalledWith('day');
+    fireEvent.press(pantalla.getByLabelText('Mes'));
+    expect(alCambiarAlcance).toHaveBeenLastCalledWith('month');
+  });
+
+  it('el alcance activo va marcado con `accessibilityState.selected`', () => {
+    const pantalla = render(montar({ alcance: 'week' }));
+
+    expect(pantalla.getByRole('button', { name: 'Semana' }).props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(pantalla.getByRole('button', { name: 'Día' }).props.accessibilityState).toEqual({
+      selected: false,
+    });
+    expect(pantalla.getByRole('button', { name: 'Mes' }).props.accessibilityState).toEqual({
+      selected: false,
+    });
+  });
+
+  it('con total === 0 se muestran las CUATRO cifras en cero, no un estado vacío', () => {
+    const pantalla = render(
+      montar({ estadoAvance: { tipo: 'exito', sobre: SOBRE_AVANCE_VACIO } }),
+    );
+
+    expect(pantalla.getByText('Total: 0')).toBeTruthy();
+    expect(pantalla.getByText('Completadas: 0')).toBeTruthy();
+    expect(pantalla.getByText('Vencidas: 0')).toBeTruthy();
+    expect(pantalla.getByText('Pendientes: 0')).toBeTruthy();
+  });
+
+  it('el avance cargando no tapa las notas que ya están', () => {
+    const pantalla = render(montar({ estadoAvance: { tipo: 'cargando' } }));
+
+    expect(pantalla.getByText('Leyendo el avance…')).toBeTruthy();
+    expect(pantalla.getByText('Caminata de la mañana')).toBeTruthy();
+  });
+
+  it('el avance en error muestra SU mensaje y UNA salida, sin borrar las notas (RG-4)', () => {
+    const alReintentarAvance = jest.fn();
+    const pantalla = render(
+      montar({
+        estadoAvance: {
+          tipo: 'error',
+          mensaje: 'El período del avance no es válido: usá day, week o month',
+        },
+        alReintentarAvance,
+      }),
+    );
+
+    expect(
+      pantalla.getByText('El período del avance no es válido: usá day, week o month'),
+    ).toBeTruthy();
+    fireEvent.press(pantalla.getByLabelText('Reintentar avance'));
+    expect(alReintentarAvance).toHaveBeenCalledTimes(1);
+    expect(pantalla.getByText('Caminata de la mañana')).toBeTruthy();
+  });
+
+  it('la tarjeta está ENCIMA del día: el rango aparece antes que la fila del día', () => {
+    const pantalla = render(montar());
+
+    const textoPlano = (nodo: Instancia): string => {
+      const hijo = nodo.props.children;
+      return typeof hijo === 'string' ? hijo : '';
+    };
+    const textos = raizDe(pantalla).findAll(nodo => nodo.type === 'Text');
+    const indiceRango = textos.findIndex(
+      nodo => textoPlano(nodo) === '2026-03-09 a 2026-03-15',
+    );
+    const indiceDia = textos.findIndex(nodo => textoPlano(nodo) === '2026-03-14');
+    expect(indiceRango).toBeGreaterThan(-1);
+    expect(indiceDia).toBeGreaterThan(-1);
+    expect(indiceRango).toBeLessThan(indiceDia);
   });
 });
 

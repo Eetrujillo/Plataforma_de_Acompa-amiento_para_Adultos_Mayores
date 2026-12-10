@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
 import { diaAnterior, diaSiguiente, validarContenido } from '../../../compartido/bitacora/nota';
-import type { CuerpoDeNota, Nota, PuertoBitacora } from '../../../compartido/bitacora/puertoBitacora';
+import type {
+  CuerpoDeNota,
+  Nota,
+  PeriodoDeAvance,
+  PuertoBitacora,
+  SobreDeAvance,
+} from '../../../compartido/bitacora/puertoBitacora';
 
 /**
  * Gancho de la bitácora en el panel del familiar (P20 · HU-021/HU-022). La
@@ -31,6 +37,17 @@ export type EstadoBitacora =
   | { tipo: 'error'; mensaje: string }
   | { tipo: 'sesionVencida' };
 
+/**
+ * S8: el avance es UNA PIEZA SEPARADA del estado del día — un avance que
+ * falla (o sigue cargando) no puede tapar las notas que ya están. Lleva sus
+ * propios cuatro estados de RG-4, con su salida única de error.
+ */
+export type EstadoAvance =
+  | { tipo: 'cargando' }
+  | { tipo: 'exito'; sobre: SobreDeAvance }
+  | { tipo: 'error'; mensaje: string }
+  | { tipo: 'sesionVencida' };
+
 export interface PuertosBitacora {
   seniorId: string;
   bitacora: PuertoBitacora;
@@ -44,13 +61,25 @@ export interface Bitacora {
   retrocederDia(): void;
   avanzarDia(): void;
   enviarNota(contenido: string): Promise<void>;
+  /** S8: el alcance activo del avance, el que la tarjeta marca. */
+  alcance: PeriodoDeAvance;
+  /** S8: la pieza separada del avance — cuatro estados propios (RG-4). */
+  estadoAvance: EstadoAvance;
+  /** Pide el avance del alcance y lo deja activo; el sobre es del SERVIDOR. */
+  cambiarAlcance(periodo: PeriodoDeAvance): void;
+  /** RG-4 del avance: la ÚNICA salida de su estado de error. */
+  reintentarAvance(): void;
 }
 
 export function useBitacora(puertos: PuertosBitacora): Bitacora {
   const { seniorId, bitacora, alSesionVencida } = puertos;
   const [estado, setEstado] = useState<EstadoBitacora>({ tipo: 'cargando' });
+  const [estadoAvance, setEstadoAvance] = useState<EstadoAvance>({ tipo: 'cargando' });
+  const [alcance, setAlcance] = useState<PeriodoDeAvance>('day');
   const vivo = useRef(true);
   const enVuelo = useRef(false);
+  /** El vuelo del avance es SUYO: no compite con el guard del día. */
+  const avanceEnVuelo = useRef(false);
   /** El día que se pidió: `undefined` es «el hoy del perfil», no una fecha. */
   const diaPedido = useRef<string | undefined>(undefined);
 
@@ -92,6 +121,47 @@ export function useBitacora(puertos: PuertosBitacora): Bitacora {
   useEffect(() => {
     cargar(undefined);
   }, [cargar]);
+
+  const cargarAvance = useCallback(
+    async (periodo: PeriodoDeAvance): Promise<void> => {
+      if (avanceEnVuelo.current) {
+        return;
+      }
+      avanceEnVuelo.current = true;
+      setEstadoAvance({ tipo: 'cargando' });
+      try {
+        // Sin día: el hoy del perfil lo resuelve el servidor (RG-5), igual
+        // que las notas. El sobre sube tal cual (S8).
+        const sobre = await bitacora.leerAvance(seniorId, periodo);
+        if (vivo.current) {
+          setEstadoAvance({ tipo: 'exito', sobre });
+        }
+      } catch (error) {
+        if (vivo.current) {
+          setEstadoAvance(estadoDeErrorDeAvance(error, alSesionVencida));
+        }
+      } finally {
+        avanceEnVuelo.current = false;
+      }
+    },
+    [seniorId, bitacora, alSesionVencida],
+  );
+
+  useEffect(() => {
+    cargarAvance('day');
+  }, [cargarAvance]);
+
+  const cambiarAlcance = useCallback(
+    (periodo: PeriodoDeAvance): void => {
+      setAlcance(periodo);
+      cargarAvance(periodo);
+    },
+    [cargarAvance],
+  );
+
+  const reintentarAvance = useCallback((): void => {
+    cargarAvance(alcance);
+  }, [cargarAvance, alcance]);
 
   const enviarNota = useCallback(
     async (contenido: string): Promise<void> => {
@@ -152,6 +222,10 @@ export function useBitacora(puertos: PuertosBitacora): Bitacora {
     retrocederDia,
     avanzarDia,
     enviarNota,
+    alcance,
+    estadoAvance,
+    cambiarAlcance,
+    reintentarAvance,
   };
 }
 
@@ -174,4 +248,26 @@ function estadoDeError(
     return { tipo: 'error', mensaje: error.message };
   }
   return { tipo: 'error', mensaje: error instanceof ErrorSinConexion ? error.message : 'sin conexión' };
+}
+
+/**
+ * El error del avance tiene SU pieza de estado y SU regla, con la misma
+ * ética: el mensaje es el del sobre (RG-2, `400 INVALID_PERIOD` incluido) y
+ * un 401 también avisa al navegador (S12).
+ */
+function estadoDeErrorDeAvance(
+  error: unknown,
+  alSesionVencida: () => void | Promise<void>,
+): EstadoAvance {
+  if (error instanceof ErrorDelContrato) {
+    if (error.estado === 401) {
+      alSesionVencida();
+      return { tipo: 'sesionVencida' };
+    }
+    return { tipo: 'error', mensaje: error.message };
+  }
+  return {
+    tipo: 'error',
+    mensaje: error instanceof ErrorSinConexion ? error.message : 'sin conexión',
+  };
 }

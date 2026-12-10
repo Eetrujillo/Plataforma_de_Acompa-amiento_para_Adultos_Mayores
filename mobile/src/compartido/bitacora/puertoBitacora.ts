@@ -44,9 +44,51 @@ export interface SobreDeNota {
   note: Nota;
 }
 
+/**
+ * El alcance del avance (S8): la enumeración CERRADA del contrato. Cualquier
+ * otro valor — `year`, vacío, mayúsculas — es `400 INVALID_PERIOD` del lado
+ * del servidor, y el cliente no lo manda porque el tipo no se lo permite.
+ */
+export type PeriodoDeAvance = 'day' | 'week' | 'month';
+
+/** Las cuatro cifras del rango, derivadas por el SERVIDOR al leer. */
+export interface ResumenDeAvance {
+  total: number;
+  completed: number;
+  expired: number;
+  /**
+   * Se muestra TAL CUAL: el invariante `completed + expired + pending ===
+   * total` es del servidor, y el cliente no lo re-deriva — si un día el
+   * sobre viniera distinto, la tarjeta mentiría al restarlo por su cuenta.
+   */
+  pending: number;
+}
+
+/**
+ * El sobre del avance: el rango es el `from`/`to` que vuelve — el servidor
+ * calcula el rango (`week` = la semana ISO, `month` = el mes calendario) y
+ * el cliente no pide ni arma otro.
+ */
+export interface SobreDeAvance {
+  period: PeriodoDeAvance;
+  from: string;
+  to: string;
+  summary: ResumenDeAvance;
+}
+
 export interface PuertoBitacora {
   /** GET …/logbook: el día pedido o el hoy del perfil; sin notas es `[]`, no error. */
   listarNotas(seniorId: string, dia?: string): Promise<DiaDeBitacora>;
   /** POST …/logbook: la nota SE AGREGA — dos pedidos iguales son dos notas. */
   crearNota(seniorId: string, cuerpo: CuerpoDeNota): Promise<SobreDeNota>;
+  /**
+   * GET …/progress (S8): las cuatro cifras del alcance pedido, en UNA ruta
+   * para los tres. Sin día es el hoy del perfil, que el servidor resuelve;
+   * un rango vacío es `200` con las cifras en cero, no un error.
+   */
+  leerAvance(
+    seniorId: string,
+    period: PeriodoDeAvance,
+    dia?: string,
+  ): Promise<SobreDeAvance>;
 }

@@ -2,7 +2,9 @@ import type { AxiosInstance } from 'axios';
 import type {
   CuerpoDeNota,
   DiaDeBitacora,
+  PeriodoDeAvance,
   PuertoBitacora,
+  SobreDeAvance,
   SobreDeNota,
 } from './puertoBitacora';
 
@@ -18,6 +20,9 @@ import type {
  *
  * RG-5: sin `?date` el servidor contesta el HOY DEL PERFIL; el cliente no lo
  * inventa con el reloj del teléfono. Escribir manda sólo el contenido.
+ *
+ * S8: el avance es UNA ruta para los tres alcances. El rango lo calcula el
+ * SERVIDOR y el sobre sube tal cual — el cliente no re-deriva ninguna cifra.
  */
 export function crearBitacora(cliente: AxiosInstance): PuertoBitacora {
   return {
@@ -35,6 +40,21 @@ export function crearBitacora(cliente: AxiosInstance): PuertoBitacora {
       const respuesta = await cliente.post<SobreDeNota>(
         `/api/seniors/${seniorId}/logbook`,
         cuerpo,
+      );
+      return respuesta.data;
+    },
+
+    async leerAvance(
+      seniorId: string,
+      period: PeriodoDeAvance,
+      dia?: string,
+    ): Promise<SobreDeAvance> {
+      const ruta = `/api/seniors/${seniorId}/progress?period=${period}`;
+      // El `date` es OPCIONAL y va DESPUÉS del `period`: sin él el servidor
+      // abre el rango en el hoy del perfil, que sólo él sabe resolver. El
+      // rango (`from`/`to`) nunca se manda: el contrato no lo acepta.
+      const respuesta = await cliente.get<SobreDeAvance>(
+        dia === undefined ? ruta : `${ruta}&date=${dia}`,
       );
       return respuesta.data;
     },

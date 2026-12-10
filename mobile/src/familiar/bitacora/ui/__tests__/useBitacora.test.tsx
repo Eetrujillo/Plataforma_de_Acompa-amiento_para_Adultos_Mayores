@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { clienteMemoria } from '../../../auth/__tests__/soporte';
 import { crearBitacora } from '../../../../compartido/bitacora/bitacoraApi';
 import { MENSAJE_NOTA_LOCAL } from '../../../../compartido/bitacora/nota';
-import type { Nota, PuertoBitacora } from '../../../../compartido/bitacora/puertoBitacora';
+import type { Nota, PuertoBitacora, SobreDeAvance } from '../../../../compartido/bitacora/puertoBitacora';
 import { useBitacora, type PuertosBitacora } from '../useBitacora';
 
 /**
@@ -16,6 +16,20 @@ import { useBitacora, type PuertosBitacora } from '../useBitacora';
 
 const SENIOR = '507f1f77bcf86cd799439011';
 const RUTA = `/api/seniors/${SENIOR}/logbook`;
+const RUTA_AVANCE = `/api/seniors/${SENIOR}/progress`;
+
+const SOBRE_AVANCE_DIA: SobreDeAvance = {
+  period: 'day',
+  from: '2026-03-14',
+  to: '2026-03-14',
+  summary: { total: 1, completed: 1, expired: 0, pending: 0 },
+};
+const SOBRE_AVANCE_SEMANA: SobreDeAvance = {
+  period: 'week',
+  from: '2026-03-09',
+  to: '2026-03-15',
+  summary: { total: 7, completed: 4, expired: 1, pending: 2 },
+};
 
 function notaDe(id: string, createdAt: string, content: string): Nota {
   return {
@@ -71,8 +85,9 @@ describe('useBitacora · la lectura del día', () => {
       dia: '2026-03-14',
       notas: [MANANA, TARDE],
     });
-    // S3: sin `?date` — el hoy del PERFIL lo decide el servidor.
-    expect(urlsDe('GET')).toEqual([RUTA]);
+    // S3: sin `?date` — el hoy del PERFIL lo decide el servidor. Al montar
+    // también sale el avance del día (S8), su pieza separada.
+    expect(urlsDe('GET').sort()).toEqual([RUTA, `${RUTA_AVANCE}?period=day`].sort());
   });
 
   it('401: la sesión se venció y el navegador se entera una sola vez (S12)', async () => {
@@ -105,6 +120,87 @@ describe('useBitacora · la lectura del día', () => {
   });
 });
 
+describe('useBitacora · el avance del servidor (S8)', () => {
+  it('al montar pide el avance del día JUNTO con las notas: piezas separadas', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', notes: [MANANA] });
+    memoria.responder(`GET ${RUTA_AVANCE}?period=day`, 200, SOBRE_AVANCE_DIA);
+
+    const result = await montar();
+
+    // La pieza del avance NO vive dentro del estado del día: las notas y su
+    // día siguen ahí, con las cuatro cifras al lado.
+    expect(result.current.estado).toEqual({ tipo: 'exito', dia: '2026-03-14', notas: [MANANA] });
+    expect(result.current.estadoAvance).toEqual({ tipo: 'exito', sobre: SOBRE_AVANCE_DIA });
+    expect(result.current.alcance).toBe('day');
+    expect(urlsDe('GET').sort()).toEqual([RUTA, `${RUTA_AVANCE}?period=day`].sort());
+  });
+
+  it('cambiarAlcance(\'week\') pide `?period=week` y muestra EL sobre del servidor', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', notes: [] });
+    memoria.responder(`GET ${RUTA_AVANCE}?period=day`, 200, SOBRE_AVANCE_DIA);
+    memoria.responder(`GET ${RUTA_AVANCE}?period=week`, 200, SOBRE_AVANCE_SEMANA);
+
+    const result = await montar();
+
+    await act(async () => {
+      result.current.cambiarAlcance('week');
+      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
+    });
+
+    expect(result.current.alcance).toBe('week');
+    expect(result.current.estadoAvance).toEqual({ tipo: 'exito', sobre: SOBRE_AVANCE_SEMANA });
+    expect(urlsDe('GET')).toContain(`${RUTA_AVANCE}?period=week`);
+  });
+
+  it('un 400 INVALID_PERIOD muestra el MENSAJE del sobre y no borra las notas', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', notes: [MANANA] });
+    memoria.responder(`GET ${RUTA_AVANCE}?period=day`, 400, {
+      error: {
+        code: 'INVALID_PERIOD',
+        message: 'El período del avance no es válido: usá day, week o month',
+        details: { field: 'period' },
+      },
+    });
+
+    const result = await montar();
+
+    // RG-2 + la regla de la pieza separada: el avance falla, las notas siguen.
+    expect(result.current.estadoAvance).toEqual({
+      tipo: 'error',
+      mensaje: 'El período del avance no es válido: usá day, week o month',
+    });
+    expect(result.current.estado).toEqual({ tipo: 'exito', dia: '2026-03-14', notas: [MANANA] });
+  });
+
+  it('reintentarAvance vuelve a pedir el alcance que quedó activo', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', notes: [] });
+    memoria.cortar(`GET ${RUTA_AVANCE}?period=day`);
+
+    const result = await montar();
+    expect(result.current.estadoAvance).toEqual({ tipo: 'error', mensaje: 'sin conexión' });
+
+    memoria.responder(`GET ${RUTA_AVANCE}?period=day`, 200, SOBRE_AVANCE_DIA);
+    await act(async () => {
+      result.current.reintentarAvance();
+      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
+    });
+
+    expect(result.current.estadoAvance).toEqual({ tipo: 'exito', sobre: SOBRE_AVANCE_DIA });
+  });
+
+  it('un 401 del avance también cierra la sesión por el navegador (S12)', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', notes: [] });
+    memoria.responder(`GET ${RUTA_AVANCE}?period=day`, 401, {
+      error: { code: 'UNAUTHORIZED', message: 'Tu sesión venció. Entrá de nuevo.' },
+    });
+
+    const result = await montar();
+
+    expect(result.current.estadoAvance).toEqual({ tipo: 'sesionVencida' });
+    expect(alSesionVencida).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('useBitacora · escribir agrega', () => {
   it('201: relee DEL SERVIDOR con el mismo día y deja el aviso', async () => {
     memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', notes: [MANANA] });
@@ -119,7 +215,9 @@ describe('useBitacora · escribir agrega', () => {
     await asentar();
 
     expect(urlsDe('POST')).toEqual([RUTA]);
-    expect(urlsDe('GET')).toEqual([RUTA, RUTA]);
+    expect(urlsDe('GET').sort()).toEqual(
+      [RUTA, RUTA, `${RUTA_AVANCE}?period=day`].sort(),
+    );
     expect(result.current.estado).toEqual({
       tipo: 'exito',
       dia: '2026-03-14',
@@ -198,7 +296,9 @@ describe('useBitacora · moverse de día', () => {
     });
     await asentar();
 
-    expect(urlsDe('GET')).toEqual([RUTA, `${RUTA}?date=2026-03-13`]);
+    expect(urlsDe('GET').sort()).toEqual(
+      [RUTA, `${RUTA}?date=2026-03-13`, `${RUTA_AVANCE}?period=day`].sort(),
+    );
     expect(result.current.estado).toEqual({ tipo: 'exito', dia: '2026-03-13', notas: [] });
   });
 
@@ -213,7 +313,9 @@ describe('useBitacora · moverse de día', () => {
     });
     await asentar();
 
-    expect(urlsDe('GET')).toEqual([RUTA, `${RUTA}?date=2026-03-15`]);
+    expect(urlsDe('GET').sort()).toEqual(
+      [RUTA, `${RUTA}?date=2026-03-15`, `${RUTA_AVANCE}?period=day`].sort(),
+    );
     expect(result.current.estado).toEqual({ tipo: 'exito', dia: '2026-03-15', notas: [] });
   });
 });

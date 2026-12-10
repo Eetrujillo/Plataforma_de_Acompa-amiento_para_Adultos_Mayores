@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ReactElement } from 'react';
-import type { EstadoBitacora } from './useBitacora';
+import type { PeriodoDeAvance } from '../../../compartido/bitacora/puertoBitacora';
+import type { EstadoAvance, EstadoBitacora } from './useBitacora';
 import { horaDeLaNota } from '../../../compartido/bitacora/nota';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
@@ -16,6 +17,12 @@ import { colores, espaciado, radio, tipografia, toque } from '../../tema';
  * accionable, no un error, y toda pantalla declara sus cuatro estados
  * (RG-4); cada control declara rol, etiqueta y pista (RG-6); el mensaje del
  * error es el del sobre, nunca uno inventado (RG-2).
+ *
+ * S8: la tarjeta de avance va ENCIMA de la fila del día y lleva las cuatro
+ * cifras del servidor, en los tres alcances. El cliente no recalcula nada:
+ * `pending` se muestra tal cual (nunca `total − completed − expired`), el
+ * rango es el `from`/`to` del sobre y con `total === 0` se ven las cuatro
+ * cifras en cero, no un estado vacío.
  */
 export interface PropsPantallaBitacora {
   /** El encabezado: de qué adulto mayor es esta bitácora. */
@@ -23,25 +30,37 @@ export interface PropsPantallaBitacora {
   /** La zona del PERFIL: con ella se muestra la hora que selló el servidor (RG-5). */
   zonaDelPerfil: string;
   estado: EstadoBitacora;
-  /** RG-4: la ÚNICA salida del estado de error. */
+  /** S8: la pieza separada del avance — un error del avance no tapa las notas. */
+  estadoAvance: EstadoAvance;
+  /** S8: el alcance activo, el que la tarjeta marca como seleccionado. */
+  alcance: PeriodoDeAvance;
+  /** RG-4: la ÚNICA salida del estado de error del día. */
   alReintentar(): void;
+  /** RG-4 del avance: la ÚNICA salida de su estado de error. */
+  alReintentarAvance(): void;
   /** Regreso al panel. */
   alRegresar(): void;
   alRetrocederDia(): void;
   alAvanzarDia(): void;
   /** El texto que el familiar escribió y confirmó con el botón. */
   alEnviarNota(contenido: string): void;
+  /** S8: pedir otro alcance — el rango nuevo lo calcula el SERVIDOR. */
+  alCambiarAlcance(periodo: PeriodoDeAvance): void;
 }
 
 export function PantallaBitacora({
   nombreSenior,
   zonaDelPerfil,
   estado,
+  estadoAvance,
+  alcance,
   alReintentar,
+  alReintentarAvance,
   alRegresar,
   alRetrocederDia,
   alAvanzarDia,
   alEnviarNota,
+  alCambiarAlcance,
 }: PropsPantallaBitacora): ReactElement | null {
   const [borrador, setBorrador] = useState('');
 
@@ -74,6 +93,15 @@ export function PantallaBitacora({
           Bitácora de {nombreSenior}
         </Text>
       </View>
+
+      {estadoAvance.tipo === 'sesionVencida' ? null : (
+        <TarjetaDeAvance
+          estadoAvance={estadoAvance}
+          alcance={alcance}
+          alCambiarAlcance={alCambiarAlcance}
+          alReintentarAvance={alReintentarAvance}
+        />
+      )}
 
       {estado.tipo === 'cargando' ? (
         <Text style={estilos.estado} allowFontScaling>
@@ -312,4 +340,183 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.cuerpoSecundario,
     color: colores.tinta,
   },
+  tarjetaAvance: {
+    backgroundColor: colores.superficie,
+    borderColor: colores.linea,
+    borderWidth: 1,
+    borderRadius: radio.chico,
+    padding: espaciado.md,
+    gap: espaciado.sm,
+  },
+  tituloAvance: {
+    fontSize: tipografia.cuerpo,
+    color: colores.tinta,
+    fontWeight: '700',
+  },
+  filaAlcances: {
+    flexDirection: 'row',
+    gap: toque.separacion,
+  },
+  botonAlcanceActivo: {
+    minHeight: toque.minimo,
+    minWidth: toque.minimo,
+    borderRadius: radio.chico,
+    backgroundColor: colores.info,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: espaciado.md,
+  },
+  botonAlcanceInactivo: {
+    minHeight: toque.minimo,
+    minWidth: toque.minimo,
+    borderRadius: radio.chico,
+    borderColor: colores.linea,
+    borderWidth: 1,
+    backgroundColor: colores.superficie,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: espaciado.md,
+  },
+  textoAlcanceActivo: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.superficie,
+    fontWeight: '600',
+  },
+  textoAlcanceInactivo: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.tinta,
+  },
+  rangoAvance: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.tintaSecundaria,
+  },
+  cifrasAvance: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: espaciado.md,
+  },
+  cifra: {
+    fontSize: tipografia.cuerpo,
+    lineHeight: tipografia.cuerpo * tipografia.interlineado,
+    color: colores.tinta,
+  },
 });
+
+/**
+ * Los tres alcances del enumerado CERRADO del contrato (S8): la lista es
+ * fija, y cada uno lleva su etiqueta visible y su pista para TalkBack.
+ */
+const ALCANCES: Array<{
+  periodo: PeriodoDeAvance;
+  nombre: string;
+  pista: string;
+}> = [
+  { periodo: 'day', nombre: 'Día', pista: 'Pide al servidor el avance del día' },
+  { periodo: 'week', nombre: 'Semana', pista: 'Pide al servidor el avance de la semana' },
+  { periodo: 'month', nombre: 'Mes', pista: 'Pide al servidor el avance del mes' },
+];
+
+interface PropsTarjetaDeAvance {
+  estadoAvance: EstadoAvance;
+  alcance: PeriodoDeAvance;
+  alCambiarAlcance(periodo: PeriodoDeAvance): void;
+  alReintentarAvance(): void;
+}
+
+/**
+ * La tarjeta de avance (S8): el rango y las cuatro cifras son DEL SOBRE —
+ * `pending` se pinta tal cual, sin restar, porque el invariante
+ * `completed + expired + pending === total` es del servidor y el cliente
+ * que lo re-deriva miente si un día el sobre viene distinto. Con `total ===
+ * 0` se ven las cuatro cifras en cero: no es un estado vacío (RG-4).
+ */
+function TarjetaDeAvance({
+  estadoAvance,
+  alcance,
+  alCambiarAlcance,
+  alReintentarAvance,
+}: PropsTarjetaDeAvance): ReactElement {
+  return (
+    <View style={estilos.tarjetaAvance}>
+      <Text style={estilos.tituloAvance} allowFontScaling accessibilityRole="header">
+        Avance
+      </Text>
+      <View style={estilos.filaAlcances}>
+        {ALCANCES.map(alcanceDelBoton => (
+          <Pressable
+            key={alcanceDelBoton.periodo}
+            accessibilityRole="button"
+            accessibilityLabel={alcanceDelBoton.nombre}
+            accessibilityHint={alcanceDelBoton.pista}
+            accessibilityState={{ selected: alcance === alcanceDelBoton.periodo }}
+            onPress={() => alCambiarAlcance(alcanceDelBoton.periodo)}
+            style={
+              alcance === alcanceDelBoton.periodo
+                ? estilos.botonAlcanceActivo
+                : estilos.botonAlcanceInactivo
+            }
+          >
+            <Text
+              allowFontScaling
+              style={
+                alcance === alcanceDelBoton.periodo
+                  ? estilos.textoAlcanceActivo
+                  : estilos.textoAlcanceInactivo
+              }
+            >
+              {alcanceDelBoton.nombre}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {estadoAvance.tipo === 'cargando' ? (
+        <Text style={estilos.estado} allowFontScaling>
+          Leyendo el avance…
+        </Text>
+      ) : null}
+
+      {estadoAvance.tipo === 'error' ? (
+        <View style={estilos.bloque}>
+          <Text style={estilos.error} allowFontScaling>
+            {estadoAvance.mensaje}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reintentar avance"
+            accessibilityHint="Vuelve a pedir el avance al servidor"
+            onPress={alReintentarAvance}
+            style={estilos.botonPrimario}
+          >
+            <Text style={estilos.textoBotonPrimario} allowFontScaling>
+              Reintentar avance
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {estadoAvance.tipo === 'exito' ? (
+        <View style={estilos.bloque}>
+          <Text style={estilos.rangoAvance} allowFontScaling accessibilityLabel="Rango del avance">
+            {`${estadoAvance.sobre.from} a ${estadoAvance.sobre.to}`}
+          </Text>
+          <View style={estilos.cifrasAvance}>
+            <Text style={estilos.cifra} allowFontScaling>
+              Total: {estadoAvance.sobre.summary.total}
+            </Text>
+            <Text style={estilos.cifra} allowFontScaling>
+              Completadas: {estadoAvance.sobre.summary.completed}
+            </Text>
+            <Text style={estilos.cifra} allowFontScaling>
+              Vencidas: {estadoAvance.sobre.summary.expired}
+            </Text>
+            {/* La cifra NO se re-deriva: se muestra la que mandó el servidor. */}
+            <Text style={estilos.cifra} allowFontScaling>
+              Pendientes: {estadoAvance.sobre.summary.pending}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
