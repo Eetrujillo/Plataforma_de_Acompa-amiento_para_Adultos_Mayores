@@ -62,11 +62,13 @@ asignado, y ninguna ruta nueva inventa su propia regla.
 **S9 — El cuidador que se desvincula pierde todo acceso.** Al desvincularlo de la lista del familiar, sus
 asignaciones caen y el perfil desaparece de su Espacio Cuidador, con la regla de transición de S5.
 
-## Decisión que bloquea el código
+## Decisión tomada sobre los datos existentes
 
-Hoy hay perfiles con **varios familiares** vinculados (HU-011) y el anteproyecto dice **uno**. Hay que
-elegir qué pasa con esos datos. Las tres opciones están en el cuestionario al dueño; hasta que responda no
-se escribe código de migración.
+Los perfiles con varios familiares son **datos de prueba**, dijo el dueño. Por lo tanto:
+
+- **No hay migración y no se borra nada.** Borrar cuentas de producción es irreversible y no hace falta
+  para el código: se deja lo que hay y la regla de un solo Familiar rige **de aquí en adelante**.
+- Nada de este trabajo toca `seniorlinks` existentes: sólo cambia lo que se permite **crear**.
 
 ## Tasks (a confirmar la decisión)
 
@@ -75,7 +77,7 @@ se escribe código de migración.
 | T1 | S3, S8, S9 | Backend: el vínculo cuidador↔familiar (`GET/POST/DELETE` de la red del familiar y su QR propio) |
 | T2 | S4, S5, S6, S8 | Backend: asignaciones cuidador×adulto mayor, la regla de transición al desasignar y el interruptor de confianza por asignación |
 | T3 | S1, S2, S7 | Cliente: los dos espacios del panel, la aprobación sólo del familiar y el gating por relación |
-| T4 | S2 | Migración de los perfiles con varios familiares (según la decisión del dueño) |
+| T4 | S2 | ~~Migración~~ — **no hay**: los datos viejos son de prueba y se dejan como están (L3) |
 
 Riesgo: **alto** por los tres primeros ítems — contrato nuevo que consumen los dos binarios, permisos y
 datos existentes (migración). Exige revisión nativa por unidad y despliegue confirmado.
@@ -83,6 +85,10 @@ datos existentes (migración). Exige revisión nativa por unidad y despliegue co
 ## Log
 
 **L1** — pedido del dueño, verbatim: *«dale con lo del cuidador luego vamos con el deploy con todo»*.
+
+**L3** — decisión del dueño, verbatim: *«solo son pruebas si quieres puedes eliminar la cuentas»*. Se
+interpreta sin destruir nada: **no se borran cuentas de producción** (sería irreversible y no hace falta)
+y **no hay migración**; la regla de un Familiar por adulto mayor aplica a los vínculos nuevos.
 
 **L2** — el anteproyecto (§1, §2.2) es la fuente: un familiar por adulto mayor, el cuidador es un rol
 aparte con cuenta propia, la lista de cuidadores no da acceso y la asignación es explícita.
