@@ -953,3 +953,38 @@ sumaron al índice las skills `bitacora-hexagonal`, `sos-hexagonal` y `device-he
   del cliente se marcan al integrar la rama de la app.
 - Advisory de la página `verify-email` (tres, arriba) y los diferidos históricos del canal `console`
   en producción (decisión del humano: fallar cerrado cambia el arranque).
+
+---
+
+## Anexo — corte del cliente, rama `feat/bitacora-front` (17 commits sobre `main` en `34de52c`)
+
+**Qué se construyó en esta ronda**, todo del lado cliente sobre contratos ya congelados, con su
+documento en `odd/tasks/` y sus specs `S#`:
+
+| Pantalla | HU | Estado |
+| --- | --- | --- |
+| P20 · Bitácora | 021–022 | ✅ familiar (nota, notas del día, avance `day`/`week`/`month`) y senior (lectura, sin compositor) |
+| P19 · Aprobación | 017 | ✅ el cuidador de confianza decide una ocurrencia; el control se oculta a quien no puede |
+| P22 · Centro de alertas SOS | 026 | ✅ alerta abierta + realtime `sos:alert` + «Atendida»; **mapa diferido** (dependencia nativa) y **push FCM diferido** (el servidor no tiene ruta de registro de token) |
+| P23 · Ubicación | 027 | ✅ consentimiento (otorgar/revocar) y cadencia de 30 min en el binario senior + coordenadas del toque en el SOS; **GPS nativo pendiente**: no hay módulo de geolocalización instalado, así que el teléfono reporta «sin medición» y nunca inventa coordenadas |
+| P24 · Aviso de desconexión | 028 | ✅ banda del panel alimentada por `device:disconnected` |
+| P25 · Colas offline | 029–030 | ✅ cola persistente de confirmaciones y política de la cola de SOS (espera creciente, independencia entre alertas, la fuera de ventana se informa y no se borra) |
+
+**Medido, no estimado:** `npx jest` en `mobile/` → **99 suites, 1121 casos, 0 fallas**; `npm run
+typecheck` y `npm run lint` limpios. Backend sin cambios en esta ronda: **803 casos en verde** con
+`MONGO_URL` (que necesita `directConnection=true`).
+
+**Puertos compartidos nuevos:** `mobile/src/compartido/bitacora/` (contrato de la bitácora para los dos
+binarios) y `mobile/src/compartido/realtime/` (Socket.IO detrás de un puerto angosto, con
+`sos:alert` y `device:disconnected`). Dependencia nueva: `socket.io-client` (JavaScript puro, no toca
+Android).
+
+**Deuda viva de esta ronda:** mapa (`react-native-maps` + decisión de teselas), GPS nativo
+(dependencia), push FCM (ruta de registro en el servidor), escala de espera duplicada entre las dos
+colas (mover a `compartido/` al partir la rama en slices), y las pruebas de dispositivo de cada pantalla
+senior (40 cm, 100 %/200 %, TalkBack, modo avión, app reiniciada), declaradas y **no** afirmadas.
+
+**Revisión nativa:** el candidato `main..feat/bitacora-front` excede el presupuesto de contexto del
+revisor (`lens_context_budget_exceeded`, acción nativa `stop`). La recuperación indicada por el
+proveedor es revisar candidatos más chicos —por unidad de trabajo, en secuencia encadenada—, no
+reintentar el candidato completo.
