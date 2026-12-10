@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
+import { diaAnterior, diaSiguiente, validarContenido } from '../../../compartido/bitacora/nota';
+import type { CuerpoDeNota, Nota, PuertoBitacora } from '../../../compartido/bitacora/puertoBitacora';
+
+/**
+ * Gancho de la bitácora en el panel del familiar (P20 · HU-021/HU-022). La
+ * regla es la del resto del panel: TODO lo que se muestra lo contesta el
+ * servidor — el día del sobre, las notas en SU orden y la hora que el
+ * servidor selló. Escribir AGREGA: después del `201` la lista se relee DEL
+ * SERVIDOR, nunca se toca a mano, y el día pedido se conserva.
+ *
+ * S2: un contenido que el cliente ya sabe inválido (vacío o más de 1000
+ * puntos de código) no gasta un pedido; un `400 INVALID_NOTE` del sobre se
+ * muestra en el campo con SU mensaje (RG-2) sin borrar la lista. S12: un
+ * 401 avisa al navegador. RG-4: el error tiene UNA salida.
+ */
+export type EstadoBitacora =
+  | { tipo: 'cargando' }
+  | {
+      tipo: 'exito';
+      /** El día que el SERVIDOR leyó: el pedido o el hoy del perfil. */
+      dia: string;
+      /** Las notas en el orden del servidor (`createdAt` ascendente). */
+      notas: Nota[];
+      /** El aviso fijo del `201`: la nota se agregó. */
+      aviso?: 'notaAgregada';
+      /** El mensaje del campo de la nota, local o del sobre. */
+      errorDeCampo?: string;
+    }
+  | { tipo: 'error'; mensaje: string }
+  | { tipo: 'sesionVencida' };
+
+export interface PuertosBitacora {
+  seniorId: string;
+  bitacora: PuertoBitacora;
+  /** S12: el navegador limpia la bóveda del cuidador y vuelve al login. */
+  alSesionVencida(): void | Promise<void>;
+}
+
+export interface Bitacora {
+  estado: EstadoBitacora;
+  recargar(): void;
+  retrocederDia(): void;
+  avanzarDia(): void;
+  enviarNota(contenido: string): Promise<void>;
+}
+
+export function useBitacora(puertos: PuertosBitacora): Bitacora {
+  const { seniorId, bitacora, alSesionVencida } = puertos;
+  const [estado, setEstado] = useState<EstadoBitacora>({ tipo: 'cargando' });
+  const vivo = useRef(true);
+  const enVuelo = useRef(false);
+  /** El día que se pidió: `undefined` es «el hoy del perfil», no una fecha. */
+  const diaPedido = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      vivo.current = false;
+    };
+  }, []);
+
+  const cargar = useCallback(
+    async (dia: string | undefined, aviso?: 'notaAgregada'): Promise<void> => {
+      if (enVuelo.current) {
+        return;
+      }
+      enVuelo.current = true;
+      diaPedido.current = dia;
+      setEstado({ tipo: 'cargando' });
+      try {
+        const sobre = await bitacora.listarNotas(seniorId, dia);
+        if (vivo.current) {
+          setEstado({
+            tipo: 'exito',
+            dia: sobre.date,
+            notas: sobre.notes,
+            ...(aviso === undefined ? {} : { aviso }),
+          });
+        }
+      } catch (error) {
+        if (vivo.current) {
+          setEstado(estadoDeError(error, alSesionVencida));
+        }
+      } finally {
+        enVuelo.current = false;
+      }
+    },
+    [seniorId, bitacora, alSesionVencida],
+  );
+
+  useEffect(() => {
+    cargar(undefined);
+  }, [cargar]);
+
+  const enviarNota = useCallback(
+    async (contenido: string): Promise<void> => {
+      const mensajeLocal = validarContenido(contenido);
+      if (mensajeLocal !== null) {
+        // S2: el cliente ayuda y este caso no gasta un pedido.
+        setEstado(actual =>
+          actual.tipo === 'exito' ? { ...actual, errorDeCampo: mensajeLocal } : actual,
+        );
+        return;
+      }
+      if (enVuelo.current) {
+        return;
+      }
+      enVuelo.current = true;
+      try {
+        await bitacora.crearNota(seniorId, cuerpoDe(contenido, diaPedido.current));
+        enVuelo.current = false;
+        // El `201` ya escribió: la lista nueva lee DEL SERVIDOR.
+        await cargar(diaPedido.current, 'notaAgregada');
+      } catch (error) {
+        enVuelo.current = false;
+        if (!vivo.current) {
+          return;
+        }
+        if (error instanceof ErrorDelContrato && error.codigo === 'INVALID_NOTE') {
+          // El 400 del contenido es del CAMPO: la lista que ya está no se borra.
+          setEstado(actual =>
+            actual.tipo === 'exito'
+              ? { ...actual, errorDeCampo: error.message }
+              : { tipo: 'error', mensaje: error.message },
+          );
+          return;
+        }
+        setEstado(estadoDeError(error, alSesionVencida));
+      }
+    },
+    [seniorId, bitacora, cargar, alSesionVencida],
+  );
+
+  const retrocederDia = useCallback((): void => {
+    if (estado.tipo !== 'exito') {
+      return;
+    }
+    cargar(diaAnterior(estado.dia));
+  }, [estado, cargar]);
+
+  const avanzarDia = useCallback((): void => {
+    if (estado.tipo !== 'exito') {
+      return;
+    }
+    cargar(diaSiguiente(estado.dia));
+  }, [estado, cargar]);
+
+  return {
+    estado,
+    recargar: () => cargar(diaPedido.current),
+    retrocederDia,
+    avanzarDia,
+    enviarNota,
+  };
+}
+
+/** El cuerpo del alta: sin día NO se manda el campo (su ausencia es «hoy del perfil»). */
+function cuerpoDe(contenido: string, dia: string | undefined): CuerpoDeNota {
+  return dia === undefined ? { content: contenido } : { content: contenido, date: dia };
+}
+
+function estadoDeError(
+  error: unknown,
+  alSesionVencida: () => void | Promise<void>,
+): EstadoBitacora {
+  if (error instanceof ErrorDelContrato) {
+    if (error.estado === 401) {
+      // S12: nada de una bitácora que mienta; el navegador cierra la sesión.
+      alSesionVencida();
+      return { tipo: 'sesionVencida' };
+    }
+    // RG-2: el mensaje es el del sobre — `404 SENIOR_NOT_FOUND` incluido.
+    return { tipo: 'error', mensaje: error.message };
+  }
+  return { tipo: 'error', mensaje: error instanceof ErrorSinConexion ? error.message : 'sin conexión' };
+}
