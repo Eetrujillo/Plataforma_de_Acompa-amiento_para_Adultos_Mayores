@@ -359,7 +359,8 @@ red, por UI ni por sobreposición.
 - RF-14.2 Dispara solo a los 3 s sostenidos con instrucción visible en pantalla.
 - RF-14.3 Presión más corta ⇒ cancela **sin** mensaje de error.
 - RF-14.4 Al dispararse, envía hora de activación original (nunca la de reintento).
-- RF-14.5 Sin red: "Sin conexión. Reintentando..." y reintento cada 15 s (HU-030);
+- RF-14.5 Sin red: "Sin conexión. Reintentando..." y reintento con espera creciente —2, 4, 8,
+  16, 32 y 60 s— (HU-030);
   el envío en cola nunca se descarta.
 
 **Aprobación**
