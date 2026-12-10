@@ -1017,3 +1017,18 @@ unidad.
 
 **Pendiente de revisión:** P20c, P19, P22, P23, P24, P25 y el commit de corrección `3c57f78`. Cada uno
 es su propia ronda (checkout del commit + `inspect`/`START` con `baseRef`).
+
+### Revisión de P20c — límite del modelo, no del candidato
+
+`review-3e277aeea25a898c` (unidad P20c, 14 archivos, 1.479 líneas):
+
+- **`review-readability`**: admitido (resultado 3.628 bytes, sin hallazgos severos).
+- **`review-reliability`**: **dos corridas fallidas** con el mismo modelo configurado
+  (`nan/deepseek-v4-flash`), mismo motivo y sin veredicto: agota el techo de salida razonando
+  (50.341 y 50.578 tokens de `reasoning`, `stopReason: length`, `textChars: 0`). El transporte lo
+  dice explícito: *«Route this lens to a reviewer model with a sufficient output ceiling, raise the
+  output budget, or reduce reasoning»*. No se infiere ningún defecto del candidato.
+- **Estado:** la lineage queda `reviewing` con un slot pendiente. Desbloquearla exige cambiar el
+  modelo configurado para `review-reliability` (o su techo de salida), que es configuración de
+  `gentle-ai`, no del repositorio. No se reintenta el mismo modelo: el segundo intento repitió la
+  causa.
