@@ -1,4 +1,5 @@
 import { SosAlertModel } from '../../../shared/models/SosAlert.ts';
+import { SOS_STATUS_ACTIVE, SOS_STATUS_ATTENDED } from '../domain/sosAlert.ts';
 import type { SosAlertDocument, SosAlertRecord } from '../domain/sosAlert.ts';
 import type { SosAlertRepositoryPort } from '../application/SosAlertRepositoryPort.ts';
 
@@ -27,6 +28,13 @@ interface PersistedSosAlert {
   reportedAt: Date;
   attendedBy?: { toString(): string };
   attendedAt?: Date;
+  /** HU-027/S1: las coordenadas del toque, sólo cuando existan (C3). */
+  location?: {
+    lat: number;
+    lng: number;
+    accuracy?: number;
+    capturedAt: Date;
+  };
 }
 
 /**
@@ -34,14 +42,24 @@ interface PersistedSosAlert {
  * Los dos instantes van EXPLÍCITOS —los fijó el reloj del caso de uso, no el
  * `timestamps` del modelo, que no existe—, y esta HU no escribe los campos
  * attendidos (S1: son de HU-026).
+ *
+ * HU-027/S1: la ubicación se mapea campo por campo y SÓLO cuando existe
+ * (C3) — la fábrica ya la congeló tal como el validador la produjo. Se
+ * escribe UNA vez: sólo `create` la incluye, y las escrituras de
+ * actualización (abajo) jamás la tocan (D2).
  */
 function toPersisted(alert: SosAlertDocument) {
-  return {
+  const base = {
     seniorId: alert.seniorId,
     status: alert.status,
     activatedAt: alert.activatedAt,
     reportedAt: alert.reportedAt,
   };
+  if (alert.location === undefined) return base;
+  const { lat, lng, accuracy, capturedAt } = alert.location;
+  return accuracy === undefined
+    ? { ...base, location: { lat, lng, capturedAt } }
+    : { ...base, location: { lat, lng, accuracy, capturedAt } };
 }
 
 /**
@@ -58,9 +76,19 @@ function mapSosAlert(doc: PersistedSosAlert): SosAlertRecord {
     activatedAt: doc.activatedAt,
     reportedAt: doc.reportedAt,
   };
-  if (doc.attendedBy === undefined || doc.attendedAt === undefined) return base;
+  // HU-027/S1: la ubicación se mapea campo por campo y SÓLO cuando el
+  // documento la tiene — el JSON no inventa claves que la base no tiene.
+  let mapped: SosAlertRecord = base;
+  if (doc.location !== undefined) {
+    const { lat, lng, accuracy, capturedAt } = doc.location;
+    mapped =
+      accuracy === undefined
+        ? { ...base, location: { lat, lng, capturedAt } }
+        : { ...base, location: { lat, lng, accuracy, capturedAt } };
+  }
+  if (doc.attendedBy === undefined || doc.attendedAt === undefined) return mapped;
   return {
-    ...base,
+    ...mapped,
     attendedBy: doc.attendedBy.toString(),
     attendedAt: doc.attendedAt,
   };
@@ -120,8 +148,37 @@ export function createMongooseSosAlertRepository(): SosAlertRepositoryPort {
         },
         {
           // Sólo la hora de activación: `reportedAt` queda del pedido que
-          // CREÓ la alerta — es la hora de llegada, no del toque (S3).
+          // CREÓ la alerta — es la hora de llegada, no del toque (S3) — y la
+          // `location` tampoco se mueve (HU-027/D2): la coordenada es del
+          // primer toque y el reenvío que mueve la hora no la reescribe.
           $set: { activatedAt },
+        },
+        { new: true },
+      );
+      return doc === null ? null : mapSosAlert(doc.toObject() as PersistedSosAlert);
+    },
+
+    // HU-026/S2 — el «Atendida» es UNA escritura condicional: el filtro exige la
+    // alerta `ACTIVE` del perfil y el `$set` mueve estado, quién y cuándo en la
+    // misma operación, así que no existe el estado intermedio «atendida sin
+    // quién». `null` significa que no había ninguna abierta (ya la atendió otro,
+    // o nunca hubo) y el caso de uso responde `{ alert: null }` sin escribir.
+    //
+    // El índice único parcial de `{ seniorId, status }` sólo cubre `ACTIVE`, así
+    // que esta transición LIBERA el perfil: la siguiente presión inserta una
+    // alerta nueva en vez de reabrir esta, que conserva su historia (S4).
+    async attend(
+      seniorId: string,
+      actorId: string,
+      attendedAt: Date,
+    ): Promise<SosAlertRecord | null> {
+      if (!HEX_OBJECT_ID.test(seniorId) || !HEX_OBJECT_ID.test(actorId)) return null;
+      const doc = await SosAlertModel.findOneAndUpdate(
+        { seniorId, status: SOS_STATUS_ACTIVE },
+        {
+          // S2: quién sale de la SESIÓN (el caso de uso pasa el id del actor) y
+          // cuándo del reloj del servidor leído una sola vez. Nunca del cuerpo.
+          $set: { status: SOS_STATUS_ATTENDED, attendedBy: actorId, attendedAt },
         },
         { new: true },
       );

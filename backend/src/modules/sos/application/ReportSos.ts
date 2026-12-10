@@ -5,10 +5,11 @@
  * cuerpo— y el cuerpo crudo. El orden de los pasos es el del contrato y
  * ninguno escribe antes de tiempo:
  *
- *   1. FORMA del cuerpo: `activatedAt` OPCIONAL, y nada más. Un campo que la
- *      HU no define es `400 INVALID_BODY` con `details.field` en vez de
- *      ignorarse (S2): un `status`, un `reportedAt` o un `id` en el cuerpo
- *      harían creer que la alerta quedó con el estado o la hora que mandó.
+ *   1. FORMA del cuerpo: `activatedAt` OPCIONAL y `location` OPCIONAL
+ *      (HU-027/S1, C3), y nada más. Un campo que la HU no define es `400
+ *      INVALID_BODY` con `details.field` en vez de ignorarse (S2): un
+ *      `status`, un `reportedAt` o un `id` en el cuerpo harían creer que la
+ *      alerta quedó con el estado o la hora que mandó.
  *   2. FORMA de la hora (S3): si viene, tiene que ser un instante ISO-8601 con
  *      zona. Se juzga ANTES de la autoridad — igual que la `date` de la
  *      bitácora, un pedido mal formado no consulta la base ni la relación. La
@@ -43,15 +44,19 @@
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../../seniors/application/loadAccessibleSenior.ts';
+import { invalidLocationError, parseGeoPoint } from '../../../shared/domain/geoPoint.ts';
+import type { GeoPoint } from '../../../shared/domain/geoPoint.ts';
 import {
   createSosAlert,
   isActivationInstant,
   isWithinActivationWindow,
   planActivatedAtMove,
+  SOS_ACTIVATED_AT_MAX_AGE_HOURS,
 } from '../domain/sosAlert.ts';
 import type { SosAlertRecord } from '../domain/sosAlert.ts';
 import type { SeniorActorPort } from './SeniorActorPort.ts';
 import type { SosAlertRepositoryPort } from './SosAlertRepositoryPort.ts';
+import type { DeviceHeartbeatPort } from '../../device/application/DeviceHeartbeatPort.ts';
 import {
   invalidActivatedAtError,
   invalidBodyError,
@@ -59,8 +64,8 @@ import {
   SOS_SENIOR_ONLY_MESSAGE,
 } from './sosMessages.ts';
 
-/** S2: el único campo que esta HU define en el cuerpo del pedido. */
-const REQUEST_FIELDS: readonly string[] = ['activatedAt'];
+/** S2: los únicos campos que esta HU define en el cuerpo del pedido. */
+const REQUEST_FIELDS: readonly string[] = ['activatedAt', 'location'];
 
 export interface ReportSosCommand {
   /** El `:id` del path: el perfil del adulto mayor que activó la alarma. */
@@ -81,11 +86,13 @@ export interface ReportSosResult {
   readonly created: boolean;
 }
 
-/**
- * S2: la forma del cuerpo, en un solo lugar. Un cuerpo vacío (`{}`) es el
+/** S2: la forma del cuerpo, en un solo lugar. Un cuerpo vacío (`{}`) es el
  * pedido sin hora: el reloj del servidor la fija en el paso 4.
  */
-function requestActivatedAt(body: unknown): { readonly activatedAt?: string } {
+function requestFields(body: unknown): {
+  readonly activatedAt?: string;
+  readonly location?: unknown;
+} {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     throw invalidBodyError();
   }
@@ -94,7 +101,10 @@ function requestActivatedAt(body: unknown): { readonly activatedAt?: string } {
     if (REQUEST_FIELDS.includes(field)) continue;
     throw invalidBodyError(field);
   }
-  return { activatedAt: raw['activatedAt'] as string | undefined };
+  return {
+    activatedAt: raw['activatedAt'] as string | undefined,
+    location: raw['location'],
+  };
 }
 
 export class ReportSos {
@@ -102,18 +112,30 @@ export class ReportSos {
   private readonly seniorActors: SeniorActorPort;
   private readonly clock: { now(): Date };
 
+  /**
+   * HU-028/S1: el latido del dispositivo. Opcional a propósito en el objeto
+   * de dependencias (los tests de HU-024 lo arman sin él), pero SIEMPRE
+   * presente en la composición del slice (`buildSosUseCases` lo exige)
+   * — un activo SOS es actividad del teléfono del adulto y actualiza el
+   * latido del perfil; fallar la escritura del latido NUNCA rompe la alerta
+   * (el puerto no rechaza, y este guardia lo reasegura).
+   */
+  private readonly deviceHeartbeat: DeviceHeartbeatPort | null;
+
   constructor(deps: {
     sosAlerts: SosAlertRepositoryPort;
     seniorActors: SeniorActorPort;
     clock: { now(): Date };
+    deviceHeartbeat?: DeviceHeartbeatPort;
   }) {
     this.sosAlerts = deps.sosAlerts;
     this.seniorActors = deps.seniorActors;
     this.clock = deps.clock;
+    this.deviceHeartbeat = deps.deviceHeartbeat ?? null;
   }
 
   async execute(command: ReportSosCommand): Promise<ReportSosResult> {
-    const request = requestActivatedAt(command.body);
+    const request = requestFields(command.body);
 
     // S3: la FORMA de la hora se juzga ANTES de la autoridad, con el mismo
     // criterio de la `date` de la bitácora: un pedido mal formado no consulta
@@ -156,22 +178,53 @@ export class ReportSos {
     const activatedAt =
       request.activatedAt !== undefined ? new Date(request.activatedAt) : now;
 
+    // HU-027/S1: la ubicación del toque, OPCIONAL (C3). Se valida con el
+    // parseador ÚNICO del repo contra el MISMO `now`: la VENTANA depende del
+    // reloj (la forma no), así que el momento exacto es ACÁ, después de la
+    // única lectura — un mismo `parseGeoPoint` para la alerta y para el
+    // punto de seguimiento, y un solo `INVALID_LOCATION` con el mismo
+    // `details.field`. La falla corta ANTES de cualquier escritura.
+    let location: GeoPoint | undefined;
+    if (request.location !== undefined) {
+      const parsed = parseGeoPoint(
+        request.location,
+        now,
+        SOS_ACTIVATED_AT_MAX_AGE_HOURS * 60 * 60 * 1000,
+      );
+      if (!parsed.ok) throw invalidLocationError();
+      location = parsed.point;
+    }
+
     // S4: una sola alerta abierta por perfil. Si ya hay una, el plan del
     // dominio decide si hay algo que escribir; reenviar no duplica.
     const open = await this.sosAlerts.findOpen(senior.id);
     if (open !== null) {
-      return { alert: await this.keepOrMove(open, activatedAt), created: false };
+      const result: ReportSosResult = {
+        alert: await this.keepOrMove(open, activatedAt),
+        created: false,
+      };
+      // HU-028/S1: el reenvío que found la alerta ya abierta TAMBIÉN es
+      // actividad del dispositivo (el teléfono se lo presentó al usuario y
+      // respondió): escribe el latido con la MISMA regla del 201.
+      await this.touchDevice(senior.id, now);
+      return result;
     }
 
     // S2: la fábrica del dominio arma el documento (status ACTIVE, los dos
-    // instantes ya fijados) y el puerto lo agrega a la colección.
+    // instantes ya fijados, la ubicación SI VINO — S1/C3) y el puerto lo
+    // agrega a la colección.
     const alert = createSosAlert({
       seniorId: senior.id,
       activatedAt,
       reportedAt: now,
+      location,
     });
     const created = await this.sosAlerts.create(alert);
-    if (created !== null) return { alert: created, created: true };
+    // HU-028/S1: el SOS que salió bien es un latido del teléfono del adulto.
+    if (created !== null) {
+      await this.touchDevice(senior.id, now);
+      return { alert: created, created: true };
+    }
 
     // S4: el índice único rechazó la inserción porque OTRA primera pulsación
     // simultánea creó la alerta entre la lectura y esta escritura. Se relee y se
@@ -181,6 +234,7 @@ export class ReportSos {
     // un toque posterior (regresión que encontró el validador dirigido).
     const winner = await this.sosAlerts.findOpen(senior.id);
     if (winner !== null) {
+      await this.touchDevice(senior.id, now);
       return { alert: await this.keepOrMove(winner, activatedAt), created: false };
     }
     // Si la que ganó ya se atendió (HU-026) entre la inserción fallida y la
@@ -189,10 +243,32 @@ export class ReportSos {
     const retried = await this.sosAlerts.create(alert);
     if (retried === null) {
       const last = await this.sosAlerts.findOpen(senior.id);
-      if (last !== null) return { alert: last, created: false };
+      if (last !== null) {
+        await this.touchDevice(senior.id, now);
+        return { alert: last, created: false };
+      }
       throw new AppError(409, 'SOS_CONFLICT', SOS_CONFLICT_MESSAGE);
     }
+    await this.touchDevice(senior.id, now);
     return { alert: retried, created: true };
+  }
+
+  /**
+   * HU-028/S1 — el latido del dispositivo, en su único lugar. Un SOS que
+   * salió bien (creado, reenvío sobre la alerta abierta o ganador de la
+   * carrera del índice) es actividad del teléfono del adulto y actualiza el
+   * latido del perfil. S6: va DESPUÉS de la escritura de la alerta — sólo
+   * un pedido que ya salió bien escribe el latido — y NUNCA rompe la
+   * respuesta: el contrato del puerto no rechaza y este guard es el
+   * cinturón de ese contrato.
+   */
+  private async touchDevice(seniorId: string, now: Date): Promise<void> {
+    if (this.deviceHeartbeat === null) return;
+    try {
+      await this.deviceHeartbeat.recordDeviceActivity(seniorId, now);
+    } catch {
+      // La marca del latido es secundaria: la emergencia ya quedó.
+    }
   }
 
   /**
@@ -204,6 +280,9 @@ export class ReportSos {
    *
    * La usan las dos entradas que pueden encontrarse con una alerta ya abierta:
    * el reenvío y la carrera de dos primeras pulsaciones que resuelve el índice.
+        con la nueva MUEVE la hora — pero la UBICACIÓN NO (D2): la coordenada
+   *   pertenece al PRIMER toque que originó la emergencia (el que la creó) y
+   *   el reenvío no la reescribe; el seguimiento de S3 cubre el resto.
    */
   private async keepOrMove(open: SosAlertRecord, activatedAt: Date): Promise<SosAlertRecord> {
     const plan = planActivatedAtMove(activatedAt, open.activatedAt);

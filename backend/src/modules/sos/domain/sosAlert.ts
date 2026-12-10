@@ -30,6 +30,14 @@ export const SOS_ACTIVATED_AT_FUTURE_SKEW_SECONDS = 60;
 /** S3: cuánto puede atrasar la alerta y seguir siendo una emergencia legible. */
 export const SOS_ACTIVATED_AT_MAX_AGE_HOURS = 24;
 
+// HU-026/S2: los dos estados de la alerta, en UN solo lugar. Nace ACTIVE (la
+// emergencia esta viva) y el Atendida la deja ATTENDED con quien y cuando. No
+// hay un tercer estado: una alerta no se cancela ni se edita, y una emergencia
+// nueva es un documento NUEVO (S4).
+export const SOS_STATUS_ACTIVE = 'ACTIVE';
+export const SOS_STATUS_ATTENDED = 'ATTENDED';
+export type SosAlertStatus = typeof SOS_STATUS_ACTIVE | typeof SOS_STATUS_ATTENDED;
+
 /**
  * S1/S3: lo que la fábrica recibe, todo ya resuelto por el caso de uso — los
  * dos instantes del reloj leído UNA sola vez, y el perfil al que cuelga la
@@ -42,6 +50,13 @@ export interface SosAlertCreateInput {
   readonly activatedAt: Date;
   /** S3: cuándo llegó el pedido AL SERVIDOR; jamás lo elige el cliente. */
   readonly reportedAt: Date;
+  /**
+   * HU-027/S1: las coordenadas del toque, OPCIONALES (C3 — GPS caído o
+   * vencido ⇒ alerta sin ellas). Ya validadas por `parseGeoPoint` en el caso
+   * de uso; la fábrica no re-valida ni las elige: las fija el pedido que la
+   * CREa (D2). Sin ellas, el campo no existe.
+   */
+  readonly location?: GeoPoint;
 }
 
 /**
@@ -54,6 +69,8 @@ export interface SosAlertDocument {
   readonly status: 'ACTIVE';
   readonly activatedAt: Date;
   readonly reportedAt: Date;
+  /** HU-027/S1: las coordenadas del toque, sólo si el cliente las mandó. */
+  readonly location?: GeoPoint;
 }
 
 /** La alerta persistida: el id es de la base y los campos attendidos son de HU-026. */
@@ -66,37 +83,24 @@ export interface SosAlertRecord {
   /** S6: presentes SÓLO cuando existan; esta HU nunca los escribe. */
   readonly attendedBy?: string;
   readonly attendedAt?: Date;
+  /**
+   * HU-027/S1/D2: las coordenadas del PRIMER toque, sólo si existen. Sólo
+   * el pedido que CREa la alerta las escribe: `touchActivatedAt` y `attend`
+   * no las reescriben — la reactivación no reubica la emergencia.
+   */
+  readonly location?: GeoPoint;
 }
 
 /**
- * S3 — la FORMA del instante, sin mirar ninguna ventana: texto ISO-8601 con
- * fecha y hora, y zona explícita (`Z` u offset ±HH:mm). Un texto sin zona, una
- * fecha sin hora, un valor que no es texto: todo es el mismo `INVALID_
- * ACTIVATED_AT` del caso de uso, porque para el cliente el problema es el
- * mismo campo.
+ * HU-027/S1: la FORMA del instante es la MISMA regla del validador de
+ * coordenadas (`isActivationInstant` en `shared/domain/`), así que vive
+ * ALLÍ y este módulo la re-exporta: UNA sola definición en el repo — la
+ * hora del SOS y el `capturedAt` del punto cumplen el mismo criterio de
+ * «instante ISO-8601 con zona».
  */
-export function isActivationInstant(raw: unknown): raw is string {
-  if (typeof raw !== 'string') return false;
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.exec(
-    raw,
-  );
-  if (match === null) return false;
-  // El parser de JS hace rodar los componentes que no existen (2026-02-30 pasa
-  // a ser el 2 de marzo), así que el calendario se valida component por
-  // componente: un instante que no existe NO es un instante.
-  const [, year, month, day, hour, minute, second] = match;
-  const y = Number(year);
-  const m = Number(month);
-  const d = Number(day);
-  if (m < 1 || m > 12) return false;
-  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  if (d < 1 || d > daysInMonth) return false;
-  const h = Number(hour);
-  const min = Number(minute);
-  const s = second === undefined ? 0 : Number(second);
-  if (h > 23 || min > 59 || s > 59) return false;
-  return !Number.isNaN(new Date(raw).getTime());
-}
+import { isActivationInstant } from '../../../shared/domain/geoPoint.ts';
+import type { GeoPoint } from '../../../shared/domain/geoPoint.ts';
+export { isActivationInstant };
 
 /**
  * S3 — la ventana contra el reloj del pedido. Inclusiva en los dos bordes:
@@ -142,12 +146,16 @@ export function createSosAlert(input: SosAlertCreateInput): SosAlertDocument {
     throw new Error('createSosAlert exige un reportedAt ya fijado por el reloj');
   }
   // Campo por campo, nunca un spread del input: el caller no puede colar un
-  // `id` ni reescribir el status que la fábrica fija.
+  // `id` ni reescribir el status que la fábrica fija. La ubicación (HU-027)
+  // ya es un `GeoPoint` validado y congelado por `parseGeoPoint`: se pasa
+  // TAL CUAL y sólo si existe (C3) — la coordenada exacta del primer toque
+  // es dato, y la fija el pedido de la creación (D2).
   return Object.freeze({
     seniorId: input.seniorId,
     status: 'ACTIVE',
     activatedAt: input.activatedAt,
     reportedAt: input.reportedAt,
+    ...(input.location === undefined ? {} : { location: input.location }),
   });
 }
 

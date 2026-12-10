@@ -10,8 +10,10 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { SOS_STATUS_ATTENDED } from '../../src/modules/sos/domain/sosAlert.ts';
 import type { SosAlertRepositoryPort } from '../../src/modules/sos/application/SosAlertRepositoryPort.ts';
 import type { SosAlertDocument, SosAlertRecord } from '../../src/modules/sos/domain/sosAlert.ts';
+import type { SosEvent, SosNotifierPort } from '../../src/modules/sos/application/SosNotifierPort.ts';
 
 /** Id con la forma de los ObjectId de Mongo (24 hex), como el adaptador real. */
 function fakeObjectIdHex(): string {
@@ -27,6 +29,8 @@ export class InMemorySosAlertRepository implements SosAlertRepositoryPort {
   findOpenCalls = 0;
   /** Llamadas a `touchActivatedAt`; el plan KEEP no llega hasta acá. */
   touchCalls = 0;
+  /** HU-026: llamadas a `attend`; un 400/401/404 del caso de uso no suma ninguna. */
+  attendCalls = 0;
 
   /**
    * Carrera inyectada para el pin de relectura (S4): cuando no es `null`,
@@ -89,6 +93,30 @@ export class InMemorySosAlertRepository implements SosAlertRepositoryPort {
     return touched;
   }
 
+  /**
+   * HU-026/S2: el «Atendida» con el filtro EXACTO del puerto —el perfil y la
+   * alerta `ACTIVE`—, estado, quién y cuándo en la MISMA reescritura, igual que
+   * el `findOneAndUpdate` condicional del adaptador. `null` cuando no había
+   * ninguna abierta: no se inventa una escritura que la base no haría.
+   */
+  async attend(
+    seniorId: string,
+    actorId: string,
+    attendedAt: Date,
+  ): Promise<SosAlertRecord | null> {
+    this.attendCalls += 1;
+    const open = this.mostRecentOpen(seniorId);
+    if (open === undefined) return null;
+    const attended: SosAlertRecord = {
+      ...open,
+      status: SOS_STATUS_ATTENDED,
+      attendedBy: actorId,
+      attendedAt,
+    };
+    this.replace(open, attended);
+    return attended;
+  }
+
   /** Helper de test: la alerta abierta del perfil, la más reciente primero. */
   private mostRecentOpen(seniorId: string): SosAlertRecord | undefined {
     return this.alerts
@@ -99,5 +127,29 @@ export class InMemorySosAlertRepository implements SosAlertRepositoryPort {
   private replace(old: SosAlertRecord, next: SosAlertRecord): void {
     const index = this.alerts.indexOf(old);
     if (index !== -1) this.alerts[index] = next;
+  }
+}
+
+/**
+ * HU-026/T3 — doble del puerto del notificador (S5/S6).
+ *
+ * Guarda los eventos publicados en el orden en que el controlador los mandó,
+ * para que los pines de HTTP (`sosApi`, `sosAttend`) sigan sosteniéndose con el
+ * default del arnés. `failNext` simula un canal caído: la PRÓXIMA entrega
+ * rechaza y se apaga en la misma llamada — el pin de S6 es que el `201`/`200`
+ * sale IGUAL aunque el canal rechace (la entrega no rompe la respuesta).
+ */
+export class RecordingSosNotifier implements SosNotifierPort {
+  /** Eventos publicados, en orden; un canal que rechaza no graba. */
+  readonly events: SosEvent[] = [];
+  /** S6: la próxima entrega rechaza (canal caído). Queda apagada en la misma llamada. */
+  failNext = false;
+
+  async publish(event: SosEvent): Promise<void> {
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('canal sos caído');
+    }
+    this.events.push(event);
   }
 }

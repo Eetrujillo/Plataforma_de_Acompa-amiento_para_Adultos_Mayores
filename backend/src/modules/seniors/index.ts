@@ -36,7 +36,17 @@ import {
 } from '../sos/index.ts';
 import type {
   SosAlertRepositoryPort,
+  SosNotifierPort,
 } from '../sos/index.ts';
+import {
+  buildLocationUseCases,
+  createLocationController,
+} from '../location/index.ts';
+import type {
+  LocationConsentPort,
+  LocationPointRepositoryPort,
+} from '../location/index.ts';
+import type { DeviceHeartbeatPort } from '../device/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
 import type { LoginIpLimitPort } from '../auth/application/Login.ts';
@@ -62,6 +72,7 @@ export { createMongooseSeniorRepository };
 export { createMongooseCaregiverInvitationRepository };
 export { createAccessibleSeniorAdapter } from './infrastructure/AccessibleSeniorAdapter.ts';
 export { createSeniorActorAdapter } from './infrastructure/SeniorActorAdapter.ts';
+export { createSeniorSosAudienceAdapter } from './infrastructure/SeniorSosAudienceAdapter.ts';
 export { requireRole, requireAnyRole } from '../../shared/middlewares/requireRole.ts';
 
 /** Dependencias del slice seniors, como el resto de los módulos (D6). */
@@ -165,6 +176,46 @@ export interface SeniorsDependencies {
    * `500` en el primer pedido.
    */
   sosAlertRepository: SosAlertRepositoryPort;
+  /**
+   * HU-026/T3: puerto del canal realtime (S5/S6). **Obligatorio**, por el
+   * mismo motivo que los de arriba: en producción es `createSafeSosNotifier`
+   * sobre el notifier del realtime y se instancia en el composition root
+   * (`server.ts`). Una composición sin él no puede avisar al panel del
+   * cuidador — y ese olvido tiene que romper el arranque, no silenciar la
+   * primera emergencia.
+   */
+  sosNotifier: SosNotifierPort;
+
+  // ─── HU-027: ubicación del perfil ─────────────────────────
+
+  /**
+   * HU-027/S2: colección `locationpoints` del slice location. **PUERTO
+   * OBLIGATORIO**, por el mismo motivo que `sosAlertRepository`: el
+   * adaptador se instancia en el composition root (`server.ts`) y no acá.
+   * Una composición a la que se le olvide pasarlo no puede recibir un punto
+   * de seguimiento, y ese olvido tiene que romper el arranque, no aparecer
+   * como un `500` en el primer pedido.
+   */
+  locationPointRepository: LocationPointRepositoryPort;
+  /**
+   * HU-027/S4 (T3): el puerto del CONSENTIMIENTO de ubicación del perfil.
+   * **Puerto OBLIGATORIO**, por el mismo motivo que `locationPointRepository`:
+   * en producción es `createSeniorLocationConsentAdapter()` (maneja la
+   * colección `users`, que es del slice seniors) y se instancia en el
+   * composition root (`server.ts`). Una composición sin él no otorga ni
+   * revoca consentimiento y no bloquea el punto sin consentimiento — el
+   * olvido tiene que romper el arranque, no aparecer en el primer pedido.
+   */
+  locationConsents: LocationConsentPort;
+  /**
+   * HU-028/S1: el puerto del latido del dispositivo. **Puerto OBLIGATORIO**,
+   * por el mismo motivo que los de arriba: en producción es
+   * `createMongooseDeviceHeartbeatAdapter(logger)` (la colección `users`) y
+   * se instancia en el composition root. El SOS y el punto completado
+   * escriben el latido — una composición sin él no lo escribe nunca y el
+   * detector silenciaría perfiles vivos.
+   */
+  deviceHeartbeats: DeviceHeartbeatPort;
 }
 
 /**
@@ -288,6 +339,25 @@ export function buildSeniorsRouter(
     sosAlerts: deps.sosAlertRepository,
     seniorActors: deps.seniorActor,
     clock: { now: deps.clock },
+    // HU-028/S1: el SOS es latido del dispositivo; el puerto llega armado
+    // del composition root (obligatorio en SeniorsDependencies).
+    deviceHeartbeat: deps.deviceHeartbeats,
+  });
+  // HU-027/S3: recibir el punto de seguimiento (S2/S3). El puerto de
+  // autoridad es la MISMA instancia `seniorActor` de arriba: una sola
+  // definición de las tres relaciones (la escritura del punto exige
+  // `SENIOR_SELF`), igual que para el SOS, y nada nuevo obligatorio además
+  // del repositorio de la colección.
+  const locationUseCases = buildLocationUseCases({
+    locationPoints: deps.locationPointRepository,
+    // HU-027/S4: el consentimiento es la MISMA regla de autoridad (sólo
+    // `SENIOR_SELF`): los TRES casos de uso del slice location comparten la
+    // instancia `seniorActor` de arriba y este puerto de consentimiento.
+    consents: deps.locationConsents,
+    seniorActors: deps.seniorActor,
+    clock: { now: deps.clock },
+    // HU-028/S1: el punto del teléfono es latido del dispositivo.
+    deviceHeartbeat: deps.deviceHeartbeats,
   });
   return createSeniorRoutes(
     composeSeniorsUseCases(deps),
@@ -306,8 +376,16 @@ export function buildSeniorsRouter(
     // HU-024: las dos rutas del SOS, con el guard de los dos roles
     // (`requireActivityActor`): la autorización fina — sólo `SENIOR_SELF`
     // activa; las tres relaciones leen — la resuelve el caso de uso con el
-    // `404` o el `403 SOS_SENIOR_ONLY` del contrato.
-    createSosController(sosUseCases),
+    // `404` o el `403 SOS_SENIOR_ONLY` del contrato. HU-026/S5-S6: el
+    // notificador del canal llega armado (obligatorio arriba): la entrega se
+    // hace por el MISMO puerto y el MISMO mapeo en producción y en tests.
+    createSosController(sosUseCases, deps.sosNotifier),
+    // HU-027/S3: la ruta del punto, con los MISMOS dos guards del SOS
+    // (`requireActivityActor`): la autoridad fina — sólo `SENIOR_SELF`
+    // escribe, un vinculado recibe `403 LOCATION_SENIOR_ONLY` y un ajeno el
+    // `404 SENIOR_NOT_FOUND` — la resuelve el caso de uso, que nunca escribe
+    // por un 403.
+    createLocationController(locationUseCases),
   );
 }
 

@@ -4,6 +4,7 @@ import { loadEnv, globalLoginIpBucketWarning } from './config/env.ts';
 import { redactConnectionStrings, redactMongoUrl } from './config/redactMongoUrl.ts';
 import {
   BcryptPasswordHasher,
+  buildSessionVerifier,
   createEmailSender,
   createMongooseUserRepository,
   describeEmailChannel,
@@ -13,10 +14,21 @@ import { createMongooseSeniorRepository } from './modules/seniors/index.ts';
 import { createMongooseCaregiverInvitationRepository } from './modules/seniors/index.ts';
 import { createAccessibleSeniorAdapter } from './modules/seniors/index.ts';
 import { createSeniorActorAdapter } from './modules/seniors/index.ts';
+import { createSeniorSosAudienceAdapter } from './modules/seniors/index.ts';
 import { createMongooseActivityRepository } from './modules/activities/index.ts';
 import { createActivityApprovalResetAdapter } from './modules/activities/index.ts';
 import { createMongooseLogEntryRepository } from './modules/logbook/index.ts';
 import { createMongooseSosAlertRepository } from './modules/sos/index.ts';
+import { createSafeSosNotifier, createSosRealtime } from './modules/sos/index.ts';
+import {
+  createMongooseLocationPointRepository,
+  createSeniorLocationConsentAdapter,
+} from './modules/location/index.ts';
+import {
+  createMongooseDeviceHeartbeatAdapter,
+  buildDeviceUseCases,
+  createConsolePushNotifier,
+} from './modules/device/index.ts';
 import {
   createMongoosePairingSeniorReader,
   createMongoosePairingTokenRepository,
@@ -77,6 +89,18 @@ async function main(): Promise<void> {
   // autoridad por RELACIÓN reusa la MISMA instancia `seniorActor` de abajo —
   // una sola definición de las tres relaciones entre los tres slices.
   const sosAlertRepository = createMongooseSosAlertRepository();
+  // HU-027/S2: los puntos de seguimiento viven en su propia colección
+  // (`locationpoints`); la autoridad por RELACIÓN reusa la MISMA instancia
+  // `seniorActor` de abajo — sólo el adulto mayor envía puntos (S3) — y la
+  // purga a 30 días es de la fecha de captura (S5), con los índices del modelo.
+  const locationPointRepository = createMongooseLocationPointRepository();
+  // HU-027/S4: el consentimiento de ubicación vive EN el documento User del
+  // perfil; el adaptador lo toca a través del puerto del slice location.
+  const seniorLocationConsents = createSeniorLocationConsentAdapter();
+  // HU-028/S1: el latido del dispositivo vive EN el documento User del perfil;
+  // el adaptador lo escriben los casos de uso del SOS y del punto de
+  // seguimiento cada vez que el teléfono del adulto reporta actividad.
+  const deviceHeartbeats = createMongooseDeviceHeartbeatAdapter(logger);
   // HU-017/S7: decidir una actividad no lo autoriza el vínculo sino la relación
   // con el perfil, así que es un puerto aparte sobre el mismo repositorio: una
   // sola definición de quién es el cuidador de confianza (S6).
@@ -86,6 +110,71 @@ async function main(): Promise<void> {
   // implementa `activities` sobre la misma instancia del repositorio, así que
   // hay un solo camino que mueve `status`.
   const activityApprovals = createActivityApprovalResetAdapter(activityRepository);
+  // HU-026/T3 (S5): el canal realtime autenticado. La verificación de sesión es
+  // la MISMA fábrica del módulo auth que el guard HTTP (una sola regla de
+  // sesión), el lector de sesión es el MISMO repositorio de User y la audiencia
+  // el adaptador REAL del slice seniors sobre los vínculos `ACTIVE` — una sola
+  // definición de «quién está vinculado» (C7).
+  const sosRealtime = createSosRealtime({
+    tokenVerifier: buildSessionVerifier({ jwtSecret: env.jwtSecret, jwtExpiresIn: env.jwtExpiresIn }),
+    sessionUserReader: userRepository,
+    audience: createSeniorSosAudienceAdapter(seniorRepository),
+    // HU-026/R3-001: la misma colección de la que sale el `GET`; el canal la
+    // lee al publicar para no entregar una activación que ya fue atendida.
+    sosAlerts: sosAlertRepository,
+    logger,
+  });
+  // HU-028/S4 (T4): el detector de silencio, compuesto con la entrega REAL:
+  // el evento realtime va por el adaptador del canal de arriba (y la misma
+  // sala autenticada, misma audiencia C7) y el push por el canal console
+  // (D-pu: el FCM se enchufa cuando exista el proyecto Firebase).
+  const deviceUseCases = buildDeviceUseCases({
+    heartbeats: deviceHeartbeats,
+    push: createConsolePushNotifier(logger),
+    realtime: sosRealtime.deviceNotifier,
+    clock: { now: () => new Date() },
+  });
+  // HU-028/S5 (decisión L3 del humano): el barrido corre DENTRO del proceso
+  // con una cadencia declarada (`DEVICE_SILENCE_SCAN_MINUTES`, default 5 min)
+  // y `0` lo apaga — tests y procesos auxiliares. `unref` en los dos
+  // temporizadores para que nunca retengan el apagado: el detector es
+  // idempotente por la marca (D4) y una pasada cortada por el cierre no
+  // deja el aviso por notificar.
+  const scanMinutes = env.deviceSilenceScanMinutes;
+  if (scanMinutes > 0) {
+    const scan = async (): Promise<void> => {
+      try {
+        const result = await deviceUseCases.notifySilentDevices.execute({
+          thresholdMinutes: env.deviceSilenceAlertMinutes,
+        });
+        if (result.notified > 0) {
+          // Un barrido que avisa queda en el log: es la evidencia del job.
+          logger.info(
+            'device detector: ' +
+              `${result.notified} dispositivo(s) en silencio: ` +
+              result.devices.map((device) => device.seniorId).join(', '),
+          );
+        }
+      } catch (error: unknown) {
+        // La pasada caída vuelve en el próximo tick: el detector es idem-
+        // potente (D4) y el silencio sigue midiendo en el perfil.
+        const message = error instanceof Error ? error.message : String(error);
+        logger.warn(`device detector: la pasada falló: ${message}`);
+      }
+    };
+    const timer = setInterval(() => void scan(), scanMinutes * 60 * 1000);
+    timer.unref();
+    const firstScan = setTimeout(() => void scan(), 30_000);
+    firstScan.unref();
+    process.on('SIGTERM', () => {
+      clearInterval(timer);
+      clearTimeout(firstScan);
+    });
+    process.on('SIGINT', () => {
+      clearInterval(timer);
+      clearTimeout(firstScan);
+    });
+  }
   // HU-011: las invitaciones de otro familiar viven en su propia colección (S2).
   const caregiverInvitationRepository = createMongooseCaregiverInvitationRepository();
   // HU-008: credenciales de vinculación en su colección propia (D6) y el QR
@@ -144,6 +233,21 @@ async function main(): Promise<void> {
       // y el router no arma ninguno por su cuenta, así que un olvido rompe el
       // arranque, no el primer pedido.
       sosAlertRepository,
+      // HU-027/S2: recibir el punto de seguimiento (S3). Puerto OBLIGATORIO,
+      // igual que el del SOS: el adaptador se instancia acá y el router no
+      // arma ninguno por su cuenta, así que un olvido rompe el arranque.
+      locationPointRepository,
+      // HU-027/S4: otorgar/revocar el consentimiento y bloquear el punto sin
+      // él. Puerto OBLIGATORIO, como el de los puntos: el adaptador se
+      // instancia acá y el router no arma ninguno por su cuenta, así que un
+      // olvido rompe el arranque, no el primer pedido.
+      locationConsents: seniorLocationConsents,
+      // HU-028/S1: el latido del dispositivo. Puerto OBLIGATORIO, igual que
+      // el del consentimiento: el SOS y el punto completado lo escriben.
+      deviceHeartbeats,
+      // HU-026/S6: el notificador del canal envuelto en el seguro — un canal
+      // caído deja un `warn` y nunca rompe el `201`/`200` de la alerta.
+      sosNotifier: createSafeSosNotifier(sosRealtime.notifier, logger),
       // HU-017/S15: reabrir al reasignar el cuidador de confianza. Es el mismo
       // adaptador que se compone una sola vez para el repo de actividades.
       activityApprovals,
@@ -186,10 +290,16 @@ async function main(): Promise<void> {
   const server = app.listen(env.port, () => {
     console.log('[server]', `backend escuchando en el puerto ${env.port}`);
   });
+  // HU-026/S5: el canal cuelga del MISMO http.Server que Express — mismo puerto,
+  // mismo TLS que ponga delante el proxy.
+  sosRealtime.attach(server);
 
   const shutdown = async (signal: string): Promise<void> => {
     console.log('[server]', `recibido ${signal}, apagando`);
     server.close();
+    // HU-026/S5: el canal se cierra con el proceso — cierra los namespaces y
+    // su http.Server interno sin colgar el apagado.
+    await sosRealtime.close();
     await disconnectDatabase();
     process.exit(0);
   };

@@ -2,6 +2,8 @@
  * Configuración de runtime. Los nombres de variables son los ya decididos en
  * `backend/env.sample` y `env.sample`. Un valor malformado cae al default.
  */
+import { DEVICE_SILENCE_ALERT_MINUTES } from '../modules/device/domain/deviceSilence.ts';
+
 export interface AppEnv {
   nodeEnv: string;
   port: number;
@@ -57,6 +59,17 @@ export interface AppEnv {
   inviteThrottleWindowMinutes: number;
   inviteIpMaxAttempts: number;
   inviteIpWindowMinutes: number;
+  /**
+   * HU-028/S2/D5: minutos de silencio que disparan el aviso de desconexión
+   * (default: la constante del dominio, 45). El DETECTOR lo consume.
+   */
+  deviceSilenceAlertMinutes: number;
+  /**
+   * HU-028/S5 (decisión del humano, L3): cada cuántos minutos corre el
+   * barrido del detector DENTRO del proceso. `0` lo apaga — los tests y los
+   * procesos auxiliares lo ponen en 0 —; en producción el default es 5.
+   */
+  deviceSilenceScanMinutes: number;
   /** SMTP para el correo de verificación; sin host el canal es console (D4). */
   smtp: {
     host: string | null;
@@ -221,6 +234,14 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     inviteThrottleWindowMinutes: readPositiveInt(source, 'INVITE_THROTTLE_WINDOW_MINUTES', 60),
     inviteIpMaxAttempts: readPositiveInt(source, 'INVITE_IP_MAX_ATTEMPTS', 20),
     inviteIpWindowMinutes: readPositiveInt(source, 'INVITE_IP_WINDOW_MINUTES', 15),
+    // HU-028/S2/D5: el umbral de silencio del detector; default = el dominio.
+    deviceSilenceAlertMinutes: readInt(
+      source,
+      'DEVICE_SILENCE_ALERT_MINUTES',
+      DEVICE_SILENCE_ALERT_MINUTES,
+    ),
+    // HU-028/S5: la cadencia del barrido, en minutos; `0` apaga el barrido.
+    deviceSilenceScanMinutes: readInt(source, 'DEVICE_SILENCE_SCAN_MINUTES', 5),
     smtp: {
       host: readOptionalString(source, 'SMTP_HOST'),
       port: readInt(source, 'SMTP_PORT', 587),
