@@ -105,16 +105,21 @@ function armar(
     reloj?: ReturnType<typeof relojManual>;
     puerto?: ReturnType<typeof puertoSosDePrueba>;
     medidor?: MedidorDePrueba;
+    sinVinculo?: boolean;
   } = {},
 ) {
   const reloj = opciones.reloj ?? relojManual(HORA_INICIAL);
   const puerto = opciones.puerto ?? puertoSosDePrueba();
   const rendered = renderHook(() => {
-    // exactOptionalPropertyTypes: la clave `medidor` sólo existe cuando la
-    // prueba de verdad inyecta un medidor.
-    return opciones.medidor === undefined
-      ? useSos({ sos: puerto.sos, almacen, reloj: reloj.ahora })
-      : useSos({ sos: puerto.sos, almacen, reloj: reloj.ahora, medidor: opciones.medidor });
+    // exactOptionalPropertyTypes: la clave `medidor` y la opción `sinVinculo`
+    // sólo existen cuando la prueba de verdad las inyecta.
+    return useSos({
+      sos: puerto.sos,
+      almacen,
+      reloj: reloj.ahora,
+      ...(opciones.medidor !== undefined ? { medidor: opciones.medidor } : {}),
+      ...(opciones.sinVinculo !== undefined ? { sinVinculo: opciones.sinVinculo } : {}),
+    });
   });
   return { reloj, puerto, ...rendered };
 }
@@ -997,5 +1002,88 @@ describe('useSos · la ubicación del toque viaja en la alerta (S6, HU-027)', ()
 
     expect(puerto.esperas).toHaveLength(1);
     expect(puerto.esperas[0]?.location).toBeUndefined();
+  });
+});
+
+describe('useSos · sin vínculo el SOS no promete lo que no puede cumplir', () => {
+  const FRASE_SIN_VINCULO = 'Todavía no estás vinculado.';
+
+  it('apretar el SOS sin vínculo muestra la frase del producto y el arranque no consulta nada', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const reloj = relojManual(HORA_INICIAL);
+    const { result, puerto } = armar(almacen, { reloj, sinVinculo: true });
+
+    arrancar();
+    // Sin vínculo el arranque no pregunta al servidor: la lectura no puede
+    // volver — el reposo honesto es el estado inicial.
+    expect(puerto.lecturas).toHaveLength(0);
+    expect(puerto.esperas).toHaveLength(0);
+
+    act(() => {
+      result.current.iniciarPresion();
+    });
+    presionCompleta(reloj);
+
+    // La frase visible: voseo, sin códigos ni ids.
+    expect(result.current.estado).toEqual({ tipo: 'sinVinculo', frase: FRASE_SIN_VINCULO });
+    // Nada salió por la red y NADA se escribió en la cola.
+    expect(puerto.esperas).toHaveLength(0);
+    expect(leerColaSos(almacen)).toHaveLength(0);
+  });
+
+  it('sin vínculo la cola del almacén queda VACÍA y ningún reintento queda programado', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const reloj = relojManual(HORA_INICIAL);
+    const { result, puerto } = armar(almacen, { reloj, sinVinculo: true });
+
+    arrancar();
+    act(() => {
+      result.current.iniciarPresion();
+    });
+    presionCompleta(reloj);
+
+    // Más que la escala entera de reintentos: nada se agenda para despues.
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(leerColaSos(almacen)).toHaveLength(0);
+    expect(puerto.esperas).toHaveLength(0);
+    // La frase sigue a la vista: la promesa de «pendiente» nunca se dijo.
+    expect(result.current.estado).toEqual({ tipo: 'sinVinculo', frase: FRASE_SIN_VINCULO });
+  });
+
+  it('con vínculo el comportamiento no cambió: la alerta se encola y reintenta como hoy', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    const reloj = relojManual(HORA_INICIAL);
+    const { result, puerto } = armar(almacen, { reloj });
+    arrancar();
+    await act(async () => {
+      puerto.lecturas[0]?.resolver(null);
+    });
+
+    act(() => {
+      result.current.iniciarPresion();
+    });
+    presionCompleta(reloj);
+    const instante = aInstanteContrato(HORA_INICIAL + 3000);
+
+    // Se encola ANTES de la red y sale el primer intento.
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: instante }]);
+    expect(puerto.esperas).toHaveLength(1);
+
+    // El fallo de red encola de nuevo el reintento: la espera crece.
+    await act(async () => {
+      puerto.esperas[0]?.rechazar(new ErrorSinConexion());
+    });
+    expect(result.current.estado).toEqual({
+      tipo: 'pendiente',
+      frase: 'Sin conexión. Reintentando…',
+    });
+    reintento();
+    expect(puerto.esperas).toHaveLength(2);
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: instante }]);
   });
 });

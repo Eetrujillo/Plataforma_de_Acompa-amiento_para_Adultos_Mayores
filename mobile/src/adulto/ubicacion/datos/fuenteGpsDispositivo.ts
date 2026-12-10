@@ -13,7 +13,7 @@ import type { FuenteGps } from './adaptadorMedidor';
  */
 const OPCIONES_DE_MEDICION = {
   enableHighAccuracy: true,
-  // Techo de espera: pasado el minuto la cadencia de 30 minutos ya se perdió
+  // Techo de espera: pasado el minuto la cadencia de 10 minutos ya se perdió
   // y una medición vieja vale menos que ninguna.
   timeout: 60_000,
   maximumAge: 0,

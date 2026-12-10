@@ -27,6 +27,12 @@ const FRASE_REVINCULAR = 'Pídele a tu familiar un QR nuevo.';
 /** S5: fuera de la ventana el rechazo es seguro: se queda y se dice. */
 const FRASE_COLA_VIEJA = 'La alerta lleva más de un día pendiente.';
 /**
+ * Decisión del dueño del producto: sin vínculo el SOS no promete lo que no
+ * puede cumplir. La frase es del producto — voseo, sin códigos ni ids — y
+ * vive acá con las demás.
+ */
+const FRASE_SIN_VINCULO = 'Todavía no estás vinculado.';
+/**
  * S5: la frase de reinicio para lo que ya quedó marcado como no enviado —
  * el mensaje del sobre se dijo en su momento; lo que sobrevive al reinicio
  * es la marca, y la marca también se dice.
@@ -40,12 +46,17 @@ const TICK_PRESION_MS = 200;
  * Los estados visibles del SOS (S3, S5, S7, S9). `pendiente` es la alerta
  * persistida que aún no confirma el servidor; `frase` dice por qué (del
  * sobre del contrato, por `code` — nunca inventada, S12).
+ *
+ * `sinVinculo` es la decisión del dueño del producto: sin vínculo el toque
+ * no encola ni reintenta — una alerta que no puede salir no se guarda, la
+ * promesa de «pendiente» sería falsa — y la pantalla lo dice con su frase.
  */
 export type EstadoSos =
   | { tipo: 'reposo' }
   | { tipo: 'presionando'; restaMs: number }
   | { tipo: 'activa'; alerta: AlertaSos }
-  | { tipo: 'pendiente'; frase: string | null };
+  | { tipo: 'pendiente'; frase: string | null }
+  | { tipo: 'sinVinculo'; frase: string };
 
 /**
  * S12: el texto sale del sobre por `code`. Un 401 conserva la cola y agrega
@@ -104,6 +115,15 @@ export interface DependenciasSos {
    * siempre: la alerta sin coordenadas es válida y completa.
    */
   medidor?: MedidorUbicacion;
+  /**
+   * Decisión del dueño del producto, EXPLÍCITA por la composición — nunca
+   * una heurística sobre el error del puerto: sin vínculo el toque no
+   * encola y no reintenta. Una alerta que no puede salir no se guarda:
+   * la promesa de «pendiente» sería falsa y el reintento eterno la dejaría
+   * dicha de por vida. El botón no se esconde ni se deshabilita (SN-10).
+   * Al vincularse, la cola existente se comporta como hoy.
+   */
+  sinVinculo?: boolean;
 }
 
 export interface SosEnMarcha {
@@ -126,6 +146,7 @@ export function useSos({
   reloj = Date.now,
   programar = agendarConTimeout,
   medidor,
+  sinVinculo = false,
 }: DependenciasSos): SosEnMarcha {
   const relojRef = useRef(reloj);
   const programarRef = useRef(programar);
@@ -297,6 +318,15 @@ export function useSos({
   const completar = useCallback(() => {
     cancelarPrensa();
     planRef.current = { tipo: 'reposo' };
+    // Decisión del dueño del producto: sin vínculo el SOS no finge. Una
+    // alerta que no puede salir no se guarda — la promesa de «pendiente»
+    // sería falsa y el adulto la vería de por vida con un reintento que
+    // nunca tiene salida —: nada entra en la cola y nada se reprograma.
+    // La pantalla lo dice con la frase del producto.
+    if (sinVinculo) {
+      setEstado({ tipo: 'sinVinculo', frase: FRASE_SIN_VINCULO });
+      return;
+    }
     // S4: el instante se captura UNA VEZ, cuando la presión se COMPLETA.
     // Los reintentos reusan esta marca, jamás la de su propio reloj.
     const instante = aInstanteContrato(relojRef.current());
@@ -310,7 +340,7 @@ export function useSos({
     // El instante viaja para que la medición se pegue SÓLO si esta pasada
     // despacha EL toque de recién: otra alerta de la cola sale sin él.
     enviar(esMedicion(medicion) ? medicion : undefined, instante);
-  }, [almacen, cancelarPrensa, enviar]);
+  }, [almacen, cancelarPrensa, enviar, sinVinculo]);
 
   const iniciarPresion = useCallback(() => {
     if (planRef.current.tipo === 'presionando') {
@@ -325,8 +355,10 @@ export function useSos({
     // HU-027 (S6): la medición corre DURANTE la prensa, no después — el
     // reloj del GPS corre en paralelo a los 3 s del toque. Si no llega,
     // el ref queda vacío y la alerta sale sin coordenadas: nunca se espera.
+    // Sin vínculo no se mide: ninguna coordenada puede viajar y el GPS no
+    // se gasta (decisión del dueño, explícita por la composición).
     medicionRef.current = undefined;
-    if (medidor !== undefined) {
+    if (medidor !== undefined && !sinVinculo) {
       medidor
         .medir()
         .then(medicion => {
@@ -350,7 +382,7 @@ export function useSos({
     canceladoresPrensaRef.current.push(programarRef.current(contador, TICK_PRESION_MS));
 
     setEstado({ tipo: 'presionando', restaMs: MS_PRESION_SOSTENIDA });
-  }, [completar, medidor]);
+  }, [completar, medidor, sinVinculo]);
 
   /**
    * S3: soltar antes de los 3 s deshace el progreso y no manda NADA — ni
@@ -371,6 +403,12 @@ export function useSos({
 
     const cancelarArranque = programarRef.current(() => {
       if (!vivoRef.current) {
+        return;
+      }
+      // Decisión del dueño del producto: sin vínculo el arranque no pregunta
+      // nada — la lectura y el envío no pueden salir. La cola queda intacta
+      // para cuando el QR canjea y ningún reintento queda programado.
+      if (sinVinculo) {
         return;
       }
       const cola = leerColaSos(almacen);
@@ -411,7 +449,7 @@ export function useSos({
       cancelarArranque();
       cancelarPrensa();
     };
-  }, [almacen, sos, enviar, cancelarPrensa]);
+  }, [almacen, sos, enviar, cancelarPrensa, sinVinculo]);
 
   return { estado, iniciarPresion, soltarPresion };
 }

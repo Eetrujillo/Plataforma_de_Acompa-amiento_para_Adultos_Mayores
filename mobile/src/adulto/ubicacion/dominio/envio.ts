@@ -3,8 +3,13 @@
  * nombrada — nunca un número suelto — y la cadencia la maneja el CLIENTE
  * (D3 del contrato: el servidor no programa envíos ni sabe qué cadencia
  * usó el teléfono).
+ *
+ * Son 10 minutos porque el dueño del producto lo definió así (antes eran
+ * 30): el seguimiento tenía que ser más fresco sin depender de la app
+ * abierta. No se baja más sin medir porque cada envío enciende el GPS y
+ * gasta batería — la batería es el tope real de esta cadencia.
  */
-export const INTERVALO_ENVIO_UBICACION_MS = 30 * 60 * 1000;
+export const INTERVALO_ENVIO_UBICACION_MS = 10 * 60 * 1000;
 
 /**
  * Los estados visibles del envío (S5, S3). `frase` sale del sobre del

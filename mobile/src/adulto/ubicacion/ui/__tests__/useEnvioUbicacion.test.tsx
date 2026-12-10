@@ -153,7 +153,7 @@ describe('useEnvioUbicacion · el envío periódico (S4, S5)', () => {
     expect(tipoDe(result.current)).toBe('activo');
   });
 
-  it('cada 30 minutos sale un punto NUEVO: rastrear es anexar (S5)', async () => {
+  it('cada 10 minutos sale un punto NUEVO: rastrear es anexar (S5)', async () => {
     const puerto = puertoDePrueba();
     const medidor = medidorDePrueba();
     armar(puerto, medidor);

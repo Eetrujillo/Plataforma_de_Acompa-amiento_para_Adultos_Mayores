@@ -4,7 +4,7 @@ El teléfono del adulto mayor mide dónde está: la alerta SOS lleva las coorden
 (`POST …/sos`, contrato en `docs/sos-api.md`) y el seguimiento periódico envía puntos sueltos que el
 servidor guarda por perfil mientras el titular tenga el consentimiento vigente. Este documento cubre
 las tres rutas de HU-027: el **punto de seguimiento** (`POST …/location`), el **consentimiento que lo
-habilita** (`POST`/`DELETE …/location-consent`) y la **purga** a los 30 días. El envío cada 30
+habilita** (`POST`/`DELETE …/location-consent`) y la **purga** a los 30 días. El envío cada 10
 minutos, el permiso del sistema y las pantallas son del binario del adulto mayor; el servidor recibe,
 valida, guarda y borra.
 
@@ -185,7 +185,7 @@ Ninguna ruta del slice toca `sosalerts`.
 | --- | --- |
 | **D1** — sin scheduler dentro del proceso | la purga es un script idempotente que dispara un cron externo (la línea exacta de arriba). El proyecto no tiene scheduler — HU-022 ya declaró ese límite — y no hay `setInterval` ni índice TTL de Mongo: el job observable, contable y probado es el caso de uso + el script |
 | **D2** — la ubicación de la alerta se fija al crear | el reenvío de un SOS que mueve la hora NO reescribe la coordenada: el `location` pertenece al primer toque (la creación), y el seguimiento de S3 cubre el resto. Ver `docs/sos-api.md` |
-| **D3** — el envío cada 30 minutos es del cliente | el servidor recibe, valida y guarda el punto; no programa envíos ni sabe qué cadencia usó el teléfono |
+| **D3** — el envío cada 10 minutos es del cliente | el servidor recibe, valida y guarda el punto; no programa envíos ni sabe qué cadencia usó el teléfono |
 
 ## Errores
 

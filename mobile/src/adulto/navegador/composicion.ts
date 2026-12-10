@@ -266,14 +266,20 @@ const PUERTO_SOS_SIN_SESION: PuertoSos = {
 };
 
 /**
- * P16b (RF-16.2, SN-10): el SOS del adulto sin vínculo. La cola de emergencias
- * persistida sobrevive a la desvinculación (vive en el almacén del dispositivo,
- * no en la bóveda del vínculo): al volver a canjear un QR, la cola sigue su
- * envío con el token nuevo. Mientras tanto, el envío caído RETIENE la cola
- * (S11 de P14) y dice su frase del sobre del contrato.
+ * P16b (RF-16.2, SN-10): el SOS del adulto sin vínculo. Decisión del dueño
+ * del producto: sin vínculo el SOS no promete lo que no puede cumplir — el
+ * toque se dice claro (frase del producto) y NO encola: una alerta que no
+ * puede salir no se guarda, porque la promesa de «pendiente» sería falsa y
+ * el reintento eterno la dejaría dicha de por vida. La opción llega
+ * EXPLÍCITA al gancho — nunca una heurística sobre el error del puerto.
+ * El botón sigue visible y sigue sin deshabilitarse por red (SN-10).
+ *
+ * La cola persistida sobrevive a la desvinculación (vive en el almacén del
+ * dispositivo, no en la bóveda del vínculo): al volver a canjear un QR, la
+ * cola existente sigue su envío con el token nuevo, como siempre.
  */
 export function USE_SOS_VINCULO(): SosEnMarcha {
-  return useSos({ sos: PUERTO_SOS_SIN_SESION, almacen });
+  return useSos({ sos: PUERTO_SOS_SIN_SESION, almacen, sinVinculo: true });
 }
 
 /**
@@ -348,7 +354,9 @@ export function USE_RUTINA(sesion: SesionSenior | null, alRevocar?: (error: Erro
   /**
    * P14: puerto del SOS, atado a la misma sesión y al mismo almacén que la
    * rutina. Sin sesión el puerto no falsea una activación: los intentos
-   * fallan limpio y la cola NO se descarta (S11).
+   * fallan limpio y la cola NO se descarta (S11). La opción `sinVinculo`
+   * es EXPLÍCITA — el corte de sesión lo sabe la composición, no se olfatea
+   * del error —: el toque no encola ni reintenta, y la pantalla lo dice.
    */
   const puertoSos = useMemo<PuertoSos>(() => {
     if (sesion === null) {
@@ -358,7 +366,7 @@ export function USE_RUTINA(sesion: SesionSenior | null, alRevocar?: (error: Erro
     return crearRepositorioSos(cliente, sesion.seniorId);
   }, [sesion]);
 
-  const sos = useSos({ sos: puertoSos, almacen });
+  const sos = useSos({ sos: puertoSos, almacen, sinVinculo: sesion === null });
 
   /**
    * S5: al montar se LEE el estado del permiso de alarmas exactas, verificado

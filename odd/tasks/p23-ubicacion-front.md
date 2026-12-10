@@ -78,3 +78,11 @@ pinea con una prueba en la que la medición no llega.
 rutas de HU-027 son `SENIOR_SELF` y el vinculado recibe `403 LOCATION_SENIOR_ONLY`; el envío con la app
 cerrada se declara deuda nativa en vez de fingirse; y el SOS nunca espera una medición (S6) porque
 SN-10 prohíbe que la emergencia dependa de otra cosa.
+
+**L5** — decisión del dueño del producto sobre la cadencia del envío, verbatim:
+
+> habíamos definido que cada 10 minutos se enviara la ubicación
+
+El intervalo pasó de 30 a 10 minutos (`INTERVALO_ENVIO_UBICACION_MS`, `ubicacion/dominio/envio.ts`) y
+se corrige el criterio de HU-027 con él. La batería es la razón por la que no se baja más sin medir:
+cada envío enciende el GPS y gasta batería, y la cadencia es del cliente (D3).

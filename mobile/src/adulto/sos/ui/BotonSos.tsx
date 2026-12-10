@@ -27,6 +27,12 @@ function textoDeEstado(estado: EstadoSos): string {
   if (estado.tipo === 'activa') {
     return 'Tu alerta está activa.';
   }
+  // Decisión del dueño del producto: sin vínculo se dice claro — la frase
+  // viene con el estado, sin códigos ni ids. El botón no se esconde ni se
+  // deshabilita: SN-10.
+  if (estado.tipo === 'sinVinculo') {
+    return estado.frase;
+  }
   return 'Tu alerta está pendiente.';
 }
 
