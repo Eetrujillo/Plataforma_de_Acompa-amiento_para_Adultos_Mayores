@@ -21,6 +21,7 @@ import type { PuertoRealtime } from '../../compartido/realtime/puertoRealtime';
 import type { PuertoSos } from '../sos/datos/puertoSos';
 import { useCentroAlertas } from '../sos/ui/useCentroAlertas';
 import { PantallaCentroAlertas } from '../sos/ui/PantallaCentroAlertas';
+import { useAvisoDesconexion } from '../dispositivo/ui/useAvisoDesconexion';
 import {
   useFormularioActividad,
   type PuertosFormularioActividad,
@@ -181,6 +182,7 @@ export function FlujoPanelFamiliar({ perfiles, red, actividades, bitacora, sos, 
   return (
     <PanelQueLista
       perfiles={perfiles}
+      realtime={realtime}
       alSesionVencida={alSesionVencida}
       alCrearPerfil={() => setVista('alta')}
       {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
@@ -462,6 +464,8 @@ function FormularioQueEdita({
 
 interface PropsPanelQueLista {
   perfiles: PuertoPerfiles;
+  /** P24 · T1: el canal realtime que trae el aviso de desconexión (HU-028). */
+  realtime: PuertoRealtime;
   alSesionVencida(): void | Promise<void>;
   alCrearPerfil(): void;
   alEmitirQr?(perfil: PerfilSenior): void;
@@ -481,6 +485,7 @@ interface PropsPanelQueLista {
 
 function PanelQueLista({
   perfiles,
+  realtime,
   alSesionVencida,
   alCrearPerfil,
   alEmitirQr,
@@ -495,6 +500,11 @@ function PanelQueLista({
     obtener: perfiles.obtener,
     alSesionVencida,
   });
+  // P24 · T1: el aviso de desconexión vive con el panel — el servidor
+  // decide la regla y este gancho sólo guarda lo que llega (S1) y lo que
+  // el familiar todavía no descartó (S3). El canal caído se dice y no es
+  // un error del panel (S4).
+  const aviso = useAvisoDesconexion(realtime);
 
   if (estado.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador raíz va al login.
@@ -504,6 +514,11 @@ function PanelQueLista({
   return (
     <PantallaPanelFamiliar
       estado={estado}
+      avisoDesconexion={{
+        avisos: aviso.avisos,
+        estadoCanal: aviso.estadoCanal,
+        alDescartar: aviso.descartar,
+      }}
       alReintentar={recargar}
       alRefrescarPerfil={refrescarPerfil}
       alCrearPerfil={alCrearPerfil}

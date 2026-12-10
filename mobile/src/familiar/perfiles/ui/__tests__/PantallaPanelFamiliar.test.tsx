@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { PantallaPanelFamiliar, type PropsPanelFamiliar } from '../PantallaPanelFamiliar';
 import type { PerfilSenior } from '../../datos/puertoPerfiles';
+import type { AvisoDePerfil } from '../../../dispositivo/ui/useAvisoDesconexion';
 import { raizDe, anfitrionesDe, textosDe, type Instancia } from '../../../auth/__tests__/soporte';
 import { colores, cumpleAA } from '../../../tema';
 
@@ -177,6 +178,26 @@ describe('accesibilidad del panel (RG-6, S11)', () => {
 });
 
 /**
+ * P24 · T1: la banda del aviso de desconexión vive SOBRE la lista y se pasa
+ * como prop OPCIONAL — sin ella el panel sigue presentacional y no promete
+ * lo que no cablea.
+ */
+const AVISO_ROSA: AvisoDePerfil = {
+  seniorId: '507f1f77bcf86cd799439011',
+  lastSeenAt: '2026-03-14T13:00:00.000Z',
+};
+
+function propsConAviso(
+  estado: PropsPanelFamiliar['estado'],
+  avisos: AvisoDePerfil[] = [AVISO_ROSA],
+): PropsPanelFamiliar {
+  return {
+    ...propsPor(estado),
+    avisoDesconexion: { avisos, estadoCanal: 'conectado', alDescartar: jest.fn() },
+  };
+}
+
+/**
  * P7/T3: la entrada a la emisión del QR sólo existe para un perfil que todavía
  * puede vincularse. A un perfil ya vinculado no se le dibuja un control que el
  * servidor va a rechazar con 409 (S4 del tramo C).
@@ -265,5 +286,71 @@ describe('la entrada al centro de alertas (P22 · HU-026)', () => {
     render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
 
     expect(screen.queryByRole('button', { name: /Alertas de/ })).toBeNull();
+  });
+});
+
+/**
+ * P24 · HU-028: la banda del aviso de desconexión del dispositivo (T1) vive
+ * sobre la lista del panel, con el nombre y la hora de la zona del PERFIL.
+ * La lista sigue ahí y sigue siendo usable (S3); sin la prop el panel no
+ * dibuja nada del aviso.
+ */
+describe('la banda del aviso de desconexión (P24 · HU-028)', () => {
+  it('la banda aparece sobre la lista, con el nombre del perfil (S1)', () => {
+    render(<PantallaPanelFamiliar {...propsConAviso({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.getByText('Aviso de Rosa Pérez')).toBeTruthy();
+    // S3: la lista sigue renderizada y usable debajo de la banda.
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+  });
+
+  it('la banda queda ARRIBA de la lista (S3)', () => {
+    render(<PantallaPanelFamiliar {...propsConAviso({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    const textos = textosDe(screen.root as unknown as Instancia).map(nodo =>
+      String(nodo.props.children ?? ''),
+    );
+    expect(textos.indexOf('Aviso de Rosa Pérez')).toBeLessThan(textos.indexOf('Rosa Pérez'));
+  });
+
+  it('descartar avisa con el seniorId del aviso y el gancho decide', () => {
+    const props = propsConAviso({ tipo: 'exito', seniors: [ROSA] });
+    render(<PantallaPanelFamiliar {...props} />);
+
+    fireEvent.press(screen.getByRole('button', { name: 'Descartar el aviso de Rosa Pérez' }));
+
+    const alDescartar = props.avisoDesconexion?.alDescartar as jest.Mock;
+    expect(alDescartar).toHaveBeenCalledWith('507f1f77bcf86cd799439011');
+  });
+
+  it('sin la prop no aparece nada del aviso: el panel no promete lo que no cablea', () => {
+    render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.queryByText(/Aviso de/)).toBeNull();
+    expect(screen.queryByText(/tiempo real/)).toBeNull();
+  });
+
+  it('en carga y en error no hay banda: el aviso no ensucia el estado del contrato', () => {
+    render(<PantallaPanelFamiliar {...propsConAviso({ tipo: 'cargando' })} />);
+    expect(screen.queryByText(/Aviso de/)).toBeNull();
+
+    render(<PantallaPanelFamiliar {...propsConAviso({ tipo: 'error', mensaje: 'sin conexión' })} />);
+    expect(screen.queryByText(/Aviso de/)).toBeNull();
+  });
+
+  it('canal caído y sin avisos: se dice el canal y NO es un error del panel (S4)', () => {
+    render(
+      <PantallaPanelFamiliar
+        {...propsConAviso({ tipo: 'exito', seniors: [ROSA] }, [])}
+        avisoDesconexion={{ avisos: [], estadoCanal: 'sinCanal', alDescartar: jest.fn() }}
+      />,
+    );
+
+    expect(
+      screen.getByText('Sin conexión en tiempo real. La pantalla sigue consultando al servidor.'),
+    ).toBeTruthy();
+    // El panel sigue con SU contenido: la lista está y no hay salida de error.
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+    expect(screen.queryByText('Volver a intentar')).toBeNull();
   });
 });

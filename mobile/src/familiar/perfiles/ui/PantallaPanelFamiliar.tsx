@@ -1,7 +1,10 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
+import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
 import type { EstadoPanel } from './usePanelPerfiles';
 import type { PerfilSenior } from '../datos/puertoPerfiles';
+import { AvisoDesconexion } from '../../dispositivo/ui/AvisoDesconexion';
+import type { AvisoDePerfil } from '../../dispositivo/ui/useAvisoDesconexion';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -51,6 +54,17 @@ export interface PropsPanelFamiliar {
    * `PENDING` no tiene teléfono reclamado que quitar y se le dibuja... nada.
    */
   alDesvincularDispositivo?(perfil: PerfilSenior): void;
+  /**
+   * P24 · T1: el aviso de desconexión del dispositivo (HU-028), OPCIONAL —
+   * sin él el panel no dibuja nada del aviso y queda siendo la pantalla
+   * presentacional de siempre. La banda sale sobre la lista y el nombre y
+   * la zona del aviso salen de la MISMA lista de perfiles (S1, S3).
+   */
+  avisoDesconexion?: {
+    avisos: AvisoDePerfil[];
+    estadoCanal: EstadoCanal;
+    alDescartar(seniorId: string): void;
+  };
 }
 
 export function PantallaPanelFamiliar({
@@ -64,6 +78,7 @@ export function PantallaPanelFamiliar({
   alAbrirRutina,
   alVerBitacora,
   alAbrirAlertas,
+  avisoDesconexion,
 }: PropsPanelFamiliar): ReactElement | null {
   if (estado.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador va al login.
@@ -81,6 +96,17 @@ export function PantallaPanelFamiliar({
       >
         Panel del familiar
       </Text>
+
+      {/* P24 · T1: la banda del aviso vive SOBRE la lista (S3); con la
+      lista cargada, porque el nombre y la zona salen de ella (S1). */}
+      {estado.tipo === 'exito' && avisoDesconexion !== undefined ? (
+        <AvisoDesconexion
+          avisos={avisoDesconexion.avisos}
+          perfiles={estado.seniors}
+          estadoCanal={avisoDesconexion.estadoCanal}
+          alDescartar={avisoDesconexion.alDescartar}
+        />
+      ) : null}
 
       {estado.tipo === 'cargando' ? <Cargando /> : null}
 

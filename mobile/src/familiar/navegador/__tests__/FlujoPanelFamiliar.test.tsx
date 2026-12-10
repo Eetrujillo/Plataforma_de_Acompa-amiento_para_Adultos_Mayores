@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { clienteMemoria } from '../../auth/__tests__/soporte';
 import type { UsuarioFamiliar } from '../../../compartido/sesion/sesionFamiliar';
 import type { Actividad } from '../../actividades/datos/puertoActividades';
@@ -7,7 +7,8 @@ import { crearRed } from '../../perfiles/datos/redApi';
 import { crearActividades } from '../../actividades/datos/actividadesApi';
 import { crearBitacora } from '../../../compartido/bitacora/bitacoraApi';
 import type { PerfilSenior, PuertoPerfiles } from '../../perfiles/datos/puertoPerfiles';
-import type { PuertoRealtime } from '../../../compartido/realtime/puertoRealtime';
+import type { AvisoDispositivo, PuertoRealtime } from '../../../compartido/realtime/puertoRealtime';
+import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
 import { crearSos } from '../../sos/datos/sosApi';
 import { FlujoPanelFamiliar, type PropsFlujoPanelFamiliar } from '../FlujoPanelFamiliar';
 
@@ -33,12 +34,43 @@ let red: ReturnType<typeof crearRed>;
 let gustosActividades: ReturnType<typeof crearActividades>;
 let gustosBitacora: ReturnType<typeof crearBitacora>;
 let gustosSos: ReturnType<typeof crearSos>;
-/** El canal no se abre si nadie se suscribe: en el flujo del panel nadie lo hace. */
-const realtimeDePrueba: PuertoRealtime = {
-  suscribirAlSos: () => () => {},
-  suscribirAlDispositivo: () => () => {},
-  suscribirAlCanal: () => () => {},
-};
+let canal: ReturnType<typeof canalDePrueba>;
+/**
+ * P24 · T1: el panel del flujo SÍ se suscribe al dispositivo — el gancho del
+ * aviso vive dentro de `PanelQueLista`. El doble entrega lo que el test
+ * emite y deja mudos los canales que la ronda no usa.
+ */
+function canalDePrueba(): {
+  puerto: PuertoRealtime;
+  emitirDispositivo(aviso: AvisoDispositivo): void;
+  cambiarCanal(estado: EstadoCanal): void;
+} {
+  let alDispositivo: ((aviso: AvisoDispositivo) => void) | null = null;
+  let alCanal: ((estado: EstadoCanal) => void) | null = null;
+  return {
+    puerto: {
+      suscribirAlSos: () => () => {},
+      suscribirAlDispositivo(alRecibir) {
+        alDispositivo = alRecibir;
+        return () => {
+          alDispositivo = null;
+        };
+      },
+      suscribirAlCanal(alCambiar) {
+        alCanal = alCambiar;
+        return () => {
+          alCanal = null;
+        };
+      },
+    },
+    emitirDispositivo(aviso) {
+      alDispositivo?.(aviso);
+    },
+    cambiarCanal(estado) {
+      alCanal?.(estado);
+    },
+  };
+}
 
 beforeEach(() => {
   memoria = clienteMemoria();
@@ -49,6 +81,7 @@ beforeEach(() => {
   gustosActividades = crearActividades(memoria.cliente);
   gustosBitacora = crearBitacora(memoria.cliente);
   gustosSos = crearSos(memoria.cliente);
+  canal = canalDePrueba();
 });
 
 function props(): PropsFlujoPanelFamiliar {
@@ -58,7 +91,7 @@ function props(): PropsFlujoPanelFamiliar {
     actividades: gustosActividades,
     bitacora: gustosBitacora,
     sos: gustosSos,
-    realtime: realtimeDePrueba,
+    realtime: canal.puerto,
     alSesionVencida,
   };
 }
@@ -457,5 +490,83 @@ describe('panel ⇄ rutina: quién decide (P19 · HU-017, S2)', () => {
     fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
     await screen.findByText('La rutina del día 2026-03-14');
     expect(screen.queryByLabelText(`Aprobar ${POR_APROBAR.title}`)).toBeNull();
+  }, 15_000);
+});
+
+/**
+ * P24 · T1: el aviso de desconexión vive en el panel del flujo. El gancho
+ * se suscribe por el puerto realtime REAL de la composición — acá el doble
+ * emite lo que el servidor diría — y la banda sale SOBRE la lista sin
+ * ensuciarla (S3); un canal caído no es un error del panel (S4).
+ */
+describe('el aviso de desconexión en el panel (P24 · HU-028)', () => {
+  it('el evento dibuja la banda con el nombre del perfil y la lista sigue ahí', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+
+    act(() => {
+      canal.emitirDispositivo({ seniorId: ROSA.id, lastSeenAt: '2026-03-14T13:00:00.000Z' });
+    });
+
+    expect(screen.getByText('Aviso de Rosa Pérez')).toBeTruthy();
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+  }, 15_000);
+
+  it('descartarla la quita y un evento NUEVO del mismo perfil la vuelve a mostrar (S3)', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+    act(() => {
+      canal.emitirDispositivo({ seniorId: ROSA.id, lastSeenAt: '2026-03-14T13:00:00.000Z' });
+    });
+    expect(screen.getByText('Aviso de Rosa Pérez')).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Descartar el aviso de Rosa Pérez' }));
+    expect(screen.queryByText('Aviso de Rosa Pérez')).toBeNull();
+
+    act(() => {
+      canal.emitirDispositivo({ seniorId: ROSA.id, lastSeenAt: '2026-03-14T16:00:00.000Z' });
+    });
+    expect(screen.getByText('Aviso de Rosa Pérez')).toBeTruthy();
+  }, 15_000);
+
+  it('un perfil que la lista no conoce no tumba el panel ni inventa un nombre', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+
+    act(() => {
+      canal.emitirDispositivo({
+        seniorId: '999f1f77bcf86cd799439099',
+        lastSeenAt: '2026-03-14T13:00:00.000Z',
+      });
+    });
+
+    expect(screen.getByText('Aviso de un adulto mayor')).toBeTruthy();
+    // RG-1: el id del evento jamás aparece en pantalla.
+    expect(screen.queryByText('999f1f77bcf86cd799439099')).toBeNull();
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+  }, 15_000);
+
+  it('canal caído: la lista sigue, no hay banda ni estado de error (S4)', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+
+    act(() => {
+      canal.cambiarCanal('sinCanal');
+    });
+
+    expect(
+      screen.getByText('Sin conexión en tiempo real. La pantalla sigue consultando al servidor.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Aviso de/)).toBeNull();
+    expect(screen.queryByText('Volver a intentar')).toBeNull();
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
   }, 15_000);
 });
