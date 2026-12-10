@@ -1002,3 +1002,18 @@ reintentar el candidato completo.
   al `START`, cosa que hoy no ocurre (`inspect` lo respeta, `START` lo descarta).
 - **No se mergeó nada por esto:** la rama queda pendiente de revisión y la decisión de integrarla
   vuelve al humano, con el defecto del alcance anotado.
+
+### Revisión nativa por unidad — estado al corte
+
+El mecanismo quedó probado: para revisar una unidad hay que **checkoutear su commit** y mandar el
+`baseRef` explícito **también en el `START`** (si sólo va en el `inspect`, el `START` re-proyecta el
+candidato completo y muere por presupuesto). Consumo medido: 2 corridas de revisor + 1 de refuter por
+unidad.
+
+| Unidad | Lineage | Resultado |
+| --- | --- | --- |
+| P20a `main..1cc30ae` (15 archivos, 1.459 líneas) | `review-68bcce1a23943e6f` | **1 hallazgo CRITICAL** (R3-001, reliability, introducido). Corrección acotada aprobada (170 líneas) y aplicada en `3c57f78`: el borrador pasó al gancho y sólo se limpia el texto efectivamente enviado. Pruebas: 201 limpia, 400 no borra, envío en vuelo no pierde lo nuevo |
+| P20b `1cc30ae..4b63b94` (12 archivos, 929 líneas) | `review-1d8d8365bfc59a02` | `escalated` → `stop` (`native_stop_required`): R3-001 **corroborado** (ya corregido en el tip) y **R2-001** (readability) escalado por causalidad desconocida — el proveedor no entrega el texto del claim, así que no se puede evaluar ni relatar |
+
+**Pendiente de revisión:** P20c, P19, P22, P23, P24, P25 y el commit de corrección `3c57f78`. Cada uno
+es su propia ronda (checkout del commit + `inspect`/`START` con `baseRef`).
