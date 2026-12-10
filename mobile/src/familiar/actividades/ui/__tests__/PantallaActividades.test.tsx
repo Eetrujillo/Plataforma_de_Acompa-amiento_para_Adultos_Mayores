@@ -152,6 +152,90 @@ describe('PantallaActividades · acciones', () => {
     );
     expect(pantalla.getByText('Cumplida a las 10:04')).toBeTruthy();
   });
+
+  it('los mensajes del sobre de la decisión se muestran VERBATIM (RG-2)', () => {
+    const pantalla = render(
+      montar({
+        estado: {
+          tipo: 'error',
+          mensaje: 'La actividad ya fue decidida; el camino de vuelta es reasignar al cuidador de confianza',
+        },
+      }),
+    );
+    expect(
+      pantalla.getByText('La actividad ya fue decidida; el camino de vuelta es reasignar al cuidador de confianza'),
+    ).toBeTruthy();
+  });
+});
+
+describe('PantallaActividades · decidir una ocurrencia (P19 · HU-017)', () => {
+  const POR_APROBAR = actividadDe({ status: 'PENDING_APPROVAL' });
+
+  it('una fila por aprobar SIN poderDecidir NO ofrece Aprobar ni Rechazar (S2)', () => {
+    const pantalla = render(
+      montar({ estado: { tipo: 'exito', fecha: '2026-03-14', actividades: [POR_APROBAR] } }),
+    );
+
+    expect(pantalla.getByText('Por aprobar')).toBeTruthy();
+    expect(pantalla.queryByLabelText(`Aprobar ${POR_APROBAR.title}`)).toBeNull();
+    expect(pantalla.queryByLabelText(`Rechazar ${POR_APROBAR.title}`)).toBeNull();
+  });
+
+  it('con puedeDecidir ofrece Aprobar y Rechazar como botones declarados (S2 · RG-6)', () => {
+    const pantalla = render(
+      montar({
+        estado: { tipo: 'exito', fecha: '2026-03-14', actividades: [POR_APROBAR] },
+        puedeDecidir: true,
+      }),
+    );
+
+    for (const nombre of [`Aprobar ${POR_APROBAR.title}`, `Rechazar ${POR_APROBAR.title}`]) {
+      const boton = pantalla.getByRole('button', { name: nombre });
+      expect(boton.props.accessibilityHint).toBeTruthy();
+    }
+  });
+
+  it('cada botón manda la decisión de ESE renglón: APPROVED o REJECTED (S1/S3)', () => {
+    const alDecidir = jest.fn();
+    const pantalla = render(
+      montar({
+        estado: { tipo: 'exito', fecha: '2026-03-14', actividades: [POR_APROBAR] },
+        puedeDecidir: true,
+        alDecidir,
+      }),
+    );
+
+    fireEvent.press(pantalla.getByLabelText(`Aprobar ${POR_APROBAR.title}`));
+    expect(alDecidir).toHaveBeenCalledWith(POR_APROBAR.id, 'APPROVED');
+
+    fireEvent.press(pantalla.getByLabelText(`Rechazar ${POR_APROBAR.title}`));
+    expect(alDecidir).toHaveBeenCalledWith(POR_APROBAR.id, 'REJECTED');
+    expect(alDecidir).toHaveBeenCalledTimes(2);
+  });
+
+  it('una fila YA decidida no ofrece los botones aunque pueda decidir: el 409 no se busca (S5)', () => {
+    const pantalla = render(
+      montar({ estado: EXITO, puedeDecidir: true }),
+    );
+
+    expect(pantalla.queryByLabelText(`Aprobar ${actividadDe().title}`)).toBeNull();
+    expect(pantalla.queryByLabelText(`Rechazar ${actividadDe().title}`)).toBeNull();
+  });
+
+  it('los botones de decisión cumplen el mínimo táctil de 48 (RG-6 · SN-2)', () => {
+    const pantalla = render(
+      montar({
+        estado: { tipo: 'exito', fecha: '2026-03-14', actividades: [POR_APROBAR] },
+        puedeDecidir: true,
+      }),
+    );
+
+    for (const nombre of [`Aprobar ${POR_APROBAR.title}`, `Rechazar ${POR_APROBAR.title}`]) {
+      const control = pantalla.getByLabelText(nombre);
+      const plano = StyleSheet.flatten(control.props.style) as Record<string, unknown>;
+      expect(Number(plano.minHeight)).toBeGreaterThanOrEqual(48);
+    }
+  });
 });
 
 describe('PantallaActividades · accesibilidad (RG-6, SN-2, SN-3)', () => {

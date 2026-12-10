@@ -82,6 +82,21 @@ export interface RutinaDelDia {
   activities: Actividad[];
 }
 
+/**
+ * La decisión de HU-017: la enumeración cerrada del contrato. El signo
+ * viaja tal cual; cualquier otro valor sería `400 INVALID_DECISION`.
+ */
+export type DecisionDeAprobacion = 'APPROVED' | 'REJECTED';
+
+/**
+ * El sobre de la decisión: el de la creación SIN `warnings` y SIN
+ * `occurrences` — la decisión no habla del pedido, habla de LA ocurrencia
+ * que el `:activityId` del path señala (S1).
+ */
+export interface SobreDeDecision {
+  activity: Actividad;
+}
+
 export interface PuertoActividades {
   /**
    * GET /api/seniors/:id/activities sin `?date`: el HOD del perfil lo dice
@@ -95,4 +110,14 @@ export interface PuertoActividades {
   editar(seniorId: string, activityId: string, parche: CuerpoDeEdicion): Promise<SobreDeActividad>;
   /** DELETE · HU-016: 204 sin cuerpo; el reintento es otro 204 sin efectos nuevos. */
   retirar(seniorId: string, activityId: string): Promise<void>;
+  /**
+   * PUT …/approval · HU-017: decide UNA ocurrencia y no arrastra a la serie
+   * (S3). Repetir el MISMO signo es otro `200` idempotente (S4); el signo
+   * contrario es `409 ACTIVITY_ALREADY_DECIDED` y lo retirado es `404`.
+   */
+  decidir(
+    seniorId: string,
+    activityId: string,
+    decision: DecisionDeAprobacion,
+  ): Promise<SobreDeDecision>;
 }

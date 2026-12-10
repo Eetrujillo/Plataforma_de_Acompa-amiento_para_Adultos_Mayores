@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
-import type { Actividad, PuertoActividades } from '../datos/puertoActividades';
+import type {
+  Actividad,
+  DecisionDeAprobacion,
+  PuertoActividades,
+} from '../datos/puertoActividades';
 
 /**
  * Gancho del listado del día en el panel del familiar (P18 + P17). La regla
@@ -39,6 +43,8 @@ export function useActividades(puertos: PuertosActividades): {
   recargar(): void;
   /** P18: el toque CONFIRMADO del retiro llega acá. */
   retirar(activityId: string): void;
+  /** P19: la decisión del de confianza de UNA ocurrencia llega acá. */
+  decidir(activityId: string, decision: DecisionDeAprobacion): void;
 } {
   const { seniorId, actividades: rutina, alSesionVencida } = puertos;
   const [estado, setEstado] = useState<EstadoActividades>({ tipo: 'cargando' });
@@ -104,10 +110,35 @@ export function useActividades(puertos: PuertosActividades): {
     [seniorId, rutina, cargarTodo, alSesionVencida],
   );
 
+  const decidir = useCallback(
+    async (activityId: string, decision: DecisionDeAprobacion): Promise<void> => {
+      if (enVuelo.current) {
+        return;
+      }
+      enVuelo.current = true;
+      try {
+        await rutina.decidir(seniorId, activityId, decision);
+        enVuelo.current = false;
+        // S3: el estado nuevo lo escribió el SERVIDOR y sólo en esa
+        // ocurrencia — la lista se RELEE del servidor, nunca se parchea
+        // la fila a mano. El reintento idempotente del mismo signo (S4)
+        // también cae aquí: otro 200 y otra relectura honesta.
+        await cargarTodo();
+      } catch (error) {
+        enVuelo.current = false;
+        if (vivo.current) {
+          setEstado(estadoDeError(error, alSesionVencida));
+        }
+      }
+    },
+    [seniorId, rutina, cargarTodo, alSesionVencida],
+  );
+
   return {
     estado,
     recargar: cargarTodo,
     retirar,
+    decidir,
   };
 }
 

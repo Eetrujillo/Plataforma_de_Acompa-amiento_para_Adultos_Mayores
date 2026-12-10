@@ -2,9 +2,11 @@ import type { AxiosInstance } from 'axios';
 import type {
   CuerpoDeCreacion,
   CuerpoDeEdicion,
+  DecisionDeAprobacion,
   PuertoActividades,
   RutinaDelDia,
   SobreDeActividad,
+  SobreDeDecision,
 } from './puertoActividades';
 
 /**
@@ -52,6 +54,24 @@ export function crearActividades(cliente: AxiosInstance): PuertoActividades {
       // destruye nada; el reintento es otro `204` sin efectos nuevos y el
       // cuerpo no existe en ninguno de los dos.
       await cliente.delete(`/api/seniors/${seniorId}/activities/${activityId}`);
+    },
+
+    async decidir(
+      seniorId: string,
+      activityId: string,
+      decision: DecisionDeAprobacion,
+    ): Promise<SobreDeDecision> {
+      // El cuerpo es EXACTAMENTE `{ decision }`: cualquier otro campo es
+      // `400 INVALID_BODY` y un valor fuera de la enumeración es `400
+      // INVALID_DECISION` (S1). El PUT es idempotente: repetir el mismo
+      // signo es otro `200` con el mismo cuerpo y sin escribir nada (S4);
+      // el signo contrario sube tal cual como `409
+      // ACTIVITY_ALREADY_DECIDED` (RG-2) y lo retirado como `404`.
+      const respuesta = await cliente.put<SobreDeDecision>(
+        `/api/seniors/${seniorId}/activities/${activityId}/approval`,
+        { decision },
+      );
+      return respuesta.data;
     },
   };
 }
