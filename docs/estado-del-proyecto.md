@@ -1032,3 +1032,19 @@ es su propia ronda (checkout del commit + `inspect`/`START` con `baseRef`).
   modelo configurado para `review-reliability` (o su techo de salida), que es configuración de
   `gentle-ai`, no del repositorio. No se reintenta el mismo modelo: el segundo intento repitió la
   causa.
+
+### P24 — APROBADA, y la prueba de que partir más chico funciona
+
+`review-6354ebca9912090e` (unidad P24, 9 archivos, 910 líneas): **aprobada**, con los dos lentes
+terminados en la misma corrida — readability 62 s y reliability 164 s, con prompts de 57,8 KB frente a
+los 80 KB de P20c. La diferencia de tamaño es lo que decide si el revisor de reliability termina o
+agota su techo de salida razonando.
+
+**Método confirmado:** candidato chico (≈900 líneas, ≈58 KB de prompt) y el `baseRef` explícito en el
+`START`. Con eso el lente crítico que encontró R3-001 vuelve a estar disponible.
+
+**Hallazgos informativos (no bloquean nada, son trabajo posterior):** R2-001/R3-001 el ref `vivo` se
+apaga al desmontar y no se re-arma (StrictMode/Fast Refresh dejaría las suscripciones sordas); R2-002
+la zona por defecto escrita como literal; R3-002 un evento fuera de orden puede pisar un aviso más
+nuevo; R3-003 un `lastSeenAt` o una zona inválidos lanzan `RangeError` durante el render y tumban el
+panel.
