@@ -22,6 +22,8 @@ import { crearCanalRealtime } from '../../compartido/realtime/canalRealtime';
 import type { PuertoRealtime } from '../../compartido/realtime/puertoRealtime';
 import { crearSos } from '../sos/datos/sosApi';
 import type { PuertoSos } from '../sos/datos/puertoSos';
+import { crearUbicacion } from '../ubicacion/datos/ubicacionApi';
+import type { PuertoUbicacion } from '../ubicacion/datos/puertoUbicacion';
 import type { Programador, Reloj } from '../auth/ui/useCuentaRegresiva';
 import { io } from 'socket.io-client';
 
@@ -105,6 +107,14 @@ export const BITACORA: PuertoBitacora = crearBitacora(cliente);
  * viaja sin cuerpo).
  */
 export const SOS: PuertoSos = crearSos(cliente);
+
+/**
+ * P23: la lectura de la ubicación del día de un perfil usa el MISMO cliente
+ * con el Bearer de la sesión (`docs/location-api.md`, HU-027; la ruta ya
+ * está desplegada y el familiar sólo LEE — el punto lo escribe el teléfono
+ * del adulto mayor).
+ */
+export const UBICACION: PuertoUbicacion = crearUbicacion(cliente);
 
 /**
  * P22 · T1: el canal realtime autenticado con la MISMA sesión que el HTTP

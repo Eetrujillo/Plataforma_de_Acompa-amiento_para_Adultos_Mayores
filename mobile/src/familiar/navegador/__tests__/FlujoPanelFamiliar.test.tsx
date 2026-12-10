@@ -10,6 +10,7 @@ import type { PerfilSenior, PuertoPerfiles } from '../../perfiles/datos/puertoPe
 import type { AvisoDispositivo, PuertoRealtime } from '../../../compartido/realtime/puertoRealtime';
 import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
 import { crearSos } from '../../sos/datos/sosApi';
+import { crearUbicacion } from '../../ubicacion/datos/ubicacionApi';
 import { FlujoPanelFamiliar, type PropsFlujoPanelFamiliar } from '../FlujoPanelFamiliar';
 
 /**
@@ -34,6 +35,7 @@ let red: ReturnType<typeof crearRed>;
 let gustosActividades: ReturnType<typeof crearActividades>;
 let gustosBitacora: ReturnType<typeof crearBitacora>;
 let gustosSos: ReturnType<typeof crearSos>;
+let gustosUbicacion: ReturnType<typeof crearUbicacion>;
 let canal: ReturnType<typeof canalDePrueba>;
 /**
  * P24 · T1: el panel del flujo SÍ se suscribe al dispositivo — el gancho del
@@ -81,6 +83,7 @@ beforeEach(() => {
   gustosActividades = crearActividades(memoria.cliente);
   gustosBitacora = crearBitacora(memoria.cliente);
   gustosSos = crearSos(memoria.cliente);
+  gustosUbicacion = crearUbicacion(memoria.cliente);
   canal = canalDePrueba();
 });
 
@@ -91,6 +94,7 @@ function props(): PropsFlujoPanelFamiliar {
     actividades: gustosActividades,
     bitacora: gustosBitacora,
     sos: gustosSos,
+    ubicacion: gustosUbicacion,
     realtime: canal.puerto,
     alSesionVencida,
   };
@@ -568,5 +572,64 @@ describe('el aviso de desconexión en el panel (P24 · HU-028)', () => {
     expect(screen.queryByText(/Aviso de/)).toBeNull();
     expect(screen.queryByText('Volver a intentar')).toBeNull();
     expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+  }, 15_000);
+});
+
+
+/**
+ * P23 · HU-027: la tarjeta del panel abre la ubicación del día, que lee la
+ * ruta SIN `?date` (el hoy del PERFIL lo resuelve el servidor) y muestra el
+ * día DEVUELTO. El regreso vuelve al panel sin perder la lista (S6).
+ */
+describe('panel ⇄ ubicación (P23 · HU-027)', () => {
+  it('la tarjeta abre la ubicación, que pide SIN ?date y muestra el día del sobre', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/location`, 200, {
+      date: '2026-03-14',
+      points: [
+        {
+          id: '6710f2a41b2c3d4e5f607182',
+          seniorId: ROSA.id,
+          lat: 4.711,
+          lng: -74.0721,
+          capturedAt: '2026-03-14T15:00:00.000Z',
+          recordedAt: '2026-03-14T15:00:07.456Z',
+        },
+      ],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: `Ubicación de ${ROSA.fullName}` })).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: `Ubicación de ${ROSA.fullName}` }));
+
+    expect(await screen.findByText('Ubicación de Rosa Pérez')).toBeTruthy();
+    expect(await screen.findByText('2026-03-14')).toBeTruthy();
+    expect(
+      memoria.pedidos.some(
+        pedido =>
+          pedido.metodo === 'GET' &&
+          pedido.url === `/api/seniors/${ROSA.id}/location` &&
+          !/date=/.test(pedido.url),
+      ),
+    ).toBe(true);
+    // El regreso vuelve al panel: la lista del servidor sigue ahí (S6).
+    fireEvent.press(screen.getByLabelText('Volver'));
+    expect(await screen.findByText('Rosa Pérez')).toBeTruthy();
+  }, 15_000);
+
+  it('un 401 de la ubicación cierra la sesión por medio del navegador — S12', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.usarSesion({ token: 'jwt-que-dejaba-de-valer' });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/location`, 401, {
+      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ubicación de ${ROSA.fullName}`));
+
+    await waitFor(() => expect(alSesionVencida).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('header', { name: `Ubicación de ${ROSA.fullName}` })).toBeNull();
   }, 15_000);
 });

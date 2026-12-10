@@ -354,3 +354,31 @@ describe('la banda del aviso de desconexión (P24 · HU-028)', () => {
     expect(screen.queryByText('Volver a intentar')).toBeNull();
   });
 });
+
+/**
+ * P23 · HU-027: la entrada a la ubicación del día vive junto a las entradas
+ * de la bitácora y de las alertas: el toque avisa con ESE perfil y sin la
+ * prop nada se dibuja — el panel no promete lo que no cablea.
+ */
+describe('la entrada a la ubicación (P23 · HU-027)', () => {
+  it('cada tarjeta ofrece la ubicación del perfil, y el toque avisa con ESE perfil', () => {
+    const alVerUbicacion = jest.fn();
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [ROSA] })}
+        alVerUbicacion={alVerUbicacion}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: `Ubicación de ${ROSA.fullName}` }));
+
+    expect(alVerUbicacion).toHaveBeenCalledTimes(1);
+    expect(alVerUbicacion).toHaveBeenCalledWith(ROSA);
+  });
+
+  it('sin la prop no aparece el control: el panel no promete lo que no cablea', () => {
+    render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.queryByRole('button', { name: /Ubicación de/ })).toBeNull();
+  });
+});

@@ -49,6 +49,11 @@ export interface PropsPanelFamiliar {
    */
   alAbrirAlertas?(perfil: PerfilSenior): void;
   /**
+   * P23 · HU-027: abrir la ubicación del día de este perfil — el último
+   * punto en el mapa, su hora y cuántos puntos trajo el día.
+   */
+  alVerUbicacion?(perfil: PerfilSenior): void;
+  /**
    * P9 · HU-012: entrada a la desvinculación del DISPOSITIVO del perfil
    * (RF-9.1/9.2). Sólo se ofrece para un perfil ya `LINKED`: un perfil
    * `PENDING` no tiene teléfono reclamado que quitar y se le dibuja... nada.
@@ -78,6 +83,7 @@ export function PantallaPanelFamiliar({
   alAbrirRutina,
   alVerBitacora,
   alAbrirAlertas,
+  alVerUbicacion,
   avisoDesconexion,
 }: PropsPanelFamiliar): ReactElement | null {
   if (estado.tipo === 'sesionVencida') {
@@ -127,6 +133,7 @@ export function PantallaPanelFamiliar({
               {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
               {...(alVerBitacora === undefined ? {} : { alVerBitacora })}
               {...(alAbrirAlertas === undefined ? {} : { alAbrirAlertas })}
+              {...(alVerUbicacion === undefined ? {} : { alVerUbicacion })}
             />
           ))}
           <Pressable
@@ -214,6 +221,7 @@ function Tarjeta({
   alAbrirRutina,
   alVerBitacora,
   alAbrirAlertas,
+  alVerUbicacion,
 }: {
   perfil: PerfilSenior;
   alRefrescarPerfil(id: string): void;
@@ -225,6 +233,8 @@ function Tarjeta({
   alVerBitacora?(perfil: PerfilSenior): void;
   /** P22: abrir el centro de alertas SOS de este perfil (HU-026). */
   alAbrirAlertas?(perfil: PerfilSenior): void;
+  /** P23: abrir la ubicación del día de este perfil (HU-027). */
+  alVerUbicacion?(perfil: PerfilSenior): void;
   alDesvincularDispositivo?(perfil: PerfilSenior): void;
 }): ReactElement {
   const pendiente = perfil.linkStatus !== 'LINKED';
@@ -315,6 +325,19 @@ function Tarjeta({
         >
           <Text style={estilos.textoChico} allowFontScaling>
             Alertas
+          </Text>
+        </Pressable>
+      ) : null}
+      {alVerUbicacion !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Ubicación de ${perfil.fullName}`}
+          accessibilityHint="Abre el mapa con la última ubicación del día de este adulto mayor"
+          onPress={() => alVerUbicacion(perfil)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Ubicación
           </Text>
         </Pressable>
       ) : null}

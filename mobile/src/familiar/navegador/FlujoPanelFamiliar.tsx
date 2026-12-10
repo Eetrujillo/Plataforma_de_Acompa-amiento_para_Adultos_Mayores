@@ -21,6 +21,9 @@ import type { PuertoRealtime } from '../../compartido/realtime/puertoRealtime';
 import type { PuertoSos } from '../sos/datos/puertoSos';
 import { useCentroAlertas } from '../sos/ui/useCentroAlertas';
 import { PantallaCentroAlertas } from '../sos/ui/PantallaCentroAlertas';
+import type { PuertoUbicacion } from '../ubicacion/datos/puertoUbicacion';
+import { useUbicacion } from '../ubicacion/ui/useUbicacion';
+import { PantallaUbicacion } from '../ubicacion/ui/PantallaUbicacion';
 import { useAvisoDesconexion } from '../dispositivo/ui/useAvisoDesconexion';
 import {
   useFormularioActividad,
@@ -50,6 +53,8 @@ export interface PropsFlujoPanelFamiliar {
   bitacora: PuertoBitacora;
   /** P22: el puerto SOS del centro de alertas (leer la abierta y atender). */
   sos: PuertoSos;
+  /** P23: el puerto de la ubicación (leer los puntos del día). */
+  ubicacion: PuertoUbicacion;
   /** P22 · T1: el canal realtime con la MISMA sesión del cuidador (S3). */
   realtime: PuertoRealtime;
   /**
@@ -65,9 +70,17 @@ export interface PropsFlujoPanelFamiliar {
   alEmitirQr?(perfil: PerfilSenior): void;
 }
 
-type Vista = 'panel' | 'alta' | 'red' | 'desvincular' | 'actividades' | 'bitacora' | 'alertas';
+type Vista =
+  | 'panel'
+  | 'alta'
+  | 'red'
+  | 'desvincular'
+  | 'actividades'
+  | 'bitacora'
+  | 'alertas'
+  | 'ubicacion';
 
-export function FlujoPanelFamiliar({ perfiles, red, actividades, bitacora, sos, realtime, usuario, alSesionVencida, alEmitirQr }: PropsFlujoPanelFamiliar): ReactElement {
+export function FlujoPanelFamiliar({ perfiles, red, actividades, bitacora, sos, ubicacion, realtime, usuario, alSesionVencida, alEmitirQr }: PropsFlujoPanelFamiliar): ReactElement {
   const [vista, setVista] = useState<Vista>('panel');
   const [perfilEnRed, setPerfilEnRed] = useState<PerfilSenior | null>(null);
   const [perfilADesvincular, setPerfilADesvincular] = useState<PerfilSenior | null>(null);
@@ -76,6 +89,8 @@ export function FlujoPanelFamiliar({ perfiles, red, actividades, bitacora, sos, 
   const [perfilEnBitacora, setPerfilEnBitacora] = useState<PerfilSenior | null>(null);
   /** P22: el perfil cuyo centro de alertas se está mirando y atendiendo. */
   const [perfilEnAlertas, setPerfilEnAlertas] = useState<PerfilSenior | null>(null);
+  /** P23: el perfil cuya ubicación del día se está mirando. */
+  const [perfilEnUbicacion, setPerfilEnUbicacion] = useState<PerfilSenior | null>(null);
   const [actividadAEditar, setActividadAEditar] = useState<Actividad | null>(null);
 
   if (vista === 'alta') {
@@ -164,6 +179,20 @@ export function FlujoPanelFamiliar({ perfiles, red, actividades, bitacora, sos, 
     );
   }
 
+  if (vista === 'ubicacion' && perfilEnUbicacion !== null) {
+    return (
+      <UbicacionQueMira
+        senior={perfilEnUbicacion}
+        ubicacion={ubicacion}
+        alSesionVencida={alSesionVencida}
+        alRegresar={() => {
+          setPerfilEnUbicacion(null);
+          setVista('panel');
+        }}
+      />
+    );
+  }
+
   if (vista === 'desvincular' && perfilADesvincular !== null) {
     return (
       <DesvinculacionQueConfirma
@@ -206,6 +235,10 @@ export function FlujoPanelFamiliar({ perfiles, red, actividades, bitacora, sos, 
       alAbrirAlertas={perfil => {
         setPerfilEnAlertas(perfil);
         setVista('alertas');
+      }}
+      alVerUbicacion={perfil => {
+        setPerfilEnUbicacion(perfil);
+        setVista('ubicacion');
       }}
     />
   );
@@ -422,6 +455,46 @@ function AlertasQueVigilan({
   );
 }
 
+interface PropsUbicacionQueMira {
+  senior: PerfilSenior;
+  ubicacion: PuertoUbicacion;
+  alSesionVencida(): void | Promise<void>;
+  /** El regreso al panel REMONTA el navegador: el estado del servidor manda. */
+  alRegresar(): void;
+}
+
+function UbicacionQueMira({
+  senior,
+  ubicacion,
+  alSesionVencida,
+  alRegresar,
+}: PropsUbicacionQueMira): ReactElement | null {
+  const { estado, recargar, retrocederDia, avanzarDia } = useUbicacion({
+    seniorId: senior.id,
+    ubicacion,
+    alSesionVencida,
+  });
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: el navegador raíz limpia la bóveda y va al login.
+    return null;
+  }
+
+  return (
+    <PantallaUbicacion
+      nombreSenior={senior.fullName}
+      // RG-5: la hora del punto se muestra en la zona del PERFIL, la misma
+      // que el servidor usó para resolver el día — nunca la del teléfono.
+      zonaDelPerfil={senior.timezone}
+      estado={estado}
+      alReintentar={recargar}
+      alRegresar={alRegresar}
+      alRetrocederDia={retrocederDia}
+      alAvanzarDia={avanzarDia}
+    />
+  );
+}
+
 interface PropsFormularioQueEdita {
   senior: PerfilSenior;
   /** El centinela ACTIVIDAD_VACIA manda el modo crear; actividad real, editar. */
@@ -498,6 +571,8 @@ interface PropsPanelQueLista {
   alVerBitacora?(perfil: PerfilSenior): void;
   /** P22: la tarjeta abre el centro de alertas SOS (HU-026). */
   alAbrirAlertas?(perfil: PerfilSenior): void;
+  /** P23: la tarjeta abre la ubicación del día (HU-027). */
+  alVerUbicacion?(perfil: PerfilSenior): void;
 }
 
 function PanelQueLista({
@@ -511,6 +586,7 @@ function PanelQueLista({
   alAbrirRutina,
   alVerBitacora,
   alAbrirAlertas,
+  alVerUbicacion,
 }: PropsPanelQueLista): ReactElement | null {
   const { estado, recargar, refrescarPerfil } = usePanelPerfiles({
     listar: perfiles.listar,
@@ -545,6 +621,7 @@ function PanelQueLista({
       {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
       {...(alVerBitacora === undefined ? {} : { alVerBitacora })}
       {...(alAbrirAlertas === undefined ? {} : { alAbrirAlertas })}
+      {...(alVerUbicacion === undefined ? {} : { alVerUbicacion })}
     />
   );
 }
