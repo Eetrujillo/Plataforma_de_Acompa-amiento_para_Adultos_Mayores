@@ -18,7 +18,12 @@ import { crearActividades } from '../actividades/datos/actividadesApi';
 import type { PuertoActividades } from '../actividades/datos/puertoActividades';
 import { crearBitacora } from '../../compartido/bitacora/bitacoraApi';
 import type { PuertoBitacora } from '../../compartido/bitacora/puertoBitacora';
+import { crearCanalRealtime } from '../../compartido/realtime/canalRealtime';
+import type { PuertoRealtime } from '../../compartido/realtime/puertoRealtime';
+import { crearSos } from '../sos/datos/sosApi';
+import type { PuertoSos } from '../sos/datos/puertoSos';
 import type { Programador, Reloj } from '../auth/ui/useCuentaRegresiva';
+import { io } from 'socket.io-client';
 
 /**
  * Composición del binario FAMILIAR: el único lugar donde se atan los
@@ -93,6 +98,26 @@ export const ACTIVIDADES: PuertoActividades = crearActividades(cliente);
  * el contrato sirve la misma ruta a los dos binarios).
  */
 export const BITACORA: PuertoBitacora = crearBitacora(cliente);
+
+/**
+ * P22: las rutas SOS de un perfil usan el MISMO cliente con el Bearer de la
+ * sesión (`docs/sos-api.md`: HU-024 lectura + HU-026 attend; el «Atendida»
+ * viaja sin cuerpo).
+ */
+export const SOS: PuertoSos = crearSos(cliente);
+
+/**
+ * P22 · T1: el canal realtime autenticado con la MISMA sesión que el HTTP
+ * (S3): el token sale del callback en cada intento de handshake y nunca se
+ * loguea (S9). `io` es socket.io-client — JavaScript puro, sin tocar
+ * Android — y la reconexión la lleva la biblioteca; el socket se abre sólo
+ * cuando una pantalla se suscribe.
+ */
+export const REALTIME: PuertoRealtime = crearCanalRealtime({
+  baseURL: APP_URL,
+  sesion: sesionParaCliente,
+  abrir: io,
+});
 
 /** Los dos tics del estado bloqueado (S8): sistema en producción, dobles en test. */
 export const RELOJ: Reloj = { ahora: () => Date.now() };

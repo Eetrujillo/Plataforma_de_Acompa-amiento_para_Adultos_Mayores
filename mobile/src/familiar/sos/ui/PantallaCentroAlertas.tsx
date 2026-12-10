@@ -1,0 +1,277 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ReactElement } from 'react';
+import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
+import { colores, espaciado, radio, tipografia, toque } from '../../tema';
+import { coordenadasDeLaAlerta, instanteDeLaAlerta } from './descripcionDeAlerta';
+import type { EstadoCentro } from './useCentroAlertas';
+
+/**
+ * Pantalla del centro de alertas en el panel del familiar (P22 · HU-026).
+ * Presentacional: el estado lo lleva el gancho (`useCentroAlertas`).
+ *
+ * Lo que se clava acá es del contrato y de las reglas globales: «sin
+ * emergencia» es el estado de ÉXITO, no un error (S1, RG-4); el «Atendida»
+ * es un POST sin cuerpo y la pantalla muestra EL SOBRE que llega, nunca un
+ * estado inventado (S4); el `404 SENIOR_NOT_FOUND` uniforme es SU mensaje —
+ * nunca «sin permiso» (S5, RG-2); la ubicación es texto porque el mapa es
+ * otra unidad (S6); la hora es la del servidor resuelta en la zona del
+ * PERFIL (RG-5); el canal caído se DICE y la pantalla sigue trabajando por
+ * HTTP (S3); cada control declara rol, etiqueta y pista (RG-6).
+ */
+export interface PropsPantallaCentroAlertas {
+  /** El encabezado: de qué adulto mayor es este centro de alertas. */
+  nombreSenior: string;
+  /** La zona del PERFIL: con ella se muestra la hora que selló el servidor (RG-5). */
+  zonaDelPerfil: string;
+  estado: EstadoCentro;
+  /** S3: la pieza separada del canal — su caída no toca la alerta. */
+  estadoCanal: EstadoCanal;
+  /** RG-4 del error: la ÚNICA salida, y a pedido el releer de D3. */
+  alRecargar(): void;
+  /** S4: el «Atendida» — el gancho manda el POST sin cuerpo. */
+  alAtender(): void;
+  /** Regreso al panel. */
+  alRegresar(): void;
+}
+
+export function PantallaCentroAlertas({
+  nombreSenior,
+  zonaDelPerfil,
+  estado,
+  estadoCanal,
+  alRecargar,
+  alAtender,
+  alRegresar,
+}: PropsPantallaCentroAlertas): ReactElement | null {
+  if (estado.tipo === 'sesionVencida') {
+    // S12: nada de un centro que mienta; el navegador va al login.
+    return null;
+  }
+
+  return (
+    <View style={estilos.pantalla}>
+      <View style={estilos.encabezado}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          accessibilityHint="Vuelve al panel del familiar"
+          onPress={alRegresar}
+          style={estilos.botonSecundario}
+        >
+          <Text style={estilos.textoBotonSecundario} allowFontScaling>
+            Volver
+          </Text>
+        </Pressable>
+        <Text
+          style={estilos.titulo}
+          accessibilityRole="header"
+          allowFontScaling
+          accessibilityLabel={`Alertas de ${nombreSenior}`}
+          accessibilityHint="El estado de la emergencia de este adulto mayor"
+        >
+          Alertas de {nombreSenior}
+        </Text>
+      </View>
+
+      {estadoCanal === 'conectado' ? null : (
+        <Text style={estilos.estadoSecundario} allowFontScaling accessibilityRole="text">
+          {estadoCanal === 'sinCanal'
+            ? 'Sin conexión en tiempo real. La pantalla sigue consultando al servidor.'
+            : 'Conexión en tiempo real: reconectando…'}
+        </Text>
+      )}
+
+      {estado.tipo === 'cargando' ? (
+        <Text style={estilos.estado} allowFontScaling>
+          Consultando las alertas…
+        </Text>
+      ) : null}
+
+      {estado.tipo === 'error' ? (
+        <View style={estilos.bloque}>
+          <Text style={estilos.error} allowFontScaling>
+            {estado.mensaje}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reintentar"
+            accessibilityHint="Vuelve a leer la alerta al servidor"
+            onPress={alRecargar}
+            style={estilos.botonPrimario}
+          >
+            <Text style={estilos.textoBotonPrimario} allowFontScaling>
+              Reintentar
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {estado.tipo === 'exito' ? (
+        <View style={estilos.bloque}>
+          {estado.aviso === 'alertaAtendida' ? (
+            <Text style={estilos.aviso} allowFontScaling accessibilityRole="alert">
+              Emergencia atendida
+            </Text>
+          ) : null}
+
+          {/* S1: sólo la alerta ABIERTA se muestra como emergencia. La
+          atendida del sobre ya no está abierta: el estado es «sin
+          emergencia», que la lectura del servidor confirma. */}
+          {estado.alerta !== null && estado.alerta.status === 'ACTIVE' ? (
+            <View style={estilos.tarjeta}>
+              <Text style={estilos.tituloTarjeta} allowFontScaling accessibilityRole="header">
+                Emergencia activa
+              </Text>
+              <Text style={estilos.hora} allowFontScaling>
+                {`Activada el ${instanteDeLaAlerta(estado.alerta.activatedAt, zonaDelPerfil)}`}
+              </Text>
+              {estado.alerta.location === undefined ? null : (
+                <Text style={estilos.coordenadas} allowFontScaling>
+                  {`Ubicación: ${coordenadasDeLaAlerta(estado.alerta.location)}`}
+                </Text>
+              )}
+              {/* S4: el botón manda el POST SIN cuerpo — el gancho se
+              ocupa; el sobre que vuelva decide lo que se muestra. */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Atendida"
+                accessibilityHint="Le dice al servidor que la emergencia ya está atendida"
+                onPress={alAtender}
+                style={estilos.botonAtendida}
+              >
+                <Text style={estilos.textoBotonPrimario} allowFontScaling>
+                  Atendida
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Text style={estilos.sinEmergencia} allowFontScaling accessibilityRole="text">
+              Sin emergencia
+            </Text>
+          )}
+
+          {/* D3: el canal acelera, no reemplaza la lectura — el familiar
+          puede pedirle al servidor la abierta cuando quiera. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Actualizar"
+            accessibilityHint="Vuelve a pedirle al servidor la alerta abierta"
+            onPress={alRecargar}
+            style={estilos.botonSecundario}
+          >
+            <Text style={estilos.textoBotonSecundario} allowFontScaling>
+              Actualizar
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  pantalla: {
+    flex: 1,
+    backgroundColor: colores.fondo,
+    paddingHorizontal: espaciado.lg,
+    paddingVertical: espaciado.lg,
+    gap: espaciado.md,
+  },
+  encabezado: {
+    gap: espaciado.sm,
+  },
+  titulo: {
+    fontSize: tipografia.titulo,
+    lineHeight: tipografia.titulo * tipografia.interlineado,
+    color: colores.tinta,
+    fontWeight: '700',
+  },
+  bloque: {
+    gap: espaciado.md,
+  },
+  estado: {
+    fontSize: tipografia.cuerpo,
+    lineHeight: tipografia.cuerpo * tipografia.interlineado,
+    color: colores.tinta,
+  },
+  estadoSecundario: {
+    fontSize: tipografia.cuerpoSecundario,
+    lineHeight: tipografia.cuerpoSecundario * tipografia.interlineado,
+    color: colores.tintaSecundaria,
+  },
+  aviso: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.exito,
+  },
+  error: {
+    fontSize: tipografia.cuerpo,
+    lineHeight: tipografia.cuerpo * tipografia.interlineado,
+    color: colores.aviso,
+  },
+  sinEmergencia: {
+    fontSize: tipografia.cuerpo,
+    lineHeight: tipografia.cuerpo * tipografia.interlineado,
+    color: colores.exito,
+    fontWeight: '600',
+  },
+  tarjeta: {
+    backgroundColor: colores.superficie,
+    borderColor: colores.aviso,
+    borderWidth: 1,
+    borderRadius: radio.chico,
+    padding: espaciado.lg,
+    gap: espaciado.sm,
+  },
+  tituloTarjeta: {
+    fontSize: tipografia.cuerpo,
+    color: colores.tinta,
+    fontWeight: '700',
+  },
+  hora: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.tintaSecundaria,
+  },
+  coordenadas: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.tintaSecundaria,
+  },
+  // El botón grande del «Atendida»: 72 de alto, no el mínimo táctil.
+  botonAtendida: {
+    minHeight: toque.tarjeta,
+    minWidth: toque.minimo,
+    borderRadius: radio.chico,
+    backgroundColor: colores.info,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: espaciado.lg,
+  },
+  botonPrimario: {
+    minHeight: toque.minimo,
+    minWidth: toque.minimo,
+    borderRadius: radio.chico,
+    backgroundColor: colores.info,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: espaciado.lg,
+  },
+  textoBotonPrimario: {
+    fontSize: tipografia.cuerpo,
+    color: colores.superficie,
+    fontWeight: '600',
+  },
+  botonSecundario: {
+    minHeight: toque.minimo,
+    minWidth: toque.minimo,
+    borderRadius: radio.chico,
+    borderColor: colores.linea,
+    borderWidth: 1,
+    backgroundColor: colores.superficie,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: espaciado.md,
+  },
+  textoBotonSecundario: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.tinta,
+  },
+});

@@ -41,6 +41,11 @@ export interface PropsPanelFamiliar {
    */
   alVerBitacora?(perfil: PerfilSenior): void;
   /**
+   * P22 · HU-026: abrir el centro de alertas SOS de este perfil — la alerta
+   * abierta, su hora y su ubicación, con la acción de atenderla.
+   */
+  alAbrirAlertas?(perfil: PerfilSenior): void;
+  /**
    * P9 · HU-012: entrada a la desvinculación del DISPOSITIVO del perfil
    * (RF-9.1/9.2). Sólo se ofrece para un perfil ya `LINKED`: un perfil
    * `PENDING` no tiene teléfono reclamado que quitar y se le dibuja... nada.
@@ -58,6 +63,7 @@ export function PantallaPanelFamiliar({
   alDesvincularDispositivo,
   alAbrirRutina,
   alVerBitacora,
+  alAbrirAlertas,
 }: PropsPanelFamiliar): ReactElement | null {
   if (estado.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador va al login.
@@ -94,6 +100,7 @@ export function PantallaPanelFamiliar({
               {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
               {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
               {...(alVerBitacora === undefined ? {} : { alVerBitacora })}
+              {...(alAbrirAlertas === undefined ? {} : { alAbrirAlertas })}
             />
           ))}
           <Pressable
@@ -180,6 +187,7 @@ function Tarjeta({
   alDesvincularDispositivo,
   alAbrirRutina,
   alVerBitacora,
+  alAbrirAlertas,
 }: {
   perfil: PerfilSenior;
   alRefrescarPerfil(id: string): void;
@@ -189,6 +197,8 @@ function Tarjeta({
   alAbrirRutina?(perfil: PerfilSenior): void;
   /** P20: abrir la bitácora del día de este perfil (HU-021/HU-022). */
   alVerBitacora?(perfil: PerfilSenior): void;
+  /** P22: abrir el centro de alertas SOS de este perfil (HU-026). */
+  alAbrirAlertas?(perfil: PerfilSenior): void;
   alDesvincularDispositivo?(perfil: PerfilSenior): void;
 }): ReactElement {
   const pendiente = perfil.linkStatus !== 'LINKED';
@@ -266,6 +276,19 @@ function Tarjeta({
         >
           <Text style={estilos.textoChico} allowFontScaling>
             Bitácora
+          </Text>
+        </Pressable>
+      ) : null}
+      {alAbrirAlertas !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Alertas de ${perfil.fullName}`}
+          accessibilityHint="Abre la alerta SOS de este adulto mayor, con la acción de atenderla"
+          onPress={() => alAbrirAlertas(perfil)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Alertas
           </Text>
         </Pressable>
       ) : null}

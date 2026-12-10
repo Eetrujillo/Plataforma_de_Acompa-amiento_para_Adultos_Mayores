@@ -47,7 +47,18 @@ jest.mock('../composicion', () => {
   // P8: la red de cuidadores sale del mismo cliente doble; la fábrica de
   // auth no la provee porque le pertenece al slice de perfiles.
   const { crearRed } = require('../../perfiles/datos/redApi');
-  return Object.assign(doble, { RED: crearRed(doble.__dobles.memoria.cliente) });
+  const { crearSos } = require('../../sos/datos/sosApi');
+  return Object.assign(doble, {
+    RED: crearRed(doble.__dobles.memoria.cliente),
+    // P22: el centro de alertas sale del mismo cliente doble, y el canal
+    // realtime es un puerto que no abre nada si nadie se suscribe.
+    SOS: crearSos(doble.__dobles.memoria.cliente),
+    REALTIME: {
+      suscribirAlSos: () => () => {},
+      suscribirAlDispositivo: () => () => {},
+      suscribirAlCanal: () => () => {},
+    },
+  });
 });
 
 interface Dobles {

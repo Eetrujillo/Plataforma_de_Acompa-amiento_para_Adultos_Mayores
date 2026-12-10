@@ -18,7 +18,7 @@ import {
   leerSesion,
 } from './composicion';
 import { FlujoPanelFamiliar } from './FlujoPanelFamiliar';
-import { ACTIVIDADES, BITACORA } from './composicion';
+import { ACTIVIDADES, BITACORA, REALTIME, SOS } from './composicion';
 import { FlujoQrVinculacion } from './FlujoQrVinculacion';
 import type { PerfilSenior } from '../perfiles/datos/puertoPerfiles';
 import { PantallaLoginFamiliar } from '../auth/ui/PantallaLoginFamiliar';
@@ -119,6 +119,10 @@ export function RaizFamiliar(): ReactElement {
           red={RED}
           actividades={ACTIVIDADES}
           bitacora={BITACORA}
+          // P22: el centro de alertas lee por HTTP y escucha el canal con
+          // la MISMA sesión del cuidador (S3).
+          sos={SOS}
+          realtime={REALTIME}
           // P19 · S2: el id de la sesión es el que se cruza contra la red
           // del perfil para saber si esta sesión es el OWNER.
           usuario={arranque.sesion.usuario}

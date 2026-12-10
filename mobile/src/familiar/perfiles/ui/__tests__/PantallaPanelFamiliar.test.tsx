@@ -244,3 +244,26 @@ describe('la entrada a la bitácora (P20 · HU-021/HU-022)', () => {
     expect(screen.queryByRole('button', { name: /Bitácora/ })).toBeNull();
   });
 });
+
+describe('la entrada al centro de alertas (P22 · HU-026)', () => {
+  it('cada tarjeta ofrece las alertas del perfil, y el toque avisa con ESE perfil', () => {
+    const alAbrirAlertas = jest.fn();
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [ROSA] })}
+        alAbrirAlertas={alAbrirAlertas}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: `Alertas de ${ROSA.fullName}` }));
+
+    expect(alAbrirAlertas).toHaveBeenCalledTimes(1);
+    expect(alAbrirAlertas).toHaveBeenCalledWith(ROSA);
+  });
+
+  it('sin la prop no aparece el control: el panel no promete lo que no cablea', () => {
+    render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.queryByRole('button', { name: /Alertas de/ })).toBeNull();
+  });
+});

@@ -7,6 +7,8 @@ import { crearRed } from '../../perfiles/datos/redApi';
 import { crearActividades } from '../../actividades/datos/actividadesApi';
 import { crearBitacora } from '../../../compartido/bitacora/bitacoraApi';
 import type { PerfilSenior, PuertoPerfiles } from '../../perfiles/datos/puertoPerfiles';
+import type { PuertoRealtime } from '../../../compartido/realtime/puertoRealtime';
+import { crearSos } from '../../sos/datos/sosApi';
 import { FlujoPanelFamiliar, type PropsFlujoPanelFamiliar } from '../FlujoPanelFamiliar';
 
 /**
@@ -30,6 +32,13 @@ let puertos: PuertoPerfiles;
 let red: ReturnType<typeof crearRed>;
 let gustosActividades: ReturnType<typeof crearActividades>;
 let gustosBitacora: ReturnType<typeof crearBitacora>;
+let gustosSos: ReturnType<typeof crearSos>;
+/** El canal no se abre si nadie se suscribe: en el flujo del panel nadie lo hace. */
+const realtimeDePrueba: PuertoRealtime = {
+  suscribirAlSos: () => () => {},
+  suscribirAlDispositivo: () => () => {},
+  suscribirAlCanal: () => () => {},
+};
 
 beforeEach(() => {
   memoria = clienteMemoria();
@@ -39,10 +48,19 @@ beforeEach(() => {
   red = crearRed(memoria.cliente);
   gustosActividades = crearActividades(memoria.cliente);
   gustosBitacora = crearBitacora(memoria.cliente);
+  gustosSos = crearSos(memoria.cliente);
 });
 
 function props(): PropsFlujoPanelFamiliar {
-  return { perfiles: puertos, red, actividades: gustosActividades, bitacora: gustosBitacora, alSesionVencida };
+  return {
+    perfiles: puertos,
+    red,
+    actividades: gustosActividades,
+    bitacora: gustosBitacora,
+    sos: gustosSos,
+    realtime: realtimeDePrueba,
+    alSesionVencida,
+  };
 }
 
 function listarPedidos(): number {
