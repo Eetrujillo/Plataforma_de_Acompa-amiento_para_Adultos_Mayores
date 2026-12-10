@@ -10,7 +10,12 @@
 /** S12: falta `seniorId` o no tiene forma de id de Mongo. */
 export const SENIOR_ID_REQUIRED_MESSAGE = 'Falta el perfil del adulto mayor para generar el QR';
 
-/** S3/S18: el perfil ya figura vinculado (o no consta su vínculo). */
+/**
+ * S3/S18: el documento anterior a HU-005 sin `linkStatus`, un estado
+ * desconocido — es el único 409 de la emisión que queda (S1): un perfil
+ * LINKED emite normalmente y el mensaje sobrevive en el canje, en el 409 del
+ * replay de recuperación fuera de la ventana.
+ */
 export const SENIOR_ALREADY_LINKED_MESSAGE = 'El perfil ya está vinculado a un dispositivo';
 
 /** S4/S13: no hay imagen, no hay credencial. */

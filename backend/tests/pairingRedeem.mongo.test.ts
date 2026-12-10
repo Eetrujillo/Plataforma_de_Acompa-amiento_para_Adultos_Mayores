@@ -3,8 +3,9 @@
  *
  * Cubre: `findByTokenHash` + `claimUnused` (escritura condicional de un solo
  * uso, S8/S16), el escritor del vínculo con la evidencia de D4 en la misma
- * escritura (D7), el bloqueo por perfil con la forma del login (D8) y el lector
- * del canje con los campos de la respuesta S13 (D11/D6).
+ * escritura (D7), el bloqueo por perfil con la forma del login (D8), el lector
+ * del canje con los campos de la respuesta S13 (D11/D6) y la adopción del
+ * teléfono nuevo sobre un perfil LINKED con los adaptadores reales (S2).
  *
  * Misma disciplina del resto de los pines: sin `MONGO_URL` se saltea, se niega
  * a correr contra una base que no empiece con `chk-`, y usa una base propia del
@@ -532,4 +533,67 @@ mongoTest('D15: el replay del canje con los adaptadores reales responde 201 y no
     tokenSnapshot, 'ni un nuevo usedAt en el token');
   assert.equal(JSON.stringify(await UserModel.findById(SENIOR_ID).lean()),
     userSnapshot, 'ni evidencia nueva ni contador movido en el perfil');
+});
+
+// ─── S2: la adopción del teléfono nuevo, con los adaptadores reales ────────
+
+mongoTest('S2: el canje sobre un perfil LINKED adopta el teléfono nuevo y mata el JWT viejo en el acto', async () => {
+  await clean();
+  let now = new Date(NOW.getTime());
+  const raw = 'a'.repeat(43);
+  const hash = hashPairingToken(raw);
+  const repo = createMongoosePairingTokenRepository();
+  const useCase = new RedeemPairingToken({
+    tokenRepository: repo,
+    seniorReader: createMongoosePairingSeniorReader(createMongooseSeniorRepository()),
+    seniorWriter: createMongooseRedeemSeniorWriter(),
+    lockout: createMongoosePairingLockout(),
+    sessionToken: new JwtTokenService('secreto-de-los-pines-de-mongo', '7d'),
+    ipThrottle: new LoginIpThrottle({ now: () => now }, { max: 20, windowMs: 15 * 60_000 }),
+    lockoutConfig: { maxAttempts: 5, lockMs: 15 * 60_000 },
+    recoveryMs: 15 * 60_000,
+    clock: { now: () => now },
+    termsVersion: '1.0-test',
+  });
+  await repo.create({ seniorId: SENIOR_ID, caregiverId: CAREGIVER_ID, tokenHash: hash,
+    expiresAt: new Date(NOW.getTime() + 24 * 60 * 60_000) });
+  await seedSenior({ seniorId: SENIOR_ID, caregiverId: CAREGIVER_ID });
+  // El teléfono viejo ya vinculó: LINKED con `sv: 2` y su evidencia intacta.
+  await UserModel.updateOne(
+    { _id: new Types.ObjectId(SENIOR_ID) },
+    { $set: { linkStatus: 'LINKED', sessionVersion: 2, acceptedTermsAt: NOW, termsVersion: '1.0-test' } },
+  );
+  const redeem = () => useCase.execute({ token: raw, acceptedTerms: true, ipAddress: '203.0.113.9' });
+
+  const result = await redeem();
+  assert.equal(result.senior.id, SENIOR_ID);
+  assert.equal(result.senior.linkStatus, 'LINKED');
+  const claims = jwt.verify(result.token, 'secreto-de-los-pines-de-mongo') as Record<string, unknown>;
+
+  const doc = await UserModel.findById(SENIOR_ID).lean<Record<string, unknown>>();
+  assert.ok(doc !== null);
+  // El perfil sigue vinculado y la versión subió exactamente uno.
+  assert.equal(doc['linkStatus'], 'LINKED');
+  assert.equal(doc['sessionVersion'], 3);
+  // El guard de sesión compara `user.sessionVersion ?? 0` contra el claim
+  // `sv`: el JWT viejo (`sv: 2`) ya no coincide con el documento (3) — el
+  // teléfono viejo muere EN el canje del nuevo, no en la emisión.
+  assert.equal(claims['sv'], 3);
+  assert.notEqual(claims['sv'], 2);
+  // El token quedó quemado y la evidencia del vínculo previo sigue intacta:
+  // la adopción no re-escribe el consentimiento.
+  const tokenDoc = await PairingTokenModel.findOne({ tokenHash: hash }).lean<Record<string, unknown>>();
+  assert.ok(tokenDoc !== null && tokenDoc['usedAt'] !== null);
+  assert.equal((doc['acceptedTermsAt'] as Date).getTime(), NOW.getTime());
+  assert.equal(doc['termsVersion'], '1.0-test');
+
+  // D15.3 después de la adopción: el replay dentro de la ventana re-firma con
+  // la versión YA subida y no escribe nada.
+  const userSnapshot = JSON.stringify(doc);
+  now = new Date(now.getTime() + 60_000);
+  const replay = await redeem();
+  const replayClaims = jwt.verify(replay.token, 'secreto-de-los-pines-de-mongo') as Record<string, unknown>;
+  assert.equal(replayClaims['sv'], 3, 'el replay re-firma con la versión vigente');
+  assert.equal(JSON.stringify(await UserModel.findById(SENIOR_ID).lean()), userSnapshot,
+    'el replay no mueve la versión ni la evidencia');
 });

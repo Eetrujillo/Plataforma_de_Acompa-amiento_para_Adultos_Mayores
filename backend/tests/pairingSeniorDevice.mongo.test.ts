@@ -207,6 +207,64 @@ mongoTest('S13/D12: un documento legacy sin linkStatus se desvincula', async () 
   assert.equal(afterDoc?.['sessionVersion'], 1);
 });
 
+// S2 — la adopción del teléfono nuevo: LINKED sigue LINKED y sólo sube la
+// versión, en la MISMA escritura condicional que la desvinculación.
+mongoTest('S2: adoptDevice deja LINKED, sube sessionVersion +1 exacto y no toca nada más', async () => {
+  await clean();
+  const seniorId = '507f1f77bcf86cd799439066';
+  await seedProfile({ seniorId, linkStatus: 'LINKED', sessionVersion: 3 });
+  const before = await rawDoc(seniorId);
+
+  const outcome = await adapter().adoptDevice({ seniorId });
+
+  assert.equal(outcome, true);
+  const afterDoc = await rawDoc(seniorId);
+  assert.ok(afterDoc !== null);
+  // El vínculo no se desarma: el perfil sigue vinculado para el adulto mayor.
+  assert.equal(afterDoc['linkStatus'], 'LINKED');
+  // Sube exactamente uno: el `sv` viejo del teléfono deja de coincidir.
+  assert.equal(afterDoc['sessionVersion'], 4);
+
+  // S10/S17: sólo `sessionVersion` se movió — la evidencia de la Ley 1581 y
+  // la ficha quedan idénticas; la adopción no re-escribe el consentimiento.
+  assert.ok(before !== null);
+  const expected = { ...before, sessionVersion: 4 };
+  assert.deepEqual(without(afterDoc, 'updatedAt'), without(expected, 'updatedAt'));
+  assert.deepEqual(afterDoc['acceptedTermsAt'], NOW);
+  assert.equal(afterDoc['termsVersion'], TERMS_VERSION);
+});
+
+mongoTest('S2/S8: adoptDevice sobre un perfil PENDING no matchea y no escribe nada', async () => {
+  await clean();
+  const seniorId = '507f1f77bcf86cd799439077';
+  await seedProfile({ seniorId, linkStatus: 'PENDING', sessionVersion: 5 });
+  const before = await rawDoc(seniorId);
+
+  const outcome = await adapter().adoptDevice({ seniorId });
+
+  assert.equal(outcome, false, 'el filtro LINKED no matchea un perfil pendiente');
+  const afterDoc = await rawDoc(seniorId);
+  // El filtro condicional no matcheó: ni siquiera el `updatedAt` se movió.
+  assert.deepEqual(afterDoc, before);
+});
+
+mongoTest('S2: un sessionVersion en null adopta subiendo a 1 — el sv: 0 del teléfono viejo muere', async () => {
+  await clean();
+  const seniorId = '507f1f77bcf86cd799439088';
+  await seedProfile({ seniorId, linkStatus: 'LINKED' });
+  const before = await rawDoc(seniorId);
+  assert.equal(before?.['sessionVersion'], null, 'el default del alta es null');
+
+  const outcome = await adapter().adoptDevice({ seniorId });
+
+  assert.equal(outcome, true);
+  const afterDoc = await rawDoc(seniorId);
+  assert.equal(afterDoc?.['linkStatus'], 'LINKED');
+  // `null` se lee como 0 (la lectura de HU-004 y del guard de sesión): el JWT
+  // que el canje firmó con `sv: 0` para este perfil queda invalidado.
+  assert.equal(afterDoc?.['sessionVersion'], 1);
+});
+
 // S2/S8 — el ciclo completo del MISMO adaptador: canje y desvinculación.
 mongoTest('S2: el adaptador sigue vinculando y desvinculando sobre el mismo documento', async () => {
   await clean();

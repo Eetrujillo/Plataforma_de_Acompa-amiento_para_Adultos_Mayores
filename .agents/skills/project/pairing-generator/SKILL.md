@@ -39,7 +39,10 @@ El token es la credencial con la que el teléfono del adulto mayor reclama un pe
   emite (`400 SENIOR_ID_REQUIRED`).
 - Perfil de otro familiar, inexistente o con rol `CAREGIVER` ⇒ `404 SENIOR_NOT_FOUND`. Un 403
   confirmaría que el id existe.
-- Perfil ya vinculado ⇒ `409 SENIOR_ALREADY_LINKED`. Un documento sin `linkStatus` cuenta como
+- Un documento sin `linkStatus` (anterior a HU-005) ⇒ `409 SENIOR_ALREADY_LINKED`: falla cerrado.
+  Un perfil **ya vinculado sí puede emitir**: el QR nuevo reemplaza al anterior y el teléfono viejo
+  muere cuando el nuevo canjea, no al emitir (decisión del dueño; `docs/pairing-api.md`). Lo que
+  antes decía
   vinculado: es anterior a HU-007 y se creó por el canje. La ausencia hay que preguntarla sobre el
   BSON (`$exists`), porque el esquema hidrata el campo con su default `PENDING` y taparía el caso:
   eso lo hace `infrastructure/MongoosePairingSeniorReader.ts`.

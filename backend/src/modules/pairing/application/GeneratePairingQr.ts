@@ -42,10 +42,16 @@ export interface GeneratePairingQrCommand {
 }
 
 /**
- * S1: genera un QR de un solo uso con 24 horas de vigencia (S14), sólo para
- * perfiles pendientes (S3/S18) y del familiar de la sesión (S8). Un fallo del
- * codificador no toca la base (S13); un fallo de la escritura deja el QR
- * anterior ya inválido (S15, falla cerrado). Emitir es además el escape
+ * S1: genera un QR de un solo uso con 24 horas de vigencia (S14), para el
+ * perfil del familiar de la sesión (S8). Desde la revinculación del teléfono
+ * (S1) el perfil NO tiene que estar pendiente: emitir sobre vinculado es el
+ * camino del adulto mayor que extravía o cambia de teléfono — el familiar pide
+ * el QR nuevo y el teléfono viejo sigue funcionando hasta que el nuevo canjea
+ * (el punto del cambio es el canje, no acá). Sí sigue el 409 del documento
+ * anterior a HU-005 sin `linkStatus` (S18): es un estado desconocido y entregar
+ * una credencial sobre él sería el fallo cerrado que la lectura ya previene.
+ * Un fallo del codificador no toca la base (S13); un fallo de la escritura deja
+ * el QR anterior ya inválido (S15, falla cerrado). Emitir es además el escape
  * documentado del bloqueo de canje (D14.1): el mismo flujo de emisión
  * reinicia la racha y el `lockedUntil` del perfil, y lo hace DESPUÉS de
  * codificar el QR, así que un 503 no toca nada del bloqueo.
@@ -93,8 +99,10 @@ export class GeneratePairingQr {
       command.caregiverId,
     );
     if (senior === null) throw seniorNotFoundError();
-    // S3/S18: vinculado, o anterior a HU-005 sin `linkStatus`, → 409.
-    if (senior.linkStatus !== 'PENDING') {
+    // S18: el documento anterior a HU-005 sin `linkStatus` es un estado
+    // desconocido → 409. Un perfil LINKED emite normalmente (S1): el cambio de
+    // dispositivo lo decide el canje, no la emisión.
+    if (senior.linkStatus === null) {
       throw new AppError(409, 'SENIOR_ALREADY_LINKED', SENIOR_ALREADY_LINKED_MESSAGE);
     }
     // 2. Se genera el token…
