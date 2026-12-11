@@ -70,10 +70,11 @@ Los perfiles con varios familiares son **datos de prueba**, dijo el dueño. Por 
   para el código: se deja lo que hay y la regla de un solo Familiar rige **de aquí en adelante**.
 - Nada de este trabajo toca `seniorlinks` existentes: sólo cambia lo que se permite **crear**.
 
-## Tasks (a confirmar la decisión)
+## Tasks
 
-| ID | Specs | Tarea |
-| --- | --- | --- |
+| ID | Specs | Tarea | Ruta | Commit |
+| --- | --- | --- | --- | --- |
+| T1 | S3, S8, S9 | Backend: el vínculo cuidador↔familiar (`GET/POST/DELETE` de la red del familiar y su QR propio) | worker | `feat(network): the familiar gets his own linking QR and caregiver network` (`595e9f5`, montaje `ccd6a22`, contrato `f16ae49`) |
 | T1 | S3, S8, S9 | Backend: el vínculo cuidador↔familiar (`GET/POST/DELETE` de la red del familiar y su QR propio) |
 | T2 | S4, S5, S6, S8 | Backend: asignaciones cuidador×adulto mayor, la regla de transición al desasignar y el interruptor de confianza por asignación |
 | T3 | S1, S2, S7 | Cliente: los dos espacios del panel, la aprobación sólo del familiar y el gating por relación |
