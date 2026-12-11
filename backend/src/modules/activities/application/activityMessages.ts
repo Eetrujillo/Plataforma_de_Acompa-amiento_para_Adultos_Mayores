@@ -17,6 +17,14 @@ export const INVALID_SCHEDULED_AT_MESSAGE =
 /** S15: un campo que esta HU no define se rechaza; el mensaje no nombra cuál. */
 export const INVALID_BODY_MESSAGE = 'El cuerpo del pedido no tiene el formato esperado';
 
+/**
+ * T2/S8: la rama defensiva de la creación para una relación `SENIOR_SELF`.
+ * Por HTTP es inalcanzable — el guard de la ruta exige la sesión `CAREGIVER`
+ * —, así que el texto no está en el contrato: la regla es que el adulto mayor
+ * no crea actividades para nadie (S7) y la respuesta no se hereda.
+ */
+export const FORBIDDEN_MESSAGE = 'La ruta no está disponible para el rol de la sesión';
+
 /** S10: la advertencia de la fecha pasada, la única de HU-013. */
 export const SCHEDULED_IN_PAST_MESSAGE = 'La fecha y hora agendadas ya pasaron';
 

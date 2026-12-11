@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CreateActivity } from '../src/modules/activities/application/CreateActivity.ts';
+import { caregiverActorFromAccessible } from './support/activityFakes.ts';
 import type {
   AccessibleSenior,
   AccessibleSeniorPort,
@@ -82,6 +83,11 @@ class Repo implements ActivityRepositoryPort {
   async writeCompletion(): Promise<ActivityRecord | null> {
     return null;
   }
+  // T2/S5: este fixture no mueve autorías; la transición se pinea en
+  // `caregiverAssignmentsApi.test.ts` (HTTP) y en el pin de Mongo.
+  async reassignPendingAuthorship(): Promise<number> {
+    return 0;
+  }
 }
 
 function port(tz: string, canonicalId = SENIOR_ID): AccessibleSeniorPort & { calls: string[] } {
@@ -107,7 +113,7 @@ test('SONDA S10: el reloj se lee UNA vez (un segundo read revienta)', async () =
   const repo = new Repo();
   const useCase = new CreateActivity({
     activities: repo,
-    accessibleSeniors: port('America/Bogota'),
+    seniorActors: caregiverActorFromAccessible(port('America/Bogota')),
     clock,
     newSeriesId: () => 'x'.repeat(24),
   });
@@ -124,7 +130,7 @@ test('SONDA S10: el reloj se lee UNA vez (un segundo read revienta)', async () =
   reads = 0;
   const pasado = new CreateActivity({
     activities: repo,
-    accessibleSeniors: port('America/Bogota'),
+    seniorActors: caregiverActorFromAccessible(port('America/Bogota')),
     clock: {
       now(): Date {
         reads += 1;
@@ -235,7 +241,7 @@ test('SONDA S13/S14: la fábrica no copia campos del pedido y usa el id canónic
   const repo = new Repo();
   const useCase = new CreateActivity({
     activities: repo,
-    accessibleSeniors: port('Europe/Madrid', 'CANONICAL-SENIOR-ID'),
+    seniorActors: caregiverActorFromAccessible(port('Europe/Madrid', 'CANONICAL-SENIOR-ID')),
     clock: { now: () => now },
     newSeriesId: () => 'x'.repeat(24),
   });
@@ -253,7 +259,7 @@ test('SONDA S15: prototipo en el cuerpo no cuela un campo', async () => {
   const repo = new Repo();
   const useCase = new CreateActivity({
     activities: repo,
-    accessibleSeniors: port('America/Bogota'),
+    seniorActors: caregiverActorFromAccessible(port('America/Bogota')),
     clock: { now: () => new Date('2026-01-01T00:00:00.000Z') },
     newSeriesId: () => 'x'.repeat(24),
   });

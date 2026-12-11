@@ -27,6 +27,7 @@ import {
 } from '../src/modules/activities/application/activityMessages.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../src/modules/seniors/application/loadAccessibleSenior.ts';
 import {
+  caregiverActorFromAccessible,
   InMemoryAccessibleSenior,
   InMemoryActivityRepository,
   ManualClock,
@@ -58,7 +59,14 @@ function seeded(timezone = 'America/Bogota'): {
   accessibleSeniors.seed(SENIOR_ID, OWNER_ID, timezone);
   const activities = new InMemoryActivityRepository();
   const clock = new ManualClock(NOW);
-  const useCase = new CreateActivity({ activities, accessibleSeniors, clock, newSeriesId: () => 'x'.repeat(24) });
+  const useCase = new CreateActivity({
+    activities,
+    // T2/S8: la creación pregunta por la RELACIÓN; el doble delega en el
+    // mismo doble de vínculos sembrado y responde `CAREGIVER`.
+    seniorActors: caregiverActorFromAccessible(accessibleSeniors),
+    clock,
+    newSeriesId: () => 'x'.repeat(24),
+  });
   return { accessibleSeniors, activities, clock, useCase };
 }
 
@@ -371,7 +379,7 @@ function seededWithSeriesId(newSeriesId: () => string): ReturnType<typeof seeded
     ...deps,
     useCase: new CreateActivity({
       activities: deps.activities,
-      accessibleSeniors: deps.accessibleSeniors,
+      seniorActors: caregiverActorFromAccessible(deps.accessibleSeniors),
       clock: deps.clock,
       newSeriesId,
     }),

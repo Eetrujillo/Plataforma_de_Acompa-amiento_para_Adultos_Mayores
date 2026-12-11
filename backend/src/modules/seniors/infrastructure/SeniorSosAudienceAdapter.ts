@@ -10,10 +10,16 @@
  */
 import type { SeniorRepositoryPort } from '../application/SeniorRepositoryPort.ts';
 import { isObjectIdHex } from '../domain/seniorLink.ts';
+import type { CaregiverAssignmentLookupPort } from '../application/CaregiverAssignmentLookupPort.ts';
 import type { SeniorSosAudiencePort } from '../../sos/application/SeniorSosAudiencePort.ts';
 
 export function createSeniorSosAudienceAdapter(
   seniorRepository: SeniorRepositoryPort,
+  // T2/S8: la audiencia del canal también incluye a los CUIDADORES ASIGNADOS
+  // (S8: las lecturas del SOS pasan, y el canal entrega a quien puede ver la
+  // alerta). La asignación vive en el slice network, así que entra por el
+  // puerto de lectura que este slice declara.
+  assignments: CaregiverAssignmentLookupPort,
 ): SeniorSosAudiencePort {
   return {
     async listAudience(seniorId: string): Promise<string[]> {
@@ -21,7 +27,11 @@ export function createSeniorSosAudienceAdapter(
       // igual que la lectura del perfil es `404` sin consultar la base.
       if (!isObjectIdHex(seniorId)) return [];
       const caregivers = await seniorRepository.listCaregiversOfSenior(seniorId);
-      return [seniorId, ...caregivers.map((caregiver) => caregiver.id)];
+      // T2/S8: los cuidadores asignados entran en la misma sala, después de
+      // los familiares vinculados. Un id que no resuelve nombre no cambia la
+      // audiencia: el canal filtra por sesiones reales, no por este listado.
+      const assigned = await assignments.listActiveCaregiverIdsOfSenior(seniorId);
+      return [seniorId, ...caregivers.map((caregiver) => caregiver.id), ...assigned];
     },
   };
 }

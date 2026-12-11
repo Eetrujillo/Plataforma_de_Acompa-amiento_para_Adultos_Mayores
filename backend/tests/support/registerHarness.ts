@@ -21,15 +21,17 @@ import type { PairingQrEncoderPort } from '../../src/modules/pairing/application
 import {
   InMemoryNetworkTokenRepository,
   InMemoryCaregiverNetworkRepository,
+  InMemorySeniorAssignmentRepository,
 } from './networkFakes.ts';
 import { createPairingQrEncoder, PAIRING_TOKEN_TTL_MINUTES } from '../../src/modules/pairing/index.ts';
 import { createNetworkQrEncoder } from '../../src/modules/network/index.ts';
 import { INVITATION_TOKEN_TTL_MINUTES } from '../../src/modules/seniors/domain/caregiverInvitation.ts';
 import { createAccessibleSeniorAdapter } from '../../src/modules/seniors/index.ts';
 import { createSeniorActorAdapter } from '../../src/modules/seniors/index.ts';
-import { createActivityApprovalResetAdapter } from '../../src/modules/activities/index.ts';
+import { createCaregiverAssignmentLookupAdapter } from '../../src/modules/network/index.ts';
+import { createActivityApprovalResetAdapter, createActivityAuthorshipReassignmentAdapter } from '../../src/modules/activities/index.ts';
 import { InMemoryCaregiverInvitationRepository } from './caregiverInvitationFakes.ts';
-import { InMemoryActivityRepository } from './activityFakes.ts';
+import { InMemoryActivityRepository, RecordingPublicationNotifier } from './activityFakes.ts';
 import { InMemoryLogEntryRepository } from './logbookFakes.ts';
 import { InMemorySosAlertRepository, RecordingSosNotifier } from './sosFakes.ts';
 import {
@@ -461,6 +463,14 @@ export interface Harness {
   qrEncoder: PairingQrEncoderPort;
   /** HU-011: doble del puerto de invitaciones, compartido con la app. */
   invitationRepo: InMemoryCaregiverInvitationRepository;
+  /** T1: doble de la red cuidador↔familiar, compartido con la app. */
+  networkRepo: InMemoryCaregiverNetworkRepository;
+  /** T1: doble del almacén de tokens del QR personal, compartido con la app. */
+  networkTokenRepo: InMemoryNetworkTokenRepository;
+  /** T2/S4-S6: doble de la colección de asignaciones, compartido con la app. */
+  assignmentRepo: InMemorySeniorAssignmentRepository;
+  /** T2/S6: los avisos informativos que la app grabó, en orden. */
+  activityNotices: RecordingPublicationNotifier;
   /** HU-013: doble del repositorio de actividades, compartido con la app. */
   activityRepo: InMemoryActivityRepository;
   /** HU-021: doble del repositorio de la bitácora, compartido con la app. */
@@ -505,6 +515,10 @@ export interface HarnessOptions {
   /** Rol Cuidador T1: dobles del QR personal del familiar compartidos con la app. */
   networkTokenRepository?: InMemoryNetworkTokenRepository;
   caregiverNetworkRepository?: InMemoryCaregiverNetworkRepository;
+  /** T2/S4-S6: doble de la colección de asignaciones compartido con la app. */
+  seniorAssignmentRepository?: InMemorySeniorAssignmentRepository;
+  /** T2/S6: puerto del aviso informativo compartido con la app (grava por default). */
+  activityNotices?: RecordingPublicationNotifier;
   /** HU-013: repositorio de actividades compartido con la app (contar altas). */
   activityRepository?: InMemoryActivityRepository;
   /** HU-021: repositorio de la bitácora compartido con la app (contar altas). */
@@ -596,7 +610,22 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       }
       return undefined;
     });
+  // T2/S4-S6: la colección de asignaciones con la unión de nombres que el
+  // adaptador real hace contra `users` Y contra los perfiles (los perfiles
+  // viven en el doble de seniors, no en `users`).
+  const seniorAssignmentRepository =
+    options.seniorAssignmentRepository ??
+    new InMemorySeniorAssignmentRepository((id) => {
+      for (const u of repo.users.values()) {
+        if (u.id === id) return u.fullName;
+      }
+      return seniorRepository.profiles.get(id.toLowerCase())?.fullName;
+    });
   const activityRepository = options.activityRepository ?? new InMemoryActivityRepository();
+  // T2/S5: la transición al desasignar usa el adaptador REAL sobre el doble
+  // del repositorio, como la reapertura de HU-017/S15: el HTTP pinea la regla
+  // de verdad, no una versión de juguete.
+  const assignmentActivities = createActivityAuthorshipReassignmentAdapter(activityRepository);
   // HU-021: la bitácora vive en su propia colección; su adaptador es el doble
   // en memoria del slice, acá.
   const logEntryRepository = options.logEntryRepository ?? new InMemoryLogEntryRepository();
@@ -607,6 +636,9 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
   // seniors (S5): el default del arnés grava los eventos, y un test de socket
   // inyecta el que delega en `createSosRealtime().notifier`.
   const sosNotifier = options.sosNotifier ?? new RecordingSosNotifier();
+  // T2/S6: el aviso informativo de la publicación directa grava los avisos;
+  // un test que quiera el canal real inyecta el suyo.
+  const activityNotices = options.activityNotices ?? new RecordingPublicationNotifier();
   // HU-027/S2: los puntos de seguimiento viven en su propia colección; su
   // adaptador es el doble en memoria del slice location, acá.
   const locationPointRepository =
@@ -662,6 +694,9 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       // Rol Cuidador T1: el QR personal del familiar con los mismos dobles.
       networkTokenRepository,
       caregiverNetworkRepository,
+      // T2/S4-S6: la misma instancia de la red alimenta las asignaciones.
+      seniorAssignments: seniorAssignmentRepository,
+      assignmentActivities,
       networkQrEncoder: createNetworkQrEncoder(),
       // HU-009: canje con los dobles y los límites del contrato, salvo override.
       redeemProfileReader,
@@ -712,11 +747,22 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       // dispositivo por el doble del puerto del slice device.
       deviceHeartbeats,
       accessibleSenior: createAccessibleSeniorAdapter(seniorRepository),
+      // T2/S4-S6: las asignaciones comparten la MISMA instancia `accessibleSenior`
+      // y los dobles de la red de arriba: el HTTP pinea el camino canónico.
+      // (Los tres puertos ya entran por las dependencias del slice network, en
+      // el bloque de arriba; aquí sólo se anota el aviso de S6.)
+      activityNotices,
       // HU-017/S7: la decisión usa el adaptador REAL del puerto de autoridad,
       // por el mismo motivo que el de arriba: el HTTP pinea el camino canónico
       // de quién es el cuidador de confianza (S6), no un doble que devuelve lo
       // que el test quiera.
-      seniorActor: createSeniorActorAdapter(seniorRepository),
+      // T2/S8: la autoridad por RELACIÓN resuelve la cuarta relación — el
+      // cuidador asignado — por el adaptador REAL sobre la misma colección
+      // doble que compone la app, por el mismo motivo que arriba.
+      seniorActor: createSeniorActorAdapter(
+        seniorRepository,
+        createCaregiverAssignmentLookupAdapter(seniorAssignmentRepository),
+      ),
       // HU-017/S15: la reapertura al reasignar el cuidador de confianza usa el
       // adaptador REAL sobre el doble del repositorio: así el HTTP pinea el
       // plan del dominio y no una versión de juguete.
@@ -734,6 +780,10 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     redeemWriter: redeemSeniorWriter,
     qrEncoder,
     invitationRepo: invitationRepository,
+    networkRepo: caregiverNetworkRepository,
+    networkTokenRepo: networkTokenRepository,
+    assignmentRepo: seniorAssignmentRepository,
+    activityNotices,
     activityRepo: activityRepository,
     logEntryRepo: logEntryRepository,
     sosAlertRepo: sosAlertRepository,

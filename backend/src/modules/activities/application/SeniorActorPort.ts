@@ -20,19 +20,37 @@
 import type { AccessibleSenior } from './AccessibleSeniorPort.ts';
 
 /**
- * S7/S14: las tres relaciones posibles con el perfil del path.
+ * S7/S14/T2 — las relaciones posibles con el perfil del path.
  *
  * - `SENIOR_SELF` — la sesión del adulto mayor sobre su propio perfil;
  * - `TRUSTED_CAREGIVER` — un familiar vinculado con `role: 'OWNER'` (S6);
  * - `CAREGIVER` — cualquier otro familiar vinculado, con permisos equivalentes
- *   salvo decidir (S2).
+ *   salvo decidir (S2);
+ * - `ASSIGNED_CAREGIVER` (T2/S8) — un cuidador de la red T1 que OTRO familiar
+ *   asignó al perfil (S4). La asignación es la cuarta relación y cada caso de
+ *   uso aplica SU regla: las lecturas pasan (mirar no decide), la escritura
+ *   de la bitácora y el atender un SOS pasan (S7), decidir NO (`403
+ *   NOT_TRUSTED_CAREGIVER`, el mismo código del familiar sin la etiqueta) y
+ *   la creación mira la confianza de la asignación (S6).
  */
-export type SeniorActorRelation = 'SENIOR_SELF' | 'TRUSTED_CAREGIVER' | 'CAREGIVER';
+export type SeniorActorRelation =
+  | 'SENIOR_SELF'
+  | 'TRUSTED_CAREGIVER'
+  | 'CAREGIVER'
+  | 'ASSIGNED_CAREGIVER';
 
 /** Lo que el puerto devuelve cuando el actor puede ver el perfil. */
 export interface SeniorActor extends AccessibleSenior {
   /** S7: la relación con el perfil, para que el caso de uso decida qué permite. */
   readonly relation: SeniorActorRelation;
+  /**
+   * T2/S6: la confianza de la asignación — sólo tiene sentido (y puede ser
+   * `true`) con la relación `ASSIGNED_CAREGIVER`; en las demás queda
+   * `undefined` y nadie la consulta. Con ella encendida, las actividades que
+   * el cuidador crea en ESE perfil se publican directo (`APPROVED`) y el
+   * familiar recibe un aviso informativo.
+   */
+  readonly trustedAssignment?: boolean;
 }
 
 /** El actor tal como llega de la sesión: id y rol, nunca del cuerpo. */

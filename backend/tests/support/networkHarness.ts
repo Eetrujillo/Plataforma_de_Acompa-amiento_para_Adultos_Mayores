@@ -30,6 +30,8 @@ import {
   CapturingNetworkQrEncoder,
   InMemoryCaregiverNetworkRepository,
   InMemoryNetworkTokenRepository,
+  InMemorySeniorAssignmentRepository,
+  RecordingPendingActivityReassignment,
 } from './networkFakes.ts';
 
 export interface NetworkHarness {
@@ -108,6 +110,11 @@ export function makeNetworkHarness(options: NetworkHarnessOptions = {}): Network
     buildNetworkRouter({
       networkTokenRepository: networkTokenRepo,
       caregiverNetworkRepository: networkRepo,
+      // T2: la desvinculación (S9) cae asignaciones; en este arnés chico no
+      // hay asignaciones ni slice activities, así que los dos puertos nuevos
+      // son dobles vacíos que graban lo que les llega.
+      seniorAssignments: new InMemorySeniorAssignmentRepository(nameResolver(repo)),
+      assignmentActivities: new RecordingPendingActivityReassignment(),
       networkQrEncoder: qrEncoder,
       clock: () => clock.now,
       networkQrTtlMinutes,

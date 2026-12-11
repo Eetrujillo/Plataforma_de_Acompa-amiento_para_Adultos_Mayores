@@ -10,6 +10,18 @@ import type {
   NetworkMemberSummary,
 } from '../../src/modules/network/application/CaregiverNetworkRepositoryPort.ts';
 import type {
+  CaregiverAssignmentRepositoryPort,
+  SeniorAssignmentOutcome,
+  SeniorAssignmentTrustOutcome,
+} from '../../src/modules/network/application/SeniorAssignmentRepositoryPort.ts';
+import type {
+  AssignedSeniorSummary,
+  SeniorAssignmentActiveRecord,
+  SeniorAssignmentInput,
+  SeniorAssignmentMemberSummary,
+} from '../../src/modules/network/domain/seniorAssignment.ts';
+import type { PendingActivityReassignmentPort } from '../../src/modules/network/application/PendingActivityReassignmentPort.ts';
+import type {
   NetworkTokenRecord,
   NetworkTokenRepositoryPort,
   NetworkTokenWrite,
@@ -252,5 +264,294 @@ export class CapturingNetworkQrEncoder implements NetworkQrEncoderPort {
     }
     this.payloads.push(payload);
     return `data:image/png;base64,${Buffer.from(payload).toString('base64')}`;
+  }
+}
+
+/** Estado de una asignación, como el documento de Mongo lo guarda. */
+interface FakeAssignment {
+  seniorId: string;
+  caregiverId: string;
+  assignedBy: string;
+  trusted: boolean;
+  status: 'ACTIVE' | 'REMOVED';
+  assignedAt: Date;
+  removedAt: Date | null;
+}
+
+/**
+ * Doble del repositorio de asignaciones (T2/S4-S6). Misma disciplina del fake
+ * de la red T1: `resolveName` es la unión con `users`/perfiles que en
+ * producción hace el adaptador Mongoose, y los contadores exponen las
+ * escrituras condicionales para los pines de idempotencia.
+ */
+export class InMemorySeniorAssignmentRepository implements CaregiverAssignmentRepositoryPort {
+  readonly assignments: FakeAssignment[] = [];
+  assignCalls: SeniorAssignmentInput[] = [];
+  assignWrites = 0;
+  unassignCalls = 0;
+  unassignWrites = 0;
+  trustCalls = 0;
+  trustWrites = 0;
+  dropCalls: { familiarId: string; caregiverId: string; removedAt: Date }[] = [];
+
+  private readonly resolveName: (id: string) => string | undefined;
+
+  constructor(resolveName: (id: string) => string | undefined) {
+    this.resolveName = resolveName;
+  }
+
+  async assign(input: SeniorAssignmentInput): Promise<SeniorAssignmentOutcome> {
+    this.assignCalls.push(input);
+    const existing = this.assignments.find(
+      (candidate) =>
+        candidate.seniorId === input.seniorId &&
+        candidate.caregiverId === input.caregiverId &&
+        candidate.status === 'ACTIVE',
+    );
+    if (existing !== undefined) {
+      return {
+        outcome: 'ALREADY_ASSIGNED',
+        assignment: {
+          seniorId: existing.seniorId,
+          caregiverId: existing.caregiverId,
+          fullName: this.resolveName(existing.caregiverId) ?? '',
+          trusted: existing.trusted,
+          assignedAt: new Date(existing.assignedAt.getTime()),
+        },
+      };
+    }
+    this.assignments.push({
+      seniorId: input.seniorId,
+      caregiverId: input.caregiverId,
+      assignedBy: input.assignedBy,
+      trusted: false,
+      status: 'ACTIVE',
+      assignedAt: new Date(input.assignedAt.getTime()),
+      removedAt: null,
+    });
+    this.assignWrites += 1;
+    return {
+      outcome: 'CREATED',
+      assignment: {
+        seniorId: input.seniorId,
+        caregiverId: input.caregiverId,
+        fullName: this.resolveName(input.caregiverId) ?? '',
+        trusted: false,
+        assignedAt: new Date(input.assignedAt.getTime()),
+      },
+    };
+  }
+
+  async findActiveAssignment(
+    seniorId: string,
+    caregiverId: string,
+  ): Promise<SeniorAssignmentActiveRecord | null> {
+    const assignment = this.assignments.find(
+      (candidate) =>
+        candidate.seniorId.toLowerCase() === seniorId.toLowerCase() &&
+        candidate.caregiverId === caregiverId &&
+        candidate.status === 'ACTIVE',
+    );
+    return assignment === undefined
+      ? null
+      : {
+          seniorId: assignment.seniorId,
+          caregiverId: assignment.caregiverId,
+          assignedBy: assignment.assignedBy,
+          trusted: assignment.trusted,
+          assignedAt: new Date(assignment.assignedAt.getTime()),
+        };
+  }
+
+  async unassign(
+    seniorId: string,
+    caregiverId: string,
+    removedAt: Date,
+  ): Promise<'REMOVED' | 'ALREADY_REMOVED' | 'NOT_ASSIGNED'> {
+    this.unassignCalls += 1;
+    const assignment = this.assignments.find(
+      (candidate) =>
+        candidate.seniorId.toLowerCase() === seniorId.toLowerCase() &&
+        candidate.caregiverId === caregiverId &&
+        candidate.status === 'ACTIVE',
+    );
+    if (assignment !== undefined) {
+      assignment.status = 'REMOVED';
+      assignment.removedAt = new Date(removedAt.getTime());
+      this.unassignWrites += 1;
+      return 'REMOVED';
+    }
+    const anyStatus = this.assignments.find(
+      (candidate) =>
+        candidate.seniorId.toLowerCase() === seniorId.toLowerCase() &&
+        candidate.caregiverId === caregiverId,
+    );
+    return anyStatus === undefined ? 'NOT_ASSIGNED' : 'ALREADY_REMOVED';
+  }
+
+  async setTrust(
+    seniorId: string,
+    caregiverId: string,
+    trusted: boolean,
+  ): Promise<SeniorAssignmentTrustOutcome | 'NOT_ASSIGNED'> {
+    this.trustCalls += 1;
+    const assignment = this.assignments.find(
+      (candidate) =>
+        candidate.seniorId.toLowerCase() === seniorId.toLowerCase() &&
+        candidate.caregiverId === caregiverId &&
+        candidate.status === 'ACTIVE',
+    );
+    if (assignment === undefined) return 'NOT_ASSIGNED';
+    if (assignment.trusted === trusted) {
+      return {
+        outcome: 'UNCHANGED',
+        assignment: {
+          seniorId: assignment.seniorId,
+          caregiverId: assignment.caregiverId,
+          fullName: this.resolveName(assignment.caregiverId) ?? '',
+          trusted: assignment.trusted,
+          assignedAt: new Date(assignment.assignedAt.getTime()),
+        },
+      };
+    }
+    assignment.trusted = trusted;
+    this.trustWrites += 1;
+    return {
+      outcome: 'UPDATED',
+      assignment: {
+        seniorId: assignment.seniorId,
+        caregiverId: assignment.caregiverId,
+        fullName: this.resolveName(assignment.caregiverId) ?? '',
+        trusted: assignment.trusted,
+        assignedAt: new Date(assignment.assignedAt.getTime()),
+      },
+    };
+  }
+
+  async getAssignmentSummary(
+    seniorId: string,
+    caregiverId: string,
+  ): Promise<SeniorAssignmentMemberSummary | null> {
+    const assignment = this.assignments.find(
+      (candidate) =>
+        candidate.seniorId === seniorId &&
+        candidate.caregiverId === caregiverId &&
+        candidate.status === 'ACTIVE',
+    );
+    if (assignment === undefined) return null;
+    return {
+      seniorId: assignment.seniorId,
+      caregiverId: assignment.caregiverId,
+      fullName: this.resolveName(assignment.caregiverId) ?? '',
+      trusted: assignment.trusted,
+      assignedAt: new Date(assignment.assignedAt.getTime()),
+    };
+  }
+
+  async listAssignmentsOfSenior(seniorId: string): Promise<SeniorAssignmentMemberSummary[]> {
+    const ordered = this.assignments
+      .filter((candidate) => candidate.seniorId === seniorId && candidate.status === 'ACTIVE')
+      .sort((a, b) => a.assignedAt.getTime() - b.assignedAt.getTime());
+    return ordered.flatMap((assignment) => {
+      const fullName = this.resolveName(assignment.caregiverId);
+      if (fullName === undefined) return [];
+      return [
+        {
+          seniorId: assignment.seniorId,
+          caregiverId: assignment.caregiverId,
+          fullName,
+          trusted: assignment.trusted,
+          assignedAt: new Date(assignment.assignedAt.getTime()),
+        },
+      ];
+    });
+  }
+
+  async listAssignedSeniorsOfCaregiver(caregiverId: string): Promise<AssignedSeniorSummary[]> {
+    const ordered = this.assignments
+      .filter((candidate) => candidate.caregiverId === caregiverId && candidate.status === 'ACTIVE')
+      .sort((a, b) => a.assignedAt.getTime() - b.assignedAt.getTime());
+    return ordered.flatMap((assignment) => {
+      const fullName = this.resolveName(assignment.seniorId);
+      if (fullName === undefined) return [];
+      return [
+        {
+          seniorId: assignment.seniorId,
+          fullName,
+          trusted: assignment.trusted,
+          assignedAt: new Date(assignment.assignedAt.getTime()),
+        },
+      ];
+    });
+  }
+
+  async listActiveCaregiverIdsOfSenior(seniorId: string): Promise<string[]> {
+    return this.assignments
+      .filter((candidate) => candidate.seniorId === seniorId && candidate.status === 'ACTIVE')
+      .sort((a, b) => a.assignedAt.getTime() - b.assignedAt.getTime())
+      .map((candidate) => candidate.caregiverId);
+  }
+
+  async dropForFamiliar(
+    familiarId: string,
+    caregiverId: string,
+    removedAt: Date,
+  ): Promise<readonly { seniorId: string }[]> {
+    this.dropCalls.push({ familiarId, caregiverId, removedAt });
+    const dropped: { seniorId: string }[] = [];
+    for (const assignment of this.assignments) {
+      if (assignment.assignedBy !== familiarId) continue;
+      if (assignment.caregiverId !== caregiverId) continue;
+      if (assignment.status !== 'ACTIVE') continue;
+      assignment.status = 'REMOVED';
+      assignment.removedAt = new Date(removedAt.getTime());
+      dropped.push({ seniorId: assignment.seniorId });
+    }
+    return dropped;
+  }
+
+  /** Helper de test: sembrar una asignación con hechos arbitrarios. */
+  seed(input: {
+    seniorId: string;
+    caregiverId: string;
+    assignedBy: string;
+    trusted?: boolean;
+    assignedAt: Date;
+  }): void {
+    this.assignments.push({
+      seniorId: input.seniorId,
+      caregiverId: input.caregiverId,
+      assignedBy: input.assignedBy,
+      trusted: input.trusted ?? false,
+      status: 'ACTIVE',
+      assignedAt: new Date(input.assignedAt.getTime()),
+      removedAt: null,
+    });
+  }
+}
+
+/**
+ * T2/S5 — doble del puerto de la regla de transición para el arnés chico de la
+ * red (que no compone el slice activities): cuenta los pedidos y devuelve cero
+ * escrituras, que es el desenlace de una transición sobre una colección vacía.
+ * El arnés completo usa el adaptador REAL sobre el doble del repositorio de
+ * actividades, para que el HTTP pinee la regla de verdad.
+ */
+export class RecordingPendingActivityReassignment implements PendingActivityReassignmentPort {
+  readonly calls: {
+    seniorId: string;
+    fromCaregiverId: string;
+    toFamiliarId: string;
+    now: Date;
+  }[] = [];
+
+  async reassignPendingAuthor(
+    seniorId: string,
+    fromCaregiverId: string,
+    toFamiliarId: string,
+    now: Date,
+  ): Promise<number> {
+    this.calls.push({ seniorId, fromCaregiverId, toFamiliarId, now: new Date(now.getTime()) });
+    return 0;
   }
 }
