@@ -1,6 +1,7 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { clienteMemoria } from '../../../auth/__tests__/soporte';
 import { crearPerfiles } from '../../datos/perfilesApi';
+import { crearRedCuidadores } from '../../../red/datos/redCuidadoresApi';
 import { usePanelPerfiles, type PuertosPanelPerfiles } from '../usePanelPerfiles';
 
 /**
@@ -134,5 +135,107 @@ describe('refrescar un perfil (S2)', () => {
       result.current.recargar();
     });
     expect(result.current.estado).toEqual({ tipo: 'exito', seniors: [] });
+  });
+});
+
+const ASIGNACION = {
+  seniorId: '507f1f77bcf86cd799439099',
+  fullName: 'Doña Elvira',
+  trusted: true,
+  assignedAt: '2026-12-01T12:00:00.000Z',
+};
+
+/**
+ * El espacio cuidador (T6, S1 del `odd/tasks/rol-cuidador.md`): llega por SU
+ * endpoint (`GET /api/network/assignments`, no `GET /api/seniors`), carga,
+ * falla y vacía SEPARADO del espacio familiar, y un 401 propio también cierra
+ * la sesión (S12).
+ */
+describe('el espacio cuidador (T6, S1)', () => {
+  function puertosConCuidador(): PuertosPanelPerfiles {
+    return {
+      ...puertos,
+      listarEspacioCuidador: crearRedCuidadores(memoria.cliente).listarEspacioCuidador,
+    };
+  }
+
+  it('carga al montar por SU endpoint y no mezcla el espacio con el familiar', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.responder('GET /api/network/assignments', 200, { assignments: [ASIGNACION] });
+
+    const { result } = renderHook(() => usePanelPerfiles(puertosConCuidador()));
+
+    await waitFor(() => {
+      expect(result.current.estado).toEqual({ tipo: 'exito', seniors: [ROSA] });
+      expect(result.current.estadoCuidador).toEqual({ tipo: 'exito', asignaciones: [ASIGNACION] });
+    });
+    expect(
+      memoria.pedidos.some(pedido => pedido.url === '/api/network/assignments' && pedido.metodo === 'GET'),
+    ).toBe(true);
+  });
+
+  it('un fallo del espacio cuidador NO borra el espacio familiar', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.cortar('GET /api/network/assignments');
+
+    const { result } = renderHook(() => usePanelPerfiles(puertosConCuidador()));
+
+    await waitFor(() => expect(result.current.estadoCuidador?.tipo).toBe('error'));
+    expect(result.current.estado).toEqual({ tipo: 'exito', seniors: [ROSA] });
+    expect(result.current.estadoCuidador).toMatchObject({ mensaje: 'sin conexión' });
+  });
+
+  it('un fallo del espacio familiar NO borra el espacio cuidador', async () => {
+    memoria.cortar('GET /api/seniors');
+    memoria.responder('GET /api/network/assignments', 200, { assignments: [ASIGNACION] });
+
+    const { result } = renderHook(() => usePanelPerfiles(puertosConCuidador()));
+
+    await waitFor(() => expect(result.current.estado.tipo).toBe('error'));
+    expect(result.current.estadoCuidador).toEqual({ tipo: 'exito', asignaciones: [ASIGNACION] });
+  });
+
+  it('un 401 del espacio cuidador cierra la sesión por medio del navegador (S12)', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.responder('GET /api/network/assignments', 401, {
+      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+    });
+
+    const { result } = renderHook(() => usePanelPerfiles(puertosConCuidador()));
+
+    await waitFor(() => expect(alSesionVencida).toHaveBeenCalledTimes(1));
+    expect(result.current.estadoCuidador).toEqual({ tipo: 'sesionVencida' });
+    // El espacio familiar conservó SU estado: lo que no se dibuja lo decide la pantalla.
+    expect(result.current.estado).toEqual({ tipo: 'exito', seniors: [ROSA] });
+  });
+
+  it('la única salida del error del espacio cuidador es volver a pedirle al servidor', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+    memoria.cortar('GET /api/network/assignments');
+
+    const { result } = renderHook(() => usePanelPerfiles(puertosConCuidador()));
+    await waitFor(() => expect(result.current.estadoCuidador?.tipo).toBe('error'));
+
+    memoria.responder('GET /api/network/assignments', 200, { assignments: [ASIGNACION] });
+    await act(async () => {
+      result.current.recargarEspacioCuidador();
+    });
+    await waitFor(() => {
+      expect(result.current.estadoCuidador).toEqual({ tipo: 'exito', asignaciones: [ASIGNACION] });
+    });
+    // El reintento del cuidador no toca el espacio familiar.
+    expect(result.current.estado).toEqual({ tipo: 'exito', seniors: [] });
+  });
+
+  it('sin el puerto del espacio cuidador el panel se comporta como HOY: éxito vacío y ningún pedido extra', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+
+    const { result } = renderHook(() => usePanelPerfiles(puertos));
+
+    await waitFor(() => {
+      expect(result.current.estado).toEqual({ tipo: 'exito', seniors: [] });
+      expect(result.current.estadoCuidador).toEqual({ tipo: 'exito', asignaciones: [] });
+    });
+    expect(memoria.pedidos.some(pedido => pedido.url === '/api/network/assignments')).toBe(false);
   });
 });

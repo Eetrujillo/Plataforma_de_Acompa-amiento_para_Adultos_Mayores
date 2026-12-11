@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
-import type { EstadoPanel } from './usePanelPerfiles';
+import type { EstadoEspacioCuidador, EstadoPanel } from './usePanelPerfiles';
+import type { AsignacionEnEspacioCuidador } from '../../red/dominio/redCuidadores';
 import type { PerfilSenior } from '../datos/puertoPerfiles';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
@@ -11,11 +12,26 @@ import { colores, espaciado, radio, tipografia, toque } from '../../tema';
  * actividades, ni progreso del día, ni SOS que el contrato no da (S4).
  * S3: la lista vacía es un éxito accionable que dice qué hacer — crear el
  * perfil del adulto mayor, el eslabón del QR de vinculación (tramo C).
+ *
+ * T6/S1 del `odd/tasks/rol-cuidador.md`: el panel se divide en DOS espacios
+ * con encabezado propio. El Espacio Familiar («Mis familiares a cargo») es
+ * el de HOY; el Espacio Cuidador («Personas a quienes cuido») llega por SU
+ * endpoint y NUNCA administra (S7): su única acción es «Ver rutina». La
+ * regla de visibilidad (S1): el espacio cuidador se dibuja sólo con
+ * asignaciones, y el familiar con perfiles o con el cuidador vacío — una
+ * cuenta recién creada siempre conserva el camino de «Crear perfil».
  */
 export interface PropsPanelFamiliar {
   estado: EstadoPanel;
-  /** RG-4: la ÚNICA salida del estado de error. */
+  /**
+   * T6/S1: el estado del espacio cuidador. Sin prop el panel es el de HOY:
+   * el navegador lo cablea cuando integra el puerto de la red de cuidadores.
+   */
+  estadoCuidador?: EstadoEspacioCuidador;
+  /** RG-4: la ÚNICA salida del estado de error del espacio familiar. */
   alReintentar(): void;
+  /** T6: la ÚNICA salida del error del espacio cuidador: SU reintento. */
+  alReintentarCuidador?(): void;
   /** S2: relee un perfil; un 404 se muestra con el mensaje del contrato. */
   alRefrescarPerfil(id: string): void;
   /** S3: a la pantalla de alta (P6). */
@@ -41,22 +57,56 @@ export interface PropsPanelFamiliar {
    * `PENDING` no tiene teléfono reclamado que quitar y se le dibuja... nada.
    */
   alDesvincularDispositivo?(perfil: PerfilSenior): void;
+  /**
+   * T6/S4: entrada a la pantalla de asignaciones del perfil (la administra
+   * el FAMILIAR, S7). Sólo la tarjeta del espacio FAMILIAR la ofrece; la
+   * del cuidador jamás. El navegador la cablea para abrir las asignaciones.
+   */
+  alVerAsignaciones?(perfil: { id: string; fullName: string }): void;
+  /**
+   * T6/S7: la ÚNICA acción del espacio cuidador — leer la rutina que otro
+   * familiar le dejó ver. Sin la prop la tarjeta no promete la acción.
+   */
+  alVerRutinaAsignada?(asignacion: AsignacionEnEspacioCuidador): void;
 }
 
 export function PantallaPanelFamiliar({
   estado,
+  estadoCuidador,
   alReintentar,
+  alReintentarCuidador,
   alRefrescarPerfil,
   alCrearPerfil,
   alEmitirQr,
   alVerRed,
   alDesvincularDispositivo,
   alAbrirRutina,
+  alVerAsignaciones,
+  alVerRutinaAsignada,
 }: PropsPanelFamiliar): ReactElement | null {
-  if (estado.tipo === 'sesionVencida') {
+  if (estado.tipo === 'sesionVencida' || estadoCuidador?.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador va al login.
     return null;
   }
+
+  // S1: el espacio cuidador sólo se dibuja con al menos una asignación.
+  const cuidadorConDatos =
+    estadoCuidador !== undefined &&
+    estadoCuidador.tipo === 'exito' &&
+    estadoCuidador.asignaciones.length > 0;
+  const cuidadorVacio =
+    estadoCuidador !== undefined &&
+    estadoCuidador.tipo === 'exito' &&
+    estadoCuidador.asignaciones.length === 0;
+  // S1: el espacio familiar se dibuja con perfiles, o con el espacio
+  // cuidador vacío — así una cuenta recién creada conserva «Crear perfil».
+  const familiarVacioVisible =
+    estado.tipo === 'exito' && estado.seniors.length === 0 && (estadoCuidador === undefined || cuidadorVacio);
+  const familiarVisible =
+    estado.tipo !== 'exito' || estado.seniors.length > 0 || familiarVacioVisible;
+  const cuidadorVisible =
+    estadoCuidador !== undefined &&
+    (cuidadorConDatos || estadoCuidador.tipo === 'cargando' || estadoCuidador.tipo === 'error');
 
   return (
     <View style={estilos.pantalla}>
@@ -70,37 +120,88 @@ export function PantallaPanelFamiliar({
         Panel del familiar
       </Text>
 
-      {estado.tipo === 'cargando' ? <Cargando /> : null}
-
-      {estado.tipo === 'error' ? <Error mensaje={estado.mensaje} alReintentar={alReintentar} /> : null}
-
-      {estado.tipo === 'exito' && estado.seniors.length === 0 ? <Vacio alCrearPerfil={alCrearPerfil} /> : null}
-
-      {estado.tipo === 'exito' && estado.seniors.length > 0 ? (
-        <ScrollView contentContainerStyle={estilos.lista}>
-          {estado.seniors.map(perfil => (
-            <Tarjeta
-              key={perfil.id}
-              perfil={perfil}
-              alRefrescarPerfil={alRefrescarPerfil}
-              {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
-              {...(alVerRed === undefined ? {} : { alVerRed })}
-              {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
-              {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
-            />
-          ))}
-          <Pressable
-            style={[estilos.boton, estilos.botonSecundario]}
-            accessibilityRole="button"
-            accessibilityLabel="Crear perfil"
-            accessibilityHint="Abre el formulario para dar de alta a otro adulto mayor"
-            onPress={alCrearPerfil}
+      {familiarVisible ? (
+        <View>
+          <Text
+            style={estilos.encabezadoEspacio}
+            accessibilityRole="header"
+            allowFontScaling
+            accessibilityLabel="Mis familiares a cargo"
+            accessibilityHint="El espacio de los adultos mayores de los que sos el familiar"
           >
-            <Text style={estilos.textoTinta} allowFontScaling>
-              Crear perfil
+            Mis familiares a cargo
+          </Text>
+
+          {estado.tipo === 'cargando' ? <Cargando /> : null}
+
+          {estado.tipo === 'error' ? <Error mensaje={estado.mensaje} alReintentar={alReintentar} /> : null}
+
+          {estado.tipo === 'exito' && familiarVacioVisible ? (
+            <Vacio alCrearPerfil={alCrearPerfil} />
+          ) : null}
+
+          {estado.tipo === 'exito' && estado.seniors.length > 0 ? (
+            <ScrollView contentContainerStyle={estilos.lista}>
+              {estado.seniors.map(perfil => (
+                <Tarjeta
+                  key={perfil.id}
+                  perfil={perfil}
+                  alRefrescarPerfil={alRefrescarPerfil}
+                  {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
+                  {...(alVerRed === undefined ? {} : { alVerRed })}
+                  {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
+                  {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
+                  {...(alVerAsignaciones === undefined ? {} : { alVerAsignaciones })}
+                />
+              ))}
+              <Pressable
+                style={[estilos.boton, estilos.botonSecundario]}
+                accessibilityRole="button"
+                accessibilityLabel="Crear perfil"
+                accessibilityHint="Abre el formulario para dar de alta a otro adulto mayor"
+                onPress={alCrearPerfil}
+              >
+                <Text style={estilos.textoTinta} allowFontScaling>
+                  Crear perfil
+                </Text>
+              </Pressable>
+            </ScrollView>
+          ) : null}
+        </View>
+      ) : null}
+
+      {cuidadorVisible && estadoCuidador !== undefined ? (
+        <View style={estilos.espacioCuidador}>
+          <Text
+            style={estilos.encabezadoEspacio}
+            accessibilityRole="header"
+            allowFontScaling
+            accessibilityLabel="Personas a quienes cuido"
+            accessibilityHint="El espacio de los adultos mayores que otro familiar te asignó"
+          >
+            Personas a quienes cuido
+          </Text>
+
+          {estadoCuidador.tipo === 'cargando' ? (
+            <Text style={estilos.estado} allowFontScaling>
+              Buscando el espacio de cuidador...
             </Text>
-          </Pressable>
-        </ScrollView>
+          ) : null}
+
+          {estadoCuidador.tipo === 'error' && alReintentarCuidador !== undefined ? (
+            <Error mensaje={estadoCuidador.mensaje} alReintentar={alReintentarCuidador} />
+          ) : null}
+
+          {estadoCuidador.tipo === 'exito'
+            ? estadoCuidador.asignaciones.map(asignacion => (
+                <TarjetaAsignada
+                  key={asignacion.seniorId}
+                  asignacion={asignacion}
+                  {...(alVerRutinaAsignada === undefined ? {} : { alVerRutinaAsignada })}
+                />
+              ))
+            : null}
+        </View>
       ) : null}
     </View>
   );
@@ -172,6 +273,7 @@ function Tarjeta({
   alVerRed,
   alDesvincularDispositivo,
   alAbrirRutina,
+  alVerAsignaciones,
 }: {
   perfil: PerfilSenior;
   alRefrescarPerfil(id: string): void;
@@ -180,6 +282,8 @@ function Tarjeta({
   /** P18: abrir la rutina del día de este perfil. */
   alAbrirRutina?(perfil: PerfilSenior): void;
   alDesvincularDispositivo?(perfil: PerfilSenior): void;
+  /** T6/S4: entrada a la administración de asignaciones del FAMILIAR (S7). */
+  alVerAsignaciones?(perfil: { id: string; fullName: string }): void;
 }): ReactElement {
   const pendiente = perfil.linkStatus !== 'LINKED';
   return (
@@ -259,6 +363,19 @@ function Tarjeta({
           </Text>
         </Pressable>
       ) : null}
+      {alVerAsignaciones !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Cuidadores de ${perfil.fullName}`}
+          accessibilityHint="Abre la lista de cuidadores asignados a este perfil"
+          onPress={() => alVerAsignaciones({ id: perfil.id, fullName: perfil.fullName })}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Cuidadores
+          </Text>
+        </Pressable>
+      ) : null}
       {!pendiente && alDesvincularDispositivo !== undefined ? (
         <Pressable
           style={[estilos.boton, estilos.botonChico]}
@@ -269,6 +386,48 @@ function Tarjeta({
         >
           <Text style={estilos.textoChico} allowFontScaling>
             Desvincular el dispositivo
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * T6/S7: la tarjeta del espacio cuidador SÓLO proyecta la asignación — el
+ * nombre, el chip de confianza de S6 y «Ver rutina». NUNCA administra: ni
+ * «Crear perfil», ni QR, ni red de cuidadores, ni desvinculación.
+ */
+function TarjetaAsignada({
+  asignacion,
+  alVerRutinaAsignada,
+}: {
+  asignacion: AsignacionEnEspacioCuidador;
+  alVerRutinaAsignada?(asignacion: AsignacionEnEspacioCuidador): void;
+}): ReactElement {
+  return (
+    <View style={estilos.tarjeta}>
+      <Text style={estilos.nombre} allowFontScaling>
+        {asignacion.fullName}
+      </Text>
+      {asignacion.trusted ? (
+        <Text
+          style={[estilos.chip, { backgroundColor: colores.exitoFondo, color: colores.exito }]}
+          allowFontScaling
+        >
+          Cuidador de confianza
+        </Text>
+      ) : null}
+      {alVerRutinaAsignada !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Ver rutina de ${asignacion.fullName}`}
+          accessibilityHint="Abre la rutina del día de este adulto mayor, sólo para leerla"
+          onPress={() => alVerRutinaAsignada(asignacion)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Ver rutina
           </Text>
         </Pressable>
       ) : null}
@@ -289,6 +448,16 @@ const estilos = StyleSheet.create({
     marginBottom: espaciado.xl,
     textAlign: 'center',
   },
+  encabezadoEspacio: {
+    fontSize: tipografia.cuerpo,
+    fontWeight: '700',
+    color: colores.tinta,
+    lineHeight: tipografia.cuerpo * tipografia.interlineado,
+    marginBottom: espaciado.md,
+  },
+  espacioCuidador: {
+    marginTop: espaciado.xl,
+  },
   estado: {
     fontSize: tipografia.cuerpo,
     color: colores.tinta,
@@ -306,10 +475,10 @@ const estilos = StyleSheet.create({
     lineHeight: tipografia.cuerpo * tipografia.interlineado,
   },
   textoVacioSecundario: {
-    fontSize: tipografia.cuerpo,
+    fontSize: tipografia.cuerpoSecundario,
     color: colores.tintaSecundaria,
     textAlign: 'center',
-    lineHeight: tipografia.cuerpo * tipografia.interlineado,
+    lineHeight: tipografia.cuerpoSecundario * tipografia.interlineado,
     marginTop: espaciado.sm,
     marginBottom: espaciado.lg,
   },
@@ -346,6 +515,16 @@ const estilos = StyleSheet.create({
   },
   vinculoVinculado: {
     color: colores.exito,
+  },
+  chip: {
+    alignSelf: 'flex-start',
+    fontSize: 13,
+    fontWeight: '700',
+    borderRadius: radio.chico,
+    paddingHorizontal: espaciado.sm,
+    marginTop: espaciado.xs,
+    marginBottom: espaciado.md,
+    overflow: 'hidden',
   },
   zona: {
     fontSize: tipografia.cuerpoSecundario,

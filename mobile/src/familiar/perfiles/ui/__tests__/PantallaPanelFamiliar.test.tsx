@@ -2,6 +2,8 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { PantallaPanelFamiliar, type PropsPanelFamiliar } from '../PantallaPanelFamiliar';
 import type { PerfilSenior } from '../../datos/puertoPerfiles';
+import type { AsignacionEnEspacioCuidador } from '../../../red/dominio/redCuidadores';
+import type { EstadoEspacioCuidador } from '../usePanelPerfiles';
 import { raizDe, anfitrionesDe, textosDe, type Instancia } from '../../../auth/__tests__/soporte';
 import { colores, cumpleAA } from '../../../tema';
 
@@ -222,5 +224,266 @@ describe('la entrada al QR (P7/T3, S4 de la revinculación)', () => {
     render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
 
     expect(screen.queryByRole('button', { name: /Emitir el código QR/ })).toBeNull();
+  });
+});
+
+/** Una asignación del espacio cuidador (S4): la tarjeta sólo la proyecta. */
+const ELVIRA: AsignacionEnEspacioCuidador = {
+  seniorId: '507f1f77bcf86cd799439099',
+  fullName: 'Doña Elvira',
+  trusted: true,
+  assignedAt: '2026-12-01T12:00:00.000Z',
+};
+
+const LUZ: AsignacionEnEspacioCuidador = {
+  seniorId: '507f1f77bcf86cd799439098',
+  fullName: 'Luz María',
+  trusted: false,
+  assignedAt: '2026-12-02T12:00:00.000Z',
+};
+
+function propsConCuidador(
+  estado: PropsPanelFamiliar['estado'],
+  estadoCuidador: EstadoEspacioCuidador,
+): PropsPanelFamiliar {
+  return {
+    estado,
+    estadoCuidador,
+    alReintentar: jest.fn(),
+    alReintentarCuidador: jest.fn(),
+    alRefrescarPerfil: jest.fn(),
+    alCrearPerfil: jest.fn(),
+    alAbrirRutina: jest.fn(),
+  };
+}
+
+/**
+ * El espacio cuidador (T6, S1, S7 del `odd/tasks/rol-cuidador.md`): tarjetas
+ * de las personas que otro familiar asignó, chip de confianza y UNA acción —
+ * «Ver rutina». NUNCA administra: ni «Crear perfil», ni QR, ni red, ni
+ * desvinculación (S7).
+ */
+describe('el espacio cuidador (T6, S1, S7)', () => {
+  it('muestra SUS asignaciones con el chip de confianza y UNA acción por tarjeta (S7)', () => {
+    render(
+      <PantallaPanelFamiliar
+        {...propsConCuidador(
+          { tipo: 'exito', seniors: [] },
+          { tipo: 'exito', asignaciones: [ELVIRA, LUZ] },
+        )}
+        alVerRutinaAsignada={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('header', { name: 'Personas a quienes cuido' })).toBeTruthy();
+    expect(screen.getByText('Doña Elvira')).toBeTruthy();
+    expect(screen.getByText('Luz María')).toBeTruthy();
+    // El chip es SOLO de la asignación de confianza (S6).
+    expect(screen.getAllByText('Cuidador de confianza')).toHaveLength(1);
+    // UNA acción por tarjeta (S7).
+    expect(screen.getByRole('button', { name: 'Ver rutina de Doña Elvira' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ver rutina de Luz María' })).toBeTruthy();
+    const botones = screen.root.findAll(
+      nodo => typeof nodo.type === 'string' && nodo.props.accessibilityRole === 'button',
+    );
+    expect(botones).toHaveLength(2);
+    // El cuidador NO administra nada (S7): ni «Crear perfil», ni el vacío del familiar.
+    expect(screen.queryByRole('button', { name: 'Crear perfil' })).toBeNull();
+    expect(screen.queryByText('Todavía no acompañás a nadie.')).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Mis familiares a cargo' })).toBeNull();
+  });
+
+  it('el toque en «Ver rutina» avisa con SU asignación', () => {
+    const alVerRutinaAsignada = jest.fn();
+    render(
+      <PantallaPanelFamiliar
+        {...propsConCuidador(
+          { tipo: 'exito', seniors: [] },
+          { tipo: 'exito', asignaciones: [ELVIRA] },
+        )}
+        alVerRutinaAsignada={alVerRutinaAsignada}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'Ver rutina de Doña Elvira' }));
+    expect(alVerRutinaAsignada).toHaveBeenCalledTimes(1);
+    expect(alVerRutinaAsignada).toHaveBeenCalledWith(ELVIRA);
+  });
+
+  it('sin la prop no promete la acción: el espacio cuidador se dibuja sin botones', () => {
+    render(
+      <PantallaPanelFamiliar
+        {...propsConCuidador(
+          { tipo: 'exito', seniors: [] },
+          { tipo: 'exito', asignaciones: [ELVIRA] },
+        )}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /Ver rutina/ })).toBeNull();
+    const botones = screen.root.findAll(
+      nodo => typeof nodo.type === 'string' && nodo.props.accessibilityRole === 'button',
+    );
+    expect(botones).toHaveLength(0);
+  });
+
+  it('los dos espacios conviven con SU encabezado cada uno (S1)', () => {
+    render(
+      <PantallaPanelFamiliar
+        {...propsConCuidador(
+          { tipo: 'exito', seniors: [PEDRO] },
+          { tipo: 'exito', asignaciones: [ELVIRA] },
+        )}
+        alVerRutinaAsignada={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('header', { name: 'Mis familiares a cargo' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Personas a quienes cuido' })).toBeTruthy();
+    expect(screen.getByText('Pedro Gómez')).toBeTruthy();
+    expect(screen.getByText('Doña Elvira')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ver la rutina de Pedro Gómez' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ver rutina de Doña Elvira' })).toBeTruthy();
+  });
+
+  it('el vacío del espacio familiar se reserva para la cuenta sin asignaciones (S1)', () => {
+    // Con el espacio cuidador VACÍO, el camino de «Crear perfil» sigue: regresión de HOY.
+    render(
+      <PantallaPanelFamiliar
+        {...propsConCuidador(
+          { tipo: 'exito', seniors: [] },
+          { tipo: 'exito', asignaciones: [] },
+        )}
+      />,
+    );
+
+    expect(screen.getByRole('header', { name: 'Mis familiares a cargo' })).toBeTruthy();
+    expect(screen.getByText('Todavía no acompañás a nadie.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Crear perfil' })).toBeTruthy();
+    expect(screen.queryByRole('header', { name: 'Personas a quienes cuido' })).toBeNull();
+  });
+
+  it('el espacio cuidador vacío no se renderiza (S1)', () => {
+    render(
+      <PantallaPanelFamiliar
+        {...propsConCuidador(
+          { tipo: 'exito', seniors: [PEDRO] },
+          { tipo: 'exito', asignaciones: [] },
+        )}
+      />,
+    );
+
+    expect(screen.getByText('Pedro Gómez')).toBeTruthy();
+    expect(screen.queryByRole('header', { name: 'Personas a quienes cuido' })).toBeNull();
+  });
+
+  it('cada espacio carga por separado (S1)', () => {
+    render(
+      <PantallaPanelFamiliar
+        {...propsConCuidador({ tipo: 'exito', seniors: [PEDRO] }, { tipo: 'cargando' })}
+      />,
+    );
+
+    expect(screen.getByText('Buscando el espacio de cuidador...')).toBeTruthy();
+    expect(screen.getByText('Pedro Gómez')).toBeTruthy();
+  });
+
+  it('el espacio cuidador falla por separado y SU salida es SU reintento (S1, RG-4)', () => {
+    const props = propsConCuidador(
+      { tipo: 'exito', seniors: [PEDRO] },
+      { tipo: 'error', mensaje: 'sin conexión' },
+    );
+    render(<PantallaPanelFamiliar {...props} />);
+
+    // El fallo del cuidador no borra el espacio familiar.
+    expect(screen.getByText('Pedro Gómez')).toBeTruthy();
+    expect(screen.getByText('sin conexión')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Volver a intentar' }));
+    expect(props.alReintentarCuidador).toHaveBeenCalledTimes(1);
+    expect(props.alReintentar).not.toHaveBeenCalled();
+  });
+
+  it('la sesión vencida del espacio cuidador no dibuja nada (S12)', () => {
+    const vista = render(
+      <PantallaPanelFamiliar
+        {...propsConCuidador(
+          { tipo: 'exito', seniors: [PEDRO] },
+          { tipo: 'sesionVencida' },
+        )}
+      />,
+    );
+
+    expect(vista.toJSON()).toBeNull();
+  });
+});
+
+/**
+ * T6: la entrada a la pantalla de asignaciones. El navegador la cablea para
+ * abrir la administración del perfil; sin la prop el botón no existe.
+ */
+describe('la entrada a las asignaciones (T6, S4)', () => {
+  it('con la prop, cada tarjeta del espacio FAMILIAR suma «Cuidadores»', () => {
+    const alVerAsignaciones = jest.fn();
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [ROSA, PEDRO] })}
+        alVerAsignaciones={alVerAsignaciones}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'Cuidadores de Rosa Pérez' }));
+    expect(alVerAsignaciones).toHaveBeenCalledTimes(1);
+    expect(alVerAsignaciones).toHaveBeenCalledWith({ id: ROSA.id, fullName: ROSA.fullName });
+    fireEvent.press(screen.getByRole('button', { name: 'Cuidadores de Pedro Gómez' }));
+    expect(alVerAsignaciones).toHaveBeenCalledWith({ id: PEDRO.id, fullName: PEDRO.fullName });
+  });
+
+  it('la tarjeta del espacio cuidador NO administra: sin «Cuidadores» ni «Crear perfil» (S7)', () => {
+    render(
+      <PantallaPanelFamiliar
+        {...propsConCuidador(
+          { tipo: 'exito', seniors: [] },
+          { tipo: 'exito', asignaciones: [ELVIRA] },
+        )}
+        alVerRutinaAsignada={jest.fn()}
+        alVerAsignaciones={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /Cuidadores/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Crear perfil' })).toBeNull();
+  });
+
+  it('sin la prop no existe: el panel no promete lo que no cablea', () => {
+    render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.queryByRole('button', { name: /Cuidadores/ })).toBeNull();
+  });
+});
+
+/**
+ * Regresión de lo que NO se pidió cambiar (T6): con el espacio cuidador
+ * cableado y vacío, el espacio familiar se comporta EXACTAMENTE como hoy —
+ * misma lista, mismos botones por tarjeta, mismo «Crear perfil», mismo vacío.
+ */
+describe('regresión: el espacio familiar se comporta como HOY (T6)', () => {
+  it('con el espacio cuidador vacío, lista, botones y «Crear perfil» no cambian', () => {
+    const props = propsConCuidador(
+      { tipo: 'exito', seniors: [ROSA] },
+      { tipo: 'exito', asignaciones: [] },
+    );
+    props.alEmitirQr = jest.fn();
+    props.alVerRed = jest.fn();
+    props.alDesvincularDispositivo = jest.fn();
+    render(<PantallaPanelFamiliar {...props} />);
+
+    expect(screen.getByRole('header', { name: 'Mis familiares a cargo' })).toBeTruthy();
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+    expect(screen.getByText('Pendiente de vincular')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Actualizar Rosa Pérez' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Emitir el código QR de Rosa Pérez' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Red de cuidadores de Rosa Pérez' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Crear perfil' })).toBeTruthy();
+    expect(screen.queryByRole('header', { name: 'Personas a quienes cuido' })).toBeNull();
   });
 });
