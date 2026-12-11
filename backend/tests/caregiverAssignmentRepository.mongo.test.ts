@@ -260,7 +260,19 @@ mongoTest('S9: dropForFamiliar cae sólo las asignaciones de ESTE familiar', asy
       { seniorId: SENIOR_B_ID, status: 'ACTIVE' },
     ],
   );
-  // Reintentar sobre lo ya caído: lista vacía, sin escritura.
+  // Reintentar sobre lo ya caído: la lista vuelve con el perfil del par —
+  // R4-RETRY-GAP: el reintento vuelve a correr la transición S5 — y la
+  // asignación del otro familiar no se toca.
   const retry = await repo.dropForFamiliar(FAMILIAR_ID, CAREGIVER_ID, NOW);
-  assert.deepEqual(retry, []);
+  assert.deepEqual(retry, [{ seniorId: SENIOR_ID }]);
+  const trasReintento = await CaregiverAssignmentModel.find().sort({ seniorId: 1 }).lean<
+    { seniorId: { toString(): string }; status: string }[]
+  >();
+  assert.deepEqual(
+    trasReintento.map((doc) => ({ seniorId: doc.seniorId.toString(), status: doc.status })),
+    [
+      { seniorId: SENIOR_ID, status: 'REMOVED' },
+      { seniorId: SENIOR_B_ID, status: 'ACTIVE' },
+    ],
+  );
 });
