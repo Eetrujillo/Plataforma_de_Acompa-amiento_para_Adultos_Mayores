@@ -285,10 +285,28 @@ sobre lo ya desvinculado es otro `204` sin efectos nuevos; un `caregiverId` mal 
 estuvo en esa lista o que no está en la lista de quien pide, es el mismo `404 NOT_FOUND` uniforme.
 Con un vínculo desvinculado el canje vuelve a funcionar: la re-vinculación crea un vínculo nuevo.
 
-**Gancho T2 (S5):** al desvincular, las asignaciones cuidador×adulto mayor de ese cuidador con los
-perfiles de este familiar caen en el mismo acto (las `APPROVED` se mantienen; las
-`PENDING_APPROVAL` del saliente pasan a decisión del familiar). Hoy no hay asignaciones: la
-desvinculación sólo retira el vínculo.
+**Gancho T2 (S5), CONECTADO:** al desvincular, las asignaciones cuidador×adulto mayor de ese cuidador
+con los perfiles de este familiar caen en el mismo acto (las `APPROVED` se mantienen; las
+`PENDING_APPROVAL` del saliente pasan a decisión del familiar). La transición vive en el slice
+network con el puerto que implementan las actividades; el contrato de las asignaciones está en
+`docs/seniors-api.md` § Asignaciones de cuidadores.
 
 Ver también `.agents/skills/project/pairing-generator/SKILL.md` (reglas del token) y
 `.agents/skills/project/qr-adapter/SKILL.md` (payload y presentación del QR).
+
+## El Espacio Cuidador: asignaciones de cuidadores (rol Cuidador T2)
+
+El familiar gestiona las asignaciones por perfil como sub-recurso del PERFIL
+(`docs/seniors-api.md` § Asignaciones de cuidadores, donde vive el contrato completo: alta,
+desasignación con la transición S5, interruptor de confianza y errores). Del lado del CUIDADOR,
+la lectura propia es:
+
+- **`GET /api/network/assignments`** (200, requiere sesión `CAREGIVER`): los perfiles que otro
+  familiar le asignó a ese cuidador — su Espacio Cuidador. Cuerpo:
+  `{ "assignments": [{ "seniorId", "fullName", "trusted", "assignedAt" }] }`, en orden de
+  asignación. Sin asignaciones responde `200 { "assignments": [] }`. No expone perfiles de los
+  que el cuidador no fue asignado: la autoridad fina sigue por RELACIÓN en los casos de uso del
+  slice de seniors (404 uniforme), no por esta lista.
+
+Estar en la lista de cuidadores de un familiar NO da acceso a ningún adulto mayor: la asignación
+explícita es la única puerta (S3/S4).
