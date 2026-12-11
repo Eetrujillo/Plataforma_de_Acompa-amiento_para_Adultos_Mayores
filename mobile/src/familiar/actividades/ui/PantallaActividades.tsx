@@ -13,7 +13,9 @@ import { colores, espaciado, radio, tipografia, toque } from '../../tema';
  * (RG-2). El retiro es SUAVE (HU-016): el modal lo confirma y el 204 deja
  * el pasado como historia; la lista se recarga DEL SERVIDOR y el aviso es
  * un texto fijo del estado, no una interpretación del código (RG-4, RG-2).
- * Las acciones de aprobación (P19) viven en su propio slice.
+ * Las acciones de aprobación (P19 · HU-017) llegan OPCIONALES por props:
+ * la tarjeta pendiente las ofrece sólo si el acto llega cableado — el
+ * espacio familiar decide (S2); el cuidador asignado no (S7).
  */
 export interface PropsPantallaActividades {
   /** El encabezado: de qué adulto mayor es esta rutina. */
@@ -33,6 +35,16 @@ export interface PropsPantallaActividades {
   alEditar?(actividad: Actividad): void;
   /** El toque CONFIRMADO del retiro: el gancho manda el DELETE (S7: sólo el familiar). */
   alRetirarConfirmado?(activityId: string): void;
+  /**
+   * P19 · HU-017 (S2): el acto de APROBAR una pendiente. Opcional como
+   * editar/retirar: sólo el espacio familiar lo recibe — sin el acto, la
+   * tarjeta pendiente no ofrece lo que el servidor va a rechazar.
+   */
+  alAprobar?(activityId: string): void;
+  /** El acto de RECHAZAR: pasa por SU confirmación (la rechazada no aparece nunca en la rutina del adulto mayor). */
+  alRechazar?(activityId: string): void;
+  /** La actividad cuya decisión está en vuelo: SUS botones no se tocan dos veces. */
+  decidiendo?: string | null;
 }
 
 const ETIQUETA_DE_ESTADO: Record<Actividad['status'], string> = {
@@ -55,8 +67,12 @@ export function PantallaActividades({
   alCrear,
   alEditar,
   alRetirarConfirmado,
+  alAprobar,
+  alRechazar,
+  decidiendo,
 }: PropsPantallaActividades): ReactElement | null {
   const [porRetirar, setPorRetirar] = useState<Actividad | null>(null);
+  const [porRechazar, setPorRechazar] = useState<Actividad | null>(null);
 
   if (estado.tipo === 'sesionVencida') {
     // S12: nada de una rutina que mienta; el navegador va al login.
@@ -142,6 +158,11 @@ export function PantallaActividades({
               {...(alRetirarConfirmado === undefined
                 ? {}
                 : { alPedirRetiro: () => setPorRetirar(actividad) })}
+              {...(alAprobar === undefined ? {} : { alAprobar: () => alAprobar(actividad.id) })}
+              {...(alRechazar === undefined
+                ? {}
+                : { alPedirRechazo: () => setPorRechazar(actividad) })}
+              {...(decidiendo === undefined ? {} : { decidiendo })}
             />
           ))
         )}
@@ -214,6 +235,58 @@ export function PantallaActividades({
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={porRechazar !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPorRechazar(null)}
+      >
+        <View style={estilos.fondoModal}>
+          <View
+            style={estilos.hoja}
+            accessibilityRole="dialog"
+            accessibilityLabel={porRechazar === null ? undefined : 'Rechazar actividad'}
+          >
+            <Text style={estilos.tituloModal} accessibilityRole="header" allowFontScaling>
+              Rechazar «{porRechazar?.title ?? ''}»
+            </Text>
+            <Text style={estilos.textoModal} allowFontScaling>
+              La actividad rechazada{' '}
+              <Text style={estilos.textoModalFuerte}>no aparece nunca</Text> en la rutina del adulto
+              mayor.
+            </Text>
+            <View style={estilos.filasModal}>
+              <Pressable
+                style={[estilos.botonModal, estilos.botonModalSecundario]}
+                accessibilityRole="button"
+                accessibilityLabel="Dejar la actividad como está"
+                onPress={() => setPorRechazar(null)}
+              >
+                <Text style={estilos.textoBotonSecundario} allowFontScaling>
+                  Dejarla como está
+                </Text>
+              </Pressable>
+              <Pressable
+                style={estilos.botonModal}
+                accessibilityRole="button"
+                accessibilityLabel="Rechazar"
+                accessibilityHint="La decisión queda escrita en el servidor con SU autor y no se deshace"
+                onPress={() => {
+                  if (porRechazar !== null) {
+                    alRechazar?.(porRechazar.id);
+                  }
+                  setPorRechazar(null);
+                }}
+              >
+                <Text style={estilos.textoBotonPrincipal} allowFontScaling>
+                  Rechazar
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -243,12 +316,20 @@ function TarjetaDeActividad({
   actividad,
   alEditar,
   alPedirRetiro,
+  alAprobar,
+  alPedirRechazo,
+  decidiendo,
 }: {
   actividad: Actividad;
   /** S7: sin este acto la tarjeta no ofrece editar (el cuidador asignado no administra). */
   alEditar?(): void;
   /** S7: sin este acto la tarjeta no ofrece retirar. */
   alPedirRetiro?(): void;
+  /** S2: sin estos actos la tarjeta pendiente no ofrece decidir (HU-017). */
+  alAprobar?(): void;
+  alPedirRechazo?(): void;
+  /** HU-017: la actividad cuya decisión vuela; SUS botones no se tocan dos veces. */
+  decidiendo?: string | null;
 }): ReactElement {
   const pared = horaDePared(actividad.scheduledAt, actividad.timezone);
   const hora = pared.slice(11, 16);
@@ -257,6 +338,10 @@ function TarjetaDeActividad({
   const etiquetaDeEstado = cumplida
     ? `Cumplida a las ${horaDePared(actividad.completedAt as string, actividad.timezone).slice(11, 16)}`
     : ETIQUETA_DE_ESTADO[actividad.status];
+  const enVuelo = decidiendo === actividad.id;
+  const muestraDecisiones =
+    actividad.status === 'PENDING_APPROVAL' &&
+    (alAprobar !== undefined || alPedirRechazo !== undefined);
 
   return (
     <View style={estilos.tarjeta}>
@@ -301,6 +386,46 @@ function TarjetaDeActividad({
           )}
         </View>
       )}
+      {muestraDecisiones ? (
+        <View style={estilos.filaDeBotones}>
+          {alAprobar === undefined ? null : (
+            <Pressable
+              style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaPrimario]}
+              accessibilityRole="button"
+              accessibilityLabel={`Aprobar ${actividad.title}`}
+              accessibilityHint="La decisión queda escrita en el servidor con SU autor y no se deshace"
+              disabled={enVuelo}
+              onPress={() => {
+                if (!enVuelo) {
+                  alAprobar();
+                }
+              }}
+            >
+              <Text style={estilos.textoBotonPrincipal} allowFontScaling>
+                Aprobar
+              </Text>
+            </Pressable>
+          )}
+          {alPedirRechazo === undefined ? null : (
+            <Pressable
+              style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaSecundario]}
+              accessibilityRole="button"
+              accessibilityLabel={`Rechazar ${actividad.title}`}
+              accessibilityHint="Pide confirmación: la rechazada no aparece nunca en la rutina del adulto mayor"
+              disabled={enVuelo}
+              onPress={() => {
+                if (!enVuelo) {
+                  alPedirRechazo();
+                }
+              }}
+            >
+              <Text style={estilos.textoBotonSecundario} allowFontScaling>
+                Rechazar
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }

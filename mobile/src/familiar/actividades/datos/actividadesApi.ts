@@ -1,17 +1,19 @@
 import type { AxiosInstance } from 'axios';
 import type {
+  Actividad,
   CuerpoDeCreacion,
   CuerpoDeEdicion,
+  DecisionDeActividad,
   PuertoActividades,
   RutinaDelDia,
   SobreDeActividad,
 } from './puertoActividades';
 
 /**
- * Adaptador HTTP del puerto de actividades (P17/P18): el axios del cliente
- * compartido contra las rutas congeladas de `docs/activities-api.md`
- * (HU-013/HU-014, HU-015 y el retiro de HU-016, más la rutina de HU-018 que
- * comparten las dos apps).
+ * Adaptador HTTP del puerto de actividades (P17/P18/P19): el axios del
+ * cliente compartido contra las rutas congeladas de `docs/activities-api.md`
+ * (HU-013/HU-014, HU-015, el retiro de HU-016, la decisión de HU-017 y la
+ * rutina de HU-018 que comparten las dos apps).
  *
  * RG-2: el cliente no interpreta ni re-escribe — los errores del sobre suben
  * tal cual como `ErrorDelContrato`, incluidos el `400 INVALID_*` con SU
@@ -52,6 +54,22 @@ export function crearActividades(cliente: AxiosInstance): PuertoActividades {
       // destruye nada; el reintento es otro `204` sin efectos nuevos y el
       // cuerpo no existe en ninguno de los dos.
       await cliente.delete(`/api/seniors/${seniorId}/activities/${activityId}`);
+    },
+
+    async decidir(
+      seniorId: string,
+      activityId: string,
+      decision: DecisionDeActividad,
+    ): Promise<Actividad> {
+      // El cuerpo es UNA clave: `decision` es la enumeración cerrada y el
+      // `approvedBy` lo saca el servidor de la SESIÓN, nunca del cuerpo.
+      const respuesta = await cliente.put<{ activity: Actividad }>(
+        `/api/seniors/${seniorId}/activities/${activityId}/approval`,
+        { decision },
+      );
+      // El sobre de la decisión es `{ activity }`: la decisión habla de la
+      // ocurrencia, no del pedido — sin `warnings` ni `occurrences`.
+      return respuesta.data.activity;
     },
   };
 }

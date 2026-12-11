@@ -174,6 +174,100 @@ describe('PantallaActividades · acciones', () => {
   });
 });
 
+describe('PantallaActividades · decidir una pendiente (P19 · HU-017, S2)', () => {
+  const PENDIENTE = actividadDe({ status: 'PENDING_APPROVAL' });
+  const APROBADA = actividadDe({
+    id: '6710f2a41b2c3d4e5f607190',
+    title: 'Fisioterapia',
+    scheduledAt: '2026-03-14T15:30:00.000Z',
+  });
+  const EXITO_PENDIENTE: EstadoActividades = {
+    tipo: 'exito',
+    fecha: '2026-03-14',
+    actividades: [PENDIENTE, APROBADA],
+  };
+
+  it('sin los actos de decidir, la tarjeta pendiente NO ofrece Aprobar ni Rechazar', () => {
+    // S2/S7: la pantalla no ofrece lo que el servidor va a rechazar — mismo
+    // criterio de editar y retirar.
+    const pantalla = render(montar({ estado: EXITO_PENDIENTE }));
+
+    expect(pantalla.queryByLabelText(`Aprobar ${PENDIENTE.title}`)).toBeNull();
+    expect(pantalla.queryByLabelText(`Rechazar ${PENDIENTE.title}`)).toBeNull();
+  });
+
+  it('los actos llegan: la pendiente ofrece los DOS y la aprobada ninguno', () => {
+    const pantalla = render(
+      montar({ estado: EXITO_PENDIENTE, alAprobar: jest.fn(), alRechazar: jest.fn() }),
+    );
+
+    expect(pantalla.getByLabelText(`Aprobar ${PENDIENTE.title}`)).toBeTruthy();
+    expect(pantalla.getByLabelText(`Rechazar ${PENDIENTE.title}`)).toBeTruthy();
+    expect(pantalla.queryByLabelText(`Aprobar ${APROBADA.title}`)).toBeNull();
+    expect(pantalla.queryByLabelText(`Rechazar ${APROBADA.title}`)).toBeNull();
+  });
+
+  it('Aprobar manda el id de SU renglón SIN confirmación', () => {
+    const alAprobar = jest.fn();
+    const alRechazar = jest.fn();
+    const pantalla = render(montar({ estado: EXITO_PENDIENTE, alAprobar, alRechazar }));
+
+    fireEvent.press(pantalla.getByLabelText(`Aprobar ${PENDIENTE.title}`));
+
+    expect(alAprobar).toHaveBeenCalledTimes(1);
+    expect(alAprobar).toHaveBeenCalledWith('6710f2a41b2c3d4e5f607182');
+    expect(alRechazar).not.toHaveBeenCalled();
+  });
+
+  it('Rechazar pasa por SU confirmación: la rechazada no aparece nunca en la rutina del adulto mayor', () => {
+    const alRechazar = jest.fn();
+    const pantalla = render(montar({ estado: EXITO_PENDIENTE, alRechazar }));
+
+    fireEvent.press(pantalla.getByLabelText(`Rechazar ${PENDIENTE.title}`));
+
+    const dialogo = pantalla.getByLabelText('Rechazar actividad');
+    expect(dialogo).toBeTruthy();
+    expect(pantalla.getByText(/no aparece nunca en la rutina del adulto mayor/)).toBeTruthy();
+
+    // Cancelar no manda nada.
+    fireEvent.press(pantalla.getByLabelText('Dejar la actividad como está'));
+    expect(alRechazar).not.toHaveBeenCalled();
+
+    // Confirmar manda el id de SU renglón.
+    fireEvent.press(pantalla.getByLabelText(`Rechazar ${PENDIENTE.title}`));
+    fireEvent.press(pantalla.getByLabelText('Rechazar'));
+    expect(alRechazar).toHaveBeenCalledTimes(1);
+    expect(alRechazar).toHaveBeenCalledWith('6710f2a41b2c3d4e5f607182');
+  });
+
+  it('en vuelo: los botones de decidir de ESA actividad no repiten el toque', () => {
+    const alAprobar = jest.fn();
+    const alRechazar = jest.fn();
+    const pantalla = render(
+      montar({ estado: EXITO_PENDIENTE, alAprobar, alRechazar, decidiendo: PENDIENTE.id }),
+    );
+
+    fireEvent.press(pantalla.getByLabelText(`Aprobar ${PENDIENTE.title}`));
+    fireEvent.press(pantalla.getByLabelText(`Rechazar ${PENDIENTE.title}`));
+
+    expect(alAprobar).not.toHaveBeenCalled();
+    expect(alRechazar).not.toHaveBeenCalled();
+    expect(pantalla.queryByLabelText('Rechazar actividad')).toBeNull();
+  });
+
+  it('los botones de decidir cumplen el mínimo táctil de 48', () => {
+    const pantalla = render(
+      montar({ estado: EXITO_PENDIENTE, alAprobar: jest.fn(), alRechazar: jest.fn() }),
+    );
+
+    for (const nombre of [`Aprobar ${PENDIENTE.title}`, `Rechazar ${PENDIENTE.title}`]) {
+      const control = pantalla.getByLabelText(nombre);
+      const plano = StyleSheet.flatten(control.props.style) as Record<string, unknown>;
+      expect(Number(plano.minHeight)).toBeGreaterThanOrEqual(48);
+    }
+  });
+});
+
 describe('PantallaActividades · accesibilidad (RG-6, SN-2, SN-3)', () => {
   it('los controles cumplen el mínimo táctil de 48 y los pares usados pasan AA', () => {
     const pantalla = render(montar());

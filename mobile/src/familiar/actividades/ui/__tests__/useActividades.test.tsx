@@ -1,4 +1,5 @@
-import { renderHook, act } from '@testing-library/react-native';
+import { renderHook, act, waitFor } from '@testing-library/react-native';
+import type { AxiosAdapter } from 'axios';
 import { clienteMemoria } from '../../../auth/__tests__/soporte';
 import { crearActividades } from '../../datos/actividadesApi';
 import type { Actividad, PuertoActividades } from '../../datos/puertoActividades';
@@ -212,5 +213,188 @@ describe('retirar · 204 idempotente (P18 · HU-016)', () => {
     await primera;
 
     expect(pedidosDe('DELETE', `/api/seniors/${SENIOR}/activities/${UNO.id}`)).toBe(1);
+  });
+});
+
+describe('decidir · PUT approval (P19 · HU-017)', () => {
+  const PENDIENTE: Actividad = {
+    id: '6710f2a41b2c3d4e5f607184',
+    seniorId: SENIOR,
+    title: 'Remedios de la tarde',
+    scheduledAt: '2026-03-14T17:30:00.000Z',
+    timezone: 'America/Bogota',
+    status: 'PENDING_APPROVAL',
+    createdBy: '507f1f77bcf86cd799439012',
+    createdAt: '2026-11-05T20:41:00.000Z',
+    updatedAt: '2026-11-05T20:41:00.000Z',
+  };
+  const PENDIENTE_DECIDIDA: Actividad = {
+    ...PENDIENTE,
+    status: 'APPROVED',
+    updatedAt: '2026-11-07T09:12:00.000Z',
+    approvedBy: '507f1f77bcf86cd799439011',
+    approvedAt: '2026-11-07T09:12:00.000Z',
+  };
+  const RUTA = `/api/seniors/${SENIOR}/activities/${PENDIENTE.id}/approval`;
+
+  it('la aprobación manda SU PUT y RECARGA la rutina DEL SERVIDOR (el estado del servidor manda)', async () => {
+    memoria.responder(`GET /api/seniors/${SENIOR}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [PENDIENTE],
+    });
+    memoria.responder(`PUT ${RUTA}`, 200, { activity: PENDIENTE_DECIDIDA });
+    // La rutina recargada trae la ocurrencia APROBADA: la verdad es del servidor.
+    memoria.responder(`GET /api/seniors/${SENIOR}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [PENDIENTE_DECIDIDA],
+    });
+
+    const result = await montar();
+    await act(async () => {
+      result.current.decidir(PENDIENTE.id, 'APPROVED');
+    });
+
+    expect(pedidosDe('PUT', RUTA)).toBe(1);
+    expect(
+      memoria.pedidos.find(pedido => pedido.metodo === 'PUT')?.cuerpo,
+    ).toEqual({ decision: 'APPROVED' });
+    expect(pedidosDe('GET', `/api/seniors/${SENIOR}/activities`)).toBe(2);
+    expect(result.current.estado).toEqual({
+      tipo: 'exito',
+      fecha: '2026-03-14',
+      actividades: [PENDIENTE_DECIDIDA],
+    });
+    expect(result.current.decidiendo).toBeNull();
+  });
+
+  it('el rechazo manda SU decisión REJECTED y también recarga del servidor', async () => {
+    const RECHAZADA: Actividad = {
+      ...PENDIENTE,
+      status: 'REJECTED',
+      updatedAt: '2026-11-07T09:13:00.000Z',
+      approvedBy: '507f1f77bcf86cd799439011',
+      approvedAt: '2026-11-07T09:13:00.000Z',
+    };
+    memoria.responder(`GET /api/seniors/${SENIOR}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [PENDIENTE],
+    });
+    memoria.responder(`PUT ${RUTA}`, 200, { activity: RECHAZADA });
+    memoria.responder(`GET /api/seniors/${SENIOR}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [RECHAZADA],
+    });
+
+    const result = await montar();
+    await act(async () => {
+      result.current.decidir(PENDIENTE.id, 'REJECTED');
+    });
+
+    expect(
+      memoria.pedidos.find(pedido => pedido.metodo === 'PUT')?.cuerpo,
+    ).toEqual({ decision: 'REJECTED' });
+    expect(pedidosDe('GET', `/api/seniors/${SENIOR}/activities`)).toBe(2);
+    expect(result.current.estado).toEqual({
+      tipo: 'exito',
+      fecha: '2026-03-14',
+      actividades: [RECHAZADA],
+    });
+  });
+
+  it('mientras la decisión vuela, decidiendo marca SU actividad y un segundo toque no repite el PUT', async () => {
+    memoria.responder(`GET /api/seniors/${SENIOR}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [PENDIENTE],
+    });
+    memoria.responder(`PUT ${RUTA}`, 200, { activity: PENDIENTE_DECIDIDA });
+    memoria.responder(`GET /api/seniors/${SENIOR}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [PENDIENTE_DECIDIDA],
+    });
+
+    // El PUT queda EN VUELO: el test controla cuándo el servidor contesta.
+    let soltar!: () => void;
+    const retenida = new Promise<void>(resolver => {
+      soltar = resolver;
+    });
+    const adaptadorOriginal = memoria.cliente.defaults.adapter as AxiosAdapter;
+    memoria.cliente.defaults.adapter = async configuracion => {
+      if (String(configuracion.url ?? '').endsWith(RUTA)) {
+        await retenida;
+      }
+      return adaptadorOriginal(configuracion);
+    };
+
+    let result = await montar();
+    // El arranque síncrono de decidir deja la marca ANTES del primer await.
+    act(() => {
+      result.current.decidir(PENDIENTE.id, 'APPROVED');
+    });
+    // En vuelo: la marca de ESA actividad está (el PUT sigue colgado en el
+    // transporte retenido).
+    expect(result.current.decidiendo).toBe(PENDIENTE.id);
+
+    // Segundo toque mientras vuela: NADA repite el PUT.
+    await act(async () => {
+      result.current.decidir(PENDIENTE.id, 'APPROVED');
+    });
+    expect(result.current.decidiendo).toBe(PENDIENTE.id);
+
+    // El servidor contesta: la recarga trae la ocurrencia decidida y la marca cae.
+    await act(async () => {
+      soltar();
+      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
+    });
+    await waitFor(() => expect(result.current.decidiendo).toBeNull());
+    expect(result.current.estado).toMatchObject({
+      tipo: 'exito',
+      actividades: [PENDIENTE_DECIDIDA],
+    });
+    // Los DOS toques mandaron UN solo PUT: nada de doble submit.
+    expect(pedidosDe('PUT', RUTA)).toBe(1);
+  });
+
+  it('el 403 NOT_TRUSTED_CAREGIVER muestra SU mensaje y NO recarga la rutina', async () => {
+    memoria.responder(`GET /api/seniors/${SENIOR}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [PENDIENTE],
+    });
+    memoria.responder(`PUT ${RUTA}`, 403, {
+      error: {
+        code: 'NOT_TRUSTED_CAREGIVER',
+        message: 'Sólo el cuidador de confianza puede decidir sobre una actividad',
+      },
+    });
+
+    const result = await montar();
+    await act(async () => {
+      result.current.decidir(PENDIENTE.id, 'APPROVED');
+    });
+
+    expect(result.current.estado).toEqual({
+      tipo: 'error',
+      mensaje: 'Sólo el cuidador de confianza puede decidir sobre una actividad',
+    });
+    expect(pedidosDe('GET', `/api/seniors/${SENIOR}/activities`)).toBe(1);
+    expect(result.current.decidiendo).toBeNull();
+  });
+
+  it('un 401 de la decisión avisa al navegador (S12)', async () => {
+    memoria.responder(`GET /api/seniors/${SENIOR}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [PENDIENTE],
+    });
+    memoria.usarSesion({ token: 'jwt-que-dejaba-de-valer' });
+    memoria.responder(`PUT ${RUTA}`, 401, {
+      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+    });
+
+    const result = await montar();
+    await act(async () => {
+      result.current.decidir(PENDIENTE.id, 'APPROVED');
+    });
+
+    expect(result.current.estado).toEqual({ tipo: 'sesionVencida' });
+    expect(alSesionVencida).toHaveBeenCalledTimes(1);
   });
 });

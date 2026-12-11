@@ -1,8 +1,9 @@
 /**
- * Puerto de actividades del familiar (P17/P18 · HU-013/HU-014/HU-015/HU-016
- * y la rutina compartida de HU-018). Los contratos congelados son
- * `docs/activities-api.md`: la rutina de un día local, la creación con su
- * `repeat` y sus `warnings`, la edición de la serie y el retiro suave.
+ * Puerto de actividades del familiar (P17/P18/P19 · HU-013/HU-014/HU-015/
+ * HU-016/HU-017 y la rutina compartida de HU-018). Los contratos congelados
+ * son `docs/activities-api.md`: la rutina de un día local, la creación con
+ * su `repeat` y sus `warnings`, la edición de la serie, el retiro suave y
+ * la decisión de una ocurrencia (aprobar/rechazar).
  * Las pantallas hablan con este puerto; el adaptador HTTP vive en
  * `actividadesApi.ts` y los dobles de los tests no tocan axios.
  */
@@ -14,6 +15,12 @@
  * un campo que no existe no llega `null`.
  */
 export type EstadoDeActividad = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+
+/**
+ * La decisión de HU-017 es una enumeración cerrada de DOS valores: cualquier
+ * otro es `400 INVALID_DECISION` del servidor.
+ */
+export type DecisionDeActividad = 'APPROVED' | 'REJECTED';
 
 export interface Actividad {
   id: string;
@@ -95,4 +102,17 @@ export interface PuertoActividades {
   editar(seniorId: string, activityId: string, parche: CuerpoDeEdicion): Promise<SobreDeActividad>;
   /** DELETE · HU-016: 204 sin cuerpo; el reintento es otro 204 sin efectos nuevos. */
   retirar(seniorId: string, activityId: string): Promise<void>;
+  /**
+   * PUT …/approval · HU-017 (P19): decide UNA ocurrencia —la del path— con
+   * la decisión; el servidor escribe `approvedBy`/`approvedAt`, no se
+   * deshace y sólo se decide lo que está `PENDING_APPROVAL` (un signo
+   * contrario sobre lo ya decidido es `409 ACTIVITY_ALREADY_DECIDED`).
+   * RG-2: el `403 NOT_TRUSTED_CAREGIVER` sube tal cual, con SU código y SU
+   * mensaje claro del servidor — el cliente no lo re-escribe.
+   */
+  decidir(
+    seniorId: string,
+    activityId: string,
+    decision: DecisionDeActividad,
+  ): Promise<Actividad>;
 }

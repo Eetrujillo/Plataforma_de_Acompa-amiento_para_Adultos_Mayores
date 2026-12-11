@@ -705,3 +705,120 @@ describe('las asignaciones del perfil y la rutina del cuidador (T8, S4/S7)', () 
     expect(screen.queryByRole('header', { name: 'Rutina de Doña Elvira' })).toBeNull();
   }, 15_000);
 });
+
+// ---------------------------------------------------------------------------
+// P19 · HU-017 (S2): decidir una actividad pendiente es del ESPACIO FAMILIAR.
+// La rutina familiar cablea Aprobar/Rechazar; la del cuidador asignado NO los
+// recibe — el cuidador crea y lee, nunca decide (S7).
+// ---------------------------------------------------------------------------
+
+describe('la aprobación es del espacio FAMILIAR (S2 · HU-017)', () => {
+  const PENDIENTE = {
+    id: '6710f2a41b2c3d4e5f607182',
+    seniorId: ROSA.id,
+    title: 'Remedios de la mañana',
+    scheduledAt: '2026-03-15T13:00:00.000Z',
+    timezone: ROSA.timezone,
+    status: 'PENDING_APPROVAL',
+    createdBy: '507f1f77bcf86cd799439012',
+    createdAt: '2026-03-14T10:00:00.000Z',
+    updatedAt: '2026-03-14T10:00:00.000Z',
+  };
+  const APROBADA = {
+    ...PENDIENTE,
+    status: 'APPROVED',
+    updatedAt: '2026-11-07T09:12:00.000Z',
+    approvedBy: '507f1f77bcf86cd799439011',
+    approvedAt: '2026-11-07T09:12:00.000Z',
+  };
+  const RUTA_APPROVAL = `/api/seniors/${ROSA.id}/activities/${PENDIENTE.id}/approval`;
+
+  function abrirRutinaFamiliar(): void {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [PENDIENTE],
+    });
+  }
+
+  it('la tarjeta pendiente ofrece Aprobar y Rechazar; aprobar manda SU PUT y recarga del servidor', async () => {
+    abrirRutinaFamiliar();
+    memoria.responder(`PUT ${RUTA_APPROVAL}`, 200, { activity: APROBADA });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+    expect(await screen.findByText(PENDIENTE.title)).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Aprobar ${PENDIENTE.title}` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Rechazar ${PENDIENTE.title}` })).toBeTruthy();
+
+    // La recarga del servidor manda: la rutina vuelve con la ocurrencia APROBADA.
+    memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [APROBADA],
+    });
+    fireEvent.press(screen.getByRole('button', { name: `Aprobar ${PENDIENTE.title}` }));
+
+    await waitFor(() =>
+      expect(
+        memoria.pedidos.find(pedido => pedido.metodo === 'PUT' && pedido.url === RUTA_APPROVAL),
+      ).toMatchObject({ cuerpo: { decision: 'APPROVED' } }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: `Aprobar ${PENDIENTE.title}` })).toBeNull(),
+    );
+    expect(screen.getByText('Aprobada')).toBeTruthy();
+  }, 15_000);
+
+  it('Rechazar pasa por SU confirmación y manda decision REJECTED', async () => {
+    abrirRutinaFamiliar();
+    memoria.responder(`PUT ${RUTA_APPROVAL}`, 200, {
+      activity: { ...APROBADA, status: 'REJECTED' },
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+    fireEvent.press(await screen.findByRole('button', { name: `Rechazar ${PENDIENTE.title}` }));
+
+    expect(await screen.findByLabelText('Rechazar actividad')).toBeTruthy();
+    expect(screen.getByText(/no aparece nunca en la rutina del adulto mayor/)).toBeTruthy();
+
+    memoria.responder(`PUT ${RUTA_APPROVAL}`, 200, {
+      activity: { ...APROBADA, status: 'REJECTED' },
+    });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [{ ...APROBADA, status: 'REJECTED' }],
+    });
+    fireEvent.press(screen.getByLabelText('Rechazar'));
+
+    await waitFor(() =>
+      expect(
+        memoria.pedidos.find(pedido => pedido.metodo === 'PUT' && pedido.url === RUTA_APPROVAL),
+      ).toMatchObject({ cuerpo: { decision: 'REJECTED' } }),
+    );
+  }, 15_000);
+
+  it('la rutina del CUIDADOR ASIGNADO no ofrece decidir (S7: no decide)', async () => {
+    memoria.responder('GET /api/network/assignments', 200, {
+      assignments: [ASIGNACION_DE_ELVIRA],
+    });
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+    memoria.responder(`GET /api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}`, 200, PERFIL_ELVIRA);
+    memoria.responder(`GET /api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [{ ...ACTIVIDAD_ELVIRA, status: 'PENDING_APPROVAL' }],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Ver rutina de Doña Elvira' }));
+
+    await waitFor(() => expect(screen.getByText(ACTIVIDAD_ELVIRA.title)).toBeTruthy());
+    expect(screen.queryByRole('button', { name: `Aprobar ${ACTIVIDAD_ELVIRA.title}` })).toBeNull();
+    expect(screen.queryByRole('button', { name: `Rechazar ${ACTIVIDAD_ELVIRA.title}` })).toBeNull();
+    // El cuidador asignado SÍ sigue creando (queda pendiente de aprobación).
+    expect(screen.getByRole('button', { name: 'Nueva actividad' })).toBeTruthy();
+  }, 15_000);
+});

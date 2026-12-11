@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
-import type { Actividad, PuertoActividades } from '../datos/puertoActividades';
+import type {
+  Actividad,
+  DecisionDeActividad,
+  PuertoActividades,
+} from '../datos/puertoActividades';
 
 /**
  * Gancho del listado del día en el panel del familiar (P18 + P17). La regla
@@ -39,11 +43,20 @@ export function useActividades(puertos: PuertosActividades): {
   recargar(): void;
   /** P18: el toque CONFIRMADO del retiro llega acá. */
   retirar(activityId: string): void;
+  /**
+   * P19 · HU-017: la decisión CONFIRMADA de una pendiente llega acá.
+   * `decidiendo` lleva SU marca en vuelo: nada de doble submit.
+   */
+  decidir(activityId: string, decision: DecisionDeActividad): void;
+  /** La actividad cuya decisión está en vuelo; `null` cuando ninguna. */
+  decidiendo: string | null;
 } {
   const { seniorId, actividades: rutina, alSesionVencida } = puertos;
   const [estado, setEstado] = useState<EstadoActividades>({ tipo: 'cargando' });
+  const [decidiendo, setDecidiendo] = useState<string | null>(null);
   const vivo = useRef(true);
   const enVuelo = useRef(false);
+  const decisionEnVuelo = useRef<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -104,10 +117,39 @@ export function useActividades(puertos: PuertosActividades): {
     [seniorId, rutina, cargarTodo, alSesionVencida],
   );
 
+  const decidir = useCallback(
+    async (activityId: string, decision: DecisionDeActividad): Promise<void> => {
+      // Nada de doble submit: UNA decisión en vuelo; la marca por actividad
+      // es la que deshabilita SUS botones.
+      if (decisionEnVuelo.current !== null) {
+        return;
+      }
+      decisionEnVuelo.current = activityId;
+      setDecidiendo(activityId);
+      try {
+        await rutina.decidir(seniorId, activityId, decision);
+        decisionEnVuelo.current = null;
+        setDecidiendo(null);
+        // El servidor ya escribió la decisión: la rutina nueva lee DEL
+        // SERVIDOR (el estado del servidor manda, igual que el retiro).
+        await cargarTodo();
+      } catch (error) {
+        decisionEnVuelo.current = null;
+        setDecidiendo(null);
+        if (vivo.current) {
+          setEstado(estadoDeError(error, alSesionVencida));
+        }
+      }
+    },
+    [seniorId, rutina, cargarTodo, alSesionVencida],
+  );
+
   return {
     estado,
     recargar: cargarTodo,
     retirar,
+    decidir,
+    decidiendo,
   };
 }
 
