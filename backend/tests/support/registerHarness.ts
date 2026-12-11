@@ -18,7 +18,12 @@ import {
   StaticRedeemReader,
 } from './pairingFakes.ts';
 import type { PairingQrEncoderPort } from '../../src/modules/pairing/application/PairingQrEncoderPort.ts';
+import {
+  InMemoryNetworkTokenRepository,
+  InMemoryCaregiverNetworkRepository,
+} from './networkFakes.ts';
 import { createPairingQrEncoder, PAIRING_TOKEN_TTL_MINUTES } from '../../src/modules/pairing/index.ts';
+import { createNetworkQrEncoder } from '../../src/modules/network/index.ts';
 import { INVITATION_TOKEN_TTL_MINUTES } from '../../src/modules/seniors/domain/caregiverInvitation.ts';
 import { createAccessibleSeniorAdapter } from '../../src/modules/seniors/index.ts';
 import { createSeniorActorAdapter } from '../../src/modules/seniors/index.ts';
@@ -497,6 +502,9 @@ export interface HarnessOptions {
   redeemSeniorWriter?: InMemoryRedeemSeniorWriter;
   /** HU-011: almacén de invitaciones compartido con la app (sembrar pendientes). */
   caregiverInvitationRepository?: InMemoryCaregiverInvitationRepository;
+  /** Rol Cuidador T1: dobles del QR personal del familiar compartidos con la app. */
+  networkTokenRepository?: InMemoryNetworkTokenRepository;
+  caregiverNetworkRepository?: InMemoryCaregiverNetworkRepository;
   /** HU-013: repositorio de actividades compartido con la app (contar altas). */
   activityRepository?: InMemoryActivityRepository;
   /** HU-021: repositorio de la bitácora compartido con la app (contar altas). */
@@ -574,6 +582,20 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
   const qrEncoder = options.qrEncoder ?? createPairingQrEncoder();
   const invitationRepository =
     options.caregiverInvitationRepository ?? new InMemoryCaregiverInvitationRepository();
+  // Rol Cuidador T1: los dobles del slice network compartidos con la app. El
+  // codificador es el mismo capturador real del slice (escribe PNG de verdad).
+  const networkTokenRepository =
+    options.networkTokenRepository ?? new InMemoryNetworkTokenRepository();
+  const caregiverNetworkRepository =
+    options.caregiverNetworkRepository ??
+    new InMemoryCaregiverNetworkRepository((id) => {
+      for (const u of repo.users.values()) {
+        if (u.id === id) {
+          return u.fullName;
+        }
+      }
+      return undefined;
+    });
   const activityRepository = options.activityRepository ?? new InMemoryActivityRepository();
   // HU-021: la bitácora vive en su propia colección; su adaptador es el doble
   // en memoria del slice, acá.
@@ -637,6 +659,10 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       qrEncoder,
       // D7: el default es la constante del dominio, no otro número a mano.
       pairingTtlMinutes: options.pairingTtlMinutes ?? PAIRING_TOKEN_TTL_MINUTES,
+      // Rol Cuidador T1: el QR personal del familiar con los mismos dobles.
+      networkTokenRepository,
+      caregiverNetworkRepository,
+      networkQrEncoder: createNetworkQrEncoder(),
       // HU-009: canje con los dobles y los límites del contrato, salvo override.
       redeemProfileReader,
       redeemSeniorWriter,

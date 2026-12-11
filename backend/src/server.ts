@@ -12,6 +12,11 @@ import {
 import type { AuthLogger } from './modules/auth/index.ts';
 import { createMongooseSeniorRepository } from './modules/seniors/index.ts';
 import { createMongooseCaregiverInvitationRepository } from './modules/seniors/index.ts';
+import {
+  createMongooseNetworkTokenRepository,
+  createMongooseCaregiverNetworkRepository,
+  createNetworkQrEncoder,
+} from './modules/network/index.ts';
 import { createAccessibleSeniorAdapter } from './modules/seniors/index.ts';
 import { createSeniorActorAdapter } from './modules/seniors/index.ts';
 import { createSeniorSosAudienceAdapter } from './modules/seniors/index.ts';
@@ -177,6 +182,12 @@ async function main(): Promise<void> {
   }
   // HU-011: las invitaciones de otro familiar viven en su propia colección (S2).
   const caregiverInvitationRepository = createMongooseCaregiverInvitationRepository();
+  // Red cuidador↔familiar (rol Cuidador T1): el QR personal del familiar y
+  // su canje. Colecciones propias; el TTL queda en el default del dominio
+  // (24 h) mientras no haya variable de entorno.
+  const networkTokenRepository = createMongooseNetworkTokenRepository();
+  const caregiverNetworkRepository = createMongooseCaregiverNetworkRepository();
+  const networkQrEncoder = createNetworkQrEncoder();
   // HU-008: credenciales de vinculación en su colección propia (D6) y el QR
   // codificado por el puerto propio (D9). El lector de perfiles es la misma
   // instancia del repositorio de seniors (D4): una sola fuente de verdad.
@@ -283,6 +294,12 @@ async function main(): Promise<void> {
       inviteThrottleWindowMinutes: env.inviteThrottleWindowMinutes,
       inviteIpMaxAttempts: env.inviteIpMaxAttempts,
       inviteIpWindowMinutes: env.inviteIpWindowMinutes,
+      // Rol Cuidador T1: el QR personal del familiar y su red. Puertos
+      // OBLIGATORIOS, igual que el resto: un olvido rompe el arranque, no el
+      // primer pedido.
+      networkTokenRepository,
+      caregiverNetworkRepository,
+      networkQrEncoder,
     },
     { trustProxyHops: env.trustProxyHops },
   );
