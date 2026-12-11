@@ -16,7 +16,7 @@ import { CreateActivity } from '../src/modules/activities/application/CreateActi
 import { ACTIVITY_STATUSES } from '../src/modules/activities/domain/activity.ts';
 import { createMongooseActivityRepository } from '../src/modules/activities/infrastructure/MongooseActivityRepository.ts';
 import { createMongooseSeniorRepository } from '../src/modules/seniors/infrastructure/MongooseSeniorRepository.ts';
-import { createAccessibleSeniorAdapter } from '../src/modules/seniors/infrastructure/AccessibleSeniorAdapter.ts';
+import { createSeniorActorAdapter } from '../src/modules/seniors/infrastructure/SeniorActorAdapter.ts';
 import { ActivityModel } from '../src/shared/models/Activity.ts';
 import { SeniorLinkModel } from '../src/shared/models/SeniorLink.ts';
 import { UserModel } from '../src/shared/models/User.ts';
@@ -105,7 +105,12 @@ test('SONDA S6/S11/S12/S14: con Mongo real solo un vinculo ACTIVE escribe', asyn
   const seniorRepository = createMongooseSeniorRepository();
   const useCase = new CreateActivity({
     activities: createMongooseActivityRepository(),
-    accessibleSeniors: createAccessibleSeniorAdapter(seniorRepository),
+    // T2/S8: la creación pregunta por la RELACIÓN; la asignación no participa
+    // en este pin (no hay ninguna), así que el puerto de lectura devuelve null.
+    seniorActors: createSeniorActorAdapter(seniorRepository, {
+      findActiveAssignment: async () => null,
+      listActiveCaregiverIdsOfSenior: async () => [],
+    }),
     clock: { now: () => NOW },
     newSeriesId: () => '507f1f77bcf86cd7994390ff',
   });

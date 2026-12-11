@@ -4,6 +4,7 @@ import type { ActivitiesController } from '../../activities/infrastructure/Activ
 import type { LogbookController } from '../../logbook/index.ts';
 import type { SosController } from '../../sos/index.ts';
 import type { LocationController } from '../../location/index.ts';
+import type { SeniorAssignmentController } from '../../network/infrastructure/SeniorAssignmentController.ts';
 import { createSeniorController } from './SeniorController.ts';
 import type { SeniorsUseCases } from './SeniorController.ts';
 
@@ -28,6 +29,9 @@ export function createSeniorRoutes(
   sosController: SosController,
   // HU-027/S2: el controlador del punto de seguimiento, junto al del SOS.
   locationController: LocationController,
+  // T2/S4-S6: el controlador de las asignaciones, montado por el slice
+  // seniors (sub-recurso del perfil) con los casos de uso del slice network.
+  assignmentController: SeniorAssignmentController,
 ): Router {
   const controller = createSeniorController(useCases);
   const router = Router();
@@ -68,6 +72,26 @@ export function createSeniorRoutes(
     requireSession,
     requireCaregiver,
     controller.revokeCaregiver,
+  );
+  // T2/S4-S6: las asignaciones cuidador×adulto mayor, sub-recurso del perfil
+  // con los MISMOS dos guards de la creación (`requireSession` +
+  // `requireCaregiver`): asignar, desasignar y encender la confianza son del
+  // FAMILIAR (S7) y la autoridad fina — el vínculo `ACTIVE` del perfil, la
+  // red T1 de quien asigna, el `409` del par ya asignado y el `404` uniforme
+  // — la resuelve el caso de uso, que nunca escribe por un `403`.
+  router.post('/:id/assignments', requireSession, requireCaregiver, assignmentController.create);
+  router.get('/:id/assignments', requireSession, requireCaregiver, assignmentController.list);
+  router.put(
+    '/:id/assignments/:caregiverId',
+    requireSession,
+    requireCaregiver,
+    assignmentController.setTrust,
+  );
+  router.delete(
+    '/:id/assignments/:caregiverId',
+    requireSession,
+    requireCaregiver,
+    assignmentController.remove,
   );
   // HU-012/T3: desvincular el dispositivo del adulto mayor (S2/S6/S8/S12-S13).
   // Los mismos dos guards y el mismo 404 del slice; el efecto lo escribe el

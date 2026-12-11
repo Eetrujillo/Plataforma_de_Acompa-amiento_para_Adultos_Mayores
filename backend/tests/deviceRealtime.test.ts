@@ -177,7 +177,10 @@ async function startDeviceRealtime(): Promise<DeviceRealtimeTest> {
   const realtime = createSosRealtime({
     tokenVerifier: buildSessionVerifier({ jwtSecret: TEST_JWT_SECRET, jwtExpiresIn: '7d' }),
     sessionUserReader: harness.repo,
-    audience: createSeniorSosAudienceAdapter(harness.seniorRepo),
+    audience: createSeniorSosAudienceAdapter(harness.seniorRepo, {
+      findActiveAssignment: async () => null,
+      listActiveCaregiverIdsOfSenior: async () => [],
+    }),
     sosAlerts: harness.sosAlertRepo,
     logger: harness.logger,
   });

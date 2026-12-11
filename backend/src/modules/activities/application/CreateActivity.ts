@@ -32,7 +32,12 @@
  *      expansión omitió alguna. Ninguna es un `400`: la serie se crea igual.
  *
  * El estado de nacimiento lo decide la fábrica del dominio (`PENDING_APPROVAL`,
- * S13) para cada ocurrencia; este caso de uso no tiene parámetro para pedir otro.
+ * S13) para cada ocurrencia; el cuerpo del pedido no tiene parámetro para pedir
+ * otro (un `status` es `400 INVALID_BODY`, S15). La ÚNICA excepción es del
+ * SERVIDOR: T2/S6 — la relación `ASSIGNED_CAREGIVER` con la confianza de su
+ * asignación encendida publica directo (`APPROVED`) y el familiar recibe un
+ * aviso informativo no bloqueante por el puerto `PublicationNoticePort` (la
+ * composición lo omite mientras no exista el canal; el puerto queda enchufable).
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../../seniors/application/loadAccessibleSenior.ts';
@@ -49,9 +54,12 @@ import {
   seriesExceedsLimit,
 } from '../domain/activity.ts';
 import type { ActivityRecord, ActivityWarning } from '../domain/activity.ts';
-import type { AccessibleSeniorPort } from './AccessibleSeniorPort.ts';
+import type { SeniorActorPort } from './SeniorActorPort.ts';
 import type { ActivityRepositoryPort } from './ActivityRepositoryPort.ts';
+import type { PublicationNoticePort } from './PublicationNoticePort.ts';
+import { PUBLICATION_NOTICE_KIND } from './PublicationNoticePort.ts';
 import {
+  FORBIDDEN_MESSAGE,
   INVALID_BODY_MESSAGE,
   INVALID_REPEAT_MESSAGE,
   INVALID_SCHEDULED_AT_MESSAGE,
@@ -112,13 +120,16 @@ function requestBody(body: unknown): ActivityRequestBody {
 
 export class CreateActivity {
   private readonly activities: ActivityRepositoryPort;
-  private readonly accessibleSeniors: AccessibleSeniorPort;
+  private readonly seniorActors: SeniorActorPort;
+  private readonly publicationNotices?: PublicationNoticePort;
   private readonly clock: { now(): Date };
   private readonly newSeriesId: () => string;
 
   constructor(deps: {
     activities: ActivityRepositoryPort;
-    accessibleSeniors: AccessibleSeniorPort;
+    seniorActors: SeniorActorPort;
+    /** T2/S6: el aviso informativo de la publicación directa; opcional, no bloqueante. */
+    publicationNotices?: PublicationNoticePort;
     clock: { now(): Date };
     /**
      * HU-014/S12: el id que comparten las ocurrencias de una serie. Obligatorio
@@ -128,7 +139,8 @@ export class CreateActivity {
     newSeriesId: () => string;
   }) {
     this.activities = deps.activities;
-    this.accessibleSeniors = deps.accessibleSeniors;
+    this.seniorActors = deps.seniorActors;
+    this.publicationNotices = deps.publicationNotices;
     this.clock = deps.clock;
     this.newSeriesId = deps.newSeriesId;
   }
@@ -160,15 +172,28 @@ export class CreateActivity {
       throw new AppError(400, 'INVALID_REPEAT', INVALID_REPEAT_MESSAGE, { field: 'repeat' });
     }
 
-    // S6/S11: propiedad por vínculo `ACTIVE`; el puerto no distingue ajeno,
-    // inexistente ni mal formado y tampoco mira `linkStatus` (S12).
-    const senior = await this.accessibleSeniors.findAccessibleSenior(
-      command.seniorId,
-      command.caregiverId,
-    );
+    // S6/S11 + T2/S8: la autoridad es la RELACIÓN, no sólo el vínculo — el
+    // cuidador ASIGNADO (S4) también crea actividades. El puerto no distingue
+    // ajeno, inexistente ni mal formado y tampoco mira `linkStatus` (S12).
+    // `SENIOR_SELF` no crea actividades para nadie (S7); por HTTP es
+    // inalcanzable — el guard de la ruta exige la sesión `CAREGIVER` —, pero
+    // la regla se responde igual y no se hereda a la creación.
+    const senior = await this.seniorActors.resolveSeniorActor(command.seniorId, {
+      id: command.caregiverId,
+      role: 'CAREGIVER',
+    });
     if (senior === null) {
       throw new AppError(404, 'SENIOR_NOT_FOUND', SENIOR_NOT_FOUND_MESSAGE);
     }
+    if (senior.relation === 'SENIOR_SELF') {
+      throw new AppError(403, 'FORBIDDEN', FORBIDDEN_MESSAGE);
+    }
+
+    // T2/S6: la publicación directa es de la RELACIÓN con la confianza de su
+    // asignación encendida — por (cuidador × adulto mayor), nunca un campo del
+    // cuerpo. Sin confianza (o sin asignación) nace por aprobar, como siempre.
+    const publishApproved =
+      senior.relation === 'ASSIGNED_CAREGIVER' && senior.trustedAssignment === true;
 
     // S7/S8: la autoridad es el `timezone` del PERFIL. `null` es la hora que no
     // existe en esa zona (el hueco de un cambio de horario) o una zona que el
@@ -220,8 +245,12 @@ export class CreateActivity {
     // HU-013 byte a byte: ni `seriesId` ni `repeat` en el documento, ni
     // `occurrences` en la respuesta, ni una clave de más con `undefined`.
     if (repeat.type === 'ONCE') {
-      const activity = createActivity({ ...base, scheduledAt });
-      return { activity: await this.activities.create(activity), warnings: pastWarnings(scheduledAt) };
+      const document = createActivity({ ...base, scheduledAt }, { publishApproved });
+      const activity = await this.activities.create(document);
+      // T2/S6: el aviso informativo va DESPUÉS de la escritura, una vez por
+      // pedido, y nunca convierte la publicación en un error (no bloqueante).
+      if (publishApproved) await this.notifyPublication(activity);
+      return { activity, warnings: pastWarnings(scheduledAt) };
     }
 
     // S12: UN `seriesId` para toda la serie, aunque termine en una sola
@@ -237,7 +266,7 @@ export class CreateActivity {
       throw new AppError(400, 'INVALID_REPEAT', INVALID_REPEAT_MESSAGE, { field: 'repeat' });
     }
     const documents = expansion.occurrences.map((instant) =>
-      createActivity({ ...base, scheduledAt: instant, seriesId, repeat }),
+      createActivity({ ...base, scheduledAt: instant, seriesId, repeat }, { publishApproved }),
     );
     const occurrences = await this.activities.createMany(documents);
     const first = occurrences[0];
@@ -245,6 +274,8 @@ export class CreateActivity {
       // Invariante: la expansión siempre devuelve al menos una ocurrencia.
       throw new Error('createMany no devolvió ninguna ocurrencia de la serie');
     }
+    // T2/S6: UN aviso por pedido, con la primera ocurrencia publicada.
+    if (publishApproved) await this.notifyPublication(first);
 
     const warnings = pastWarnings(first.scheduledAt);
 
@@ -254,5 +285,21 @@ export class CreateActivity {
     }
 
     return { activity: first, occurrences, warnings };
+  }
+
+  /**
+   * T2/S6: el aviso informativo de la publicación directa. Un aviso por
+   * pedido (con la primera ocurrencia), no bloqueante: el contrato del puerto
+   * promete no rechazar — como `SosNotifierPort` — y el caso de uso además
+   * ignora un rechazo defectuoso para que un canal caído jamás convierta una
+   * actividad ya publicada en un `500`.
+   */
+  private async notifyPublication(activity: Awaited<ReturnType<ActivityRepositoryPort['create']>>): Promise<void> {
+    if (this.publicationNotices === undefined) return;
+    try {
+      await this.publicationNotices.publish({ kind: PUBLICATION_NOTICE_KIND, activity });
+    } catch {
+      // No bloqueante: la publicación ya se escribió.
+    }
   }
 }

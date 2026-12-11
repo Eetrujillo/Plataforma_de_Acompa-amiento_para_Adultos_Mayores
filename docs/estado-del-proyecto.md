@@ -4,7 +4,9 @@
 > (corto `8c1c272`), **3 de diciembre de 2026**, rama de edición `docs/estado-8c1c272` (a la par de `main`,
 > sin desviarse del contenido de `main`). Describe **qué está construido, con qué, cómo se verificó y
 > qué falta**. No es el anteproyecto ni el backlog: el backlog vive en `docs/backlog.md` y es la fuente
-> de las 30 HU.
+> de las 30 HU. **Corte suplementario (9 de diciembre de 2026):** el anexo final del documento
+> actualiza el estado a `main` en `549ebd8` (Sprint 3 del servidor, página `verify-email`, deploy
+> verificado) y registra la aplicación React Native viva en el worktree `.worktrees/adulto-mayor`.
 >
 > **Alcance de esta actualización.** Documento reescrito al corte `main` en `8c1c272`: el Sprint 2
 > está completo en el servidor (HU-013 a HU-022 integradas), y **toda** cifra se midió sobre este
@@ -22,10 +24,12 @@ sobre Express 4 + MongoDB/Mongoose, con arquitectura Vertical Slicing sobre Hexa
 de prueba** y **667 casos automatizados**, todos pasando en la última corrida real con MongoDB:
 667/667, 0 fallas, 0 saltados.
 
-**Lo que no hay:** ninguna aplicación cliente. Ni React Native, ni Expo, ni un APK — tampoco nadie
-que consuma el canal realtime del backend, que vive en el servidor desde HU-026 —. Ni Firebase
-Cloud Messaging, ni `react-native-maps` ni el panel web del cuidador. El contenedor
-`frontend/` fue retirado y la carpeta quedó vacía (sólo `node_modules` residual).
+**Lo que no hay en `main`:** ningún cliente integrado. La aplicación React Native con los dos APK
+**existe** en la rama `chore/scaffold-rn-doble-binario` (worktree `.worktrees/adulto-mayor`, detalle
+en el anexo de corte suplementario), pendiente de mergear a `main`. En `main` nadie consume todavía
+el canal realtime que vive en el servidor desde HU-026, no hay Firebase Cloud Messaging ni
+`react-native-maps`. El contenedor `frontend/` salió del compose; sólo queda el residuo de
+`node_modules`/`dist` por borrar.
 
 **Cifras del rewrite** (desde la reducción del repo en `b3a6b0a` hasta `8c1c272`):
 
@@ -870,3 +874,96 @@ Lectura: 71 archivos de suite, 21 de ellos contra Mongo real; 7 colecciones en `
 rutas declaradas en `seniorRoutes.ts` y 32 en todos los routers de módulo; 38 merges en la historia y
 183 commits desde la reducción (`b3a6b0a`); 22 documentos de feature en `odd/tasks/` y 14 skills de
 proyecto. El conteo de casos (667) sale de la corrida de §9, no de un archivo.
+
+---
+
+## Anexo — corte suplementario (9 de diciembre de 2026)
+
+> Medido sobre el árbol al cierre de esta pasada. Corrige lo que el cuerpo del documento (corte
+> `8c1c272`) dejó desactualizado; el cuerpo se conserva como corte del 3 de diciembre.
+
+**`main` al corte: `549ebd8`** (`4f707e3` merge de docs de pantallas front + HU-024/026/027/028 + página `verify-email`).
+
+### Qué entró desde `8c1c272`
+
+- **Sprint 3 del servidor completo:** HU-024 (alerta SOS por presión sostenida, merge `c616104`),
+  HU-026 (recibir y atender la alerta, `d4bc586`), HU-027 (ubicación con consentimiento revocable,
+  purga a 30 días y puntos de rastreo, `289e8cf`), HU-028 (desconexión: latido derivado de la
+  actividad, escaneo de silencio en proceso, aviso por canal autenticado, merges `9858d16`/`55e86c9`).
+  Reabrió además la lectura médica del propio senior (`49becd8`, `fix/ruta-medica-senior`).
+- **Página `GET /verify-email`** (HU-002): destino del enlace del correo, que antes caía en 404. El
+  GET jamás confirma (los prefetchers de correo queman el token de un solo uso); sirve la página con
+  el botón que llama al `POST /api/auth/verify-email` real. Merge `549ebd8`.
+- Volumen `8c1c272..main`: 127 archivos, +18.692 / −299 líneas.
+
+### Verificación de esta pasada
+
+- Suite completa sin Mongo: **803 casos, 671 pass, 0 fallas, 132 saltados** (los 21 suites
+  `*.mongo.test.ts` requieren el replica set local); `tsc --noEmit` limpio.
+- Revisión nativa de la página `verify-email`: dos linajes aprobados y quemados
+  (`review-d00bbf152d440382` sobre el feat, `review-04c9e65ad03af348` sobre el rango con el fix del
+  advisory R3-001). Advisory diferidos: headers de refuerzo (CSP/X-Frame-Options), `response.json()`
+  incondicional, aserción E2E directa del invariante D1.
+- **Deploy a producción verificado:** push a `prod`, workflow `prod.yml` run `48387973274`
+  success (1m17s, `docker compose up -d --build` por SSH). La API vive en
+  `https://adulto-mayor.apolobyte.online/api`.
+
+### El cliente: la app existe (corrige «no hay ninguna aplicación cliente»)
+
+- **Rama `chore/scaffold-rn-doble-binario`** en el worktree `.worktrees/adulto-mayor`:
+  **52 commits sobre `main`** al corte, sin mergear.
+- `mobile/` con los dos binarios (`index.adulto.js` / `index.familiar.js` por flavors de Gradle,
+  `-Pbinario=adulto|familiar`, `applicationId` `com.acompanamiento.adulto` / `.familiar`).
+- **Pantallas:** auth completa del familiar (registro, login, olvido/nueva clave y **pendiente de
+  verificación** con reenvío acotado y «Ir a entrar» tras confirmar; el `403 EMAIL_NOT_VERIFIED`
+  del login ofrece ir a la pantalla de verificación — nadie queda trabado), rutina del día del
+  adulto (P11/P12 con confirmación y deshacer), vínculo por QR (P10), banda SOS, ficha médica,
+  navegador raíz por binario. Suite del front en `mobile/` con Jest.
+- **APK compilados:** `android/app/build/outputs/apk/{adulto,familiar}/release/app-*-release.apk`.
+- Defectos ya corregidos en la rama: permiso `CAMERA` en el manifiesto, orientación, un solo JS por
+  flavor, validación del `201` del canje por campos y no por cantidad de claves.
+- Pendiente conocido: `APP_URL` del APK apunta al loopback del emulador (`10.0.2.2`); para prueba
+  en teléfono físico hay que apuntar a la API de prod (https) o LAN con cleartext habilitado.
+  Integrar la rama a `main` es la tarea abierta.
+
+### Worktrees del clone
+
+| Worktree | Rama | Corte | Qué es |
+| --- | --- | --- | --- |
+| `.` (principal) | `main` | `549ebd8` | backend + docs, todo lo integrado |
+| `.worktrees/adulto-mayor` | `chore/scaffold-rn-doble-binario` | `2b72f99` | **la app React Native**, 52 commits sobre `main`, sin mergear |
+| `.worktrees/diseno-binarios` | `chore/diseno-front-adulto-mayor` | `d19594e` | diseño de las pantallas del binario adulto |
+| `.worktrees/integracion-main` | `prod` | `4f707e3` | rama de producción (un commit atrás de `main`) |
+| `.worktrees/ruta-medica-senior` | `fix/ruta-medica-senior` | `0c5e778` | lectura médica del senior (ya integrada) |
+
+### Documentación del flujo de verificación (sin commitear al corte)
+
+`docs/auth-api.md` registra el requisito del flujo en la app: la pantalla «Revisá tu correo» ofrece
+siempre «Ya verifiqué mi correo → Iniciar sesión»; `403 EMAIL_NOT_VERIFIED` vuelve al aviso con
+reenvío; el éxito avanza a la sesión. La verificación web NO emite ni entrega sesión (D1 vigente).
+Coincide con lo que la app ya implementa. En `AGENTS.md` se corrigió el estado (la app existe) y se
+sumaron al índice las skills `bitacora-hexagonal`, `sos-hexagonal` y `device-hexagonal`.
+
+### Deuda viva al corte
+
+- Mergear `chore/scaffold-rn-doble-binario` a `main` (los APK dependen de esa rama).
+- `AGENTS.md`/`docs/estado-del-proyecto.md` deben actualizarse al integrar el cliente, no antes del
+  próximo desastre de desactualización: esta nota es la corrección de dos documentos vencidos.
+- Casillas del `docs/backlog.md`: 45 marcadas (criterios del servidor con prueba); las de pantalla
+  del cliente se marcan al integrar la rama de la app.
+- Advisory de la página `verify-email` (tres, arriba) y los diferidos históricos del canal `console`
+  en producción (decisión del humano: fallar cerrado cambia el arranque).
+
+### Re-vincular el teléfono (rama `feat/revincular-dispositivo`)
+
+Implementado y verificado: emitir un QR sobre un perfil ya vinculado deja de responder `409`, y el
+cambio de dispositivo ocurre **al canjear** —el teléfono nuevo adopta el perfil, sube el
+`sessionVersion` y el JWT del viejo muere en ese acto—. `819/819` con Mongo; `docs/error-handling.md`
+y las skills `pairing-generator` y `pairing-link` actualizadas con el `409` que ya no aplica.
+
+**Revisión nativa, intento fallido:** candidato `main..HEAD` (16 archivos, 706 líneas, tier `medium`),
+lentes `risk` + `resilience`. El lente `review-risk` **agotó su techo de salida razonando** (43.499
+tokens, `stopReason: length`, cero texto) y el grupo se rechazó; el proveedor aclara que **no se infiere
+ningún defecto del candidato**. Es el mismo modo de falla que ya se vio con `reliability` en P20c y
+P25/1: con el modelo configurado hoy, los lentes `risk` y `reliability` se caen por razonamiento en
+candidatos de ~700 líneas o más. La lineage queda `reviewing` con el slot pendiente.

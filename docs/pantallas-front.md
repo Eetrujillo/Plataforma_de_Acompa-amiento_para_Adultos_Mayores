@@ -42,7 +42,9 @@ son los de `docs/error-handling.md` y de cada `*-api.md`. Un mensaje que el cont
 define es un reporte a R4, no un texto nuevo inventado.
 
 **RG-3 · Token y datos sensibles.** JWT del familiar y token de dispositivo del senior
-viven **solo** en MMKV cifrado. Nunca en log, consola, AsyncStorage plano ni captura.
+viven **solo** en el Keystore del dispositivo, a través de `react-native-keychain`
+(servicios `acompanamiento.sesion-familiar` y `acompanamiento.sesion-senior`). Nunca en
+log, consola, MMKV (plano o cifrado), AsyncStorage plano ni captura.
 
 **RG-4 · Estados de toda pantalla.** Toda pantalla declara y testea sus 4 estados:
 carga (con texto, no spinner desnudo), vacío (con texto accionable), error (con una sola
@@ -94,7 +96,7 @@ persistida; si ya hay token válido, no vuelve a ver este login.
 
 **RF**
 - RF-1.1 Formulario correo + contraseña; envía `POST /login` del contrato `auth-api.md`.
-- RF-1.2 200 → guarda JWT en MMKV cifrado y navega al panel.
+- RF-1.2 200 → guarda JWT en la bóveda de Keychain del cuidador y navega al panel.
 - RF-1.3 401 → mensaje genérico del contrato, **sin** distinguir campo fallado.
 - RF-1.4 429 `ACCOUNT_LOCKED` → estado "cuenta bloqueada" con cuenta regresiva ≥ 15 min
   tomada del cuerpo si el contrato lo trae, si no, de 15:00 local.
@@ -110,7 +112,7 @@ persistida; si ya hay token válido, no vuelve a ver este login.
   respuesta más de lo que la red demande, con indicador en el botón.
 
 **Aprobación (testeable)**
-- T1: login correcto termina en panel con token en MMKV (test integration).
+- T1: login correcto termina en panel con token en la bóveda de Keychain del cuidador (test integration).
 - T2: 401 muestra el texto genérico exacto y ninguna pista de campo (test).
 - T3: 429 de bloqueo muestra bloqueo y cuenta regresiva inicia en ~15:00 (test con reloj mock).
 - T4: arranque con token vigente no renderiza login (test de navegación).
@@ -437,3 +439,21 @@ producto (regla R2 del `backlog-front.md`).
 cada uno con su veredicto. Si todos pasan, la pantalla queda aprobada y su commit recién
 entonces se cierra; si uno falla, el slice vuelve a trabajo con el criterio rojo como
 único pendiente.
+
+## Rol Cuidador — la red de la cuenta y los dos espacios (RC)
+
+Especificación completa: `odd/tasks/rol-cuidador.md` (S1-S9). Contratos: `docs/pairing-api.md`
+§ red de cuidadores y `docs/seniors-api.md` § asignaciones. Estas pantallas viven en el binario
+FAMILIAR y no comparten nada con el binario del adulto mayor.
+
+| Pantalla | Qué hace | Criterios aprobados por test |
+| --- | --- | --- |
+| **RC-1 · Mi QR para vincular cuidadores** | Emite y regenerar el QR personal de la CUENTA del familiar; avisa que estar en la lista no da acceso a ningún adulto mayor | emisión al montar; regenerar es el mismo POST con una sola emisión en vuelo; vigencia visible; 503 explica que nada se invalidó; el token no se muestra ni se tipea |
+| **RC-2 · Escanear el QR de un familiar** | El cuidador escanea el QR del familiar y queda en su lista | el sobre se valida ANTES de la red y un QR `senior-pairing` no llama al puerto; sin consentimiento explícito no hay canje; los 409 (QR propio, ya vinculados) no queman el QR |
+| **RC-3 · Mis cuidadores vinculados** | Las dos listas de la cuenta; desvincular avisa que las asignaciones caen | el 204 refresca la lista; el modal pasa el id exactamente una vez; la lista de familiares es sólo lectura |
+| **RC-4 · Panel de dos espacios** | «Mis familiares a cargo» (lo de hoy) y «Personas a quienes cuido» (los asignados) en una sola sesión | cada espacio carga, falla y vacía por separado; el espacio cuidador sólo aparece con al menos una asignación; la tarjeta del cuidador ofrece UNA acción, ver la rutina |
+| **RC-5 · Asignación de cuidadores** | El familiar elige de su lista y enciende el interruptor de confianza por (cuidador × adulto mayor) | la confianza no es global; apagarla no desaprueba lo publicado; quitar avisa la transición S5; los candidatos siempre se releen del servidor |
+| **RC-6 · La rutina del cuidador asignado** | El cuidador lee la rutina y crea actividades (quedan pendientes) | la tarjeta no ofrece editar ni retirar cuando el acto no está cableado; el perfil se resuelve antes para conocer la zona horaria |
+
+**Pendiente declarado:** la aprobación de actividades (P19) no existe todavía en este binario, así que
+«aprobar sólo el familiar» sigue protegido únicamente por el servidor (`403 NOT_TRUSTED_CAREGIVER`).

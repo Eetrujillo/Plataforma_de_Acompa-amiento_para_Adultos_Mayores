@@ -114,6 +114,22 @@ export interface ActivityRepositoryPort {
   decide(write: ActivityDecisionWrite): Promise<ActivityRecord | null>;
 
   /**
+   * T2/S5: la REGLA DE TRANSICIÓN al desasignar — UNA escritura condicional:
+   * las ocurrencias `PENDING_APPROVAL`, no retiradas y creadas por
+   * `fromCaregiverId` en el perfil pasan a nombre de `toFamiliarId`, con el
+   * sello del reloj del pedido en `updatedAt`. Las `APPROVED` y las
+   * `REJECTED` no matchean (la decisión es de la ocurrencia y el historial no
+   * se reescribe) y una retirada tampoco. Es idempotente: repetirla sobre lo
+   * ya movido no matchea nada y no escribe. Devuelve cuántas escribió.
+   */
+  reassignPendingAuthorship(write: {
+    readonly seniorId: string;
+    readonly fromCaregiverId: string;
+    readonly toFamiliarId: string;
+    readonly now: Date;
+  }): Promise<number>;
+
+  /**
    * HU-017/S15: reabre esas ocurrencias en UNA escritura: `status` vuelve a
    * `PENDING_APPROVAL`, se quitan `approvedBy` y `approvedAt` y se sella
    * `updatedAt` con el reloj del caso de uso.

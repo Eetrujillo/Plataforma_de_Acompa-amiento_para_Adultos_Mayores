@@ -16,10 +16,12 @@
  *   3. FECHA EXPLÍCITA (S6): `isCalendarDay`, la MISMA validación de la rutina.
  *      Se juzga ANTES de la autoridad: un pedido mal formado no consulta la
  *      colección ni el vínculo, igual que en la rutina (HU-017/S14).
- *   4. PERFIL (S5): el puerto devuelve el perfil autorizado por vínculo
- *      `ACTIVE` —CUALQUIER vínculo escribe, no sólo el OWNER—, o nada. Ajeno,
- *      inexistente y mal formado son el MISMO `404 SENIOR_NOT_FOUND` del slice,
- *      sin `details`.
+ *   4. PERFIL (S5 + T2/S8): el puerto de RELACIÓN devuelve el perfil con la
+ *      relación del actor. CUALQUIER vínculo `ACTIVE` escribe —familiar, con
+ *      o sin la etiqueta— y, desde T2/S8, también el CUIDADOR ASIGNADO (S7:
+ *      «escribir la bitácora — sí»); una sesión `SENIOR` no escribe la
+ *      bitácora de nadie. Ajeno, inexistente y mal formado son el MISMO `404
+ *      SENIOR_NOT_FOUND` del slice, sin `details`.
  *   5. FECHA POR OMISIÓN (S6): sin `date`, el hoy del PERFIL con
  *      `todayInZone` —la MISMA función de «hoy» de la rutina y de HU-019, para
  *      que no haya dos definiciones de «hoy» en el repo— y el mismo instante
@@ -47,7 +49,8 @@ import { isCalendarDay, todayInZone } from '../../activities/domain/routine.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../../seniors/application/loadAccessibleSenior.ts';
 import { createLogEntry, isValidLogContent } from '../domain/logEntry.ts';
 import type { LogEntryRecord } from '../domain/logEntry.ts';
-import type { AccessibleSeniorPort } from './AccessibleSeniorPort.ts';
+import type { SeniorActorPort } from './SeniorActorPort.ts';
+import { FORBIDDEN_MESSAGE } from './logbookMessages.ts';
 import type { LogEntryRepositoryPort } from './LogEntryRepositoryPort.ts';
 import {
   INVALID_BODY_MESSAGE,
@@ -98,16 +101,16 @@ function requestBody(body: unknown): LogEntryRequestBody {
 
 export class CreateLogEntry {
   private readonly logEntries: LogEntryRepositoryPort;
-  private readonly accessibleSeniors: AccessibleSeniorPort;
+  private readonly seniorActors: SeniorActorPort;
   private readonly clock: { now(): Date };
 
   constructor(deps: {
     logEntries: LogEntryRepositoryPort;
-    accessibleSeniors: AccessibleSeniorPort;
+    seniorActors: SeniorActorPort;
     clock: { now(): Date };
   }) {
     this.logEntries = deps.logEntries;
-    this.accessibleSeniors = deps.accessibleSeniors;
+    this.seniorActors = deps.seniorActors;
     this.clock = deps.clock;
   }
 
@@ -129,15 +132,20 @@ export class CreateLogEntry {
       throw invalidDateError();
     }
 
-    // S5: propiedad por vínculo `ACTIVE`; el puerto no distingue ajeno,
-    // inexistente, mal formado ni el `id` de un `CAREGIVER`, y no mira `role`:
-    // CUALQUIER vínculo `ACTIVE` escribe (S5, perfiles-hexagonal §1).
-    const senior = await this.accessibleSeniors.findAccessibleSenior(
-      command.seniorId,
-      command.caregiverId,
-    );
+    // S5 + T2/S8: la autoridad es la RELACIÓN. Cualquier vínculo `ACTIVE`
+    // escribe (S5, perfiles-hexagonal §1) y, desde T2, también el cuidador
+    // asignado (S7). Una sesión `SENIOR` no escribe la bitácora de nadie: por
+    // HTTP lo bloquea el guard de la ruta, y la rama de `SENIOR_SELF` es
+    // defensiva — responde 403 sin heredar la escritura.
+    const senior = await this.seniorActors.resolveSeniorActor(command.seniorId, {
+      id: command.caregiverId,
+      role: 'CAREGIVER',
+    });
     if (senior === null) {
       throw new AppError(404, 'SENIOR_NOT_FOUND', SENIOR_NOT_FOUND_MESSAGE);
+    }
+    if (senior.relation === 'SENIOR_SELF') {
+      throw new AppError(403, 'FORBIDDEN', FORBIDDEN_MESSAGE);
     }
 
     // S3: UNA sola lectura del reloj por pedido, después de la autoridad: el

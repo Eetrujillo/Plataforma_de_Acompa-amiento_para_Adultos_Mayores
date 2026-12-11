@@ -291,6 +291,38 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
     // deja de existir, igual que en una ocurrencia que nunca se decidió, así que
     // el JSON vuelve a tener nueve campos y ningún sobre gana claves vacías.
     // No borra nada (S5): los documentos quedan, con su `deletedAt` si lo tenían.
+    // T2/S5 — la reasignación de autoría es UNA escritura condicional: sólo
+    // matchean las pendientes del cuidador saliente que siguen en la rutina.
+    // `timestamps: false` porque el sello es del reloj del caso de uso; los
+    // `approvedBy`/`approvedAt` no se tocan (una pendiente no los tiene).
+    async reassignPendingAuthorship(write: {
+      readonly seniorId: string;
+      readonly fromCaregiverId: string;
+      readonly toFamiliarId: string;
+      readonly now: Date;
+    }): Promise<number> {
+      if (
+        !HEX_OBJECT_ID.test(write.seniorId) ||
+        !HEX_OBJECT_ID.test(write.fromCaregiverId) ||
+        !HEX_OBJECT_ID.test(write.toFamiliarId)
+      ) {
+        return 0;
+      }
+      const result = await ActivityModel.updateMany(
+        {
+          seniorId: write.seniorId,
+          createdBy: write.fromCaregiverId,
+          status: 'PENDING_APPROVAL',
+          deletedAt: { $exists: false },
+        },
+        {
+          $set: { createdBy: write.toFamiliarId, updatedAt: write.now },
+        },
+        { timestamps: false },
+      );
+      return result.modifiedCount ?? 0;
+    },
+
     async resetApproval(ids: readonly string[], write: { readonly updatedAt: Date }): Promise<void> {
       // Sin ids no se toca la colección: el reintento de la reasignación —o una
       // serie entera en el pasado— no escribe una sola fila.

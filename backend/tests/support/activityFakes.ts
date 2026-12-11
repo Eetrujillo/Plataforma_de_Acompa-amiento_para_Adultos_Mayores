@@ -18,6 +18,15 @@ import { randomUUID } from 'node:crypto';
 
 import type { AccessibleSenior, AccessibleSeniorPort } from '../../src/modules/activities/application/AccessibleSeniorPort.ts';
 import type {
+  PublicationNotice,
+  PublicationNoticePort,
+} from '../../src/modules/activities/application/PublicationNoticePort.ts';
+import type {
+  SeniorActor,
+  SeniorActorPort,
+  SeniorActorRequest,
+} from '../../src/modules/activities/application/SeniorActorPort.ts';
+import type {
   ActivityCompletionWrite,
   ActivityDecisionWrite,
   ActivityRepositoryPort,
@@ -243,6 +252,35 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
    * —no las deja en `undefined`— para que la ocurrencia vuelva a tener la forma
    * de una que nunca se decidió, igual que el `$unset` real.
    */
+  // T2/S5: la reasignación de autoría, con la MISMA semántica condicional del
+  // adaptador real — sólo las pendientes del cuidador saliente, no retiradas.
+  reassignCalls = 0;
+  reassignWrites = 0;
+
+  async reassignPendingAuthorship(write: {
+    readonly seniorId: string;
+    readonly fromCaregiverId: string;
+    readonly toFamiliarId: string;
+    readonly now: Date;
+  }): Promise<number> {
+    this.reassignCalls += 1;
+    let moved = 0;
+    for (const [index, activity] of this.activities.entries()) {
+      if (activity.seniorId !== write.seniorId) continue;
+      if (activity.createdBy !== write.fromCaregiverId) continue;
+      if (activity.status !== 'PENDING_APPROVAL') continue;
+      if (activity.deletedAt !== undefined) continue;
+      this.activities[index] = {
+        ...activity,
+        createdBy: write.toFamiliarId,
+        updatedAt: new Date(write.now.getTime()),
+      };
+      moved += 1;
+    }
+    this.reassignWrites += moved;
+    return moved;
+  }
+
   async resetApproval(
     ids: readonly string[],
     write: { readonly updatedAt: Date },
@@ -464,4 +502,41 @@ export class ManualClock {
   advanceTo(now: Date): void {
     this.current = now;
   }
+}
+
+/**
+ * T2/S6 — doble del puerto del aviso informativo de la publicación directa:
+ * grava los avisos en orden para que los tests afirmen sobre el sobre
+ * (`kind` + actividad) y simula un canal caído con `failNext` (un aviso caído
+ * no rompe el `201`).
+ */
+export class RecordingPublicationNotifier implements PublicationNoticePort {
+  readonly events: PublicationNotice[] = [];
+  failNext = false;
+
+  async publish(notice: PublicationNotice): Promise<void> {
+    if (this.failNext) throw new Error('canal caído');
+    this.events.push(notice);
+  }
+}
+
+/**
+ * Doble del puerto de autoridad que DELEGA en un doble de `AccessibleSeniorPort`
+ * y responde siempre la relación `CAREGIVER`: lo usan los tests de creación que
+ * ya sembraban su perfil por el vínculo y no necesitan la etiqueta OWNER. La
+ * relación real la resuelve el adaptador de seniors (`createSeniorActorAdapter`),
+ * pineado por los tests HTTP; acá sólo se modela el contrato del puerto.
+ */
+export function caregiverActorFromAccessible(accessible: AccessibleSeniorPort): SeniorActorPort {
+  return {
+    async resolveSeniorActor(
+      seniorId: string,
+      actor: SeniorActorRequest,
+    ): Promise<SeniorActor | null> {
+      if (actor.role === 'SENIOR') return null;
+      const senior = await accessible.findAccessibleSenior(seniorId, actor.id);
+      if (senior === null) return null;
+      return { id: senior.id, timezone: senior.timezone, relation: 'CAREGIVER' };
+    },
+  };
 }

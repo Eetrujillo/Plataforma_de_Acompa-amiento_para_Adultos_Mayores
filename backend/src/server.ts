@@ -12,11 +12,19 @@ import {
 import type { AuthLogger } from './modules/auth/index.ts';
 import { createMongooseSeniorRepository } from './modules/seniors/index.ts';
 import { createMongooseCaregiverInvitationRepository } from './modules/seniors/index.ts';
+import {
+  createMongooseNetworkTokenRepository,
+  createMongooseCaregiverNetworkRepository,
+  createMongooseSeniorAssignmentRepository,
+  createNetworkQrEncoder,
+  createCaregiverAssignmentLookupAdapter,
+} from './modules/network/index.ts';
 import { createAccessibleSeniorAdapter } from './modules/seniors/index.ts';
 import { createSeniorActorAdapter } from './modules/seniors/index.ts';
 import { createSeniorSosAudienceAdapter } from './modules/seniors/index.ts';
 import { createMongooseActivityRepository } from './modules/activities/index.ts';
 import { createActivityApprovalResetAdapter } from './modules/activities/index.ts';
+import { createActivityAuthorshipReassignmentAdapter } from './modules/activities/index.ts';
 import { createMongooseLogEntryRepository } from './modules/logbook/index.ts';
 import { createMongooseSosAlertRepository } from './modules/sos/index.ts';
 import { createSafeSosNotifier, createSosRealtime } from './modules/sos/index.ts';
@@ -101,15 +109,27 @@ async function main(): Promise<void> {
   // el adaptador lo escriben los casos de uso del SOS y del punto de
   // seguimiento cada vez que el teléfono del adulto reporta actividad.
   const deviceHeartbeats = createMongooseDeviceHeartbeatAdapter(logger);
+  // T2/S4: la colección de asignaciones cuidador×adulto mayor (slice network).
+  // La comparten el router `/api/network` (Espacio Cuidador + desvinculación
+  // S9) y el router `/api/seniors` (el sub-recurso `/assignments`).
+  const seniorAssignmentRepository = createMongooseSeniorAssignmentRepository();
   // HU-017/S7: decidir una actividad no lo autoriza el vínculo sino la relación
   // con el perfil, así que es un puerto aparte sobre el mismo repositorio: una
-  // sola definición de quién es el cuidador de confianza (S6).
-  const seniorActor = createSeniorActorAdapter(seniorRepository);
+  // sola definición de quién es el cuidador de confianza (S6). T2/S8: la
+  // RELACIÓN se extiende con el CUIDADOR ASIGNADO (S4) — la cuarta relación,
+  // resuelta por el puerto de lectura sobre la colección de arriba.
+  const assignmentLookup = createCaregiverAssignmentLookupAdapter(seniorAssignmentRepository);
+  const seniorActor = createSeniorActorAdapter(seniorRepository, assignmentLookup);
   // HU-017/S15: el cambio de cuidador de confianza reabre las decisiones del
   // perfil. El puerto lo declara el slice `seniors` (que dispara el cambio) y lo
   // implementa `activities` sobre la misma instancia del repositorio, así que
   // hay un solo camino que mueve `status`.
   const activityApprovals = createActivityApprovalResetAdapter(activityRepository);
+  // T2/S5/S9: la regla de transición al desasignar — las pendientes del
+  // cuidador saliente quedan a nombre del familiar. El puerto lo declara el
+  // slice `network` (que dispara el cambio) y lo implementa `activities` sobre
+  // la misma instancia del repositorio: un solo camino que mueve `createdBy`.
+  const assignmentActivities = createActivityAuthorshipReassignmentAdapter(activityRepository);
   // HU-026/T3 (S5): el canal realtime autenticado. La verificación de sesión es
   // la MISMA fábrica del módulo auth que el guard HTTP (una sola regla de
   // sesión), el lector de sesión es el MISMO repositorio de User y la audiencia
@@ -118,7 +138,9 @@ async function main(): Promise<void> {
   const sosRealtime = createSosRealtime({
     tokenVerifier: buildSessionVerifier({ jwtSecret: env.jwtSecret, jwtExpiresIn: env.jwtExpiresIn }),
     sessionUserReader: userRepository,
-    audience: createSeniorSosAudienceAdapter(seniorRepository),
+    // T2/S8: la audiencia del canal también incluye a los cuidadores asignados
+    // (las lecturas del SOS pasan por asignación).
+    audience: createSeniorSosAudienceAdapter(seniorRepository, assignmentLookup),
     // HU-026/R3-001: la misma colección de la que sale el `GET`; el canal la
     // lee al publicar para no entregar una activación que ya fue atendida.
     sosAlerts: sosAlertRepository,
@@ -177,6 +199,12 @@ async function main(): Promise<void> {
   }
   // HU-011: las invitaciones de otro familiar viven en su propia colección (S2).
   const caregiverInvitationRepository = createMongooseCaregiverInvitationRepository();
+  // Red cuidador↔familiar (rol Cuidador T1): el QR personal del familiar y
+  // su canje. Colecciones propias; el TTL queda en el default del dominio
+  // (24 h) mientras no haya variable de entorno.
+  const networkTokenRepository = createMongooseNetworkTokenRepository();
+  const caregiverNetworkRepository = createMongooseCaregiverNetworkRepository();
+  const networkQrEncoder = createNetworkQrEncoder();
   // HU-008: credenciales de vinculación en su colección propia (D6) y el QR
   // codificado por el puerto propio (D9). El lector de perfiles es la misma
   // instancia del repositorio de seniors (D4): una sola fuente de verdad.
@@ -251,6 +279,9 @@ async function main(): Promise<void> {
       // HU-017/S15: reabrir al reasignar el cuidador de confianza. Es el mismo
       // adaptador que se compone una sola vez para el repo de actividades.
       activityApprovals,
+      // T2/S4-S6: las asignaciones y su transición, con la MISMA red T1 y la
+      // MISMA colección que el router `/api/network` recibe (arriba).
+      networkQrEncoder,
       // HU-012/T3: desvincular el dispositivo. Es el MISMO objeto que el
       // escritor del canje (`redeemSeniorWriter`): la plataforma tiene un solo
       // adaptador que escribe `linkStatus` (y el único que sube el
@@ -283,6 +314,15 @@ async function main(): Promise<void> {
       inviteThrottleWindowMinutes: env.inviteThrottleWindowMinutes,
       inviteIpMaxAttempts: env.inviteIpMaxAttempts,
       inviteIpWindowMinutes: env.inviteIpWindowMinutes,
+      // Rol Cuidador T1: el QR personal del familiar y su red. Puertos
+      // OBLIGATORIOS, igual que el resto: un olvido rompe el arranque, no el
+      // primer pedido.
+      networkTokenRepository,
+      caregiverNetworkRepository,
+      // T2/S4-S6: la red T1 alimenta las asignaciones; los dos puertos nuevos
+      // son OBLIGATORIOS como el resto (un olvido rompe el arranque).
+      seniorAssignments: seniorAssignmentRepository,
+      assignmentActivities,
     },
     { trustProxyHops: env.trustProxyHops },
   );

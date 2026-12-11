@@ -30,6 +30,7 @@ import {
 import type {
   LogEntryRepositoryPort,
 } from '../logbook/index.ts';
+import type { PublicationNoticePort } from '../activities/index.ts';
 import {
   buildSosUseCases,
   createSosController,
@@ -47,6 +48,19 @@ import type {
   LocationPointRepositoryPort,
 } from '../location/index.ts';
 import type { DeviceHeartbeatPort } from '../device/index.ts';
+// T2/S4-S6: la asignación cuidador×adulto mayor es un sub-recurso del perfil,
+// igual que la actividad, la nota y el SOS, así que este router la monta. La
+// colección y los casos de uso viven en el slice network (la red del cuidador
+// es suya): acá se componen con los puertos obligatorios de abajo.
+import {
+  buildAssignmentUseCases,
+  createSeniorAssignmentController,
+} from '../network/index.ts';
+import type {
+  CaregiverNetworkRepositoryPort,
+  CaregiverAssignmentRepositoryPort,
+  PendingActivityReassignmentPort,
+} from '../network/index.ts';
 import type { SeniorDevicePort } from '../pairing/application/SeniorDevicePort.ts';
 import type { Clock } from '../auth/application/RegisterCaregiver.ts';
 import type { LoginIpLimitPort } from '../auth/application/Login.ts';
@@ -216,6 +230,35 @@ export interface SeniorsDependencies {
    * detector silenciaría perfiles vivos.
    */
   deviceHeartbeats: DeviceHeartbeatPort;
+
+  // ─── T2: las asignaciones cuidador×adulto mayor ─────────────────────────
+
+  /**
+   * T2/S4: la red T1 del familiar — de ella salen los cuidadores que se
+   * pueden asignar a un perfil. En producción es la MISMA instancia que el
+   * router `/api/network` recibe, y es obligatoria por el mismo motivo que
+   * los demás puertos de arriba.
+   */
+  caregiverNetworkRepository: CaregiverNetworkRepositoryPort;
+  /**
+   * T2/S4: la colección `caregiverassignments` (slice network). La comparte
+   * el router `/api/network` para el Espacio Cuidador y para la desvinculación
+   * de S9. Puerto OBLIGATORIO: un olvido rompe el arranque.
+   */
+  seniorAssignments: CaregiverAssignmentRepositoryPort;
+  /**
+   * T2/S5/S9: la regla de transición al desasignar — las pendientes del
+   * cuidador saliente quedan a nombre del familiar. En producción es
+   * `createActivityAuthorshipReassignmentAdapter(activityRepository)`, la
+   * MISMA instancia que el router `/api/network` recibe. Puerto OBLIGATORIO.
+   */
+  assignmentActivities: PendingActivityReassignmentPort;
+  /**
+   * T2/S6: el aviso informativo de la publicación directa. Opcional: el repo
+   * todavía no tiene canal realtime/push propio para la creación de
+   * actividades y el puerto queda enchufable para cuando exista.
+   */
+  activityNotices?: PublicationNoticePort;
 }
 
 /**
@@ -308,6 +351,18 @@ export function buildSeniorsRouter(
     activities: deps.activityRepository,
     accessibleSeniors: deps.accessibleSenior,
     seniorActors: deps.seniorActor,
+    // T2/S6: el aviso informativo de la publicación directa (opcional).
+    publicationNotices: deps.activityNotices,
+    clock: { now: deps.clock },
+  });
+  // T2/S4-S6: las asignaciones se componen con la MISMA instancia
+  // `accessibleSenior` de arriba (una sola definición de «puede abrir este
+  // perfil») y los puertos de la red que el composition root instanció.
+  const assignmentUseCases = buildAssignmentUseCases({
+    accessibleSenior: deps.accessibleSenior,
+    caregiverNetworkRepository: deps.caregiverNetworkRepository,
+    seniorAssignments: deps.seniorAssignments,
+    assignmentActivities: deps.assignmentActivities,
     clock: { now: deps.clock },
   });
   // HU-021: escribir una nota de bitácora (S1-S7 de HU-021). El puerto de
@@ -319,10 +374,6 @@ export function buildSeniorsRouter(
   // en la rutina». Nada nuevo obligatorio: son las dependencias del slice.
   const logbookUseCases = buildLogbookUseCases({
     logEntries: deps.logEntryRepository,
-    // Los dos puertos son estructuralmente idénticos (perfil + timezone), así
-    // que la misma instancia del adaptador de seniors satisface a los dos
-    // slices sin `any` ni cast.
-    accessibleSeniors: deps.accessibleSenior,
     // HU-022/S6: la lectura por RELACIÓN con el MISMO adaptador de seniors que
     // la decisión de HU-17: una sola definición de las tres relaciones.
     seniorActors: deps.seniorActor,
@@ -386,6 +437,12 @@ export function buildSeniorsRouter(
     // `404 SENIOR_NOT_FOUND` — la resuelve el caso de uso, que nunca escribe
     // por un 403.
     createLocationController(locationUseCases),
+    // T2/S4-S6: las cuatro rutas del sub-recurso `/assignments`, con el guard
+    // de las rutas de siempre (`requireSession` + `requireCaregiver`): la
+    // asignación es del FAMILIAR y la autoridad fina — el vínculo del perfil,
+    // la red T1 de quien asigna y el `404`/`409` del contrato — la resuelve el
+    // caso de uso del slice network.
+    createSeniorAssignmentController(assignmentUseCases),
   );
 }
 

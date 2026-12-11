@@ -69,6 +69,19 @@ export interface ActivityCreateInput {
 }
 
 /**
+ * T2/S6 — la ÚNICA excepción al estado de nacimiento: la publicación directa
+ * de un cuidador DE CONFIANZA. Es una decisión del SERVIDOR — la relación
+ * `ASSIGNED_CAREGIVER` con `trustedAssignment` encendida, resuelta por el
+ * puerto `SeniorActorPort` (S8) —, nunca un campo del cuerpo del pedido: un
+ * `status` en el cuerpo sigue siendo `400 INVALID_BODY` (S15), igual que
+ * antes. Sin la opción, la fábrica escribe `PENDING_APPROVAL`, siempre, como
+ * en HU-013.
+ */
+export interface ActivityCreateOptions {
+  readonly publishApproved?: boolean;
+}
+
+/**
  * S14: lo que la fábrica entrega para persistir. El `status` está tipado con el
  * único valor que HU-013 escribe: pedir otro no compila y el runtime tampoco lo
  * copia, porque la fábrica arma el objeto campo por campo.
@@ -78,7 +91,11 @@ export interface ActivityDocument {
   readonly title: string;
   readonly scheduledAt: Date;
   readonly timezone: string;
-  readonly status: 'PENDING_APPROVAL';
+  /**
+   * `PENDING_APPROVAL` siempre, salvo la publicación directa de T2/S6 — la
+   * excepción del servidor, nunca un campo del cuerpo del pedido (S15).
+   */
+  readonly status: ActivityStatus;
   readonly createdBy: string;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -239,14 +256,19 @@ export function resolveScheduledAt(localDateTime: string, timezone: string): Dat
 
 /**
  * S13/S14: única fábrica de la actividad. El título entra crudo y sale
- * normalizado; el estado sale siempre `PENDING_APPROVAL`; el reloj se lee una
+ * normalizado; el estado sale `PENDING_APPROVAL` — la única excepción es la
+ * publicación directa del cuidador de confianza (T2/S6), que es una decisión
+ * del servidor y nunca un campo del cuerpo (S15) —; el reloj se lee una
  * sola vez y fija `createdAt` y `updatedAt` del alta.
  *
  * Las comprobaciones de acá son invariantes del caller: el caso de uso ya
  * respondió el 400 antes de llegar, así que un input inválido es un bug y no un
  * pedido del cliente (mismo criterio que `createSenior`).
  */
-export function createActivity(input: ActivityCreateInput): ActivityDocument {
+export function createActivity(
+  input: ActivityCreateInput,
+  options: ActivityCreateOptions = {},
+): ActivityDocument {
   if (!isValidTitle(input.title)) {
     throw new Error('createActivity requiere un título de 1 a 60 caracteres tras normalizar');
   }
@@ -260,13 +282,15 @@ export function createActivity(input: ActivityCreateInput): ActivityDocument {
   const now = input.clock.now();
 
   // Campo por campo, nunca un spread del input: un `status` colado en el cuerpo
-  // del pedido no puede cambiar el estado de nacimiento (S13/S15).
+  // del pedido no puede cambiar el estado de nacimiento (S13/S15). La única
+  // excepción es la opción del SERVIDOR: la publicación directa del cuidador
+  // de confianza (T2/S6), que llega resuelta por el puerto de autoridad.
   const activity: ActivityDocument = {
     seniorId: input.seniorId,
     title: normalizeTitle(input.title),
     scheduledAt: input.scheduledAt,
     timezone,
-    status: 'PENDING_APPROVAL',
+    status: options.publishApproved === true ? 'APPROVED' : 'PENDING_APPROVAL',
     createdBy: input.createdBy,
     createdAt: now,
     updatedAt: now,

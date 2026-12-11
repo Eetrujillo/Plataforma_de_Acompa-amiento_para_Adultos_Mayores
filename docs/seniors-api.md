@@ -376,7 +376,14 @@ Efectos, en este orden:
    —el mismo criterio con el que el lector del canje cuenta como vinculado un documento sin el campo,
    así que un perfil legacy también se puede desvincular—, en
    el slice `pairing` (el único que lo escribe). El panel puede entonces generar un QR nuevo con
-   `POST /api/pairing/qr`, porque la emisión exige `PENDING`.
+   `POST /api/pairing/qr` y vincular el teléfono nuevo.
+
+Esta ruta es el camino para retirar el teléfono **sin** vinculador nuevo (el perfil queda `PENDING`,
+sin dispositivo). No cambió con la revinculación (S5): para cambiar el teléfono del adulto mayor el
+familiar no necesita desvincular a mano — puede emitir un QR sobre el perfil vinculado (`POST
+/api/pairing/qr`, S1) y el canje del nuevo **adopta** el dispositivo: `sessionVersion` sube en ese
+acto —el teléfono viejo muere cuando el nuevo canjea, no antes— y `linkStatus` queda en `LINKED`.
+El contrato del canje adoptante está en `docs/pairing-api.md` («La adopción del teléfono nuevo»).
 
 No revoca vínculos de familiares, no toca la ficha médica, no borra actividades ni bitácora y deja
 intacta la evidencia de consentimiento de la Ley 1581. Reintentar sobre un perfil ya desvinculado
@@ -442,6 +449,114 @@ simultáneas no reactivan dos veces ni duplican nada: el documento se reactiva, 
 colección conserva un único documento por par (índice único `(seniorId, caregiverId)`). La
 aceptación sigue fallando cerrada: si el vínculo no queda `ACTIVE`, la respuesta es el mismo `409
 INVITATION_NOT_USABLE` de siempre.
+
+## Asignaciones de cuidadores — T2 del rol cuidador (S4-S6, S8, S9)
+
+La red de cuidadores T1 (`/api/network`, contrato en `docs/pairing-api.md`) NO da acceso a ningún
+adulto mayor. El acceso llega con la **asignación explícita y por adulto mayor** (S4): el familiar
+del perfil entra a él y asigna a un cuidador de SU red T1. La asignación vive en su propia
+colección (`caregiverassignments`) y guarda quién la hizo (`assignedBy`), su fecha y el interruptor
+de confianza (S6).
+
+Un cuidador con asignación `ACTIVE` pasa las lecturas (rutina, omisiones, bitácora, avance, SOS,
+ubicación), escribe la bitácora, crea actividades y atiende el SOS (S7/S8); NO decide ni confirma
+el cumplimiento (`403 NOT_TRUSTED_CAREGIVER`, el mismo código del familiar vinculado sin la
+etiqueta), NO edita ni retira actividades, NO administra el perfil ni asigna a nadie. La autoridad
+se resuelve por RELACIÓN en el servidor (`SeniorActorPort` con la cuarta relación
+`ASSIGNED_CAREGIVER`); ningún guard nuevo y ningún `403` que confirme que un id existe.
+
+Las cuatro rutas cuelgan del perfil, con los guards de siempre (`requireSession` +
+`requireRole('CAREGIVER')`): la asignación es del FAMILIAR (S7).
+
+### POST /api/seniors/:id/assignments
+
+```http
+POST /api/seniors/507f1f77bcf86cd799439011/assignments
+Content-Type: application/json
+
+{ "caregiverId": "507f1f77bcf86cd799439012" }
+```
+
+```http
+201 Created
+
+{ "assignment": { "seniorId": "507f1f77bcf86cd799439011", "caregiverId": "507f1f77bcf86cd799439012",
+                  "fullName": "Juan Cuidador", "trusted": false,
+                  "assignedAt": "2026-01-01T00:00:00.000Z" } }
+```
+
+El cuidador tiene que estar en la red T1 de QUIEN ASIGNA (vínculo cuidador↔familiar `ACTIVE`); un
+cuidador de otra red, uno que no está y un id mal formado responden el MISMO `404 NOT_FOUND`
+(«El cuidador no está en tu red») — nunca se confirma que una cuenta exista. La confianza nace
+apagada: el interruptor es otro acto (S6).
+
+| `error.code` | Status | Cuándo |
+| --- | --- | --- |
+| `INVALID_BODY` | 400 | el cuerpo no es objeto, falta `caregiverId` o no es texto, o trae un campo que la ruta no define (`details.field`). |
+| `SENIOR_NOT_FOUND` | 404 | quien asigna no tiene vínculo `ACTIVE` con el perfil: ajeno, inexistente o mal formado. |
+| `NOT_FOUND` | 404 | el cuidador no está en la red T1 de quien asigna, o el id está mal formado — el mismo cuerpo en los tres casos. |
+| `ASSIGNMENT_ALREADY_ACTIVE` | 409 | el par (perfil, cuidador) ya tiene una asignación `ACTIVE`: no se escribe nada y el reintento da el mismo error. |
+
+### GET /api/seniors/:id/assignments
+
+`200 { assignments: [...] }` con la misma proyección de arriba, de la asignación más antigua a la
+más nueva. Es la lectura de administración del familiar: sin ella la desasignación y el interruptor
+no son observables. Sin asignaciones: `{ "assignments": [] }`, no un `404`. Un familiar sin vínculo
+con el perfil responde el `404 SENIOR_NOT_FOUND` de siempre.
+
+### PUT /api/seniors/:id/assignments/:caregiverId — el interruptor de confianza (S6)
+
+```http
+PUT /api/seniors/507f1f77bcf86cd799439011/assignments/507f1f77bcf86cd799439012
+Content-Type: application/json
+
+{ "trusted": true }
+```
+
+`200 { assignment: {...} }` con la proyección actualizada. Es por (cuidador × adulto mayor):
+encenderlo en un perfil no toca las demás asignaciones del cuidador. Con él encendido, las
+actividades que ESE cuidador crea en ESE perfil se publican directo (`APPROVED`) y el familiar
+recibe un aviso informativo (no bloqueante; el canal queda enchufable para cuando exista). Apagarlo
+NO retrocede ninguna ocurrencia ya publicada: el estado es de la ocurrencia y la decisión no se
+deshace. Repetir el mismo valor es `200` sin escritura.
+
+El cuerpo sólo define `trusted` (booleano): falta, no booleano o un campo de más es `400
+INVALID_BODY` con `details.field`. Una asignación inexistente, ya desasignada o un id mal formado
+es el mismo `404 NOT_FOUND` («El cuidador no está asignado a este perfil»).
+
+### DELETE /api/seniors/:id/assignments/:caregiverId — desasignar (S5)
+
+```http
+204 No Content
+```
+
+Desasignar es desactivar, nunca borrar: la asignación queda `REMOVED` con su historia y el par
+puede volver a asignarse. Reintentar sobre lo ya desasignado es otro `204` sin efectos nuevos.
+
+**La regla de transición (S5)**: las actividades `PENDING_APPROVAL` creadas por el cuidador
+saliente quedan a nombre del FAMILIAR de la sesión (`createdBy` se reasigna en el servidor), listas
+para SU decisión; las `APPROVED` y las `REJECTED` no se tocan. Es una escritura del slice
+`activities` disparada por el caso de uso, condicional e idempotente: un corte entre la
+desasignación y la reasignación se auto-repara con el reintento.
+
+| `error.code` | Status | Cuándo |
+| --- | --- | --- |
+| `SENIOR_NOT_FOUND` | 404 | quien desasigna no tiene vínculo `ACTIVE` con el perfil. |
+| `NOT_FOUND` | 404 | el par nunca tuvo asignación, ya está desasignado o el id está mal formado — el mismo cuerpo en los tres casos. |
+
+### S9 conectado: la desvinculación de la red cae las asignaciones
+
+`DELETE /api/network/caregivers/:caregiverId` (T1, contrato en `docs/pairing-api.md`) desvincula al
+cuidador de la red del familiar y, en el mismo acto, cae TODAS las asignaciones que ESE familiar
+hizo a ese cuidador, con la regla de transición S5 en cada perfil. Las asignaciones hechas por
+OTROS familiares no se tocan.
+
+### El Espacio Cuidador (S4)
+
+`GET /api/network/assignments` (sesión + rol `CAREGIVER`) devuelve `{ assignments: [{ seniorId,
+fullName, trusted, assignedAt }] }`: los perfiles que OTRO familiar le asignó al cuidador de la
+sesión, del más antiguo al más nuevo. Sin asignaciones: `{ "assignments": [] }`, no un `404`. Sin
+asignación no se ve el perfil, ni la rutina, ni la ubicación, ni la bitácora (S4/S8).
 
 ## Sin PIN, y por qué
 

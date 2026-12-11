@@ -19,6 +19,7 @@ import { UpdateActivity } from './application/UpdateActivity.ts';
 import type { AccessibleSeniorPort } from './application/AccessibleSeniorPort.ts';
 import type { ActivityRepositoryPort } from './application/ActivityRepositoryPort.ts';
 import type { SeniorActorPort } from './application/SeniorActorPort.ts';
+import type { PublicationNoticePort } from './application/PublicationNoticePort.ts';
 
 export type { AccessibleSenior, AccessibleSeniorPort } from './application/AccessibleSeniorPort.ts';
 export type { ActivityRepositoryPort } from './application/ActivityRepositoryPort.ts';
@@ -77,6 +78,17 @@ export { createMongooseActivityRepository } from './infrastructure/MongooseActiv
  * camino que producción.
  */
 export { createActivityApprovalResetAdapter } from './infrastructure/ActivityApprovalResetAdapter.ts';
+/**
+ * T2/S5: el adaptador de la regla de transición al desasignar. Se exporta para
+ * que el composition root lo instancie una sola vez y para que el arnés de los
+ * tests use el mismo camino que producción.
+ */
+export { createActivityAuthorshipReassignmentAdapter } from './infrastructure/ActivityAuthorshipReassignmentAdapter.ts';
+export type {
+  PublicationNotice,
+  PublicationNoticePort,
+} from './application/PublicationNoticePort.ts';
+export { PUBLICATION_NOTICE_KIND } from './application/PublicationNoticePort.ts';
 
 export interface ActivitiesUseCasesDependencies {
   /** Colección `activities`; en tests el doble en memoria del arnés. */
@@ -95,6 +107,14 @@ export interface ActivitiesUseCasesDependencies {
    * el arranque, no aparecer como un `500` en el primer pedido.
    */
   seniorActors: SeniorActorPort;
+  /**
+   * T2/S6: el aviso informativo de la publicación directa. OPCIONAL a
+   * propósito: el repo todavía no tiene canal realtime/push propio para la
+   * creación de actividades, y una composición que lo omite crea actividades
+   * igual — el puerto queda documentado y enchufable para cuando exista. En
+   * los tests el arnés inyecta el que grava los avisos.
+   */
+  publicationNotices?: PublicationNoticePort;
   /**
    * Reloj del servidor, como en el resto del repo. El caso de uso lo lee UNA
    * vez por pedido: fija `createdAt`/`updatedAt` y decide la advertencia de
@@ -121,7 +141,11 @@ export function buildActivitiesUseCases(deps: ActivitiesUseCasesDependencies): {
   return {
     createActivity: new CreateActivity({
       activities: deps.activities,
-      accessibleSeniors: deps.accessibleSeniors,
+      // T2/S8: la creación resuelve la RELACIÓN (familiar vinculado o cuidador
+      // asignado), no sólo el vínculo: el cuidador asignado crea actividades
+      // pendientes, o directas con la confianza de su asignación (S6).
+      seniorActors: deps.seniorActors,
+      publicationNotices: deps.publicationNotices,
       clock: deps.clock,
       newSeriesId,
     }),

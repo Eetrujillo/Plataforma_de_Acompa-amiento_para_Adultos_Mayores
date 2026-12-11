@@ -40,7 +40,9 @@ se guarda nada**: ni token de dispositivo, ni estado, ni un registro parcial.
 - La respuesta exitosa (`201`) trae el token de dispositivo. Es la única vez que se entrega.
 - Los códigos del servidor, según `docs/pairing-api.md`: vencido o reemplazado → `400
   VALIDATION_ERROR` con el mensaje genérico en inglés; ya canjeado o perfil ajeno → `409
-  CONFLICT`; perfil ya vinculado → `409 SENIOR_ALREADY_LINKED` (el QR no se quema); desconocido
+  CONFLICT`; perfil ya vinculado con el QR VIGENTE → el canje **adopta** el teléfono nuevo y el viejo
+pierde la sesión en ese acto (no es un 409); token vencido o reemplazado → `400`/`409` sin quemar;
+desconocido
   pero bien formado → `404 NOT_FOUND`; bloqueado → `429`. Ninguno de esos errores se reintenta
   automáticamente: se muestra el mensaje y se ofrece escanear otro. Reintentar un token quemado
   solo gasta intentos y nunca va a funcionar.
