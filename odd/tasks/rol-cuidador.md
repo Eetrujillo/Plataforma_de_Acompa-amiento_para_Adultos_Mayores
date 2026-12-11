@@ -75,7 +75,7 @@ Los perfiles con varios familiares son **datos de prueba**, dijo el dueño. Por 
 | ID | Specs | Tarea | Ruta | Commit |
 | --- | --- | --- | --- | --- |
 | T1 | S3, S8, S9 | Backend: el vínculo cuidador↔familiar (`GET/POST/DELETE` de la red del familiar y su QR propio) | worker | `feat(network): the familiar gets his own linking QR and caregiver network` (`595e9f5`, montaje `ccd6a22`, contrato `f16ae49`) |
-| T2 | S4, S5, S6, S8 | Backend: asignaciones cuidador×adulto mayor, la regla de transición al desasignar y el interruptor de confianza por asignación | worker | `feat(network): the caregiver is assigned to seniors explicitly, with the trust switch` (`aa0f5f8`, autoridad `53410e8`, contrato `3978192`) |
+| T2 | S4, S5, S6, S8 | Backend: asignaciones cuidador×adulto mayor, la regla de transición al desasignar y el interruptor de confianza por asignación | worker | `feat(network): the caregiver is assigned to seniors explicitly, with the trust switch` (`aa0f5f8`, autoridad `53410e8`, contrato `3978192`); revisión nativa halló R4-RETRY-GAP y se corrigió (`807a144` fix, `78d9532` pin); verificación independiente PASS en S4/S5/S6/S8/S9 |
 | T3 | S1, S2, S7 | Cliente: los dos espacios del panel, la aprobación sólo del familiar y el gating por relación |
 | T4 | S2 | ~~Migración~~ — **no hay**: los datos viejos son de prueba y se dejan como están (L3) |
 
