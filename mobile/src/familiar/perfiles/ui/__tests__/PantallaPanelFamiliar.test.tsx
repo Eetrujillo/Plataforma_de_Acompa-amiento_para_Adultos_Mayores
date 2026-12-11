@@ -462,6 +462,61 @@ describe('la entrada a las asignaciones (T6, S4)', () => {
 });
 
 /**
+ * T8/S3 del `odd/tasks/rol-cuidador.md`: el bloque GLOBAL de red de la
+ * cuenta — el QR personal propio, el canje del QR de otro familiar y la
+ * lista de cuidadores vinculados. Es de la CUENTA, no de una tarjeta:
+ * sin las props el bloque no existe y el panel se comporta como hoy.
+ */
+describe('el bloque global de red de la cuenta (T8, S3)', () => {
+  it('con las tres entradas cableadas aparecen y sin ellas no existen', () => {
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [ROSA] })}
+        alVerMiQr={jest.fn()}
+        alEscanearQrFamiliar={jest.fn()}
+        alVerRedVinculada={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Mi QR para vincular cuidadores' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Escanear el QR de un familiar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mis cuidadores vinculados' })).toBeTruthy();
+
+    // Y sin las props, el bloque no existe: el panel es el de HOY.
+    const limpia = render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+    expect(
+      limpia.queryByRole('button', { name: 'Mi QR para vincular cuidadores' }),
+    ).toBeNull();
+    expect(
+      limpia.queryByRole('button', { name: 'Escanear el QR de un familiar' }),
+    ).toBeNull();
+    expect(limpia.queryByRole('button', { name: 'Mis cuidadores vinculados' })).toBeNull();
+  });
+
+  it('cada entrada llama a SU salida', () => {
+    const alVerMiQr = jest.fn();
+    const alEscanearQrFamiliar = jest.fn();
+    const alVerRedVinculada = jest.fn();
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [ROSA] })}
+        alVerMiQr={alVerMiQr}
+        alEscanearQrFamiliar={alEscanearQrFamiliar}
+        alVerRedVinculada={alVerRedVinculada}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'Mi QR para vincular cuidadores' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Escanear el QR de un familiar' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Mis cuidadores vinculados' }));
+
+    expect(alVerMiQr).toHaveBeenCalledTimes(1);
+    expect(alEscanearQrFamiliar).toHaveBeenCalledTimes(1);
+    expect(alVerRedVinculada).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
  * Regresión de lo que NO se pidió cambiar (T6): con el espacio cuidador
  * cableado y vacío, el espacio familiar se comporta EXACTAMENTE como hoy —
  * misma lista, mismos botones por tarjeta, mismo «Crear perfil», mismo vacío.

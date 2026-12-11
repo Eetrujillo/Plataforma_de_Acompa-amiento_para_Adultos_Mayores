@@ -68,6 +68,15 @@ export interface PropsPanelFamiliar {
    * familiar le dejó ver. Sin la prop la tarjeta no promete la acción.
    */
   alVerRutinaAsignada?(asignacion: AsignacionEnEspacioCuidador): void;
+  /**
+   * T8/S3: el bloque GLOBAL de red de la cuenta (no de una tarjeta): el QR
+   * personal propio, el canje del QR de un familiar y la lista de cuidadores
+   * vinculados. Son de la CUENTA, no de un perfil: sin las tres props el
+   * bloque no existe y el panel se comporta como hoy.
+   */
+  alVerMiQr?(): void;
+  alEscanearQrFamiliar?(): void;
+  alVerRedVinculada?(): void;
 }
 
 export function PantallaPanelFamiliar({
@@ -83,6 +92,9 @@ export function PantallaPanelFamiliar({
   alAbrirRutina,
   alVerAsignaciones,
   alVerRutinaAsignada,
+  alVerMiQr,
+  alEscanearQrFamiliar,
+  alVerRedVinculada,
 }: PropsPanelFamiliar): ReactElement | null {
   if (estado.tipo === 'sesionVencida' || estadoCuidador?.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador va al login.
@@ -107,6 +119,9 @@ export function PantallaPanelFamiliar({
   const cuidadorVisible =
     estadoCuidador !== undefined &&
     (cuidadorConDatos || estadoCuidador.tipo === 'cargando' || estadoCuidador.tipo === 'error');
+  // T8/S3: el bloque global de red sólo existe con al menos una entrada cableada.
+  const redGlobalVisible =
+    alVerMiQr !== undefined || alEscanearQrFamiliar !== undefined || alVerRedVinculada !== undefined;
 
   return (
     <View style={estilos.pantalla}>
@@ -119,6 +134,50 @@ export function PantallaPanelFamiliar({
       >
         Panel del familiar
       </Text>
+
+      {redGlobalVisible ? (
+        <View style={estilos.redGlobal}>
+          {alVerMiQr !== undefined ? (
+            <Pressable
+              style={[estilos.boton, estilos.botonRedGlobal]}
+              accessibilityRole="button"
+              accessibilityLabel="Mi QR para vincular cuidadores"
+              accessibilityHint="Muestra tu código QR personal: un cuidador lo escanea desde su cuenta para entrar en tu lista"
+              onPress={alVerMiQr}
+            >
+              <Text style={estilos.textoTinta} allowFontScaling>
+                Mi QR para vincular cuidadores
+              </Text>
+            </Pressable>
+          ) : null}
+          {alEscanearQrFamiliar !== undefined ? (
+            <Pressable
+              style={[estilos.boton, estilos.botonRedGlobal]}
+              accessibilityRole="button"
+              accessibilityLabel="Escanear el QR de un familiar"
+              accessibilityHint="Abre la cámara para escanear el QR personal de tu familiar y vincularte a su red de cuidadores"
+              onPress={alEscanearQrFamiliar}
+            >
+              <Text style={estilos.textoTinta} allowFontScaling>
+                Escanear el QR de un familiar
+              </Text>
+            </Pressable>
+          ) : null}
+          {alVerRedVinculada !== undefined ? (
+            <Pressable
+              style={[estilos.boton, estilos.botonRedGlobal]}
+              accessibilityRole="button"
+              accessibilityLabel="Mis cuidadores vinculados"
+              accessibilityHint="Abre tu red: los cuidadores en tu lista y los familiares que te vincularon"
+              onPress={alVerRedVinculada}
+            >
+              <Text style={estilos.textoTinta} allowFontScaling>
+                Mis cuidadores vinculados
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       {familiarVisible ? (
         <View>
@@ -447,6 +506,16 @@ const estilos = StyleSheet.create({
     lineHeight: tipografia.titulo * tipografia.interlineado,
     marginBottom: espaciado.xl,
     textAlign: 'center',
+  },
+  /** T8/S3: el bloque de la red de la CUENTA vive entre el título y los espacios. */
+  redGlobal: {
+    gap: espaciado.md,
+    marginBottom: espaciado.xl,
+  },
+  botonRedGlobal: {
+    borderWidth: 1,
+    borderColor: colores.linea,
+    backgroundColor: colores.superficie,
   },
   encabezadoEspacio: {
     fontSize: tipografia.cuerpo,

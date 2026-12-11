@@ -47,7 +47,18 @@ jest.mock('../composicion', () => {
   // P8: la red de cuidadores sale del mismo cliente doble; la fábrica de
   // auth no la provee porque le pertenece al slice de perfiles.
   const { crearRed } = require('../../perfiles/datos/redApi');
-  return Object.assign(doble, { RED: crearRed(doble.__dobles.memoria.cliente) });
+  return Object.assign(doble, {
+    RED: crearRed(doble.__dobles.memoria.cliente),
+    // Rol Cuidador (T8): con sesión, el flujo pide el puerto de la red y el
+    // visor al arrancar. Dobles sin HTTP a propósito: este archivo prueba el
+    // ARRANQUE y la navegación, no la red de cuidadores (esa vive en
+    // `FlujoPanelFamiliar.test.tsx`, donde el canje corre de verdad).
+    RED_CUIDADORES: {
+      listarEspacioCuidador: () => Promise.resolve({ clase: 'EXITO', datos: [] }),
+      emitirQrPropio: () => Promise.resolve({ clase: 'EXITO', datos: {} }),
+    },
+    VISOR_QR_FAMILIAR: { montar: () => null, iniciarEscaneo: () => undefined },
+  });
 });
 
 interface Dobles {

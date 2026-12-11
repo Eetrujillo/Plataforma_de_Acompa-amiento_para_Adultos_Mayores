@@ -16,6 +16,9 @@ import { crearPairing, type PuertoPairing } from '../pairing/datos/pairingApi';
 import { crearRed, type PuertoRed } from '../perfiles/datos/redApi';
 import { crearActividades } from '../actividades/datos/actividadesApi';
 import type { PuertoActividades } from '../actividades/datos/puertoActividades';
+import { crearRedCuidadores, type PuertoRedCuidadores } from '../red/datos/redCuidadoresApi';
+import { crearVisorCamera } from '../red/ui/adaptadorVisorCamera';
+import type { VisorQrFamiliar } from '../red/ui/useCanjeQrFamiliar';
 import type { Programador, Reloj } from '../auth/ui/useCuentaRegresiva';
 
 /**
@@ -84,6 +87,21 @@ export const RED: PuertoRed = crearRed(cliente);
  * rutina de HU-018 que comparten las dos apps).
  */
 export const ACTIVIDADES: PuertoActividades = crearActividades(cliente);
+
+/**
+ * T8/S3: la red de CUIDADORES de la CUENTA usa el MISMO cliente con el
+ * Bearer de la sesión (`docs/pairing-api.md` § QR personal, canje y listas;
+ * `docs/seniors-api.md` § asignaciones). OJO: NO es el `RED` de arriba —
+ * ése es la red de familiares de UN perfil (HU-011); otro concepto.
+ */
+export const RED_CUIDADORES: PuertoRedCuidadores = crearRedCuidadores(cliente);
+
+/**
+ * T8/S3: el visor REAL de cámara del canje (react-native-vision-camera).
+ * Vive acá, con los demás nativos, y ningún test lo toca: las pruebas
+ * inyectan SU doble por la prop `visor` del flujo del panel.
+ */
+export const VISOR_QR_FAMILIAR: VisorQrFamiliar = crearVisorCamera();
 
 /** Los dos tics del estado bloqueado (S8): sistema en producción, dobles en test. */
 export const RELOJ: Reloj = { ahora: () => Date.now() };

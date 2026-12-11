@@ -13,6 +13,8 @@ import {
   PROGRAMADOR,
   RELOJ,
   RED,
+  RED_CUIDADORES,
+  VISOR_QR_FAMILIAR,
   borrarSesion,
   guardarSesion,
   leerSesion,
@@ -118,6 +120,8 @@ export function RaizFamiliar(): ReactElement {
           perfiles={PERFILES}
           red={RED}
           actividades={ACTIVIDADES}
+          redCuidadores={RED_CUIDADORES}
+          visor={VISOR_QR_FAMILIAR}
           alSesionVencida={cerrarSesionYVolverAlLogin}
           alEmitirQr={setPerfilAVincular}
         />

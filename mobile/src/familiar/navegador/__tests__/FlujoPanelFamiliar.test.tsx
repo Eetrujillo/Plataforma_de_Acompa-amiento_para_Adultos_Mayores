@@ -1,9 +1,13 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { Text } from 'react-native';
 import { clienteMemoria } from '../../auth/__tests__/soporte';
 import { crearPerfiles } from '../../perfiles/datos/perfilesApi';
 import { crearRed } from '../../perfiles/datos/redApi';
 import { crearActividades } from '../../actividades/datos/actividadesApi';
 import type { PerfilSenior, PuertoPerfiles } from '../../perfiles/datos/puertoPerfiles';
+import { crearRedCuidadores } from '../../red/datos/redCuidadoresApi';
+import type { PuertoRedCuidadores } from '../../red/datos/puertoRedCuidadores';
+import type { VisorQrFamiliar } from '../../red/ui/useCanjeQrFamiliar';
 import { FlujoPanelFamiliar, type PropsFlujoPanelFamiliar } from '../FlujoPanelFamiliar';
 
 /**
@@ -26,6 +30,20 @@ let alSesionVencida: jest.Mock;
 let puertos: PuertoPerfiles;
 let red: ReturnType<typeof crearRed>;
 let gustosActividades: ReturnType<typeof crearActividades>;
+let redCuidadores: PuertoRedCuidadores;
+
+/**
+ * Doble del visor de cámara (T8/S3): el navegador inyecta el visor al canje,
+ * así que la prueba inyecta SU doble y captura el callback del escaneo para
+ * simular la lectura de un QR sin módulo nativo.
+ */
+let alEscanear: ((codigo: string) => void) | null;
+const visorDePrueba: VisorQrFamiliar = {
+  montar: () => <Text>visor-de-prueba</Text>,
+  iniciarEscaneo(alLeer) {
+    alEscanear = alLeer;
+  },
+};
 
 beforeEach(() => {
   memoria = clienteMemoria();
@@ -34,10 +52,22 @@ beforeEach(() => {
   puertos = crearPerfiles(memoria.cliente);
   red = crearRed(memoria.cliente);
   gustosActividades = crearActividades(memoria.cliente);
+  redCuidadores = crearRedCuidadores(memoria.cliente);
+  alEscanear = null;
+  // T8: con el puerto de la red cableado, el panel SIEMPRE pregunta el
+  // espacio cuidador; por defecto, vacío.
+  memoria.responder('GET /api/network/assignments', 200, { assignments: [] });
 });
 
 function props(): PropsFlujoPanelFamiliar {
-  return { perfiles: puertos, red, actividades: gustosActividades, alSesionVencida };
+  return {
+    perfiles: puertos,
+    red,
+    actividades: gustosActividades,
+    redCuidadores,
+    visor: visorDePrueba,
+    alSesionVencida,
+  };
 }
 
 function listarPedidos(): number {
@@ -378,5 +408,300 @@ describe('panel ⇄ rutina (P18 · HU-016/HU-018)', () => {
 
     await waitFor(() => expect(alSesionVencida).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('header', { name: `Rutina de ${ROSA.fullName}` })).toBeNull();
+  }, 15_000);
+});
+
+// ---------------------------------------------------------------------------
+// T8 · S3: el bloque global de red de la cuenta y sus tres vistas. El QR
+// propio, el canje y la red vinculada son de la CUENTA, no de un perfil.
+// ---------------------------------------------------------------------------
+
+const CREDENCIAL_QR = {
+  familiarId: '507f1f77bcf86cd799439099',
+  expiresAt: '2026-12-02T12:00:00.000Z',
+  qrCodeDataUrl: 'data:image/png;base64,AAAA',
+};
+
+describe('el bloque global de red y sus tres vistas (T8, S3)', () => {
+  it('el panel muestra el bloque global de red con las tres entradas', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mi QR para vincular cuidadores' })).toBeTruthy(),
+    );
+    expect(screen.getByRole('button', { name: 'Escanear el QR de un familiar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mis cuidadores vinculados' })).toBeTruthy();
+  }, 15_000);
+
+  it('«Mi QR para vincular cuidadores» abre SU pantalla, que emite el POST del QR propio', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+    memoria.responder('POST /api/network/qr', 201, CREDENCIAL_QR);
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Mi QR para vincular cuidadores' }));
+
+    expect(await screen.findByRole('header', { name: 'Tu código QR personal' })).toBeTruthy();
+    expect(
+      memoria.pedidos.some(
+        pedido => pedido.metodo === 'POST' && pedido.url === '/api/network/qr',
+      ),
+    ).toBe(true);
+  }, 15_000);
+
+  it('un 401 del QR propio cierra la sesión por medio del navegador — S12', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+    memoria.usarSesion({ token: 'jwt-que-dejaba-de-valer' });
+    memoria.responder('POST /api/network/qr', 401, {
+      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Mi QR para vincular cuidadores' }));
+
+    await waitFor(() => expect(alSesionVencida).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('header', { name: 'Tu código QR personal' })).toBeNull();
+  }, 15_000);
+
+  it('«Escanear el QR de un familiar» abre el canje con el visor INYECTADO; el canje llega al panel', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+    memoria.responder('POST /api/network/redeem', 201, {
+      familiar: {
+        id: '507f1f77bcf86cd799439098',
+        fullName: 'Ana Familiar',
+        linkedAt: '2026-12-02T12:00:00.000Z',
+      },
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Escanear el QR de un familiar' }));
+
+    // El visor de composición es el que se monta en el marco del escaneo.
+    expect(await screen.findByText('visor-de-prueba')).toBeTruthy();
+    expect(alEscanear).not.toBeNull();
+
+    // La lectura del QR entra por el visor inyectado y pide el consentimiento.
+    if (alEscanear === null) {
+      throw new Error('el visor no dejó el callback del escaneo');
+    }
+    alEscanear(
+      JSON.stringify({ type: 'caregiver-network', token: 'a'.repeat(43) }),
+    );
+    expect(await screen.findByText('Reglas de tus datos')).toBeTruthy();
+
+    memoria.responder('POST /api/network/redeem', 201, {
+      familiar: {
+        id: '507f1f77bcf86cd799439098',
+        fullName: 'Ana Familiar',
+        linkedAt: '2026-12-02T12:00:00.000Z',
+      },
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Aceptar y vincular' }));
+    expect(await screen.findByText('Ya estás en su lista')).toBeTruthy();
+
+    // La salida del éxito vuelve al panel, que REMONTA y recarga del servidor.
+    fireEvent.press(screen.getByRole('button', { name: 'Volver a mi cuenta' }));
+    await waitFor(() =>
+      expect(screen.getByRole('header', { name: 'Panel del familiar' })).toBeTruthy(),
+    );
+  }, 15_000);
+
+  it('«Mis cuidadores vinculados» abre SU pantalla y lee las dos listas del servidor', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+    memoria.responder('GET /api/network/caregivers', 200, {
+      caregivers: [
+        {
+          id: '507f1f77bcf86cd799439012',
+          fullName: 'Ana Cuidadora',
+          linkedAt: '2026-12-01T12:00:00.000Z',
+        },
+      ],
+    });
+    memoria.responder('GET /api/network/familiars', 200, {
+      familiars: [
+        {
+          id: '507f1f77bcf86cd799439098',
+          fullName: 'Ana Familiar',
+          linkedAt: '2026-12-02T12:00:00.000Z',
+        },
+      ],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Mis cuidadores vinculados' }));
+
+    expect(await screen.findByText('Ana Cuidadora')).toBeTruthy();
+    expect(screen.getByText('Ana Familiar')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Tu red' })).toBeTruthy();
+  }, 15_000);
+});
+
+// ---------------------------------------------------------------------------
+// T8 · S4/S7: las asignaciones del perfil (el FAMILIAR administra) y la
+// rutina del espacio cuidador (el CUIDADOR lee y crea, nunca administra).
+// ---------------------------------------------------------------------------
+
+const ASIGNACION_DE_ELVIRA = {
+  seniorId: '507f1f77bcf86cd799439099',
+  fullName: 'Doña Elvira',
+  trusted: false,
+  assignedAt: '2026-12-01T12:00:00.000Z',
+};
+
+const PERFIL_ELVIRA: PerfilSenior = {
+  id: ASIGNACION_DE_ELVIRA.seniorId,
+  fullName: 'Doña Elvira',
+  timezone: 'America/Bogota',
+  linkStatus: 'LINKED',
+  createdAt: '2026-11-01T12:00:00.000Z',
+};
+
+const ACTIVIDAD_ELVIRA = {
+  id: '6710f2a41b2c3d4e5f607199',
+  seniorId: ASIGNACION_DE_ELVIRA.seniorId,
+  title: 'Remedios de la mañana',
+  scheduledAt: '2026-03-15T13:00:00.000Z',
+  timezone: 'America/Bogota',
+  status: 'APPROVED',
+  createdBy: '507f1f77bcf86cd799439012',
+  createdAt: '2026-03-14T10:00:00.000Z',
+  updatedAt: '2026-03-14T10:00:00.000Z',
+};
+
+describe('las asignaciones del perfil y la rutina del cuidador (T8, S4/S7)', () => {
+  it('la tarjeta «Cuidadores» abre SU administración, que lee las dos listas del servidor', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/assignments`, 200, {
+      assignments: [
+        {
+          seniorId: ROSA.id,
+          caregiverId: '507f1f77bcf86cd799439012',
+          fullName: 'Ana Cuidadora',
+          trusted: false,
+          assignedAt: '2026-12-01T12:00:00.000Z',
+        },
+      ],
+    });
+    memoria.responder('GET /api/network/caregivers', 200, {
+      caregivers: [
+        {
+          id: '507f1f77bcf86cd799439012',
+          fullName: 'Ana Cuidadora',
+          linkedAt: '2026-12-01T12:00:00.000Z',
+        },
+        {
+          id: '507f1f77bcf86cd799439098',
+          fullName: 'Bruno Libre',
+          linkedAt: '2026-12-02T12:00:00.000Z',
+        },
+      ],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByRole('button', { name: `Cuidadores de ${ROSA.fullName}` }));
+
+    expect(await screen.findByText('Ana Cuidadora')).toBeTruthy();
+    expect(
+      screen.getAllByRole('header', { name: 'Cuidadores asignados' }).length,
+    ).toBeGreaterThan(0);
+    // S4: los candidatos son los vinculados que NO están asignados.
+    expect(screen.getByText('Bruno Libre')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Asignar a Bruno Libre' })).toBeTruthy();
+  }, 15_000);
+
+  it('«Ver rutina» del espacio cuidador pide el perfil y abre la rutina SIN editar ni retirar (S7)', async () => {
+    memoria.responder('GET /api/network/assignments', 200, {
+      assignments: [ASIGNACION_DE_ELVIRA],
+    });
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+    memoria.responder(`GET /api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}`, 200, PERFIL_ELVIRA);
+    memoria.responder(`GET /api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [ACTIVIDAD_ELVIRA],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Ver rutina de Doña Elvira' }));
+
+    expect(await screen.findByText('La rutina del día 2026-03-14')).toBeTruthy();
+    expect(screen.getByText('Remedios de la mañana')).toBeTruthy();
+    // S7: el cuidador LEE y CREA, pero no administra lo que hay.
+    expect(screen.getByRole('button', { name: 'Nueva actividad' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: `Editar ${ACTIVIDAD_ELVIRA.title}` }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: `Retirar ${ACTIVIDAD_ELVIRA.title}` }),
+    ).toBeNull();
+    // La asignación NO trae timezone: el perfil se pidió por SU id.
+    expect(
+      memoria.pedidos.some(
+        pedido =>
+          pedido.metodo === 'GET' &&
+          pedido.url === `/api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}`,
+      ),
+    ).toBe(true);
+
+    // Crear sigue disponible: queda pendiente de aprobación (S7).
+    fireEvent.press(screen.getByRole('button', { name: 'Nueva actividad' }));
+    expect(screen.getByRole('header', { name: 'Nueva actividad' })).toBeTruthy();
+  }, 15_000);
+
+  it('si el perfil del cuidador asignado falla, SU error y SU reintento', async () => {
+    memoria.responder('GET /api/network/assignments', 200, {
+      assignments: [ASIGNACION_DE_ELVIRA],
+    });
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+    memoria.responder(`GET /api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}`, 404, {
+      error: { code: 'SENIOR_NOT_FOUND', message: 'No encontramos ese perfil' },
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Ver rutina de Doña Elvira' }));
+
+    expect(await screen.findByText('No encontramos ese perfil')).toBeTruthy();
+    memoria.responder(`GET /api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}`, 200, PERFIL_ELVIRA);
+    memoria.responder(`GET /api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [],
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Volver a intentar' }));
+    await waitFor(() =>
+      expect(
+        memoria.pedidos.filter(
+          pedido =>
+            pedido.metodo === 'GET' &&
+            pedido.url === `/api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}`,
+        ).length,
+      ).toBe(2),
+    );
+  }, 15_000);
+
+  it('un 401 de la rutina del cuidador cierra la sesión por medio del navegador — S12', async () => {
+    memoria.responder('GET /api/network/assignments', 200, {
+      assignments: [ASIGNACION_DE_ELVIRA],
+    });
+    memoria.responder('GET /api/seniors', 200, { seniors: [] });
+    memoria.responder(`GET /api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}`, 200, PERFIL_ELVIRA);
+    memoria.usarSesion({ token: 'jwt-que-dejaba-de-valer' });
+    memoria.responder(`GET /api/seniors/${ASIGNACION_DE_ELVIRA.seniorId}/activities`, 401, {
+      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Ver rutina de Doña Elvira' }));
+
+    await waitFor(() => expect(alSesionVencida).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('header', { name: 'Rutina de Doña Elvira' })).toBeNull();
   }, 15_000);
 });
