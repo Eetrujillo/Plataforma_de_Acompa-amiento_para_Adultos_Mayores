@@ -1,20 +1,21 @@
 import { renderHook, act } from '@testing-library/react-native';
 import { clienteMemoria } from '../../../auth/__tests__/soporte';
 import { crearRed } from '../../datos/redApi';
-import type { CuidadorVinculado, InvitacionPendiente, PuertoRed } from '../../datos/puertoRed';
+import type { CuidadorVinculado } from '../../datos/puertoRed';
 import { useRedCuidadores, type PuertosRedCuidadores } from '../useRedCuidadores';
 
 /**
- * El gancho de la red de cuidadores (P8): carga cuidadores e invitaciones
- * contra el servidor, el 202 de la invitación deja EXACTAMENTE el mismo
- * estado con cuenta real o inexistente (RF-8.1), los errores del sobre suben
+ * El gancho de la red de cuidadores (P8), tras S2 de rol-cuidador (T9): la
+ * UI ya no ofrece invitar familiares secundarios, así que el gancho ya no
+ * carga ni lista invitaciones y no expone invitar ni revocarInvitacion.
+ * Carga la lista de acceso contra el servidor, los errores del sobre suben
  * con SU mensaje (RG-2, incluido el 409 CURRENT_OWNER del desvincular), un
  * 401 avisa al navegador (S12) y toda acción recarga del SERVIDOR — nada se
- * agrega ni se quita a mano.
+ * agrega ni se quita a mano. El puerto (PuertoRed) y sus rutas quedan
+ * completos: lo que desaparece es la superficie visible, no el contrato.
  */
 
 const SENIOR = '507f1f77bcf86cd799439011';
-const VENCE = '2026-11-08T20:41:00.000Z';
 
 const JUAN: CuidadorVinculado = {
   id: '507f1f77bcf86cd799439012',
@@ -28,22 +29,6 @@ const MARIA: CuidadorVinculado = {
   fullName: 'María López',
   role: 'FAMILY',
   linkedAt: '2026-11-05T20:41:00.000Z',
-};
-
-const INVITACION: InvitacionPendiente = {
-  id: '665f0ccccccccccccccccccc',
-  email: 'ana@example.com',
-  invitedBy: JUAN.id,
-  createdAt: '2026-11-05T20:41:00.000Z',
-  expiresAt: VENCE,
-};
-
-const INVITACION_NUEVA: InvitacionPendiente = {
-  id: '765f0ddddddddddddddddddd',
-  email: 'sonia@example.com',
-  invitedBy: JUAN.id,
-  createdAt: '2026-11-06T08:00:00.000Z',
-  expiresAt: VENCE,
 };
 
 let memoria: ReturnType<typeof clienteMemoria>;
@@ -66,9 +51,8 @@ function pasar(metodoYRuta: string, estado: number, cuerpo: unknown): void {
 }
 
 describe('la carga inicial lee TODO del servidor', () => {
-  it('exito con cuidadores e invitaciones en el orden de cada listado', async () => {
+  it('exito con los vinculados en SU orden', async () => {
     pasar(`GET /api/seniors/${SENIOR}/caregivers`, 200, { caregivers: [JUAN, MARIA] });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [INVITACION] });
 
     const { result } = renderHook(() => useRedCuidadores(puertos));
 
@@ -79,13 +63,37 @@ describe('la carga inicial lee TODO del servidor', () => {
     expect(result.current.estado).toEqual({
       tipo: 'exito',
       cuidadores: [JUAN, MARIA],
-      invitaciones: [INVITACION],
     });
   });
 
-  it('un 404 del listado muestra SU mensaje y deja UNA salida: recargar (RG-4)', async () => {
+  it('ya no pide invitaciones al servidor (S2): la carga no hace ningún GET de /invitations', async () => {
     pasar(`GET /api/seniors/${SENIOR}/caregivers`, 200, { caregivers: [JUAN] });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 404, {
+
+    const { result } = renderHook(() => useRedCuidadores(puertos));
+
+    await act(async () => {
+      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
+    });
+
+    expect(result.current.estado).toEqual({ tipo: 'exito', cuidadores: [JUAN] });
+    expect(
+      memoria.pedidos.some(pedido => pedido.metodo === 'GET' && pedido.url.includes('/invitations')),
+    ).toBe(false);
+  });
+
+  it('el gancho ya no expone invitar ni revocarInvitacion (S2)', () => {
+    const { result } = renderHook(() => useRedCuidadores(puertos));
+
+    const expuestas = result.current as unknown as Record<string, unknown>;
+    expect(expuestas.invitar).toBeUndefined();
+    expect(expuestas.revocarInvitacion).toBeUndefined();
+    expect(typeof result.current.recargar).toBe('function');
+    expect(typeof result.current.asignarPrincipal).toBe('function');
+    expect(typeof result.current.desvincular).toBe('function');
+  });
+
+  it('un 404 del listado muestra SU mensaje y deja UNA salida: recargar (RG-4)', async () => {
+    pasar(`GET /api/seniors/${SENIOR}/caregivers`, 404, {
       error: { code: 'SENIOR_NOT_FOUND', message: 'No encontramos ese perfil' },
     });
 
@@ -100,7 +108,7 @@ describe('la carga inicial lee TODO del servidor', () => {
       mensaje: 'No encontramos ese perfil',
     });
 
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [] });
+    pasar(`GET /api/seniors/${SENIOR}/caregivers`, 200, { caregivers: [JUAN] });
     await act(async () => {
       result.current.recargar();
     });
@@ -110,9 +118,6 @@ describe('la carga inicial lee TODO del servidor', () => {
   it('un 401 de la carga avisa al navegador y no dibuja éxito (S12)', async () => {
     memoria.usarSesion({ token: 'jwt-que-dejaba-de-valer' });
     pasar(`GET /api/seniors/${SENIOR}/caregivers`, 401, {
-      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
-    });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 401, {
       error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
     });
 
@@ -128,7 +133,6 @@ describe('la carga inicial lee TODO del servidor', () => {
 
   it('sin conexión: felicidad del transporte, sin disfraz (RG-4)', async () => {
     memoria.cortar(`GET /api/seniors/${SENIOR}/caregivers`);
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [] });
 
     const { result } = renderHook(() => useRedCuidadores(puertos));
 
@@ -140,163 +144,9 @@ describe('la carga inicial lee TODO del servidor', () => {
   });
 });
 
-describe('invitar · P8b (RF-8.1)', () => {
-  beforeEach(() => {
-    pasar(`GET /api/seniors/${SENIOR}/caregivers`, 200, { caregivers: [JUAN] });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [] });
-  });
-
-  it('el 202 refresca las invitaciones DEL SERVIDOR, deja un aviso fijo y mantiene los cuidadores', async () => {
-    const { result } = renderHook(() => useRedCuidadores(puertos));
-    await act(async () => {
-      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
-    });
-
-    pasar(`POST /api/seniors/${SENIOR}/invitations`, 202, { expiresAt: VENCE });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [INVITACION_NUEVA] });
-
-    await act(async () => {
-      result.current.invitar('ana@example.com');
-    });
-
-    expect(memoria.pedidos.some(p => p.metodo === 'POST' && p.url === `/api/seniors/${SENIOR}/invitations`)).toBe(true);
-    expect(result.current.estado).toEqual({
-      tipo: 'exito',
-      cuidadores: [JUAN],
-      invitaciones: [INVITACION_NUEVA],
-      aviso: 'invitacionEnviada',
-    });
-  });
-
-  it('con cuenta real y con cuenta inexistente el estado queda EXACTAMENTE igual (RF-8.1/T1)', async () => {
-    const { result: conCuenta } = renderHook(() => useRedCuidadores(puertos));
-    await act(async () => {
-      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
-    });
-    pasar(`POST /api/seniors/${SENIOR}/invitations`, 202, { expiresAt: VENCE });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [INVITACION_NUEVA] });
-    await act(async () => {
-      conCuenta.current.invitar('real@example.com');
-    });
-
-    const { result: sinCuenta } = renderHook(() => useRedCuidadores(puertos));
-    await act(async () => {
-      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
-    });
-    pasar(`POST /api/seniors/${SENIOR}/invitations`, 202, { expiresAt: VENCE });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [INVITACION_NUEVA] });
-    await act(async () => {
-      sinCuenta.current.invitar('inexistente@example.com');
-    });
-
-    expect(sinCuenta.current.estado).toEqual(conCuenta.current.estado);
-    expect(conCuenta.current.estado).toMatchObject({ tipo: 'exito', aviso: 'invitacionEnviada' });
-  });
-
-  it('nunca doble envío: mientras vuela, el segundo toque queda fuera', async () => {
-    renderHook(() => useRedCuidadores(puertos));
-    await act(async () => {
-      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
-    });
-
-    let soltar: (() => void) | undefined;
-    const redFalsa: PuertoRed = {
-      ...puertos.red,
-      invitar: jest.fn().mockImplementationOnce(
-        async () =>
-          await new Promise<{ expiresAt: string }>(resolve => {
-            soltar = () => resolve({ expiresAt: VENCE });
-          }),
-      ),
-      listarInvitaciones: jest.fn().mockResolvedValue([INVITACION_NUEVA]),
-    };
-    const puertosFalsos: PuertosRedCuidadores = { seniorId: SENIOR, red: redFalsa, alSesionVencida };
-
-    const { result: doble } = renderHook(() => useRedCuidadores(puertosFalsos));
-    await act(async () => {
-      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
-    });
-
-    await act(async () => {
-      doble.current.invitar('ana@example.com');
-      doble.current.invitar('ana@example.com');
-    });
-    expect(redFalsa.invitar).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      soltar?.();
-    });
-    expect((redFalsa.listarInvitaciones as jest.Mock)).toHaveBeenCalledTimes(2);
-  });
-
-  it('un 400 INVALID_EMAIL muestra SU mensaje y lista ninguna nueva (RF-8.1)', async () => {
-    const { result } = renderHook(() => useRedCuidadores(puertos));
-    await act(async () => {
-      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
-    });
-
-    pasar(`POST /api/seniors/${SENIOR}/invitations`, 400, {
-      error: { code: 'INVALID_EMAIL', message: 'El correo no tiene un formato válido' },
-    });
-
-    await act(async () => {
-      result.current.invitar('no-es-correo');
-    });
-
-    expect(result.current.estado).toEqual({
-      tipo: 'error',
-      mensaje: 'El correo no tiene un formato válido',
-    });
-  });
-});
-
-describe('revocar la invitación · P8c', () => {
-  beforeEach(() => {
-    pasar(`GET /api/seniors/${SENIOR}/caregivers`, 200, { caregivers: [JUAN] });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [INVITACION] });
-  });
-
-  it('el 204 deja la lista que dice el servidor — sin la invitación, sin quitar nada a mano', async () => {
-    const { result } = renderHook(() => useRedCuidadores(puertos));
-    await act(async () => {
-      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
-    });
-
-    pasar(`DELETE /api/seniors/${SENIOR}/invitations/${INVITACION.id}`, 204, undefined);
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [] });
-
-    await act(async () => {
-      result.current.revocarInvitacion(INVITACION.id);
-    });
-
-    expect(result.current.estado).toEqual({ tipo: 'exito', cuidadores: [JUAN], invitaciones: [] });
-  });
-
-  it('un 404 NOT_FOUND (ya usada o ya revocada) muestra SU mensaje (RG-2)', async () => {
-    const { result } = renderHook(() => useRedCuidadores(puertos));
-    await act(async () => {
-      await new Promise(resuelto => setTimeout(() => resuelto(undefined), 0));
-    });
-
-    pasar(`DELETE /api/seniors/${SENIOR}/invitations/${INVITACION.id}`, 404, {
-      error: { code: 'NOT_FOUND', message: 'No hay ninguna invitación pendiente que revocar' },
-    });
-
-    await act(async () => {
-      result.current.revocarInvitacion(INVITACION.id);
-    });
-
-    expect(result.current.estado).toEqual({
-      tipo: 'error',
-      mensaje: 'No hay ninguna invitación pendiente que revocar',
-    });
-  });
-});
-
 describe('asignar el principal · P8d', () => {
   beforeEach(() => {
     pasar(`GET /api/seniors/${SENIOR}/caregivers`, 200, { caregivers: [JUAN, MARIA] });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [] });
   });
 
   it('el 200 recarga TODO del servidor: la etiqueta nueva es la que él dice', async () => {
@@ -323,7 +173,6 @@ describe('asignar el principal · P8d', () => {
         { ...MARIA, role: 'OWNER' },
         { ...JUAN, role: 'FAMILY' },
       ],
-      invitaciones: [],
     });
   });
 
@@ -351,7 +200,6 @@ describe('asignar el principal · P8d', () => {
 describe('desvincular · HU-012', () => {
   beforeEach(() => {
     pasar(`GET /api/seniors/${SENIOR}/caregivers`, 200, { caregivers: [JUAN, MARIA] });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [INVITACION] });
   });
 
   it('el 204 recarga TODO del servidor: el desvinculado desaparece porque el servidor lo dice', async () => {
@@ -362,7 +210,6 @@ describe('desvincular · HU-012', () => {
 
     pasar(`DELETE /api/seniors/${SENIOR}/caregivers/${MARIA.id}`, 204, undefined);
     pasar(`GET /api/seniors/${SENIOR}/caregivers`, 200, { caregivers: [JUAN] });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [INVITACION] });
 
     await act(async () => {
       result.current.desvincular(MARIA.id);
@@ -371,7 +218,6 @@ describe('desvincular · HU-012', () => {
     expect(result.current.estado).toEqual({
       tipo: 'exito',
       cuidadores: [JUAN],
-      invitaciones: [INVITACION],
     });
   });
 
@@ -417,7 +263,6 @@ describe('desvincular · HU-012', () => {
 describe('un 401 de cualquier acción cierra la sesión (S12)', () => {
   it('el desvincular que se queda sin sesión avisa al navegador', async () => {
     pasar(`GET /api/seniors/${SENIOR}/caregivers`, 200, { caregivers: [MARIA] });
-    pasar(`GET /api/seniors/${SENIOR}/invitations`, 200, { invitations: [] });
 
     const { result } = renderHook(() => useRedCuidadores(puertos));
     await act(async () => {

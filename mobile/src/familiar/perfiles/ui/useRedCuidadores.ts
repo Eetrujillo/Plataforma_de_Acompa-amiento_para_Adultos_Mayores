@@ -1,29 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
-import type {
-  CuidadorVinculado,
-  InvitacionPendiente,
-  PuertoRed,
-} from '../datos/puertoRed';
+import type { CuidadorVinculado, PuertoRed } from '../datos/puertoRed';
 
 /**
- * Gancho de la red de cuidadores (P8 · HU-005 + HU-011, desvincular de
- * HU-012). La regla es la del panel: TODO lo que se muestra lo contesta el
- * servidor — ninguna acción agrega ni quita nada a mano — y el error se
- * muestra con SU mensaje del sobre (RG-2), con UNA salida: recargar (RG-4).
- * Un 401 avisa al navegador (S12); el 202 de la invitación es el mismo
- * estado con cuenta real o inexistente (RF-8.1) y del token no queda nada
- * (RG-3).
+ * Gancho de la red de cuidadores (P8 · HU-005, desvincular de HU-012), tras
+ * S2 de rol-cuidador (T9): cada perfil de Adulto Mayor tiene UN único
+ * Familiar y la UI ya no ofrece invitar familiares secundarios, así que el
+ * gancho ya no carga ni lista invitaciones ni expone invitar ni
+ * revocarInvitacion. El puerto (PuertoRed) y sus rutas quedan completos: lo
+ * que desaparece es la superficie visible, no el contrato. La regla es la
+ * del panel: TODO lo que se muestra lo contesta el servidor — ninguna
+ * acción agrega ni quita nada a mano — y el error se muestra con SU mensaje
+ * del sobre (RG-2), con UNA salida: recargar (RG-4). Un 401 avisa al
+ * navegador (S12).
  */
 export type EstadoRed =
   | { tipo: 'cargando' }
-  | {
-      tipo: 'exito';
-      cuidadores: CuidadorVinculado[];
-      invitaciones: InvitacionPendiente[];
-      /** Aviso fijo del 202: experiencia idéntica con o sin cuenta (RF-8.1). */
-      aviso?: 'invitacionEnviada';
-    }
+  | { tipo: 'exito'; cuidadores: CuidadorVinculado[] }
   | { tipo: 'error'; mensaje: string }
   | { tipo: 'sesionVencida' };
 
@@ -37,10 +30,6 @@ export interface PuertosRedCuidadores {
 export function useRedCuidadores(puertos: PuertosRedCuidadores): {
   estado: EstadoRed;
   recargar(): void;
-  /** P8b. */
-  invitar(email: string): void;
-  /** P8c. */
-  revocarInvitacion(invitationId: string): void;
   /** P8d. */
   asignarPrincipal(caregiverId: string): void;
   /** HU-012. */
@@ -57,20 +46,17 @@ export function useRedCuidadores(puertos: PuertosRedCuidadores): {
     };
   }, []);
 
-  const cargarTodo = useCallback(async (): Promise<void> => {
+  const cargarCuidadores = useCallback(async (): Promise<void> => {
     if (enVuelo.current) {
       return;
     }
     enVuelo.current = true;
     setEstado({ tipo: 'cargando' });
     try {
-      const [cuidadores, invitaciones] = await Promise.all([
-        red.listarCuidadores(seniorId),
-        red.listarInvitaciones(seniorId),
-      ]);
+      const cuidadores = await red.listarCuidadores(seniorId);
       if (vivo.current) {
-        // Los dos listados llegan en SU orden; el estado es lo que dice el servidor.
-        setEstado({ tipo: 'exito', cuidadores, invitaciones });
+        // El listado llega en SU orden; el estado es lo que dice el servidor.
+        setEstado({ tipo: 'exito', cuidadores });
       }
     } catch (error) {
       if (vivo.current) {
@@ -82,84 +68,8 @@ export function useRedCuidadores(puertos: PuertosRedCuidadores): {
   }, [seniorId, red, alSesionVencida]);
 
   useEffect(() => {
-    cargarTodo();
-  }, [cargarTodo]);
-
-  const recargarInvitaciones = useCallback(
-    async (aviso?: 'invitacionEnviada'): Promise<void> => {
-      if (enVuelo.current) {
-        return;
-      }
-      enVuelo.current = true;
-      try {
-        const invitaciones = await red.listarInvitaciones(seniorId);
-        if (vivo.current) {
-          setEstado(prevEstado => {
-            if (prevEstado.tipo !== 'exito') {
-              // Evitar que la respuesta de una acción vieja pise un
-              // sesionVencida o un error que llegó después.
-              return prevEstado;
-            }
-            return {
-              tipo: 'exito',
-              cuidadores: prevEstado.cuidadores,
-              invitaciones,
-              ...(aviso === undefined ? {} : { aviso }),
-            };
-          });
-        }
-      } catch (error) {
-        if (vivo.current) {
-          setEstado(estadoDeError(error, alSesionVencida));
-        }
-      } finally {
-        enVuelo.current = false;
-      }
-    },
-    [red, seniorId, alSesionVencida],
-  );
-
-  const invitar = useCallback(
-    async (email: string): Promise<void> => {
-      if (enVuelo.current) {
-        return;
-      }
-      enVuelo.current = true;
-      try {
-        await red.invitar(seniorId, email);
-        enVuelo.current = false;
-        // RF-8.1: el 202 es el mismo en los dos casos; la verdad de la lista
-        // pendiente vive en el servidor, no en lo que acabo de mandar.
-        await recargarInvitaciones('invitacionEnviada');
-      } catch (error) {
-        enVuelo.current = false;
-        if (vivo.current) {
-          setEstado(estadoDeError(error, alSesionVencida));
-        }
-      }
-    },
-    [seniorId, red, recargarInvitaciones, alSesionVencida],
-  );
-
-  const revocarInvitacion = useCallback(
-    async (invitationId: string): Promise<void> => {
-      if (enVuelo.current) {
-        return;
-      }
-      enVuelo.current = true;
-      try {
-        await red.revocarInvitacion(seniorId, invitationId);
-        enVuelo.current = false;
-        await recargarInvitaciones();
-      } catch (error) {
-        enVuelo.current = false;
-        if (vivo.current) {
-          setEstado(estadoDeError(error, alSesionVencida));
-        }
-      }
-    },
-    [seniorId, red, recargarInvitaciones, alSesionVencida],
-  );
+    cargarCuidadores();
+  }, [cargarCuidadores]);
 
   const asignarPrincipal = useCallback(
     async (caregiverId: string): Promise<void> => {
@@ -171,7 +81,7 @@ export function useRedCuidadores(puertos: PuertosRedCuidadores): {
         await red.asignarPrincipal(seniorId, caregiverId);
         enVuelo.current = false;
         // La etiqueta cambió en el servidor: recargar TODO (el orden y los roles).
-        await cargarTodo();
+        await cargarCuidadores();
       } catch (error) {
         enVuelo.current = false;
         if (vivo.current) {
@@ -179,7 +89,7 @@ export function useRedCuidadores(puertos: PuertosRedCuidadores): {
         }
       }
     },
-    [seniorId, red, cargarTodo, alSesionVencida],
+    [seniorId, red, cargarCuidadores, alSesionVencida],
   );
 
   const desvincular = useCallback(
@@ -191,7 +101,7 @@ export function useRedCuidadores(puertos: PuertosRedCuidadores): {
       try {
         await red.desvincularCuidador(seniorId, caregiverId);
         enVuelo.current = false;
-        await cargarTodo();
+        await cargarCuidadores();
       } catch (error) {
         enVuelo.current = false;
         if (vivo.current) {
@@ -199,14 +109,12 @@ export function useRedCuidadores(puertos: PuertosRedCuidadores): {
         }
       }
     },
-    [seniorId, red, cargarTodo, alSesionVencida],
+    [seniorId, red, cargarCuidadores, alSesionVencida],
   );
 
   return {
     estado,
-    recargar: cargarTodo,
-    invitar,
-    revocarInvitacion,
+    recargar: cargarCuidadores,
     asignarPrincipal,
     desvincular,
   };

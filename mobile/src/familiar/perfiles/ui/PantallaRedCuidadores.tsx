@@ -1,18 +1,19 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
 import type { EstadoRed } from './useRedCuidadores';
-import type { CuidadorVinculado, InvitacionPendiente } from '../datos/puertoRed';
+import type { CuidadorVinculado } from '../datos/puertoRed';
 import type { PerfilSenior } from '../datos/puertoPerfiles';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
- * Pantalla P8 · red de cuidadores (HU-005 + HU-011, desvincular de HU-012).
- * Presentacional: el estado del contrato lo decide el gancho y el navegador
- * reacciona (RG-2). Del token de la invitación esta pantalla no sabe nada
- * (RG-3) y el aviso del 202 es un texto fijo que no dice si la cuenta existe
- * (RF-8.1). El formato del correo lo valida el servidor: la UI no verifica
- * cuentas ni interpreta códigos (RF-8.1, RF-8.3).
+ * Pantalla P8 · red de cuidadores (HU-005, desvincular de HU-012), tras S2
+ * de rol-cuidador (T9): cada perfil de Adulto Mayor tiene UN único Familiar
+ * y no existen sub-roles de familiares secundarios, así que la pantalla ya
+ * NO ofrece invitar ni revocar invitaciones. Presentacional: el estado del
+ * contrato lo decide el gancho y el navegador reacciona (RG-2). Lo que
+ * queda: quién tiene acceso al perfil, la etiqueta de PRINCIPAL y la
+ * desvinculación con su confirmación (RF-8.4).
  */
 export interface PropsRedCuidadores {
   /** Para las pistas de accesibilidad: de qué perfil es esta red. */
@@ -22,10 +23,6 @@ export interface PropsRedCuidadores {
   alReintentar(): void;
   /** Regreso al panel del familiar. */
   alRegresar(): void;
-  /** P8b. */
-  alInvitar(email: string): void;
-  /** P8c. */
-  alRevocarInvitacion(invitationId: string): void;
   /** P8d. */
   alAsignarPrincipal(caregiverId: string): void;
   /** HU-012. */
@@ -34,7 +31,6 @@ export interface PropsRedCuidadores {
 
 type Confirmacion =
   | { tipo: 'desvincular'; caregiverId: string; etiqueta: string }
-  | { tipo: 'revocar'; invitationId: string; etiqueta: string }
   | { tipo: 'asignar'; caregiverId: string; etiqueta: string };
 
 export function PantallaRedCuidadores({
@@ -42,12 +38,9 @@ export function PantallaRedCuidadores({
   estado,
   alReintentar,
   alRegresar,
-  alInvitar,
-  alRevocarInvitacion,
   alAsignarPrincipal,
   alDesvincular,
 }: PropsRedCuidadores): ReactElement | null {
-  const [borradorCorreo, setBorradorCorreo] = useState('');
   const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null);
 
   if (estado.tipo === 'sesionVencida') {
@@ -98,27 +91,9 @@ export function PantallaRedCuidadores({
     <View style={estilos.pantalla}>
       <Encabezado senior={senior} alRegresar={alRegresar} />
 
-      {estado.aviso === 'invitacionEnviada' ? (
-        <Text style={estilos.avisoExito} accessibilityRole="alert" allowFontScaling>
-          La invitación se envió. La persona la acepta desde su propio correo; si todavía no tiene
-          cuenta, se registra con esa dirección.
-        </Text>
-      ) : null}
-
       <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
         <SeccionVinculados
           cuidadores={estado.cuidadores}
-          abrirConfirmacion={setConfirmacion}
-        />
-
-        <SeccionInvitacion
-          borrador={borradorCorreo}
-          alCambiarBorrador={setBorradorCorreo}
-          alInvitar={alInvitar}
-        />
-
-        <SeccionInvitaciones
-          invitaciones={estado.invitaciones}
           abrirConfirmacion={setConfirmacion}
         />
       </ScrollView>
@@ -128,7 +103,6 @@ export function PantallaRedCuidadores({
           confirmacion={confirmacion}
           cerrar={() => setConfirmacion(null)}
           onDesvincular={alDesvincular}
-          onRevocar={alRevocarInvitacion}
           onAsignar={alAsignarPrincipal}
         />
       ) : null}
@@ -245,112 +219,6 @@ function SeccionVinculados({
   );
 }
 
-/** P8b: la invitación. El formato del correo lo decide el servidor (RF-8.1). */
-function SeccionInvitacion({
-  borrador,
-  alCambiarBorrador,
-  alInvitar,
-}: {
-  borrador: string;
-  alCambiarBorrador(valor: string): void;
-  alInvitar(email: string): void;
-}): ReactElement {
-  const listo = borrador.trim().length > 0;
-  return (
-    <View style={estilos.seccion}>
-      <Text
-        style={estilos.subtitulo}
-        accessibilityRole="header"
-        allowFontScaling
-        accessibilityLabel="Invitar a otro familiar"
-        accessibilityHint="Envía un enlace de invitación por correo"
-      >
-        Invitar a otro familiar
-      </Text>
-      <TextInput
-        style={estilos.campo}
-        value={borrador}
-        onChangeText={alCambiarBorrador}
-        accessibilityLabel="Correo del familiar a invitar"
-        accessibilityHint="La dirección donde llegará el enlace de invitación"
-        placeholder="ana@example.com"
-        inputMode="email"
-        autoCapitalize="none"
-        autoComplete="email"
-      />
-      {listo ? (
-        <Pressable
-          style={estilos.botonChico}
-          accessibilityRole="button"
-          accessibilityLabel="Invitar"
-          accessibilityHint="Envía el enlace de invitación a la dirección escrita"
-          onPress={() => alInvitar(borrador)}
-        >
-          <Text style={estilos.textoChico} allowFontScaling>
-            Invitar
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-/**
- * P8c: las pendientes, con su vencimiento tomado de `expiresAt` del
- * servidor. La revocación tampoco sale de un toque: abre la misma tarjeta
- * de confirmación grande.
- */
-function SeccionInvitaciones({
-  invitaciones,
-  abrirConfirmacion,
-}: {
-  invitaciones: InvitacionPendiente[];
-  abrirConfirmacion(entrada: Confirmacion): void;
-}): ReactElement {
-  return (
-    <View style={estilos.seccion}>
-      <Text
-        style={estilos.subtitulo}
-        accessibilityRole="header"
-        allowFontScaling
-        accessibilityLabel="Invitaciones pendientes"
-        accessibilityHint="Las invitaciones que todavía se pueden revocar"
-      >
-        Invitaciones pendientes
-      </Text>
-      {invitaciones.length === 0 ? (
-        <Text style={estilos.textoSecundario} allowFontScaling>
-          No hay invitaciones pendientes.
-        </Text>
-      ) : (
-        invitaciones.map(invitacion => (
-          <View key={invitacion.id} style={estilos.tarjeta}>
-            <Text style={estilos.nombre} allowFontScaling>
-              {invitacion.email}
-            </Text>
-            <Text style={estilos.textoSecundario} allowFontScaling>
-              {`Vence: ${invitacion.expiresAt}`}
-            </Text>
-            <Pressable
-              style={estilos.botonChico}
-              accessibilityRole="button"
-              accessibilityLabel={`Revocar la invitación de ${invitacion.email}`}
-              accessibilityHint="Abre la confirmación para revocar esta invitación pendiente"
-              onPress={() =>
-                abrirConfirmacion({ tipo: 'revocar', invitationId: invitacion.id, etiqueta: invitacion.email })
-              }
-            >
-              <Text style={estilos.textoChico} allowFontScaling>
-                Revocar
-              </Text>
-            </Pressable>
-          </View>
-        ))
-      )}
-    </View>
-  );
-}
-
 /**
  * RF-8.4: NINGUNA acción irreversible sale de un toque. La tarjeta es
  * grande (mínimo 48), nombra la consecuencia y da el doble toque:
@@ -360,27 +228,21 @@ function TarjetaConfirmacion({
   confirmacion,
   cerrar,
   onDesvincular,
-  onRevocar,
   onAsignar,
 }: {
   confirmacion: Confirmacion;
   cerrar(): void;
   onDesvincular(caregiverId: string): void;
-  onRevocar(invitationId: string): void;
   onAsignar(caregiverId: string): void;
 }): ReactElement {
   const pregunta =
     confirmacion.tipo === 'desvincular'
-      ? `¿Quitar el acceso de ${confirmacion.etiqueta} a este perfil? El familiar deja de ver el adulto mayor hasta que una nueva invitación lo sume.`
-      : confirmacion.tipo === 'revocar'
-        ? `¿Revocar la invitación de ${confirmacion.etiqueta}? El enlace deja de estar pendiente y la persona no podrá aceptarlo.`
-        : `¿Hacer cuidador principal a ${confirmacion.etiqueta}? Es una etiqueta, no un privilegio: los permisos no cambian.`;
+      ? `¿Quitar el acceso de ${confirmacion.etiqueta} a este perfil? El familiar deja de ver al adulto mayor.`
+      : `¿Hacer cuidador principal a ${confirmacion.etiqueta}? Es una etiqueta, no un privilegio: los permisos no cambian.`;
   const etiquetaDeConfirmar =
     confirmacion.tipo === 'desvincular'
       ? 'Sí, quitar el acceso'
-      : confirmacion.tipo === 'revocar'
-        ? 'Sí, revocar la invitación'
-        : 'Sí, asignar la etiqueta de principal';
+      : 'Sí, asignar la etiqueta de principal';
   return (
     <View style={estilos.confirmacion}>
       <Text
@@ -408,8 +270,6 @@ function TarjetaConfirmacion({
           cerrar();
           if (confirmacion.tipo === 'desvincular') {
             onDesvincular(confirmacion.caregiverId);
-          } else if (confirmacion.tipo === 'revocar') {
-            onRevocar(confirmacion.invitationId);
           } else {
             onAsignar(confirmacion.caregiverId);
           }
@@ -470,12 +330,6 @@ const estilos = StyleSheet.create({
   textoAviso: {
     color: colores.aviso,
   },
-  avisoExito: {
-    fontSize: tipografia.cuerpo,
-    color: colores.exito,
-    lineHeight: tipografia.cuerpo * tipografia.interlineado,
-    marginBottom: espaciado.lg,
-  },
   contenido: {
     gap: toque.separacion,
     paddingBottom: espaciado.xl,
@@ -528,18 +382,6 @@ const estilos = StyleSheet.create({
     color: colores.tintaSecundaria,
     lineHeight: tipografia.cuerpoSecundario * tipografia.interlineado,
     marginTop: espaciado.xs,
-  },
-  campo: {
-    backgroundColor: colores.superficie,
-    borderWidth: 1,
-    borderColor: colores.linea,
-    borderRadius: radio.chico,
-    fontSize: tipografia.cuerpo,
-    color: colores.tinta,
-    minHeight: toque.minimo,
-    paddingHorizontal: espaciado.md,
-    paddingVertical: espaciado.sm,
-    marginBottom: toque.separacion,
   },
   botonChico: {
     minHeight: toque.minimo,
