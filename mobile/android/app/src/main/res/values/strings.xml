@@ -1,0 +1,6 @@
+<resources>
+    <!-- Nombre visible en el launcher. Es uno solo para los dos binarios: el
+         flavor cambia el paquete, no el nombre; cuando el humano decida cómo se
+         llaman las dos apps se ajusta acá o por `resValue` en cada flavor. -->
+    <string name="app_name">Acompañamiento</string>
+</resources>

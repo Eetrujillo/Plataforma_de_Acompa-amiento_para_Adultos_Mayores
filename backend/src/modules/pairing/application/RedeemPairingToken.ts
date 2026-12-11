@@ -8,8 +8,9 @@
  *   4. Lectura del token por hash → desconocido responde 404 (S14).
  *   5. Guardia del perfil (S17/D6): existe, sigue del dueño del token y sigue
  *      pendiente. Ajeno o inexistente → el mismo 409 genérico de un token
- *      consumido (nunca confirma el id); vinculado → `SENIOR_ALREADY_LINKED`
- *      SIN quemar el QR.
+ *      consumido (nunca confirma el id). Vinculado (S2): el canje ADOPTA el
+ *      teléfono nuevo — sube `sessionVersion` en el mismo acto y responde la
+ *      misma sesión; el replay de recuperación (D15.3) sigue primero.
  *   6. Bloqueo por perfil (D8): un intento bloqueado no quema el token ni cuenta.
  *   7. RECLAMO atómico de un solo uso (S8/S16): el perdedor recibe el mismo 409
  *      genérico, desambiguado con una lectura posterior (D5). Uno ya usado no
@@ -127,6 +128,41 @@ export class RedeemPairingToken {
     );
   }
 
+  /**
+   * S2: los claims de la sesión del teléfono que ADOPTA. La escritura de
+   * adopción sube la versión exactamente uno desde la versión leída (el `null`
+   * del alta se lee como 0, la misma aritmética del adaptador y del guard), así
+   * que el claim `sv` del JWT nuevo predice ese número: el JWT viejo —con el
+   * `sv` de antes— deja de coincidir en el acto del canje. Va ANTES de la
+   * escritura (D15.2: la firma es pura); si la escritura falla después, el
+   * replay de recuperación re-firma con la versión ya subida.
+   */
+  private signAdoptedSession(profile: RedeemSeniorProfile): string {
+    return this.sessionToken.sign(
+      sessionClaims({
+        id: profile.id,
+        email: profile.email,
+        role: 'SENIOR',
+        sessionVersion: (profile.sessionVersion ?? 0) + 1,
+      }),
+    );
+  }
+
+  /**
+   * D8/S7: el bloqueo por perfil, antes del reclamo — el intento bloqueado no
+   * quema el QR ni se cuenta. Lo comparten el vínculo nuevo (PENDING) y la
+   * adopción (S2): en los dos casos el canje es una credencial que entra.
+   */
+  private async assertRedeemNotLocked(seniorId: string, now: Date): Promise<void> {
+    const lockState = (await this.lockout.redeemLockoutState(seniorId)) ?? LOCKED_OUT_STATE;
+    const verdict = evaluateLockout(lockState, now);
+    if (verdict.locked) {
+      throw new AppError(429, 'ACCOUNT_LOCKED', ACCOUNT_LOCKED_MESSAGE, {
+        retryAfterSeconds: verdict.retryAfterSeconds,
+      });
+    }
+  }
+
   async execute(command: RedeemPairingTokenCommand): Promise<RedeemPairingTokenResult> {
     // D3/ley-1581 §4: sin la bandera no hay canje — rechazo inmediato, sin
     // throttle, sin base, sin escritura.
@@ -160,8 +196,9 @@ export class RedeemPairingToken {
       throw new AppError(404, 'NOT_FOUND', PAIRING_TOKEN_NOT_FOUND_MESSAGE);
     }
 
-    // S17/D6: el perfil existe, sigue siendo del dueño del token y sigue
-    // pendiente — todo ANTES del reclamo, para no quemar un QR que sirve.
+    // S17/D6: el perfil existe y sigue siendo del dueño del token — todo
+    // ANTES del reclamo, para no quemar un QR que sirve. Con S2 un perfil
+    // LINKED no desvía el canje: lo adopta (abajo).
     const profile = await this.seniorReader.findRedeemSeniorForCaregiver(
       record.seniorId,
       record.caregiverId,
@@ -193,19 +230,48 @@ export class RedeemPairingToken {
           senior: buildResponseSenior(profile, record),
         };
       }
+      // S2: token AÚN no usado sobre un perfil LINKED — el teléfono nuevo
+      // ADOPTA el dispositivo. El punto del cambio es el CANJE, no la emisión
+      // (S1 la dejó pasar): hasta acá el teléfono viejo siguió funcionando, y
+      // recién acá muere su JWT — la misma maquinaria de `DELETE /:id/device`.
+      if (profile.linkStatus === 'LINKED' && usedAt === null) {
+        await this.assertRedeemNotLocked(profile.id, now);
+        // S8/S16: el reclamo condicional de un solo uso va primero, igual que
+        // en el vínculo nuevo; el perdedor recibe el 409 genérico de siempre.
+        const claimed = await this.tokenRepository.claimUnused(tokenHash, now);
+        if (claimed === null) {
+          await this.handleLostClaim(tokenHash, profile.id, now, ip);
+        }
+        // D15.2: la firma es pura y va antes de la escritura. Predice la
+        // versión que la adopción sube (`sv` leído + 1).
+        const session = this.signAdoptedSession(profile);
+        const adopted = await this.seniorWriter.adoptDevice({ seniorId: profile.id });
+        if (!adopted) {
+          // La desvinculación (o el borrado del perfil) ganó la carrera entre
+          // la lectura y la escritura: el token ya quedó quemado (falla
+          // cerrado) y el familiar emite otro QR sobre el `PENDING` que quedó.
+          throw new AppError(409, 'CONFLICT', PAIRING_TOKEN_ALREADY_USED_MESSAGE);
+        }
+        // S7/D15.2: limpiar la racha es best-effort — un canje completado no
+        // se convierte en error por el contador.
+        try {
+          await this.lockout.clearRedeemFailures(profile.id);
+        } catch {
+          // la racha se limpia en la próxima oportunidad (otro éxito o emisión)
+        }
+        return {
+          token: session,
+          senior: buildResponseSenior(profile, record),
+        };
+      }
+      // Token ya usado, fuera de la ventana: el 409 de siempre, intacto (S3).
       this.ipThrottle.recordFailure(ip);
       throw new AppError(409, 'SENIOR_ALREADY_LINKED', SENIOR_ALREADY_LINKED_MESSAGE);
     }
 
     // D8/S7: bloqueo por perfil, antes del reclamo — el intento bloqueado no
     // quema el QR ni se cuenta.
-    const lockState = (await this.lockout.redeemLockoutState(profile.id)) ?? LOCKED_OUT_STATE;
-    const verdict = evaluateLockout(lockState, now);
-    if (verdict.locked) {
-      throw new AppError(429, 'ACCOUNT_LOCKED', ACCOUNT_LOCKED_MESSAGE, {
-        retryAfterSeconds: verdict.retryAfterSeconds,
-      });
-    }
+    await this.assertRedeemNotLocked(profile.id, now);
 
     // S8/S16: reclamo condicional de un solo uso. El perdedor de la carrera
     // desambigua con una lectura posterior (D5) y — D14.2 — sólo la credencial

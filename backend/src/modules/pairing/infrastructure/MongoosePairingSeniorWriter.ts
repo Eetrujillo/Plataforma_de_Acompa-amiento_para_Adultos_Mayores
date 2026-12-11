@@ -1,7 +1,7 @@
 /**
  * HU-009 (D7-D8) y HU-012 (T3) — adaptadores Mongoose del slice pairing, sobre
  * el MISMO documento `User` del adulto mayor que el resto de la plataforma. El
- * escritor del vínculo es UNO SOLO y ahora tiene dos métodos, no dos
+ * escritor del vínculo es UNO SOLO y ahora tiene tres métodos, no tres
  * adaptadores:
  *
  * - `markLinkedWithConsent` (HU-009/D7): la transición `PENDING → LINKED` con
@@ -10,13 +10,14 @@
  *   canjes ganen carreras distintas; un documento legacy sin el campo no
  *   matchea (falla cerrado — el lector del canje ya lo cuenta como vinculado).
  * - `unlinkDevice` (HU-012/S2/S12/S13): la transición de vuelta, `LINKED →
- *   PENDING`, con la subida de `sessionVersion` en la MISMA escritura. Es el
- *   único otro lugar de la plataforma que escribe `linkStatus`, y el único que
- *   escribe `sessionVersion` de un perfil senior fuera del reset de contraseña.
- *   No es un segundo adaptador sobre `users` a propósito: dos objetos que
- *   escriban el mismo campo conviven mal sin que nadie lo note (§7 de
- *   `profiles-hexagonal`), así que la desvinculación es un método del que ya
- *   existía.
+ *   PENDING`, con la subida de `sessionVersion` en la MISMA escritura.
+ * - `adoptDevice` (S2 de la revinculación): la adopción del teléfono nuevo
+ *   sobre un perfil YA `LINKED` — sube `sessionVersion` en la MISMA escritura
+ *   y deja el vínculo como está. Es el tercer lugar de la plataforma que
+ *   escribe `sessionVersion` de un perfil senior (con el reset de contraseña),
+ *   y los tres viven en adaptadores que ya escribían `linkStatus`: dos objetos
+ *   que escriban el mismo campo conviven mal sin que nadie lo note (§7 de
+ *   `profiles-hexagonal`).
  *
  * `createMongoosePairingLockout` sigue siendo la RACHA y el BLOQUEO (D8),
  * espejando el pipeline atómico de `registerFailedLogin` (HU-003): cada llamada
@@ -36,6 +37,7 @@ import type { RegisterFailedLoginConfig } from '../../auth/application/Login.ts'
 import type { LockoutState, NextLockoutState } from '../../auth/domain/loginLockout.ts';
 import type {
   RedeemSeniorWriterPort,
+  SeniorAdoptionWrite,
   SeniorConsentWrite,
 } from '../application/RedeemSeniorWriterPort.ts';
 import type { PairingLockoutPort } from '../application/PairingLockoutPort.ts';
@@ -57,9 +59,10 @@ interface PersistedLockedDoc extends RedeemLockoutProjection {
 
 /**
  * D7/S2: el escritor del vínculo del perfil, con las dos transiciones de
- * `linkStatus` y el `sessionVersion` de la desvinculación. Devuelve los dos
- * puertos porque es UN solo objeto: `pairing/index.ts` y `server.ts` pasan esta
- * misma instancia como escritor del canje y como puerto del dispositivo.
+ * `linkStatus`, la adopción del teléfono nuevo y el `sessionVersion` de las
+ * dos escrituras (desvinculación y adopción). Devuelve los dos puertos porque
+ * es UN solo objeto: `pairing/index.ts` y `server.ts` pasan esta misma
+ * instancia como escritor del canje y como puerto del dispositivo.
  */
 export function createMongooseRedeemSeniorWriter(): RedeemSeniorWriterPort & SeniorDevicePort {
   return {
@@ -112,6 +115,35 @@ export function createMongooseRedeemSeniorWriter(): RedeemSeniorWriterPort & Sen
         { new: true, projection: '_id' },
       ).lean<unknown>();
       return stored === null ? 'NOT_LINKED' : 'UNLINKED';
+    },
+
+    /**
+     * S2: la adopción del teléfono nuevo sobre un perfil YA `LINKED`. UNA
+     * escritura condicional, la misma forma del pipeline de `unlinkDevice`:
+     *
+     * - El filtro `linkStatus: 'LINKED'` es el espejo del guard del caso de
+     *   uso (el lector trajo un perfil LINKED): si la desvinculación ganó la
+     *   carrera entre la lectura y la escritura, no matchea y no se escribe
+     *   nada — el token ya quedó quemado y el familiar emite otro QR.
+     * - El update es el mismo pipeline con `$add`/`$ifNull` de la
+     *   desvinculación y NO toca `linkStatus`: el perfil sigue vinculado, sólo
+     *   sube la versión — el JWT del teléfono viejo muere en ese acto y el
+     *   canje respondió el JWT nuevo con el `sv` predicho.
+     * - `null` del driver = no matcheó: `false`, sin efectos.
+     */
+    async adoptDevice(write: SeniorAdoptionWrite): Promise<boolean> {
+      const stored = await UserModel.findOneAndUpdate(
+        { _id: write.seniorId, linkStatus: 'LINKED' },
+        [
+          {
+            $set: {
+              sessionVersion: { $add: [{ $ifNull: ['$sessionVersion', 0] }, 1] },
+            },
+          },
+        ],
+        { new: true, projection: '_id' },
+      ).lean<unknown>();
+      return stored !== null;
     },
   };
 }

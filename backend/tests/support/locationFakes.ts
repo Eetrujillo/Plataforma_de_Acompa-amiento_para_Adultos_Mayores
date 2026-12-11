@@ -3,8 +3,8 @@
  *
  * Guarda lo que la fábrica `createLocationPoint` produjo y agrega el id,
  * igual que el adaptador Mongoose. Espeja las operaciones del puerto
- * (`create`, `deletePointsCapturedBefore` S5 y `deletePointsOfSenior` S4)
- * con contadores para los pines
+ * (`create`, `deletePointsCapturedBefore` S5, `deletePointsOfSenior` S4 y la
+ * lectura `listByDay` del T4) con contadores para los pines
  * HTTP: ESCRIBIR es agregar (S3) y BORRAR es por el corte de captura, con el
  * conteo de lo que el corte alcanzó (S5). Jamás toca lo que no es suyo: el
  * pin de C8 está sobre el adaptador real, que es quien puede tocar otra
@@ -36,6 +36,8 @@ export class InMemoryLocationPointRepository implements LocationPointRepositoryP
   deleteCalls = 0;
   /** HU-027/S4: llamadas a `deletePointsOfSenior` (la revocación). */
   deleteSeniorCalls = 0;
+  /** HU-027/T4: llamadas a `listByDay` (la lectura del día); un 400/404 no suma. */
+  byDayCalls = 0;
 
   async create(point: LocationPointDocument): Promise<LocationPointRecord> {
     this.createCalls += 1;
@@ -56,6 +58,27 @@ export class InMemoryLocationPointRepository implements LocationPointRepositoryP
     this.points.length = 0;
     this.points.push(...remaining);
     return removed;
+  }
+
+  /**
+   * HU-027/T4: la lectura del día. Filtra por perfil y por la ventana
+   * SEMIABIERTA `[from, to)` de la captura, y ordena por `capturedAt`
+   * ASCENDENTE — el mismo criterio que le exige el adaptador real al índice
+   * `{ seniorId, capturedAt }` con su sort explícito.
+   */
+  async listByDay(
+    seniorId: string,
+    window: { readonly from: Date; readonly to: Date },
+  ): Promise<readonly LocationPointRecord[]> {
+    this.byDayCalls += 1;
+    return this.points
+      .filter(
+        (point) =>
+          point.seniorId === seniorId &&
+          point.capturedAt.getTime() >= window.from.getTime() &&
+          point.capturedAt.getTime() < window.to.getTime(),
+      )
+      .sort((left, right) => left.capturedAt.getTime() - right.capturedAt.getTime());
   }
 
   /**

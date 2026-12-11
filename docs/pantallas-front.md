@@ -42,7 +42,9 @@ son los de `docs/error-handling.md` y de cada `*-api.md`. Un mensaje que el cont
 define es un reporte a R4, no un texto nuevo inventado.
 
 **RG-3 · Token y datos sensibles.** JWT del familiar y token de dispositivo del senior
-viven **solo** en MMKV cifrado. Nunca en log, consola, AsyncStorage plano ni captura.
+viven **solo** en el Keystore del dispositivo, a través de `react-native-keychain`
+(servicios `acompanamiento.sesion-familiar` y `acompanamiento.sesion-senior`). Nunca en
+log, consola, MMKV (plano o cifrado), AsyncStorage plano ni captura.
 
 **RG-4 · Estados de toda pantalla.** Toda pantalla declara y testea sus 4 estados:
 carga (con texto, no spinner desnudo), vacío (con texto accionable), error (con una sola
@@ -94,7 +96,7 @@ persistida; si ya hay token válido, no vuelve a ver este login.
 
 **RF**
 - RF-1.1 Formulario correo + contraseña; envía `POST /login` del contrato `auth-api.md`.
-- RF-1.2 200 → guarda JWT en MMKV cifrado y navega al panel.
+- RF-1.2 200 → guarda JWT en la bóveda de Keychain del cuidador y navega al panel.
 - RF-1.3 401 → mensaje genérico del contrato, **sin** distinguir campo fallado.
 - RF-1.4 429 `ACCOUNT_LOCKED` → estado "cuenta bloqueada" con cuenta regresiva ≥ 15 min
   tomada del cuerpo si el contrato lo trae, si no, de 15:00 local.
@@ -110,7 +112,7 @@ persistida; si ya hay token válido, no vuelve a ver este login.
   respuesta más de lo que la red demande, con indicador en el botón.
 
 **Aprobación (testeable)**
-- T1: login correcto termina en panel con token en MMKV (test integration).
+- T1: login correcto termina en panel con token en la bóveda de Keychain del cuidador (test integration).
 - T2: 401 muestra el texto genérico exacto y ninguna pista de campo (test).
 - T3: 429 de bloqueo muestra bloqueo y cuenta regresiva inicia en ~15:00 (test con reloj mock).
 - T4: arranque con token vigente no renderiza login (test de navegación).

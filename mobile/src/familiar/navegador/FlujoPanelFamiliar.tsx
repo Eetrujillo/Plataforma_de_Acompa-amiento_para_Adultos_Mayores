@@ -1,0 +1,425 @@
+import { useState } from 'react';
+import type { ReactElement } from 'react';
+import type { PerfilSenior, PuertoPerfiles } from '../perfiles/datos/puertoPerfiles';
+import type { PuertoRed } from '../perfiles/datos/redApi';
+import { usePanelPerfiles } from '../perfiles/ui/usePanelPerfiles';
+import { PantallaPanelFamiliar } from '../perfiles/ui/PantallaPanelFamiliar';
+import { useAltaPerfil } from '../perfiles/ui/useAltaPerfil';
+import { PantallaAltaPerfil } from '../perfiles/ui/PantallaAltaPerfil';
+import { useRedCuidadores } from '../perfiles/ui/useRedCuidadores';
+import { PantallaRedCuidadores } from '../perfiles/ui/PantallaRedCuidadores';
+import { useDesvinculacionDispositivo } from '../perfiles/ui/useDesvinculacionDispositivo';
+import { PantallaDesvinculacionDispositivo } from '../perfiles/ui/PantallaDesvinculacionDispositivo';
+import type { PuertoActividades, Actividad, SobreDeActividad } from '../actividades/datos/puertoActividades';
+import { useActividades } from '../actividades/ui/useActividades';
+import { PantallaActividades } from '../actividades/ui/PantallaActividades';
+import {
+  useFormularioActividad,
+  type PuertosFormularioActividad,
+} from '../actividades/ui/useFormularioActividad';
+import { PantallaFormularioActividad } from '../actividades/ui/PantallaFormularioActividad';
+
+/**
+ * Navegador del panel del familiar (tramo B, T4): panel ⇄ alta ⇄ red de
+ * cuidadores (P8) ⇄ desvinculación del dispositivo (P9 · HU-012). El regreso
+ * del alta NO agrega el perfil nuevo a mano (S5): la pantalla del panel se
+ * remonta y vuelve a pedirle la lista al servidor. Lo mismo pasa al volver
+ * del P9: tras el 204 la desvinculación remonta el panel, que RECARGA y el
+ * estado mostrado vuelve a "Pendiente de vincular" (RF-9.2). La red y la
+ * desvinculación se montan AHÍ, con el perfil seleccionado desde la tarjeta
+ * del panel; si se pierde la sesión, avisa al navegador raíz. Un 401 en
+ * cualquiera de las cuatro ayuda al navegador raíz (S12): cierra la sesión
+ * del cuidador y vuelve al login, sin una lista vacía que mienta.
+ */
+export interface PropsFlujoPanelFamiliar {
+  perfiles: PuertoPerfiles;
+  /** P8: el puerto de la red de cuidadores (caregivers / invitations / primary). */
+  red: PuertoRed;
+  /** P18: el puerto de actividades (rutina, crear, editar y retirar suaves). */
+  actividades: PuertoActividades;
+  /** S12: limpia la bóveda del cuidador y vuelve al login. */
+  alSesionVencida(): void | Promise<void>;
+  /** P7/T3: el panel avisa qué perfil se quiere vincular; el navegador raíz abre el QR. */
+  alEmitirQr?(perfil: PerfilSenior): void;
+}
+
+type Vista = 'panel' | 'alta' | 'red' | 'desvincular' | 'actividades';
+
+export function FlujoPanelFamiliar({ perfiles, red, actividades, alSesionVencida, alEmitirQr }: PropsFlujoPanelFamiliar): ReactElement {
+  const [vista, setVista] = useState<Vista>('panel');
+  const [perfilEnRed, setPerfilEnRed] = useState<PerfilSenior | null>(null);
+  const [perfilADesvincular, setPerfilADesvincular] = useState<PerfilSenior | null>(null);
+  const [perfilEnRutina, setPerfilEnRutina] = useState<PerfilSenior | null>(null);
+  const [actividadAEditar, setActividadAEditar] = useState<Actividad | null>(null);
+
+  if (vista === 'alta') {
+    return (
+      <AltaQueCrea
+        perfiles={perfiles}
+        alSesionVencida={alSesionVencida}
+        alRegresar={() => setVista('panel')}
+      />
+    );
+  }
+
+  if (vista === 'red' && perfilEnRed !== null) {
+    return (
+      <RedQueMira
+        senior={perfilEnRed}
+        red={red}
+        alSesionVencida={alSesionVencida}
+        alRegresar={() => {
+          setPerfilEnRed(null);
+          setVista('panel');
+        }}
+      />
+    );
+  }
+
+  if (vista === 'actividades' && perfilEnRutina !== null) {
+    if (actividadAEditar !== null) {
+      return (
+        <FormularioQueEdita
+          senior={perfilEnRutina}
+          actividad={actividadAEditar}
+          actividades={actividades}
+          alSesionVencida={alSesionVencida}
+          alGuardado={() => {
+            // El regreso al listado lo REMONTA: la rutina se recarga del servidor.
+            setActividadAEditar(null);
+          }}
+          alRegresar={() => setActividadAEditar(null)}
+        />
+      );
+    }
+    return (
+      <RutinaQueLista
+        senior={perfilEnRutina}
+        actividades={actividades}
+        alSesionVencida={alSesionVencida}
+        alCrear={() => setActividadAEditar(ACTIVIDAD_VACIA)}
+        alEditar={setActividadAEditar}
+        alRegresar={() => {
+          setPerfilEnRutina(null);
+          setVista('panel');
+        }}
+      />
+    );
+  }
+
+  if (vista === 'desvincular' && perfilADesvincular !== null) {
+    return (
+      <DesvinculacionQueConfirma
+        senior={perfilADesvincular}
+        perfiles={perfiles}
+        red={red}
+        alSesionVencida={alSesionVencida}
+        alRegresar={() => {
+          setPerfilADesvincular(null);
+          setVista('panel');
+        }}
+      />
+    );
+  }
+
+  return (
+    <PanelQueLista
+      perfiles={perfiles}
+      alSesionVencida={alSesionVencida}
+      alCrearPerfil={() => setVista('alta')}
+      {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
+      alVerRed={perfil => {
+        setPerfilEnRed(perfil);
+        setVista('red');
+      }}
+      alDesvincularDispositivo={perfil => {
+        setPerfilADesvincular(perfil);
+        setVista('desvincular');
+      }}
+      alAbrirRutina={perfil => {
+        setPerfilEnRutina(perfil);
+        setActividadAEditar(null);
+        setVista('actividades');
+      }}
+    />
+  );
+}
+
+/** El centinela del modo crear: no es una actividad; abre el vacío (P17a). */
+const ACTIVIDAD_VACIA: Actividad = {
+  id: '',
+  seniorId: '',
+  title: '',
+  scheduledAt: '',
+  timezone: '',
+  status: 'PENDING_APPROVAL',
+  createdBy: '',
+  createdAt: '',
+  updatedAt: '',
+};
+
+interface PropsRutinaQueLista {
+  senior: PerfilSenior;
+  actividades: PuertoActividades;
+  alSesionVencida(): void | Promise<void>;
+  alCrear(): void;
+  alEditar(actividad: Actividad): void;
+  /** El regreso al panel REMONTA el navegador: el estado del servidor manda. */
+  alRegresar(): void;
+}
+
+function RutinaQueLista({
+  senior,
+  actividades,
+  alSesionVencida,
+  alCrear,
+  alEditar,
+  alRegresar,
+}: PropsRutinaQueLista): ReactElement | null {
+  const { estado, recargar, retirar } = useActividades({
+    seniorId: senior.id,
+    actividades,
+    alSesionVencida,
+  });
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: el navegador raíz limpia la bóveda y va al login.
+    return null;
+  }
+
+  return (
+    <PantallaActividades
+      nombreSenior={senior.fullName}
+      estado={estado}
+      alReintentar={recargar}
+      alRegresar={alRegresar}
+      alCrear={alCrear}
+      alEditar={alEditar}
+      alRetirarConfirmado={retirar}
+    />
+  );
+}
+
+interface PropsFormularioQueEdita {
+  senior: PerfilSenior;
+  /** El centinela ACTIVIDAD_VACIA manda el modo crear; actividad real, editar. */
+  actividad: Actividad;
+  actividades: PuertoActividades;
+  alSesionVencida(): void | Promise<void>;
+  alGuardado(sobre: SobreDeActividad): void | Promise<void>;
+  alRegresar(): void;
+}
+
+function FormularioQueEdita({
+  senior,
+  actividad,
+  actividades,
+  alSesionVencida,
+  alGuardado,
+  alRegresar,
+}: PropsFormularioQueEdita): ReactElement | null {
+  const puertos: PuertosFormularioActividad =
+    actividad.id === ''
+      ? {
+          modo: 'crear',
+          seniorId: senior.id,
+          crear: actividades.crear,
+          alGuardado,
+          alSesionVencida,
+        }
+      : {
+          modo: 'editar',
+          seniorId: senior.id,
+          actividad,
+          editar: (seniorIdDePaso, activityId, parche) =>
+            actividades.editar(seniorIdDePaso, activityId, parche),
+          alGuardado,
+          alSesionVencida,
+        };
+  const { estado, formulario, enviar, ...cambios } = useFormularioActividad(puertos);
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: el navegador raíz limpia la bóveda y va al login.
+    return null;
+  }
+
+  return (
+    <PantallaFormularioActividad
+      modo={puertos.modo}
+      nombreSenior={senior.fullName}
+      zonaSenior={senior.timezone}
+      estado={estado}
+      formulario={formulario}
+      {...cambios}
+      alEnviar={enviar}
+      alRegresar={alRegresar}
+    />
+  );
+}
+
+interface PropsPanelQueLista {
+  perfiles: PuertoPerfiles;
+  alSesionVencida(): void | Promise<void>;
+  alCrearPerfil(): void;
+  alEmitirQr?(perfil: PerfilSenior): void;
+  /**
+   * P9 · HU-012: la tarjeta del panel avisa qué perfil quiere desvincular su
+   * dispositivo; la vista del P9 ya vive acá dentro del flujo del panel.
+   */
+  alDesvincularDispositivo(perfil: PerfilSenior): void;
+  alVerRed(perfil: PerfilSenior): void;
+  /** P18: la tarjeta abre la rutina del día (HU-016/HU-018). */
+  alAbrirRutina(perfil: PerfilSenior): void;
+}
+
+function PanelQueLista({
+  perfiles,
+  alSesionVencida,
+  alCrearPerfil,
+  alEmitirQr,
+  alDesvincularDispositivo,
+  alVerRed,
+  alAbrirRutina,
+}: PropsPanelQueLista): ReactElement | null {
+  const { estado, recargar, refrescarPerfil } = usePanelPerfiles({
+    listar: perfiles.listar,
+    obtener: perfiles.obtener,
+    alSesionVencida,
+  });
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: nada de una lista vacía que mienta; el navegador raíz va al login.
+    return null;
+  }
+
+  return (
+    <PantallaPanelFamiliar
+      estado={estado}
+      alReintentar={recargar}
+      alRefrescarPerfil={refrescarPerfil}
+      alCrearPerfil={alCrearPerfil}
+      {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
+      {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
+      alVerRed={alVerRed}
+      {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
+    />
+  );
+}
+
+interface PropsAltaQueCrea {
+  perfiles: PuertoPerfiles;
+  alSesionVencida(): void | Promise<void>;
+  alRegresar(): void;
+}
+
+function AltaQueCrea({ perfiles, alSesionVencida, alRegresar }: PropsAltaQueCrea): ReactElement | null {
+  const { estado, formulario, cambiarNombre, cambiarContactoNombre, cambiarContactoTelefono, cambiarBorrador, elegirZona, elegirGrupo, agregar, quitar, enviar } =
+    useAltaPerfil({
+      crear: perfiles.crear,
+      alCreadoElPerfil: () => {
+        // S5: el regreso remonta el panel, que RECARGA contra el servidor.
+        alRegresar();
+      },
+      alSesionVencida,
+    });
+
+  if (estado.tipo === 'sesionVencida') {
+    return null;
+  }
+  if (estado.tipo === 'exito') {
+    return null;
+  }
+
+  return (
+    <PantallaAltaPerfil
+      estado={estado}
+      formulario={formulario}
+      alCambiarNombre={cambiarNombre}
+      alCambiarBorrador={cambiarBorrador}
+      alAgregar={agregar}
+      alQuitar={quitar}
+      alCambiarContactoNombre={cambiarContactoNombre}
+      alCambiarContactoTelefono={cambiarContactoTelefono}
+      alElegirZona={elegirZona}
+      alElegirGrupo={elegirGrupo}
+      alCrear={enviar}
+    />
+  );
+}
+
+interface PropsRedQueMira {
+  senior: PerfilSenior;
+  red: PuertoRed;
+  alSesionVencida(): void | Promise<void>;
+  alRegresar(): void;
+}
+
+function RedQueMira({ senior, red, alSesionVencida, alRegresar }: PropsRedQueMira): ReactElement | null {
+  const { estado, recargar, invitar, revocarInvitacion, asignarPrincipal, desvincular } = useRedCuidadores({
+    seniorId: senior.id,
+    red,
+    alSesionVencida,
+  });
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: el navegador raíz limpia la bóveda y va al login.
+    return null;
+  }
+
+  return (
+    <PantallaRedCuidadores
+      senior={senior}
+      estado={estado}
+      alReintentar={recargar}
+      alRegresar={alRegresar}
+      alInvitar={invitar}
+      alRevocarInvitacion={revocarInvitacion}
+      alAsignarPrincipal={asignarPrincipal}
+      alDesvincular={desvincular}
+    />
+  );
+}
+
+interface PropsDesvinculacionQueConfirma {
+  senior: PerfilSenior;
+  perfiles: PuertoPerfiles;
+  red: PuertoRed;
+  alSesionVencida(): void | Promise<void>;
+  /**
+   * P9b · RF-9.2: tras el 204 el gancho avisa a la vista y acá vuelve el
+   * navegador al panel; se REMONTA y el estado del servidor manda.
+   */
+  alRegresar(): void;
+}
+
+function DesvinculacionQueConfirma({
+  senior,
+  perfiles,
+  red,
+  alSesionVencida,
+  alRegresar,
+}: PropsDesvinculacionQueConfirma): ReactElement | null {
+  const { estado, reintentar, desvincular, transferirA } = useDesvinculacionDispositivo({
+    seniorId: senior.id,
+    perfiles,
+    red,
+    alSesionVencida,
+    // P9b · RF-9.2: al 204 la desvinculación remonta el panel refrescando.
+    alDesvinculacionExitosa: alRegresar,
+  });
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: el navegador raíz limpia la bóveda y va al login.
+    return null;
+  }
+
+  return (
+    <PantallaDesvinculacionDispositivo
+      senior={senior}
+      estado={estado}
+      alReintentar={reintentar}
+      alDesvincular={desvincular}
+      alTransferirA={transferirA}
+    />
+  );
+}

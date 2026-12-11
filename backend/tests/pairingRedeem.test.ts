@@ -147,27 +147,36 @@ function seedProfile(
   overrides: {
     seniorId?: string;
     caregiverId?: string;
-    linkStatus?: 'PENDING' | 'LINKED';
+    linkStatus?: 'PENDING' | 'LINKED' | null;
     phone?: string | null;
     emailVerified?: boolean;
+    sessionVersion?: number | null;
   } = {},
 ): void {
   const seniorId = overrides.seniorId ?? SENIOR_ID;
+  // El `null` del legacy se siembra tal cual en el lector (el caso de uso lo
+  // cuenta como vinculado); el escritor espeja el documento con su criterio:
+  // sin el campo, un perfil legacy YA tenía dispositivo.
+  const linkStatus = overrides.linkStatus !== undefined ? overrides.linkStatus : 'PENDING';
   deps.reader.seed(
     {
       id: seniorId,
       email: `senior+${seniorId}@seniors.local`,
       fullName: 'Rosa Pérez',
-      linkStatus: overrides.linkStatus ?? 'PENDING',
+      linkStatus,
       emailVerifiedAt: overrides.emailVerified === false ? null : NOW,
       phone: overrides.phone === undefined ? null : overrides.phone,
       timezone: 'America/Bogota',
-      sessionVersion: null,
+      sessionVersion: overrides.sessionVersion ?? null,
       createdAt: NOW,
     },
     overrides.caregiverId ?? CAREGIVER_ID,
   );
-  deps.writer.seed(seniorId, { linkStatus: overrides.linkStatus ?? 'PENDING' });
+  // El escritor espeja el documento: mismo `linkStatus` y misma versión.
+  deps.writer.seed(seniorId, {
+    linkStatus: linkStatus ?? 'LINKED',
+    ...(overrides.sessionVersion === undefined ? {} : { sessionVersion: overrides.sessionVersion }),
+  });
 }
 
 interface AppErr {
@@ -379,11 +388,62 @@ test('S18/D5: si la escritura del perfil falla después del reclamo, el token qu
   assert.equal(deps.writer.consentWriteCalls, 1, 'se intentó la escritura del vínculo una vez');
 });
 
-test('S17/D6: perfil ya vinculado → 409 SENIOR_ALREADY_LINKED y el token no se quema', async () => {
+// ─── S2: la adopción del teléfono nuevo sobre un perfil LINKED ──────────────
+
+test('S2: canjear un token vigente sobre un perfil LINKED adopta el teléfono nuevo', async () => {
   const { useCase, deps } = makeUseCase();
   const token = 'l'.repeat(43);
   await seedToken(deps, token);
-  seedProfile(deps, { linkStatus: 'LINKED' });
+  // El teléfono viejo ya canjeó su QR anterior: el perfil vive LINKED y su
+  // JWT lleva el claim `sv: 2`.
+  seedProfile(deps, { linkStatus: 'LINKED', sessionVersion: 2 });
+
+  const result = await useCase.execute(command({ token }));
+
+  // La MISMA respuesta de un canje normal: sesión de SENIOR y el senior.
+  assert.equal(result.senior.linkStatus, 'LINKED');
+  assert.equal(result.senior.id, SENIOR_ID);
+  const claims = jwt.verify(result.token, TEST_JWT_SECRET) as Record<string, unknown>;
+  assert.equal(claims['sub'], SENIOR_ID);
+  assert.equal(claims['role'], 'SENIOR');
+  // El JWT nuevo lleva el `sv` SUBIDO: el claim `sv: 2` del teléfono viejo
+  // deja de coincidir con la versión del documento en el acto del canje.
+  assert.equal(claims['sv'], 3);
+
+  const profile = deps.writer.seniors.get(SENIOR_ID);
+  assert.ok(profile !== undefined);
+  assert.equal(profile.linkStatus, 'LINKED', 'el perfil sigue vinculado');
+  assert.equal(profile.sessionVersion, 3, 'la versión subió exactamente uno');
+
+  // El token se quemó como en cualquier canje: un solo uso.
+  const record = deps.tokens.tokens.get(hashPairingToken(token));
+  assert.ok(record !== undefined);
+  assert.ok(record.usedAt !== null, 'el QR adoptante queda usado');
+
+  // La adopción no re-escribe la evidencia del consentimiento: ya está.
+  assert.equal(deps.writer.consentWriteCalls, 0);
+});
+
+test('S2: un sessionVersion en null (el alta) adopta con el claim sv: 1', async () => {
+  const { useCase, deps } = makeUseCase();
+  const token = 'm'.repeat(43);
+  await seedToken(deps, token);
+  seedProfile(deps, { linkStatus: 'LINKED' }); // el writer nace con sv null
+
+  const result = await useCase.execute(command({ token }));
+
+  const claims = jwt.verify(result.token, TEST_JWT_SECRET) as Record<string, unknown>;
+  // `null` se lee como 0 (la misma lectura del guard de sesión y de HU-004):
+  // sube a 1 y el JWT nuevo lleva ese uno.
+  assert.equal(claims['sv'], 1);
+  assert.equal(deps.writer.seniors.get(SENIOR_ID)?.sessionVersion, 1);
+});
+
+test('S18: un perfil legacy sin linkStatus sigue respondiendo 409 SENIOR_ALREADY_LINKED', async () => {
+  const { useCase, deps } = makeUseCase();
+  const token = 'n'.repeat(43);
+  await seedToken(deps, token);
+  seedProfile(deps, { linkStatus: null });
 
   await rejectsApp(useCase.execute(command({ token })), {
     statusCode: 409,
@@ -394,6 +454,32 @@ test('S17/D6: perfil ya vinculado → 409 SENIOR_ALREADY_LINKED y el token no se
   assert.ok(record !== undefined);
   assert.equal(record.usedAt, null, 'el QR no se quema');
   assert.equal(deps.writer.consentWriteCalls, 0);
+});
+
+test('S2/D8: el bloqueo por perfil también frena la adopción — 429 y el QR no se quema', async () => {
+  const { useCase, deps } = makeUseCase();
+  const token = 'o'.repeat(43);
+  await seedToken(deps, token);
+  seedProfile(deps, { linkStatus: 'LINKED', sessionVersion: 2 });
+  // Cinco fallos previos sobre el perfil: el bloqueo del canje está activo.
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await deps.writer.registerRedeemFailure(SENIOR_ID, {
+      maxAttempts: 5,
+      lockMs: 15 * 60_000,
+      now: NOW,
+    });
+  }
+
+  await rejectsApp(useCase.execute(command({ token })), {
+    statusCode: 429,
+    code: 'ACCOUNT_LOCKED',
+  });
+
+  // El intento bloqueado no quema el QR ni mueve la versión (regla 6).
+  const record = deps.tokens.tokens.get(hashPairingToken(token));
+  assert.ok(record !== undefined);
+  assert.equal(record.usedAt, null);
+  assert.equal(deps.writer.seniors.get(SENIOR_ID)?.sessionVersion, 2, 'sin canje no hay subida');
 });
 
 test('S17: perfil ajeno o inexistente responde igual que un token consumido (409 genérico)', async () => {
@@ -841,6 +927,59 @@ test('S11/S13 (HTTP): el canje público responde 201 con exactamente { token, se
     assert.equal(write.acceptedTermsAt.getTime(), FIXED_NOW.getTime());
     assert.equal(write.termsVersion, TERMS_VERSION);
     assert.equal(write.ipAddress, '127.0.0.1');
+  });
+});
+
+test('S2 (HTTP): canjear sobre un perfil vinculado adopta el teléfono nuevo', async () => {
+  const harness = makeHarness({ qrEncoder: new RecordingQrEncoder() });
+  await withServer(harness, async (base) => {
+    const session = await seedRedeemable(harness, base, 'adopta@example.com');
+    // El teléfono viejo ya canjeó su QR anterior: el perfil quedó LINKED con
+    // el `sv: 2` de su sesión.
+    harness.redeemReader.seed(
+      {
+        id: session.seniorId,
+        email: `senior+${session.seniorId.slice(-6)}@seniors.local`,
+        fullName: 'Rosa Pérez',
+        linkStatus: 'LINKED',
+        emailVerifiedAt: FIXED_NOW,
+        phone: null,
+        timezone: 'America/Bogota',
+        sessionVersion: 2,
+        createdAt: FIXED_NOW,
+      },
+      session.userId,
+    );
+    harness.redeemWriter.seed(session.seniorId, { linkStatus: 'LINKED', sessionVersion: 2 });
+    // El familiar emite el QR del teléfono nuevo: la emisión es libre (S1).
+    const emitted = await post(
+      base,
+      `${PAIRING}/qr`,
+      { seniorId: session.seniorId },
+      auth(session.token),
+    );
+    assert.equal(emitted.status, 201, `cuerpo: ${emitted.text}`);
+    const payloads = (harness.qrEncoder as RecordingQrEncoder).payloads;
+    const payload = payloads[payloads.length - 1];
+    assert.ok(payload !== undefined);
+    const newToken = (JSON.parse(payload) as { token: string }).token;
+
+    const result = await post(base, REDEEM, { token: newToken, acceptedTerms: true });
+
+    assert.equal(result.status, 201, `cuerpo: ${result.text}`);
+    const body = result.json as { token: string; senior: Record<string, unknown> };
+    assert.equal(body.senior['linkStatus'], 'LINKED', 'el perfil sigue vinculado');
+    assert.equal(body.senior['id'], session.seniorId);
+    // El JWT nuevo lleva el `sv` subido: el claim `sv: 2` del teléfono viejo
+    // deja de coincidir con la versión del documento en el acto del canje.
+    const claims = jwt.verify(body.token, TEST_JWT_SECRET) as Record<string, unknown>;
+    assert.equal(claims['sv'], 3);
+    const profile = harness.redeemWriter.seniors.get(session.seniorId);
+    assert.ok(profile !== undefined);
+    assert.equal(profile.linkStatus, 'LINKED');
+    assert.equal(profile.sessionVersion, 3);
+    // La adopción no re-escribe el consentimiento: ya está del vínculo previo.
+    assert.equal(harness.redeemWriter.consentWriteCalls, 0);
   });
 });
 
