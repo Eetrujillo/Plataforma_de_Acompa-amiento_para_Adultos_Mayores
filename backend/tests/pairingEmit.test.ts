@@ -21,7 +21,6 @@ import type { Harness } from './support/registerHarness.ts';
 import { GeneratePairingQr } from '../src/modules/pairing/application/GeneratePairingQr.ts';
 import {
   PAIRING_QR_UNAVAILABLE_MESSAGE,
-  SENIOR_ALREADY_LINKED_MESSAGE,
   SENIOR_ID_REQUIRED_MESSAGE,
 } from '../src/modules/pairing/application/GeneratePairingQr.ts';
 import type { PairingQrEncoderPort } from '../src/modules/pairing/application/PairingQrEncoderPort.ts';
@@ -133,35 +132,45 @@ test('S14: el TTL configurado reemplaza al default y el vencimiento sale del rel
   assert.equal(result.expiresAt.getTime(), NOW.getTime() + 90 * 60_000);
 });
 
-test('S3: un perfil ya vinculado responde 409, no persiste nada y deja el token anterior vivo', async () => {
+test('S1: un perfil ya vinculado emite el QR normalmente y reemplaza el token anterior', async () => {
   const { useCase, deps } = makeUseCase();
   seedPendingProfile(deps.reader);
   deps.reader.asLinked(SENIOR_ID);
-  // Un QR no usado vigente de una emisión anterior: el 409 no lo toca.
+  // El teléfono ya canjeó su QR anterior: el perfil vive LINKED y el escritor
+  // guarda su versión de sesión, la que el JWT viejo del teléfono lleva.
+  deps.writer.seed(SENIOR_ID, { linkStatus: 'LINKED', sessionVersion: 2 });
+  // Un QR no usado vigente de una emisión anterior: la nueva lo reemplaza (S15).
   await deps.tokens.create({
     seniorId: SENIOR_ID,
     caregiverId: CAREGIVER_ID,
     tokenHash: hashPairingToken('a'.repeat(43)),
     expiresAt: new Date(NOW.getTime() + 60 * 60_000),
   });
-  const createCallsBefore = deps.tokens.createCalls; // el alto del QR anterior
 
-  await assert.rejects(
-    useCase.execute({ seniorId: SENIOR_ID, caregiverId: CAREGIVER_ID }),
-    (error: unknown) => {
-      assert.ok(error instanceof Error);
-      const appError = error as { statusCode?: number; code?: string; message?: string };
-      assert.equal(appError.statusCode, 409);
-      assert.equal(appError.code, 'SENIOR_ALREADY_LINKED');
-      assert.equal(appError.message, SENIOR_ALREADY_LINKED_MESSAGE);
-      return true;
-    },
+  const result = await useCase.execute({ seniorId: SENIOR_ID, caregiverId: CAREGIVER_ID });
+
+  // La emisión es la de siempre: 201 con el QR nuevo.
+  assert.equal(result.seniorId, SENIOR_ID);
+  assert.match(result.qrCodeDataUrl, /^data:image\/png;base64,/);
+  assert.equal(deps.tokens.createCalls, 2, 'la emisión crea el token nuevo');
+  assert.equal(deps.tokens.invalidations.length, 1, 'la emisión invalida el QR anterior');
+  const stored = [...deps.tokens.tokens.values()];
+  const activos = stored.filter(
+    (tokenRecord) => tokenRecord.invalidatedAt === null && tokenRecord.usedAt === null,
   );
-  assert.equal(deps.tokens.createCalls, createCallsBefore, 'el caso de uso no crea ningún token nuevo');
-  assert.equal(deps.tokens.invalidations.length, 0, 'no se invalida el QR anterior');
-  const previous = [...deps.tokens.tokens.values()][0];
-  assert.ok(previous !== undefined);
-  assert.equal(previous.invalidatedAt, null);
+  assert.equal(activos.length, 1, 'sólo un QR activo por perfil');
+
+  // El punto del cambio está en el CANJE, no en la emisión: emitir sobre
+  // vinculado y arrepentirse no deja al adulto mayor sin dispositivo.
+  const senior = deps.writer.seniors.get(SENIOR_ID);
+  assert.ok(senior !== undefined);
+  assert.equal(senior.linkStatus, 'LINKED', 'el vínculo no se toca al emitir');
+  assert.equal(
+    senior.sessionVersion,
+    2,
+    'sin canje el `sv` del teléfono viejo sigue vigente',
+  );
+  assert.equal(deps.writer.consentWriteCalls, 0, 'la emisión no escribe el vínculo');
 });
 
 test('S8: un perfil sin `linkStatus` (anterior a HU-005) cuenta como vinculado: 409 (S18)', async () => {
@@ -540,21 +549,35 @@ test('S8 (HTTP): ajeno e inexistente → 404 SENIOR_NOT_FOUND con el mensaje de 
   });
 });
 
-test('S3 (HTTP): perfil vinculado → 409 SENIOR_ALREADY_LINKED', async () => {
+test('S1 (HTTP): perfil vinculado → 201 con el QR nuevo y el dispositivo intacto', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
-    const caregiver = await seedCaregiver(harness, base, 'ya-vinculada@example.com');
+    const caregiver = await seedCaregiver(harness, base, 'revincula@example.com');
     const seniorId = await seedSenior(base, caregiver.token);
+    // El teléfono ya canjeó su QR: el perfil quedó vinculado con su `sv`.
     const record = harness.seniorRepo.profiles.get(seniorId);
     assert.ok(record !== undefined);
     Object.assign(record, { linkStatus: 'LINKED' });
+    harness.seniorDevice.seed(seniorId, { linkStatus: 'LINKED', sessionVersion: 2 });
 
     const result = await post(base, `${PAIRING}/qr`, { seniorId }, auth(caregiver.token));
-    assert.equal(result.status, 409, `cuerpo: ${result.text}`);
-    const envelope = errorEnvelope(result.json);
-    assert.equal(envelope.code, 'SENIOR_ALREADY_LINKED');
-    assert.equal(envelope.message, SENIOR_ALREADY_LINKED_MESSAGE);
-    assert.equal(harness.pairingRepo.createCalls, 0);
+
+    assert.equal(result.status, 201, `cuerpo: ${result.text}`);
+    const body = result.json as Record<string, unknown>;
+    assert.equal(body['seniorId'], seniorId);
+    assert.equal(
+      typeof body['qrCodeDataUrl'] === 'string' &&
+        (body['qrCodeDataUrl'] as string).startsWith('data:image/png;base64,'),
+      true,
+      `el QR es un PNG en data URL, llegó: ${String(body['qrCodeDataUrl']).slice(0, 40)}`,
+    );
+    assert.equal(harness.pairingRepo.createCalls, 1, 'la emisión crea el token nuevo');
+
+    // Emitir y arrepentirse no deja al adulto mayor sin dispositivo: ni el
+    // vínculo ni el `sv` del teléfono se tocaron.
+    const device = harness.seniorDevice.seniors.get(seniorId);
+    assert.equal(device?.linkStatus, 'LINKED');
+    assert.equal(device?.sessionVersion, 2);
   });
 });
 

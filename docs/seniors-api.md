@@ -376,7 +376,14 @@ Efectos, en este orden:
    —el mismo criterio con el que el lector del canje cuenta como vinculado un documento sin el campo,
    así que un perfil legacy también se puede desvincular—, en
    el slice `pairing` (el único que lo escribe). El panel puede entonces generar un QR nuevo con
-   `POST /api/pairing/qr`, porque la emisión exige `PENDING`.
+   `POST /api/pairing/qr` y vincular el teléfono nuevo.
+
+Esta ruta es el camino para retirar el teléfono **sin** vinculador nuevo (el perfil queda `PENDING`,
+sin dispositivo). No cambió con la revinculación (S5): para cambiar el teléfono del adulto mayor el
+familiar no necesita desvincular a mano — puede emitir un QR sobre el perfil vinculado (`POST
+/api/pairing/qr`, S1) y el canje del nuevo **adopta** el dispositivo: `sessionVersion` sube en ese
+acto —el teléfono viejo muere cuando el nuevo canjea, no antes— y `linkStatus` queda en `LINKED`.
+El contrato del canje adoptante está en `docs/pairing-api.md` («La adopción del teléfono nuevo»).
 
 No revoca vínculos de familiares, no toca la ficha médica, no borra actividades ni bitácora y deja
 intacta la evidencia de consentimiento de la Ley 1581. Reintentar sobre un perfil ya desvinculado

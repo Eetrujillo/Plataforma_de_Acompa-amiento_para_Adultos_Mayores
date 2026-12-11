@@ -207,6 +207,11 @@ export class StaticRedeemReader implements RedeemProfileReaderPort {
 /** El estado de un perfil dentro del escritor del canje, observable en tests. */
 export interface RedeemSeniorWriterState {
   linkStatus: LinkStatus;
+  /**
+   * S2: la versión de sesión del dispositivo, espejando el documento User.
+   * `null` es el default del alta; la adopción y la desvinculación la suben.
+   */
+  sessionVersion: number | null;
   acceptedTermsAt: Date | null;
   termsVersion: string | null;
   ipAddress: string | null;
@@ -232,10 +237,13 @@ export class InMemoryRedeemSeniorWriter
 
   seed(
     seniorId: string,
-    overrides: Partial<Pick<RedeemSeniorWriterState, 'linkStatus'>> = {},
+    overrides: Partial<
+      Pick<RedeemSeniorWriterState, 'linkStatus' | 'sessionVersion'>
+    > = {},
   ): void {
     this.seniors.set(seniorId, {
       linkStatus: overrides.linkStatus ?? 'PENDING',
+      sessionVersion: overrides.sessionVersion ?? null,
       acceptedTermsAt: null,
       termsVersion: null,
       ipAddress: null,
@@ -257,6 +265,22 @@ export class InMemoryRedeemSeniorWriter
       acceptedTermsAt: new Date(write.acceptedTermsAt.getTime()),
       termsVersion: write.termsVersion,
       ...(write.ipAddress === undefined ? {} : { ipAddress: write.ipAddress }),
+    });
+    return true;
+  }
+
+  /**
+   * S2: espejo del adaptador real para la adopción del teléfono nuevo —
+   * la MISMA semántica condicional: sólo matchea `linkStatus: 'LINKED'`, deja
+   * el vínculo como está y sube `sessionVersion` exactamente uno (`null` se
+   * lee como 0). Sin matche no se escribe nada y responde `false`.
+   */
+  async adoptDevice(write: { seniorId: string }): Promise<boolean> {
+    const senior = this.seniors.get(write.seniorId);
+    if (senior === undefined || senior.linkStatus !== 'LINKED') return false;
+    this.seniors.set(write.seniorId, {
+      ...senior,
+      sessionVersion: (senior.sessionVersion ?? 0) + 1,
     });
     return true;
   }

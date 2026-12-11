@@ -7,7 +7,10 @@ pantalla, no se dicta, no se tipea. Este contrato es seguridad, no comodidad.
 
 ## POST /api/pairing/qr — HU-008 (emisión) y HU-010 (regeneración)
 
-Requiere sesión de un usuario con rol `CAREGIVER`.
+Requiere sesión de un usuario con rol `CAREGIVER`. Desde la revinculación del teléfono (HU-010/S1)
+**el perfil no tiene que estar pendiente**: emitir sobre un perfil vinculado es el camino del adulto
+mayor que extravía o cambia de teléfono — el familiar pide el QR nuevo y el teléfono viejo sigue
+funcionando hasta que el nuevo canjea (ver «La adopción del teléfono nuevo» abajo).
 
 ```http
 POST /api/pairing/qr
@@ -35,7 +38,7 @@ payload del QR es un sobre con el token, sin URL y sin datos del adulto mayor:
 | --- | --- | --- |
 | `SENIOR_ID_REQUIRED` | 400 | Falta `seniorId` o no tiene forma de id de Mongo (24 hex). |
 | `SENIOR_NOT_FOUND` | 404 | El perfil no existe, es de otro familiar o es una cuenta `CAREGIVER`. |
-| `SENIOR_ALREADY_LINKED` | 409 | El perfil ya figura vinculado (o es anterior a HU-005, sin `linkStatus`). |
+| `SENIOR_ALREADY_LINKED` | 409 | El perfil es anterior a HU-005 y no guarda `linkStatus`: es un estado desconocido y no se emite una credencial sobre él. Un perfil `LINKED` emite normalmente (S1). |
 | `PAIRING_QR_UNAVAILABLE` | 503 | No se pudo codificar la imagen del QR. |
 
 `PAIRING_QR_UNAVAILABLE` significa que **no hay credencial**: el pedido se arma completo (token y
@@ -66,9 +69,10 @@ con `invalidatedAt` **antes** de crear el nuevo. Consecuencias deliberadas:
 
 Nota sobre la concurrencia: dos emisiones simultáneas para el mismo perfil pueden dejar dos tokens
 vivos, porque `invalidar → crear` son dos escrituras y no hay transacción. El caso lo cierra el
-canje de HU-009: un perfil que ya está vinculado responde `SENIOR_ALREADY_LINKED` **sin quemar** el
-token, así que en cuanto se canjea el primero, el segundo QR simplemente deja de servir. Endurecerlo
-sería una escritura condicional única, anotada como posible para HU-009.
+canje de HU-009: sólo uno de los dos puede canjear — el reclamo es de un solo uso y condicional —,
+así que en cuanto se canjea el primero, el segundo QR simplemente deja de servir (y si el perfil
+estaba `LINKED`, la adopción de abajo es quien decide). Endurecerlo sería una escritura condicional
+única, anotada como posible para HU-009.
 
 ## POST /api/pairing/redeem — HU-009 (público)
 
@@ -106,7 +110,7 @@ El objeto `senior` conserva los campos que la app publicada ya consume (`toPubli
 | `VALIDATION_ERROR` | 400 | Token con forma inválida, vencido o invalidado. Mismo mensaje genérico en los tres casos. |
 | `NOT_FOUND` | 404 | El token está bien formado pero la base no lo conoce. |
 | `CONFLICT` | 409 | Ya fue canjeado, o el perfil del token ya no es del mismo familiar. |
-| `SENIOR_ALREADY_LINKED` | 409 | El perfil del token ya está vinculado: el QR no se quema. |
+| `SENIOR_ALREADY_LINKED` | 409 | El token ya se canjeó y el reintento llegó fuera de la ventana de recuperación (ver «Reintento del canje tras una respuesta perdida» abajo). |
 | `TOO_MANY_REQUESTS` | 429 | Se superó el límite de intentos del canje por IP (`REDEEM_IP_MAX_ATTEMPTS`, default 20, por ventana móvil de `REDEEM_IP_WINDOW_MINUTES`, default 15). También cuentan los intentos con token desconocido; el intento bloqueado no se cuenta. El límite es por proceso: con más de una réplica del backend es N por ventana por réplica. |
 | `ACCOUNT_LOCKED` | 429 | Cinco fallos consecutivos del canje sobre el mismo perfil lo bloquean `REDEEM_LOCKOUT_MINUTES` (default 15 minutos). `details.retryAfterSeconds` trae los segundos restantes, y el intento que dispara el bloqueo ya responde 429. El intento bloqueado no se cuenta. |
 
@@ -123,17 +127,39 @@ sola operación. Solo el pedido que gana la carrera sigue; el otro recibe el mis
 esto, dos pedidos simultáneos con el mismo QR vinculaban dos veces (el mismo defecto que HU-004
 corrigió para el token de reseteo).
 
-Antes de reclamar, el canje valida que el perfil siga existiendo, que **siga siendo del dueño del
-token** y que siga pendiente: un perfil ya vinculado no debe quemar un token que todavía sirve. Un
-perfil ajeno responde igual que un token consumido, para no confirmar que el id existe. Si la
-escritura del perfil falla **después** del reclamo, el token ya quedó quemado (falla cerrado) y el
-familiar genera otro.
+Antes de reclamar, el canje valida que el perfil siga existiendo y que **siga siendo del dueño del
+token**. Un perfil ajeno responde igual que un token consumido, para no confirmar que el id existe.
+Si la escritura del perfil falla **después** del reclamo, el token ya quedó quemado (falla cerrado) y
+el familiar genera otro.
 
 La transición `PENDING → LINKED` y la evidencia del consentimiento viajan en la MISMA escritura
 condicional: `acceptedTermsAt` (reloj del servidor), `termsVersion` (`TERMS_VERSION`, default
 `1.0`) y `ipAddress` (la IP del pedido, sólo cuando es una IP válida — `evidenceIp`). O el perfil
 queda vinculado con evidencia, o no queda nada. Quién escribe `LINKED` vive en los detalles de
 `docs/seniors-api.md`.
+
+## La adopción del teléfono nuevo (revinculación)
+
+Un perfil `LINKED` no bloquea el canje: si el token del QR sigue vigente y sin usar, el canje sobre
+un perfil vinculado **adopta el teléfono nuevo** en la misma escritura condicional del slice:
+
+- `sessionVersion` del adulto mayor sube exactamente uno: el JWT que el teléfono viejo obtuvo en su
+  canje deja de valer EN ESE ACTO (el guard compara el claim `sv` contra `sessionVersion`, la misma
+  maquinaria de `DELETE /api/seniors/:id/device` y de HU-004). **El teléfono viejo muere cuando el
+  nuevo canjea, no antes**: emitir el QR y arrepentirse no toca el dispositivo ni la sesión, y el
+  adulto mayor nunca queda sin teléfono por una emisión que nadie usó.
+- `linkStatus` queda en `LINKED`: el vínculo no se desarma ni se vuelve a crear.
+- La respuesta es la misma de un canje normal (`201` con `token` + `senior`), con el JWT nuevo
+  llevando el `sv` subido.
+- El token se quema como en cualquier canje (un solo uso) y el consentimiento de la Ley 1581 no se
+  re-escribe: la evidencia del vínculo previo queda intacta.
+
+Si el familiar ya desvinculó a mano (`DELETE /api/seniors/:id/device`) entre la lectura y la
+escritura del canje, la adopción no matchea: el token ya quedó quemado (falla cerrado) y el familiar
+emite otro QR sobre el `PENDING` que quedó.
+
+El `409 SENIOR_ALREADY_LINKED` del canje queda sólo para el reintento de un token YA canjeado que
+llega fuera de la ventana de recuperación (ver abajo): su mensaje no cambió.
 
 ## Reintento del canje tras una respuesta perdida (REDEEM_RECOVERY_MINUTES)
 
@@ -197,7 +223,10 @@ Requiere sesión de `CAREGIVER`. Devuelve sólo los perfiles del familiar con un
 - Desvinculación del dispositivo (HU-012): estos QR **sólo vinculan**. Desvincular es
   `DELETE /api/seniors/:id/device`, documentado en `docs/seniors-api.md` porque el perfil es el
   recurso. Ese pedido sube `sessionVersion` del adulto mayor —el JWT que devolvió el canje deja de
-  valer— y devuelve `linkStatus` a `PENDING`, así que el mismo perfil puede recibir un QR nuevo.
+  valer— y devuelve `linkStatus` a `PENDING`. Y desde la revinculación (S1) desvincular a mano ya no
+  es el único camino: el familiar puede emitir un QR sobre un perfil vinculado y el canje del nuevo
+  adopta el dispositivo, matando el teléfono viejo en ese acto (ver «La adopción del teléfono
+  nuevo» arriba). La desvinculación a mano queda para retirar el teléfono **sin** vinculador nuevo.
 - El modal de confirmación y el aviso en pantalla al detectar la desvinculación son del cliente
   (HU-012). El servidor garantiza la mitad que le toca: el token viejo ya no sirve. La respuesta que
   recibe el teléfono es el `401 UNAUTHORIZED` genérico de siempre, a propósito: no hay un código que
