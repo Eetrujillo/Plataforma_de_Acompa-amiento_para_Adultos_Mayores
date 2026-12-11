@@ -8,12 +8,15 @@ import type { RedeemNetworkQrCommand } from '../application/RedeemNetworkQr.ts';
 import { ListCaregiversOfFamiliar } from '../application/ListCaregiversOfFamiliar.ts';
 import { ListFamiliarsOfCaregiver } from '../application/ListFamiliarsOfCaregiver.ts';
 import { UnlinkNetworkCaregiver } from '../application/UnlinkNetworkCaregiver.ts';
+import { ListAssignedSeniors } from '../application/ListAssignedSeniors.ts';
 
 export interface NetworkUseCases {
   generateNetworkQr: GenerateNetworkQr;
   redeemNetworkQr: RedeemNetworkQr;
   listCaregiversOfFamiliar: ListCaregiversOfFamiliar;
   listFamiliarsOfCaregiver: ListFamiliarsOfCaregiver;
+  /** T2/S4: el Espacio Cuidador — los perfiles asignados al cuidador de la sesión. */
+  listAssignedSeniors: ListAssignedSeniors;
   unlinkNetworkCaregiver: UnlinkNetworkCaregiver;
 }
 
@@ -114,6 +117,24 @@ export function createNetworkController(useCases: NetworkUseCases) {
           caregiverId: sessionId(req),
         });
         res.status(200).json({ familiars: familiars.map(memberResponse) });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+
+    async listMine(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const result = await useCases.listAssignedSeniors.execute({
+          caregiverId: sessionId(req),
+        });
+        res.status(200).json({
+          assignments: result.assignments.map((assignment) => ({
+            seniorId: assignment.seniorId,
+            fullName: assignment.fullName,
+            trusted: assignment.trusted,
+            assignedAt: assignment.assignedAt.toISOString(),
+          })),
+        });
       } catch (error: unknown) {
         next(error);
       }

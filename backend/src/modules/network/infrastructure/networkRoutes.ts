@@ -26,6 +26,10 @@ export function createNetworkRoutes(
   // sólo la lista de la sesión.
   router.get('/caregivers', requireSession, requireCaregiver, controller.listCaregivers);
   router.get('/familiars', requireSession, requireCaregiver, controller.listFamiliars);
+  // T2/S4: el Espacio Cuidador — los perfiles que OTRO familiar le asignó al
+  // cuidador de la sesión. Sin asignación no hay acceso a nada (S8): esta
+  // lista es la única puerta, y una red sin asignaciones la devuelve vacía.
+  router.get('/assignments', requireSession, requireCaregiver, controller.listMine);
   // S9: desvincular es del familiar de la sesión.
   router.delete(
     '/caregivers/:caregiverId',
