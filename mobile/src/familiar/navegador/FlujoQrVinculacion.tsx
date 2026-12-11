@@ -7,10 +7,10 @@ import { PantallaQrVinculacion } from '../pairing/ui/PantallaQrVinculacion';
 
 /**
  * Flujo del QR en el navegador del familiar (tramo C, T3): el panel entra
- * por un perfil PENDING, la pantalla emite al montar y «Volver» regresa al
- * panel. Un 401 en cualquier parte avisa al navegador raíz (S10): cierra la
- * sesión del cuidador y vuelve al login. El 409 responde entero dentro del
- * flujo: la emisión queda apagada y el único camino es volver (S4).
+ * por un perfil PENDING o — S4 · revinculación — por un perfil LINKED con
+ * «Vincular un teléfono nuevo»; la pantalla emite al montar y «Volver»
+ * regresa al panel. Un 401 en cualquier parte avisa al navegador raíz (S10):
+ * cierra la sesión del cuidador y vuelve al login.
  */
 export interface PropsFlujoQrVinculacion {
   perfil: PerfilSenior;
@@ -46,6 +46,7 @@ export function FlujoQrVinculacion({
     <PantallaQrVinculacion
       estado={estado}
       nombre={perfil.fullName}
+      vinculado={perfil.linkStatus === 'LINKED'}
       alReintentar={pedir}
       alRegresar={alRegresar}
     />

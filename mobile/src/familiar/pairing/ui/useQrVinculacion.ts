@@ -7,8 +7,10 @@ import { vigenciaDelQr } from '../dominio/vigencia';
  * Gancho de la pantalla del QR del cuidador (P7, tramo C). La emisión al
  * montar y el «Regenerar» son el MISMO POST del contrato (RF-7.3): el
  * resultado REEMPLAZA imagen y vigencia y la anterior deja de existir en el
- * estado — no se conserva en memoria ni se persiste (S3, S7). Un 401 avisa
- * al navegador, que cierra la sesión y vuelve al login (S10).
+ * estado — no se conserva en memoria ni se persiste (S3, S7). Con la
+ * revinculación (S4), un perfil `LINKED` emite NORMAL: no hay estado
+ * especial por «ya vinculado». Un 401 avisa al navegador, que cierra la
+ * sesión y vuelve al login (S10).
  */
 
 /** Los datos del perfil que la vigencia y los avisos necesitan. */
@@ -26,15 +28,14 @@ export interface QrEnPantalla {
 
 /**
  * Los cuatro estados de RG-4 para esta pantalla: cargando, éxito con la
- * imagen, error con UNA sola salida, y el estado del 409 donde la emisión
- * queda apagada (S4). El `anterior` del error sólo existe tras un 503
- * (RF-7.5): el codificador falló antes de invalidar nada, así que el QR
- * anterior sigue valiendo y se sigue viendo.
+ * imagen, error con UNA sola salida, y el aviso al navegador de sesión
+ * vencida (S10). El `anterior` del error sólo existe tras un 503 (RF-7.5):
+ * el codificador falló antes de invalidar nada, así que el QR anterior
+ * sigue valiendo y se sigue viendo.
  */
 export type EstadoQr =
   | { tipo: 'cargando' }
   | { tipo: 'exito'; qr: QrEnPantalla }
-  | { tipo: 'vinculado'; mensaje: string }
   | { tipo: 'error'; mensaje: string; anterior?: QrEnPantalla }
   | { tipo: 'sesionVencida' };
 
@@ -45,10 +46,11 @@ export interface PuertosQrVinculacion {
 }
 
 /**
- * S6: las frases de los cuatro errores son PROPIAS y salen del `code`, nunca
+ * S6: las frases de los errores son PROPIAS y salen del `code`, nunca
  * del `message` del servidor. El 503 es reintentable (el codificador falló
- * antes de tocar la base) y la frase lo dice; el 409 no es un error de esta
- * máquina: va al estado «vinculado».
+ * antes de tocar la base) y la frase lo dice. Con la revinculación (S4),
+ * `SENIOR_ALREADY_LINKED` ya no es un camino propio: si llegara, cae al
+ * error genérico reintentable como cualquier otro código sin frase.
  */
 const FRASE_400 = 'No pudimos generar el código: el pedido quedó incompleto.';
 const FRASE_404 = 'No encontramos este perfil del adulto mayor.';
@@ -69,15 +71,8 @@ function fraseDe(error: ErrorDelContrato): string {
   }
 }
 
-function estadoDe(error: unknown, previa: QrEnPantalla | null, perfil: PerfilDeEmision): EstadoQr {
+function estadoDe(error: unknown, previa: QrEnPantalla | null): EstadoQr {
   if (error instanceof ErrorDelContrato) {
-    // S4: el perfil ya figura vinculado — la emisión se apaga entera, sin
-    // imagen vieja a medio camino, y la pantalla lo dice.
-    if (error.codigo === 'SENIOR_ALREADY_LINKED') {
-      // S4: sin imagen vieja a medio camino — tampoco queda en la memoria del
-      // gancho.
-      return { tipo: 'vinculado', mensaje: `El teléfono de ${perfil.fullName} ya está vinculado.` };
-    }
     // RF-7.5: tras un 503 el QR anterior sigue vivo y visible. Cualquier otro
     // error deja la pantalla sin imagen, para que nadie escanee una imagen
     // que ya no responde.
@@ -151,14 +146,7 @@ export function useQrVinculacion(
         setEstado({ tipo: 'sesionVencida' });
         puertos.alSesionVencida();
       } else {
-        const siguiente = estadoDe(error, qrVigente.current, perfil);
-        if (siguiente.tipo === 'vinculado' || siguiente.tipo === 'error') {
-          // S4: el 409 apaga la emisión entera — tampoco queda en memoria.
-          if (siguiente.tipo === 'vinculado') {
-            qrVigente.current = null;
-          }
-        }
-        setEstado(siguiente);
+        setEstado(estadoDe(error, qrVigente.current));
       }
     } finally {
       enVuelo.current = false;
