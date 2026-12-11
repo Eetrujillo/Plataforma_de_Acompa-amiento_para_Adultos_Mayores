@@ -507,7 +507,7 @@ interface PropsRedQueMira {
 }
 
 function RedQueMira({ senior, red, alSesionVencida, alRegresar }: PropsRedQueMira): ReactElement | null {
-  const { estado, recargar, invitar, revocarInvitacion, asignarPrincipal, desvincular } = useRedCuidadores({
+  const { estado, recargar, asignarPrincipal, desvincular } = useRedCuidadores({
     seniorId: senior.id,
     red,
     alSesionVencida,
@@ -524,8 +524,6 @@ function RedQueMira({ senior, red, alSesionVencida, alRegresar }: PropsRedQueMir
       estado={estado}
       alReintentar={recargar}
       alRegresar={alRegresar}
-      alInvitar={invitar}
-      alRevocarInvitacion={revocarInvitacion}
       alAsignarPrincipal={asignarPrincipal}
       alDesvincular={desvincular}
     />

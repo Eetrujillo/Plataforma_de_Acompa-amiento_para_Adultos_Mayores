@@ -44,8 +44,10 @@ export interface PropsPanelFamiliar {
    */
   alEmitirQr?(perfil: PerfilSenior): void;
   /**
-   * P8: entrada a la red de cuidadores del perfil (vinculados, invitaciones,
-   * principal). Se ofrece para cualquier perfil: las rutas de la red sólo
+   * P8: entrada a la red de cuidadores del perfil (quién tiene acceso y el
+   * cuidador principal). S2/T9: la invitación de familiares secundarios ya no
+   * se ofrece en ninguna pantalla.
+   * Se ofrece para cualquier perfil: las rutas de la red sólo
    * exigen vínculo `ACTIVE` del cuidador, no el teléfono vinculado del senior.
    */
   alVerRed?(perfil: PerfilSenior): void;
@@ -401,7 +403,7 @@ function Tarjeta({
           style={[estilos.boton, estilos.botonChico]}
           accessibilityRole="button"
           accessibilityLabel={`Red de cuidadores de ${perfil.fullName}`}
-          accessibilityHint="Abre la lista de familiares vinculados, las invitaciones pendientes y el cuidador principal"
+          accessibilityHint="Abre la lista de familiares vinculados y el cuidador principal"
           onPress={() => alVerRed(perfil)}
         >
           <Text style={estilos.textoChico} allowFontScaling>
