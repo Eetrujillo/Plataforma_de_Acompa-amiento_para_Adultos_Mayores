@@ -70,6 +70,13 @@ Los perfiles con varios familiares son **datos de prueba**, dijo el dueño. Por 
   para el código: se deja lo que hay y la regla de un solo Familiar rige **de aquí en adelante**.
 - Nada de este trabajo toca `seniorlinks` existentes: sólo cambia lo que se permite **crear**.
 
+**S10 — Decidir una actividad es un acto del familiar, y de una sola ocurrencia.** La aprobación llega
+con el contrato ya existente de HU-017: `PUT /api/seniors/:id/activities/:activityId/approval` con
+`{ decision: 'APPROVED' | 'REJECTED' }` responde `200 { activity }`, escribe `approvedBy`/`approvedAt` y
+no se deshace. Sólo se decide lo que está `PENDING_APPROVAL`; una `REJECTED` no aparece nunca en la
+rutina y una `APPROVED` sí. El servidor rechaza al cuidador asignado que no es de confianza
+(`403 NOT_TRUSTED_CAREGIVER`); la pantalla no le ofrece el acto.
+
 ## Tasks
 
 | ID | Specs | Tarea | Ruta | Commit |
@@ -82,6 +89,7 @@ Los perfiles con varios familiares son **datos de prueba**, dijo el dueño. Por 
 | T6 | S1 | Cliente: el panel de los dos espacios («Mis familiares a cargo» y «Personas a quienes cuido») sobre una sola sesión | worker | `feat(panel): the panel shows the caregiver space beside the familiar one` (`8c0f083`) — 41 tests con pin de regresión del espacio familiar |
 | T7 | S4, S6 | Cliente: la asignación de cuidadores dentro del perfil del adulto mayor, con el interruptor de confianza | worker | `feat(assignments): the familiar assigns a caregiver per senior` (`8c63848`) — 26 tests, S5 y S6 en el copy |
 | T9 | S2 | Cliente: retirar de la UI la invitación de familiares secundarios — el perfil queda con su familiar y la lista de quién tiene acceso, sin invitar | worker | `feat(perfiles): the profile's network stops inviting secondary familiars` (`0b8ffb4`) — las rutas quedan, la superficie visible se va |
+| T10 | S7, S10 | Cliente: aprobar y rechazar una actividad por aprobar, sólo desde el espacio familiar (`PUT …/approval`) | worker | `feat(actividades): the familiar decides the activities waiting for him` (`2da31fa`) — 20 tests nuevos; el espacio del cuidador no cablea los actos |
 | T8 | S7 | Cliente: la autoridad por relación en las pantallas — aprobar sólo el familiar; el cuidador asignado lee y escribe lo suyo | worker + padre | `feat(activities): the routine hides what this reader cannot do` (`3990623`, gating de la tarjeta) + `feat(panel): the caregiver role is reachable from the familiar app` (`e839d4a`, navegador, composición y el bloque global de red) |
 
 Notas de implementación del cliente (verificadas en el árbol del 04148c9):
@@ -117,13 +125,13 @@ La tercera abre **T9** (S2 en la UI): el servidor ya rige un Familiar por adulto
 nuevos, y la pantalla deja de ofrecer invitar más.
 
 **L5** — cierre del cliente (branca `chore/scaffold-rn-doble-binario`, worktree `.worktrees/adulto-mayor`): suite
-completa **961/961 en 87 suites**, `tsc --noEmit` en 0 y `eslint .` limpio. Los 968 de antes bajan a 961 porque la
-retirada de la invitación (T9) se lleva diez tests y suma cinco de ausencia y permanencia. Lo que quedó **fuera** y por qué:
+completa **981/981 en 87 suites**, `tsc --noEmit` en 0 y `eslint .` limpio. Los 968 de la ronda base bajan a 961 con
+la retirada de la invitación (T9: se van diez tests, entran cinco de ausencia y permanencia) y suben a 981 con
+la aprobación (T10: veinte tests nuevos). Lo que quedó **fuera** y por qué:
 
-- La **aprobación de actividades (P19)** todavía no existe en el binario familiar: la pantalla sólo muestra
-  el estado. Por eso el gating de S7 se limita a lo que existe hoy — el cuidador no crea perfiles, no emite
-  QR de vinculación, no administra la red, no edita ni retira actividades. Decidir y confirmar cumplimiento
-  ya están rechazados en el servidor (`403 NOT_TRUSTED_CAREGIVER`), pero su UI llega con P19.
+- La **aprobación de actividades (P19)** llega con T10: el familiar decide sobre una ocurrencia con el
+  `PUT …/approval` que el servidor ya tenía, y el espacio del cuidador asignado no cablea los actos. El
+  servidor sigue siendo el que manda (`403 NOT_TRUSTED_CAREGIVER`).
 - El **escaneo real del QR** no es verificable en esta máquina (sin Android SDK ni dispositivo): el
   adaptador sigue el patrón ya instalado del binario adulto y queda la verificación en hardware.
 - Deuda de nombre: la pantalla por tarjeta «Red de cuidadores» sigue siendo la lista de FAMILIARES del

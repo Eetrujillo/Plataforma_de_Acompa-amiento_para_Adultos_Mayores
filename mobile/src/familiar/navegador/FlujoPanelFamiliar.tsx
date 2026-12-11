@@ -301,7 +301,7 @@ function RutinaQueLista({
   alEditar,
   alRegresar,
 }: PropsRutinaQueLista): ReactElement | null {
-  const { estado, recargar, retirar } = useActividades({
+  const { estado, recargar, retirar, decidir, decidiendo } = useActividades({
     seniorId: senior.id,
     actividades,
     alSesionVencida,
@@ -321,6 +321,10 @@ function RutinaQueLista({
       alCrear={alCrear}
       alEditar={alEditar}
       alRetirarConfirmado={retirar}
+      // S2/HU-017: la decisión es del ESPACIO FAMILIAR — acá sí se cablea.
+      alAprobar={activityId => decidir(activityId, 'APPROVED')}
+      alRechazar={activityId => decidir(activityId, 'REJECTED')}
+      decidiendo={decidiendo}
     />
   );
 }
@@ -682,7 +686,9 @@ function AsignacionesQueAdministra({
 // perfil (`perfiles.obtener(seniorId)`, con SU carga y SU error) y después
 // monta la MISMA pantalla de rutina SIN `alEditar` ni `alRetirarConfirmado`
 // — el cuidador crea (queda pendiente de aprobación) y lee, pero no
-// administra. La rutina del espacio familiar sigue pasando los tres actos.
+// administra. Tampoco recibe `alAprobar` ni `alRechazar` (S7: no decide;
+// la decisión es del familiar, S2), así que la tarjeta pendiente no ofrece
+// decidir. La rutina del espacio familiar sigue pasando los cinco actos.
 // ---------------------------------------------------------------------------
 
 interface PropsRutinaAsignadaQueLee {

@@ -344,3 +344,92 @@ describe('retirar · DELETE /api/seniors/:id/activities/:activityId (P18 · HU-0
     });
   });
 });
+
+describe('decidir · PUT /api/seniors/:id/activities/:activityId/approval (P19 · HU-017)', () => {
+  const RUTA = `/api/seniors/${SENIOR}/activities/${ACTIVIDAD}/approval`;
+  const DECIDIDA: Actividad = {
+    ...ACT_UNA,
+    status: 'APPROVED',
+    updatedAt: '2026-11-07T09:12:00.000Z',
+    approvedBy: '507f1f77bcf86cd799439011',
+    approvedAt: '2026-11-07T09:12:00.000Z',
+  };
+
+  it('manda la decisión APPROVED en SU ruta con SU cuerpo de UNA clave y devuelve la ocurrencia decidida', async () => {
+    memoria.responder(`PUT ${RUTA}`, 200, { activity: DECIDIDA });
+
+    const actividad = await actividades.decidir(SENIOR, ACTIVIDAD, 'APPROVED');
+
+    expect(memoria.pedidos[0]).toMatchObject({
+      metodo: 'PUT',
+      url: RUTA,
+      cuerpo: { decision: 'APPROVED' },
+      sesion: { token: 'jwt-cuidador' },
+    });
+    expect(actividad).toEqual(DECIDIDA);
+  });
+
+  it('REJECTED viaja en el mismo cuerpo de una sola clave', async () => {
+    memoria.responder(`PUT ${RUTA}`, 200, {
+      activity: { ...DECIDIDA, status: 'REJECTED' },
+    });
+
+    await actividades.decidir(SENIOR, ACTIVIDAD, 'REJECTED');
+
+    expect(memoria.pedidos[0]).toMatchObject({
+      metodo: 'PUT',
+      url: RUTA,
+      cuerpo: { decision: 'REJECTED' },
+    });
+  });
+
+  it('el sobre de la decisión es { activity }: la decisión habla de la ocurrencia, no del pedido', async () => {
+    memoria.responder(`PUT ${RUTA}`, 200, { activity: DECIDIDA });
+
+    const actividad = await actividades.decidir(SENIOR, ACTIVIDAD, 'APPROVED');
+
+    expect(actividad).toEqual(DECIDIDA);
+    expect(actividad.approvedBy).toBe('507f1f77bcf86cd799439011');
+    expect(actividad.approvedAt).toBe('2026-11-07T09:12:00.000Z');
+  });
+
+  it('el 403 NOT_TRUSTED_CAREGIVER sube con SU código y SU mensaje claro del servidor (RG-2, nada re-escrito)', async () => {
+    memoria.responder(`PUT ${RUTA}`, 403, {
+      error: {
+        code: 'NOT_TRUSTED_CAREGIVER',
+        message: 'Sólo el cuidador de confianza puede decidir sobre una actividad',
+      },
+    });
+
+    await expect(actividades.decidir(SENIOR, ACTIVIDAD, 'APPROVED')).rejects.toMatchObject({
+      name: 'ErrorDelContrato',
+      estado: 403,
+      codigo: 'NOT_TRUSTED_CAREGIVER',
+      message: 'Sólo el cuidador de confianza puede decidir sobre una actividad',
+    });
+  });
+
+  it('el 409 ACTIVITY_ALREADY_DECIDED sube con SU mensaje: la decisión no se re-escribe', async () => {
+    memoria.responder(`PUT ${RUTA}`, 409, {
+      error: { code: 'ACTIVITY_ALREADY_DECIDED', message: 'La actividad ya fue decidida' },
+    });
+
+    await expect(actividades.decidir(SENIOR, ACTIVIDAD, 'REJECTED')).rejects.toMatchObject({
+      estado: 409,
+      codigo: 'ACTIVITY_ALREADY_DECIDED',
+      message: 'La actividad ya fue decidida',
+    });
+  });
+
+  it('404 ACTIVITY_NOT_FOUND (inexistente, ajena o retirada) sube con SU mensaje (RG-2)', async () => {
+    memoria.responder(`PUT ${RUTA}`, 404, {
+      error: { code: 'ACTIVITY_NOT_FOUND', message: 'La actividad no existe' },
+    });
+
+    await expect(actividades.decidir(SENIOR, ACTIVIDAD, 'APPROVED')).rejects.toMatchObject({
+      estado: 404,
+      codigo: 'ACTIVITY_NOT_FOUND',
+      message: 'La actividad no existe',
+    });
+  });
+});
