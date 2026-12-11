@@ -200,3 +200,19 @@ producción cambia el arranque del deploy, así que no se decide acá.
   **aprobada**, autoridad quemada, 2 advisory: `R3-002` (aserción directa del invariante D1 en el
   harness) queda diferido; `R3-001` cerrado en `5ce65b8`. El humano aprobó que la unidad entre al
   deploy a producción.
+- **L14.** El humano pide que, al confirmar el correo, la app ya deje iniciar sesión y no se quede
+  en la pantalla «Revisá tu correo». Verificado contra el contrato: la API ya lo cumple (login
+  habilitado en el instante del `POST /api/auth/verify-email`; `403 EMAIL_NOT_VERIFIED` específico
+  para el intento previo, `docs/auth-api.md:87`). Lo faltante es la navegación del binario móvil
+  (aún no existe): se registró como requisito del flujo en `docs/auth-api.md` — la pantalla debe
+  ofrecer «Ya verifiqué mi correo → Iniciar sesión», reenvío en el `403`, avance directo en el
+  éxito. La verificación NO emite sesión ni se la entrega a la app (D1 vigente); el paso es por el
+  login, que ya funciona al momento. Cambio solo de documentación, sin tocar código.
+- **L15.** Corrección de `L14` (advisory `R2-001` de `review-fc4d6a88fff20d80`): las pantallas del
+  binario móvil **sí existen** — la app vive en `chore/scaffold-rn-doble-binario`
+  (`.worktrees/adulto-mayor`), con `PantallaPendienteVerificacion` que ofrece «Ir a entrar» al
+  confirmar y el `403 EMAIL_NOT_VERIFIED` del login que lleva a la pantalla de verificación. Lo que
+  `L14` registró como «aún no existe» era la integración de esa rama a `main`, no las pantallas.
+  La regla de `docs/auth-api.md` queda como contrato del flujo que la app ya implementa; el
+  ancla `docs/auth-api.md:87` se cita por número de línea porque fue medida al momento (el
+  advisory R2-002 pide anclas por sección en el futuro).
