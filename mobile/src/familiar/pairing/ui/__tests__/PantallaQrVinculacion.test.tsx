@@ -15,12 +15,18 @@ import { colores, cumpleAA } from '../../../tema';
 
 const QR = 'data:image/png;base64,AAAAUGVudGlhbEltYWdl';
 const VIGENCIA = '6 de noviembre de 2026, 6:10 p. m.';
+/** La frase exacta del aviso que S4 exige en un perfil ya vinculado. */
+const AVISO_REEMPLAZO =
+  'El teléfono actual de Rosa Pérez deja de funcionar en cuanto el teléfono nuevo termine de vincularse. Hasta que eso pase, el teléfono actual sigue funcionando: si te arrepentís, no pasa nada.';
 
 let alReintentar: jest.Mock;
 let alRegresar: jest.Mock;
 
-function propsDe(estado: EstadoQr): PropsPantallaQr {
-  return { estado, nombre: 'Rosa Pérez', alReintentar, alRegresar };
+function propsDe(estado: EstadoQr, vinculado?: boolean): PropsPantallaQr {
+  // exactOptionalPropertyTypes: la clave sólo existe cuando el test la pide.
+  return vinculado === undefined
+    ? { estado, nombre: 'Rosa Pérez', alReintentar, alRegresar }
+    : { estado, nombre: 'Rosa Pérez', alReintentar, alRegresar, vinculado };
 }
 
 beforeEach(() => {
@@ -126,22 +132,51 @@ describe('los cuatro estados accesibles (RG-4, RG-6, S8)', () => {
     expect((imagenes[0]!.props.source as { uri?: string }).uri).toBe(QR);
   });
 
-  it('sin QR a la vista en el estado «ya vinculado»: la emisión queda apagada (S4)', () => {
+  it('el aviso del teléfono reemplazado va ANTES de la imagen: se lee antes de que alguien escanee (S4 · revinculación)', () => {
     const vista = render(
       <PantallaQrVinculacion
-        {...propsDe({ tipo: 'vinculado', mensaje: 'El teléfono de Rosa Pérez ya está vinculado.' })}
+        {...propsDe({ tipo: 'exito', qr: { url: QR, vigencia: VIGENCIA } }, true)}
       />,
     );
 
-    const arbol = JSON.stringify(vista.toJSON());
-    expect(arbol).not.toContain('base64');
-    expect(screen.getByText('El teléfono de Rosa Pérez ya está vinculado.')).toBeTruthy();
-    const botones = screen.root.findAll(
-      nodo => typeof nodo.type === 'string' && nodo.props.accessibilityRole === 'button',
+    expect(screen.getByText(AVISO_REEMPLAZO)).toBeTruthy();
+    // S1: el QR se emite IGUAL para un perfil vinculado — exactamente la
+    // imagen del contrato.
+    const anfitriones = anfitrionesDe(raizDe(vista));
+    const imagenes = anfitriones.filter(nodo => nodo.type === 'Image');
+    expect(imagenes).toHaveLength(1);
+    expect((imagenes[0]!.props.source as { uri?: string }).uri).toBe(QR);
+    // El aviso se lee ANTES de que alguien escanee: aparece antes de la imagen.
+    const aviso = anfitriones.findIndex(nodo =>
+      String(nodo.props.children ?? '').includes('deja de funcionar'),
     );
-    expect(botones).toHaveLength(1);
+    const imagen = anfitriones.findIndex(nodo => nodo.type === 'Image');
+    expect(aviso).toBeGreaterThan(-1);
+    expect(imagen).toBeGreaterThan(-1);
+    expect(aviso).toBeLessThan(imagen);
+  });
+
+  it('un perfil vinculado mantiene las dos salidas del éxito: regenerar y volver', () => {
+    render(
+      <PantallaQrVinculacion
+        {...propsDe({ tipo: 'exito', qr: { url: QR, vigencia: VIGENCIA } }, true)}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'Regenerar el código' }));
+    expect(alReintentar).toHaveBeenCalledTimes(1);
     fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
     expect(alRegresar).toHaveBeenCalledTimes(1);
+  });
+
+  it('un perfil pendiente NO menciona el teléfono actual (S4 · revinculación)', () => {
+    render(
+      <PantallaQrVinculacion
+        {...propsDe({ tipo: 'exito', qr: { url: QR, vigencia: VIGENCIA } })}
+      />,
+    );
+
+    expect(screen.queryByText(/deja de funcionar/)).toBeNull();
   });
 
   it('un 401 deja el árbol NULO: la voz la toma el navegador del login (S10)', () => {
@@ -167,13 +202,13 @@ describe('accesibilidad y controles táctiles (RG-6, SN-2, SN-3)', () => {
     vista.unmount();
   }
 
-  it('todo control lleva rol, etiqueta y pista, en los dos estados con controles', () => {
+  it('todo control lleva rol, etiqueta y pista, en los tres estados con controles', () => {
     revisarControles({
       tipo: 'exito',
       qr: { url: QR, vigencia: VIGENCIA },
     });
     revisarControles({ tipo: 'error', mensaje: 'sin conexión' });
-    revisarControles({ tipo: 'vinculado', mensaje: 'El teléfono de Rosa Pérez ya está vinculado.' });
+    revisarControles({ tipo: 'exito', qr: { url: QR, vigencia: VIGENCIA }, vinculado: true } as never);
   });
 
   it('los controles cumplen el mínimo táctil de 48 (SN-2)', () => {

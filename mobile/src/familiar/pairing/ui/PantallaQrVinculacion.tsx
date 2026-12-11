@@ -9,20 +9,28 @@ import { colores, espaciado, radio, tipografia, toque } from '../../tema';
  * es EXACTAMENTE el data URL del contrato — no se re-codifica nada. S9: el
  * QR se anuncia con una acción para la persona, y la vigencia se lee como
  * texto. S7: la imagen vive sólo en el estado de la pantalla; al salir deja
- * de existir — nada la guarda en disco ni en caché.
+ * de existir — nada la guarda en disco ni en caché. S4 · revinculación: para
+ * un perfil `LINKED` el aviso de que el teléfono actual se reemplaza se lee
+ * ANTES de la imagen.
  */
 export interface PropsPantallaQr {
   estado: EstadoQr;
   nombre: string;
+  /**
+   * S4 · revinculación: el perfil ya tiene un teléfono vinculado; la emisión
+   * sale igual, con el aviso del reemplazo encima del QR.
+   */
+  vinculado?: boolean;
   /** RG-4: la ÚNICA salida del estado de error (y del regenerar del éxito). */
   alReintentar(): void;
-  /** La salida del éxito y del 409: volver al panel del familiar (T3). */
+  /** La salida del éxito: volver al panel del familiar (T3). */
   alRegresar(): void;
 }
 
 export function PantallaQrVinculacion({
   estado,
   nombre,
+  vinculado,
   alReintentar,
   alRegresar,
 }: PropsPantallaQr): ReactElement | null {
@@ -50,7 +58,13 @@ export function PantallaQrVinculacion({
       ) : null}
 
       {estado.tipo === 'exito' ? (
-        <Exito nombre={nombre} qr={estado.qr} alRegenerar={alReintentar} alRegresar={alRegresar} />
+        <Exito
+          nombre={nombre}
+          qr={estado.qr}
+          vinculado={vinculado === true}
+          alRegenerar={alReintentar}
+          alRegresar={alRegresar}
+        />
       ) : null}
 
       {estado.tipo === 'error' ? (
@@ -65,10 +79,6 @@ export function PantallaQrVinculacion({
             alReintentar={alReintentar}
           />
         )
-      ) : null}
-
-      {estado.tipo === 'vinculado' ? (
-        <Vinculado mensaje={estado.mensaje} alRegresar={alRegresar} />
       ) : null}
     </ScrollView>
   );
@@ -95,16 +105,24 @@ function Qr({ nombre, qr }: { nombre: string; qr: QrEnPantalla }): ReactElement 
 function Exito({
   nombre,
   qr,
+  vinculado,
   alRegenerar,
   alRegresar,
 }: {
   nombre: string;
   qr: QrEnPantalla;
+  /** S4 · revinculación: el aviso del reemplazo se lee ANTES de la imagen. */
+  vinculado: boolean;
   alRegenerar(): void;
   alRegresar(): void;
 }): ReactElement {
   return (
     <>
+      {vinculado ? (
+        <Text style={[estilos.estado, estilos.textoAviso]} accessibilityRole="alert" allowFontScaling>
+          {`El teléfono actual de ${nombre} deja de funcionar en cuanto el teléfono nuevo termine de vincularse. Hasta que eso pase, el teléfono actual sigue funcionando: si te arrepentís, no pasa nada.`}
+        </Text>
+      ) : null}
       <Qr nombre={nombre} qr={qr} />
       <Text style={estilos.texto} allowFontScaling>
         {`Mostrale este código a ${nombre}: abre la app del adulto mayor, elige «Escanear código» y acepta el consentimiento.`}
@@ -150,26 +168,6 @@ function Error({
         etiqueta="Volver a intentar"
         pista="Pide el código de nuevo al servidor"
         onPress={alReintentar}
-        variante="principal"
-      />
-    </>
-  );
-}
-
-/** S4: la emisión queda apagada; la salida única es volver al panel. */
-function Vinculado({ mensaje, alRegresar }: { mensaje: string; alRegresar(): void }): ReactElement {
-  return (
-    <>
-      <Text style={[estilos.estado, estilos.textoExito]} accessibilityRole="alert" allowFontScaling>
-        {mensaje}
-      </Text>
-      <Text style={estilos.texto} allowFontScaling>
-        Si el teléfono va a cambiar, primero desvinculá el teléfono actual: el perfil queda pendiente y ahí sí podés generar un código nuevo.
-      </Text>
-      <Boton
-        etiqueta="Volver"
-        pista="Vuelve al panel del familiar"
-        onPress={alRegresar}
         variante="principal"
       />
     </>
@@ -231,9 +229,6 @@ const estilos = StyleSheet.create({
   },
   textoAviso: {
     color: colores.aviso,
-  },
-  textoExito: {
-    color: colores.exito,
   },
   texto: {
     fontSize: tipografia.cuerpoSecundario,
