@@ -76,8 +76,28 @@ Los perfiles con varios familiares son **datos de prueba**, dijo el dueño. Por 
 | --- | --- | --- | --- | --- |
 | T1 | S3, S8, S9 | Backend: el vínculo cuidador↔familiar (`GET/POST/DELETE` de la red del familiar y su QR propio) | worker | `feat(network): the familiar gets his own linking QR and caregiver network` (`595e9f5`, montaje `ccd6a22`, contrato `f16ae49`) |
 | T2 | S4, S5, S6, S8 | Backend: asignaciones cuidador×adulto mayor, la regla de transición al desasignar y el interruptor de confianza por asignación | worker | `feat(network): the caregiver is assigned to seniors explicitly, with the trust switch` (`aa0f5f8`, autoridad `53410e8`, contrato `3978192`); revisión nativa halló R4-RETRY-GAP y se corrigió (`807a144` fix, `78d9532` pin); verificación independiente PASS en S4/S5/S6/S8/S9 |
-| T3 | S1, S2, S7 | Cliente: los dos espacios del panel, la aprobación sólo del familiar y el gating por relación |
-| T4 | S2 | ~~Migración~~ — **no hay**: los datos viejos son de prueba y se dejan como están (L3) |
+| T3 | S3, S4, S6 | Cliente: la capa de datos de la red y de las asignaciones (`/api/network/*` y `/api/seniors/:id/assignments`), con UN puerto que consumen las pantallas | worker | `feat(network): the caregiver network data layer speaks the frozen contract` (`4fde000`) — 36 tests |
+| T4 | S2 | ~~Migración~~ — **no hay**: los datos viejos son de prueba y se dejan como están (L3) | — | — |
+| T5 | S3 | Cliente: el QR personal del familiar (mostrar y regenerar) y el canje del cuidador escaneando ESE QR | worker | `feat(network): the familiar shows his own QR and the caregiver redeems it` (`bbcd0d7`) — incluye `adaptadorVisorCamera` propio del binario familiar; 46 tests |
+| T6 | S1 | Cliente: el panel de los dos espacios («Mis familiares a cargo» y «Personas a quienes cuido») sobre una sola sesión | worker | `feat(panel): the panel shows the caregiver space beside the familiar one` (`8c0f083`) — 41 tests con pin de regresión del espacio familiar |
+| T7 | S4, S6 | Cliente: la asignación de cuidadores dentro del perfil del adulto mayor, con el interruptor de confianza | worker | `feat(assignments): the familiar assigns a caregiver per senior` (`8c63848`) — 26 tests, S5 y S6 en el copy |
+| T8 | S7 | Cliente: la autoridad por relación en las pantallas — aprobar sólo el familiar; el cuidador asignado lee y escribe lo suyo | worker + padre | `feat(activities): the routine hides what this reader cannot do` (`3990623`, gating de la tarjeta) + `feat(panel): the caregiver role is reachable from the familiar app` (`e839d4a`, navegador, composición y el bloque global de red) |
+
+Notas de implementación del cliente (verificadas en el árbol del 04148c9):
+
+- Los dos espacios se separan **sin tocar la sesión**: `GET /api/seniors` devuelve sólo los perfiles donde
+  la sesión es el familiar (`seniorlinks` ACTIVE, `MongooseSeniorRepository.listSeniorsForCaregiver`), y los
+  asignados llegan únicamente por `GET /api/network/assignments`. La sesión familiar no lleva `role` y no
+  hace falta que lo lleve.
+- El panel del binario familiar no usa react-navigation: `FlujoPanelFamiliar` es un `useState<Vista>` con
+  renders condicionales, y los puertos se atan una sola vez en `familiar/navegador/composicion.ts` y bajan
+  por props. Una pantalla nueva = componente + gancho + entrada en la unión `Vista`.
+- El lector de QR vive en el binario del adulto mayor (`src/adulto/vinculo/adaptadorVisionCamera.tsx`) y
+  **no se puede importar**: `RaizFamiliar.tsx` prohíbe importar `src/adulto/`. Se reusa el PATRÓN (pantalla
+  presentacional con el visor inyectado por puerto), con un adaptador propio del binario familiar.
+- La aprobación de actividades (P19) todavía no existe en el binario familiar: la pantalla sólo muestra el
+  estado. El gating de S7 se limita a lo que existe hoy — el cuidador no crea perfiles, no emite QR de
+  vinculación, no administra la red, no edita ni retira actividades y no confirma cumplimiento.
 
 Riesgo: **alto** por los tres primeros ítems — contrato nuevo que consumen los dos binarios, permisos y
 datos existentes (migración). Exige revisión nativa por unidad y despliegue confirmado.
@@ -89,6 +109,24 @@ datos existentes (migración). Exige revisión nativa por unidad y despliegue co
 **L3** — decisión del dueño, verbatim: *«solo son pruebas si quieres puedes eliminar la cuentas»*. Se
 interpreta sin destruir nada: **no se borran cuentas de producción** (sería irreversible y no hace falta)
 y **no hay migración**; la regla de un Familiar por adulto mayor aplica a los vínculos nuevos.
+
+**L5** — cierre del cliente (branca `chore/scaffold-rn-doble-binario`, worktree `.worktrees/adulto-mayor`): suite
+completa **968/968 en 87 suites**, `tsc --noEmit` en 0 y `eslint .` limpio. Lo que quedó **fuera** y por qué:
+
+- La **aprobación de actividades (P19)** todavía no existe en el binario familiar: la pantalla sólo muestra
+  el estado. Por eso el gating de S7 se limita a lo que existe hoy — el cuidador no crea perfiles, no emite
+  QR de vinculación, no administra la red, no edita ni retira actividades. Decidir y confirmar cumplimiento
+  ya están rechazados en el servidor (`403 NOT_TRUSTED_CAREGIVER`), pero su UI llega con P19.
+- El **escaneo real del QR** no es verificable en esta máquina (sin Android SDK ni dispositivo): el
+  adaptador sigue el patrón ya instalado del binario adulto y queda la verificación en hardware.
+- Deuda de nombre: la pantalla por tarjeta «Red de cuidadores» sigue siendo la lista de FAMILIARES del
+  perfil (HU-011), no la red de la cuenta; las tres entradas nuevas del bloque global usan nombres
+  distintos para no mentir («Mi QR para vincular cuidadores», «Escanear el QR de un familiar»,
+  «Mis cuidadores vinculados»). Renombrar la vieja es una decisión de producto pendiente.
+- **S2** (un solo Familiar por adulto mayor) se cumple en el servidor para los vínculos nuevos, pero la UI
+  de invitación de familiares secundarios de HU-011 sigue visible: retirarla es una decisión de producto.
+
+**L4** — pedido del dueño, verbatim: *«revisa en que iba la anterior session de las cosas y revisa que quedo faltando y termina pero revisa bien que no quede nada faltando»*.
 
 **L2** — el anteproyecto (§1, §2.2) es la fuente: un familiar por adulto mayor, el cuidador es un rol
 aparte con cuenta propia, la lista de cuidadores no da acceso y la asignación es explícita.
