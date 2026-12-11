@@ -498,16 +498,20 @@ export class InMemorySeniorAssignmentRepository implements CaregiverAssignmentRe
     removedAt: Date,
   ): Promise<readonly { seniorId: string }[]> {
     this.dropCalls.push({ familiarId, caregiverId, removedAt });
-    const dropped: { seniorId: string }[] = [];
+    // R4-RETRY-GAP: la lista vuelve con el perfil de TODAS las asignaciones
+    // del par (ACTIVE y REMOVED): un reintento tras una interrupción vuelve a
+    // correr la transición S5 aunque ya no quede nada activo que cortar.
+    const perfiles = new Set<string>();
     for (const assignment of this.assignments) {
       if (assignment.assignedBy !== familiarId) continue;
       if (assignment.caregiverId !== caregiverId) continue;
-      if (assignment.status !== 'ACTIVE') continue;
-      assignment.status = 'REMOVED';
-      assignment.removedAt = new Date(removedAt.getTime());
-      dropped.push({ seniorId: assignment.seniorId });
+      if (assignment.status === 'ACTIVE') {
+        assignment.status = 'REMOVED';
+        assignment.removedAt = new Date(removedAt.getTime());
+      }
+      perfiles.add(assignment.seniorId);
     }
-    return dropped;
+    return [...perfiles].map((seniorId) => ({ seniorId }));
   }
 
   /** Helper de test: sembrar una asignación con hechos arbitrarios. */

@@ -97,9 +97,11 @@ export interface CaregiverAssignmentRepositoryPort {
   /**
    * S9: cae TODA la asignación `ACTIVE` que este familiar hizo a este cuidador
    * (las de otros familiares no: cada asignación guarda quién la hizo, S4).
-   * Devuelve los perfiles desasignados para que el caso de uso corra la regla
-   * de transición S5 en cada uno. Reintentar sobre lo ya desasignado no
-   * escribe nada y devuelve una lista vacía.
+   * Devuelve el perfil de TODAS las asignaciones del par — también las ya
+   * `REMOVED`, que una interrupción pudo dejar con la transición S5 sin
+   * correr — para que el caso de uso la corra en cada uno: el reintento del
+   * `204` completa lo que quedó a medias (R4-RETRY-GAP). La transición es
+   * idempotente, así que re-corrla sobre un perfil ya reparado no escribe nada.
    */
   dropForFamiliar(
     familiarId: string,

@@ -14,8 +14,10 @@
  *
  * El orden es el del corte de acceso primero: vínculo → asignaciones →
  * transición por perfil. Las dos primeras escrituras son condicionales y la
- * tercera es idempotente, así que un reintento sobre lo ya desvinculado
- * completa lo que una interrupción dejó a medias y no escribe de más.
+ * tercera es idempotente; la lista de perfiles incluye las asignaciones ya
+ * REMOVED (R4-RETRY-GAP), así que un reintento sobre lo ya desvinculado
+ * vuelve a correr la transición en cada perfil y completa lo que una
+ * interrupción dejó a medias.
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { NETWORK_LINK_NOT_FOUND_MESSAGE } from './networkMessages.ts';

@@ -275,19 +275,32 @@ export function createMongooseSeniorAssignmentRepository(): CaregiverAssignmentR
       removedAt: Date,
     ): Promise<readonly { seniorId: string }[]> {
       if (!isObjectIdHex(familiarId) || !isObjectIdHex(caregiverId)) return [];
-      // S9: caen las asignaciones ACTIVAS de ESTE familiar a este cuidador.
-      const active = (await CaregiverAssignmentModel.find(
-        { assignedBy: familiarId, caregiverId, status: 'ACTIVE' },
+      // S9 + R4-RETRY-GAP: el corte de acceso cae las asignaciones ACTIVAS,
+      // pero la lista que vuelve es la de TODAS las asignaciones del par —
+      // incluidas las ya REMOVED que una interrupción anterior dejó con la
+      // transición sin correr. Así el reintento del 204 vuelve a correr la
+      // regla de transición S5 en cada perfil y se auto-repara, igual que el
+      // desasignado por perfil (que re-corre sobre ALREADY_REMOVED).
+      const delPar = (await CaregiverAssignmentModel.find(
+        { assignedBy: familiarId, caregiverId, status: { $in: ['ACTIVE', 'REMOVED'] } },
         { seniorId: 1 },
       )
         .sort(ASSIGNED_AT_SORT)
         .lean()) as unknown as PersistedAssignment[];
-      if (active.length === 0) return [];
+      if (delPar.length === 0) return [];
       await CaregiverAssignmentModel.updateMany(
-        { _id: { $in: active.map((doc) => doc._id) } },
+        {
+          assignedBy: familiarId,
+          caregiverId,
+          status: 'ACTIVE',
+        },
         { $set: { status: 'REMOVED', removedAt } },
       );
-      return active.map((doc) => ({ seniorId: doc.seniorId.toString() }));
+      // Un perfil puede tener asignación activa y removida a la vez (baja y
+      // alta históricas): la transición por perfil es idempotente, pero la
+      // lista no repite perfiles.
+      const perfiles = new Set(delPar.map((doc) => doc.seniorId.toString()));
+      return [...perfiles].map((seniorId) => ({ seniorId }));
     },
   };
 }
