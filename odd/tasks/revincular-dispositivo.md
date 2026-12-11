@@ -49,7 +49,7 @@ están. El replay de recuperación (≤ 15 min desde `usedAt`) sigue igual.
 | ID | Specs | Tarea | Ruta | Commit |
 | --- | --- | --- | --- | --- |
 | T1 | S1, S2, S3, S5, S6 | Backend: emitir sobre `LINKED` y adoptar el dispositivo nuevo en el canje, con `sessionVersion` subiendo en ese acto | worker | `feat(pairing): a new phone replaces the old one when it redeems` |
-| T2 | S4 | Cliente: la pantalla del QR ofrece «Vincular un teléfono nuevo» para un perfil vinculado, con el aviso | worker | `feat(pairing): the caregiver links a new phone without guessing` |
+| T2 | S4 | Cliente: la pantalla del QR ofrece «Vincular un teléfono nuevo» para un perfil vinculado, con el aviso | worker | `feat(pairing): the caregiver links a new phone without guessing` (`891f155`) |
 
 Riesgo: **item 3** (contrato que ya consumen los dos binarios) y **item 2** (seguridad: la adopción de un
 dispositivo mueve la sesión del adulto mayor). Se **agrega** comportamiento y no se quita ninguna ruta; el
