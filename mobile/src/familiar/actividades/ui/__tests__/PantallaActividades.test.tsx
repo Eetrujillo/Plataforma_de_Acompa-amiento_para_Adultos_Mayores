@@ -52,6 +52,26 @@ function montar(props: Partial<PropsPantallaActividades> = {}): ReactElement {
   return <PantallaActividades {...completas} />;
 }
 
+describe('PantallaActividades · S7 el cuidador asignado no administra', () => {
+  it('sin los actos de administrar, la tarjeta no ofrece Editar ni Retirar y sí deja crear', () => {
+    // El cuidador asignado crea actividades (quedan pendientes) pero no edita
+    // ni retira: la pantalla no ofrece lo que el servidor va a rechazar.
+    const pantalla = render(
+      <PantallaActividades
+        nombreSenior={NOMBRE}
+        estado={EXITO}
+        alReintentar={jest.fn()}
+        alRegresar={jest.fn()}
+        alCrear={jest.fn()}
+      />,
+    );
+
+    expect(pantalla.queryByLabelText(`Editar ${actividadDe().title}`)).toBeNull();
+    expect(pantalla.queryByLabelText(`Retirar ${actividadDe().title}`)).toBeNull();
+    expect(pantalla.getByLabelText('Nueva actividad')).toBeTruthy();
+  });
+});
+
 describe('PantallaActividades · estados RG-4', () => {
   it('cargando: el encabezado está y nada miente con datos que no llegaron', () => {
     const pantalla = render(montar({ estado: { tipo: 'cargando' } }));

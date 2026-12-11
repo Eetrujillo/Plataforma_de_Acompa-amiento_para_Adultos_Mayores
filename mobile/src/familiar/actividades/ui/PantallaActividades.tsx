@@ -25,10 +25,14 @@ export interface PropsPantallaActividades {
   alRegresar(): void;
   /** P17a: abrir el formulario de creación. */
   alCrear(): void;
-  /** P17b: abrir el formulario de edición de una actividad. */
-  alEditar(actividad: Actividad): void;
-  /** El toque CONFIRMADO del retiro: el gancho manda el DELETE. */
-  alRetirarConfirmado(activityId: string): void;
+  /**
+   * P17b: abrir el formulario de edición de una actividad. S7: el cuidador
+   * ASIGNADO no administra la rutina de otro, así que la pantalla no lo
+   * ofrece cuando el acto no llega: editar y retirar son del familiar.
+   */
+  alEditar?(actividad: Actividad): void;
+  /** El toque CONFIRMADO del retiro: el gancho manda el DELETE (S7: sólo el familiar). */
+  alRetirarConfirmado?(activityId: string): void;
 }
 
 const ETIQUETA_DE_ESTADO: Record<Actividad['status'], string> = {
@@ -134,8 +138,10 @@ export function PantallaActividades({
             <TarjetaDeActividad
               key={actividad.id}
               actividad={actividad}
-              alEditar={() => alEditar(actividad)}
-              alPedirRetiro={() => setPorRetirar(actividad)}
+              {...(alEditar === undefined ? {} : { alEditar: () => alEditar(actividad) })}
+              {...(alRetirarConfirmado === undefined
+                ? {}
+                : { alPedirRetiro: () => setPorRetirar(actividad) })}
             />
           ))
         )}
@@ -195,7 +201,7 @@ export function PantallaActividades({
                 accessibilityHint="El 204 marca el retiro suave; el pasado queda conservado"
                 onPress={() => {
                   if (porRetirar !== null) {
-                    alRetirarConfirmado(porRetirar.id);
+                    alRetirarConfirmado?.(porRetirar.id);
                   }
                   setPorRetirar(null);
                 }}
@@ -239,8 +245,10 @@ function TarjetaDeActividad({
   alPedirRetiro,
 }: {
   actividad: Actividad;
-  alEditar(): void;
-  alPedirRetiro(): void;
+  /** S7: sin este acto la tarjeta no ofrece editar (el cuidador asignado no administra). */
+  alEditar?(): void;
+  /** S7: sin este acto la tarjeta no ofrece retirar. */
+  alPedirRetiro?(): void;
 }): ReactElement {
   const pared = horaDePared(actividad.scheduledAt, actividad.timezone);
   const hora = pared.slice(11, 16);
@@ -263,30 +271,36 @@ function TarjetaDeActividad({
       <Text style={[estilos.chipDeEstado, { backgroundColor: paleta.fondo, color: paleta.tinta }]} allowFontScaling>
         {etiquetaDeEstado}
       </Text>
-      <View style={estilos.filaDeBotones}>
-        <Pressable
-          style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaPrimario]}
-          accessibilityRole="button"
-          accessibilityLabel={`Editar ${actividad.title}`}
-          accessibilityHint="Abre el formulario con los valores de pared que guardó el servidor"
-          onPress={alEditar}
-        >
-          <Text style={estilos.textoBotonPrincipal} allowFontScaling>
-            Editar
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaSecundario]}
-          accessibilityRole="button"
-          accessibilityLabel={`Retirar ${actividad.title}`}
-          accessibilityHint="Sale de la rutina desde hoy; el pasado queda como historia"
-          onPress={alPedirRetiro}
-        >
-          <Text style={estilos.textoBotonSecundario} allowFontScaling>
-            Retirar
-          </Text>
-        </Pressable>
-      </View>
+      {alEditar === undefined && alPedirRetiro === undefined ? null : (
+        <View style={estilos.filaDeBotones}>
+          {alEditar === undefined ? null : (
+            <Pressable
+              style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaPrimario]}
+              accessibilityRole="button"
+              accessibilityLabel={`Editar ${actividad.title}`}
+              accessibilityHint="Abre el formulario con los valores de pared que guardó el servidor"
+              onPress={alEditar}
+            >
+              <Text style={estilos.textoBotonPrincipal} allowFontScaling>
+                Editar
+              </Text>
+            </Pressable>
+          )}
+          {alPedirRetiro === undefined ? null : (
+            <Pressable
+              style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaSecundario]}
+              accessibilityRole="button"
+              accessibilityLabel={`Retirar ${actividad.title}`}
+              accessibilityHint="Sale de la rutina desde hoy; el pasado queda como historia"
+              onPress={alPedirRetiro}
+            >
+              <Text style={estilos.textoBotonSecundario} allowFontScaling>
+                Retirar
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
     </View>
   );
 }
