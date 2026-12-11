@@ -278,6 +278,25 @@ describe('panel ⇄ desvinculación del dispositivo (P9 · HU-012)', () => {
   }, 15_000);
 });
 
+describe('panel ⇄ vincular un teléfono nuevo (S4 · revinculación)', () => {
+  it('la tarjeta de un perfil LINKED ofrece «Vincular un teléfono nuevo» y el toque pide abrir el flujo del QR con ESE perfil', async () => {
+    const alEmitirQr = jest.fn();
+    memoria.responder('GET /api/seniors', 200, { seniors: [{ ...ROSA, linkStatus: 'LINKED' }] });
+
+    render(<FlujoPanelFamiliar {...props()} alEmitirQr={alEmitirQr} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Vincular un teléfono nuevo de Rosa Pérez' }),
+      ).toBeTruthy(),
+    );
+    fireEvent.press(screen.getByRole('button', { name: 'Vincular un teléfono nuevo de Rosa Pérez' }));
+
+    expect(alEmitirQr).toHaveBeenCalledTimes(1);
+    expect(alEmitirQr).toHaveBeenCalledWith({ ...ROSA, linkStatus: 'LINKED' });
+  }, 15_000);
+});
+
 describe('panel ⇄ rutina (P18 · HU-016/HU-018)', () => {
   it('la tarjeta abre la rutina del día, que pide SIN ?date y muestra SU día', async () => {
     memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });

@@ -218,7 +218,10 @@ async function startRealtime(
     sessionUserReader: harness.repo,
     audience:
       audienceFor === undefined
-        ? createSeniorSosAudienceAdapter(harness.seniorRepo)
+        ? createSeniorSosAudienceAdapter(harness.seniorRepo, {
+            findActiveAssignment: async () => null,
+            listActiveCaregiverIdsOfSenior: async () => [],
+          })
         : audienceFor(harness),
     // R3-001: la misma colección de la alerta; la publicación de una activación
     // consulta si sigue abierta antes de entregarla.
@@ -514,7 +517,10 @@ test('S5: un cierre durante la lectura de la audiencia deja el activated sin ent
     control.entered = resolve;
   });
   const context = await startRealtime((harness) => {
-    const inner = createSeniorSosAudienceAdapter(harness.seniorRepo);
+    const inner = createSeniorSosAudienceAdapter(harness.seniorRepo, {
+      findActiveAssignment: async () => null,
+      listActiveCaregiverIdsOfSenior: async () => [],
+    });
     return {
       // La audiencia responde con un retraso controlado por el test: es la
       // ventana en la que un «Atendida» puede cerrar la alerta ya publicada.

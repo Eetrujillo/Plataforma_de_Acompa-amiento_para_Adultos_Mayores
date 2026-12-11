@@ -101,9 +101,11 @@ export class DecideActivity {
     if (senior === null) {
       throw new AppError(404, 'SENIOR_NOT_FOUND', SENIOR_NOT_FOUND_MESSAGE);
     }
-    // S2: vinculado no es lo mismo que de confianza. El adulto mayor sí decide
-    // siempre sobre lo suyo, y por eso su relación nunca cae acá.
-    if (senior.relation === 'CAREGIVER') {
+    // S2 + T2/S8: vinculado no es lo mismo que de confianza — y el cuidador
+    // ASIGNADO tampoco decide (S7: aprobar y rechazar son del familiar). Un
+    // `403` y no un `404` porque quien pide ya sabe que el perfil existe:
+    // puede leerlo por su asignación. La decisión sigue siendo única.
+    if (senior.relation !== 'SENIOR_SELF' && senior.relation !== 'TRUSTED_CAREGIVER') {
       throw new AppError(403, 'NOT_TRUSTED_CAREGIVER', NOT_TRUSTED_CAREGIVER_MESSAGE);
     }
 

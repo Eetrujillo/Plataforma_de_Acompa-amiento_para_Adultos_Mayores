@@ -6,12 +6,15 @@ import { buildSeniorsRouter, buildInvitationRouter } from './modules/seniors/ind
 import type { SeniorsDependencies } from './modules/seniors/index.ts';
 import { buildPairingRouter } from './modules/pairing/index.ts';
 import type { PairingDependencies } from './modules/pairing/index.ts';
+import { buildNetworkRouter } from './modules/network/index.ts';
+import type { NetworkDependencies } from './modules/network/index.ts';
 import { errorHandler } from './shared/middlewares/errorHandler.ts';
 import { verifyEmailPageHandler } from './modules/auth/infrastructure/VerifyEmailPage.ts';
 
 export type { AuthDependencies } from './modules/auth/index.ts';
 export type { SeniorsDependencies } from './modules/seniors/index.ts';
 export type { PairingDependencies } from './modules/pairing/index.ts';
+export type { NetworkDependencies } from './modules/network/index.ts';
 
 /** Opciones de la aplicación que no son dependencias del módulo de auth. */
 export interface AppOptions {
@@ -26,7 +29,7 @@ export interface AppOptions {
  * una sola vez y los routers privados la comparten.
  */
 export function buildApp(
-  deps: AuthDependencies & SeniorsDependencies & PairingDependencies,
+  deps: AuthDependencies & SeniorsDependencies & PairingDependencies & NetworkDependencies,
   options: AppOptions = {},
 ): Express {
   const app = express();
@@ -63,6 +66,11 @@ export function buildApp(
   app.use(
     '/api/invitations',
     buildInvitationRouter({ ...deps, requireSession: buildSessionGuard(deps) }),
+  );
+
+  app.use(
+    '/api/network',
+    buildNetworkRouter({ ...deps, requireSession: buildSessionGuard(deps) }),
   );
 
   app.use((_req: express.Request, res: express.Response) => {

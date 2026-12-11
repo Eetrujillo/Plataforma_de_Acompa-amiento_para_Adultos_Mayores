@@ -21,10 +21,10 @@ export interface PropsPanelFamiliar {
   /** S3: a la pantalla de alta (P6). */
   alCrearPerfil(): void;
   /**
-   * P7/T3: entrada a la emisión del QR. Sólo se ofrece para un perfil que
-   * todavía puede vincularse; un perfil ya `LINKED` no puede emitir, así que no
-   * se le dibuja el botón en vez de ofrecerle un control que va a fallar con
-   * `409`.
+   * P7/T3: entrada a la emisión del QR. Se ofrece para los DOS estados de
+   * vínculo, con la entrada que corresponde a cada uno: un perfil `PENDING`
+   * emite su primer código, y un perfil `LINKED` — S4 · revinculación —
+   * vincula un teléfono nuevo, que reemplaza al actual en el canje.
    */
   alEmitirQr?(perfil: PerfilSenior): void;
   /**
@@ -217,6 +217,19 @@ function Tarjeta({
         >
           <Text style={estilos.textoChico} allowFontScaling>
             Emitir código QR
+          </Text>
+        </Pressable>
+      ) : null}
+      {!pendiente && alEmitirQr !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Vincular un teléfono nuevo de ${perfil.fullName}`}
+          accessibilityHint="Muestra el código que el teléfono nuevo escanea: el teléfono actual deja de funcionar en cuanto el nuevo termine de vincularse"
+          onPress={() => alEmitirQr(perfil)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Vincular un teléfono nuevo
           </Text>
         </Pressable>
       ) : null}

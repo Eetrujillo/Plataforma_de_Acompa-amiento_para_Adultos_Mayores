@@ -10,7 +10,6 @@
 import { CreateLogEntry } from './application/CreateLogEntry.ts';
 import { GetProgress } from './application/GetProgress.ts';
 import { ListNotes } from './application/ListNotes.ts';
-import type { AccessibleSeniorPort } from './application/AccessibleSeniorPort.ts';
 import type { LogEntryRepositoryPort } from './application/LogEntryRepositoryPort.ts';
 import type { RoutineReaderPort } from './application/RoutineReaderPort.ts';
 import type { SeniorActorPort } from './application/SeniorActorPort.ts';
@@ -59,13 +58,6 @@ export interface LogbookUseCasesDependencies {
   /** Colección `logentries`; en tests el doble en memoria del arnés. */
   logEntries: LogEntryRepositoryPort;
   /**
-   * Autorización de la ESCRITURA por vínculo. En producción lo implementa el
-   * slice `seniors` (`createAccessibleSeniorAdapter`), NUNCA este slice:
-   * `seniorlinks` es suyo. La MISMA instancia que usa el slice activities: una
-   * sola definición de «puede escribir en este perfil».
-   */
-  accessibleSeniors: AccessibleSeniorPort;
-  /**
    * HU-022/S6: autorización de las LECTURAS por RELACIÓN —la sesión `SENIOR`
    * sobre su propio perfil también lee—. En producción lo implementa el MISMO
    * adaptador `createSeniorActorAdapter` que usa activities para la rutina, y
@@ -93,9 +85,12 @@ export function buildLogbookUseCases(deps: LogbookUseCasesDependencies): {
   getProgress: GetProgress;
 } {
   return {
+    // T2/S8: la escritura usa el MISMO puerto de RELACIÓN que las lecturas:
+    // el cuidador asignado escribe notas (S7) y una sesión `SENIOR` no (la
+    // única regla de escritura, en un solo lugar).
     createLogEntry: new CreateLogEntry({
       logEntries: deps.logEntries,
-      accessibleSeniors: deps.accessibleSeniors,
+      seniorActors: deps.seniorActors,
       clock: deps.clock,
     }),
     listNotes: new ListNotes({

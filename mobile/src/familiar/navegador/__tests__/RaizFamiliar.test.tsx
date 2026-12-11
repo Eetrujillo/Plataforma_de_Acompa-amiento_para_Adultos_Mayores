@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react-native';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react-native';
 import * as composicion from '../composicion';
 import { RaizFamiliar } from '../RaizFamiliar';
 import type { SesionFamiliar } from '../../../compartido/sesion/sesionFamiliar';
@@ -114,5 +114,40 @@ describe('RaizFamiliar · antes de decidir hay carga con texto (G2/S2)', () => {
 
     dobles.liberarArranque();
     await waitFor(() => expect(screen.getByText('Entra a tu cuenta')).toBeTruthy());
+  });
+});
+
+describe('RaizFamiliar · la tarjeta LINKED abre el flujo del QR con el aviso (S4 · revinculación)', () => {
+  it('«Vincular un teléfono nuevo» abre la MISMA pantalla del QR, con el código y el aviso del reemplazo', async () => {
+    dobles.colocarSesion(JET);
+    dobles.memoria.responder('GET /api/auth/me', 200, {
+      user: { id: 'u1', email: 'ana@x.com', fullName: 'Ana María', role: 'CAREGIVER' },
+    });
+    dobles.memoria.responder('GET /api/seniors', 200, {
+      seniors: [{ ...ROSA, linkStatus: 'LINKED' }],
+    });
+    dobles.memoria.responder('POST /api/pairing/qr', 201, {
+      expiresAt: '2026-11-06T23:10:00.000Z',
+      seniorId: ROSA.id,
+      qrCodeDataUrl: 'data:image/png;base64,AAAAUGVudGlhbEltYWdl',
+    });
+
+    render(<RaizFamiliar />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Vincular un teléfono nuevo de Rosa Pérez' }),
+      ).toBeTruthy(),
+    );
+    fireEvent.press(screen.getByRole('button', { name: 'Vincular un teléfono nuevo de Rosa Pérez' }));
+
+    await waitFor(() => expect(screen.getByText('Código QR de Rosa Pérez')).toBeTruthy());
+    // S4: el aviso del teléfono actual se lee antes de que alguien escanee.
+    expect(
+      screen.getByText(
+        'El teléfono actual de Rosa Pérez deja de funcionar en cuanto el teléfono nuevo termine de vincularse. Hasta que eso pase, el teléfono actual sigue funcionando: si te arrepentís, no pasa nada.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/Vence el 6 de noviembre de 2026/)).toBeTruthy();
   });
 });

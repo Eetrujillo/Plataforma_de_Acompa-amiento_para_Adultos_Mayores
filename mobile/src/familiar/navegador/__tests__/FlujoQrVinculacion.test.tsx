@@ -10,9 +10,9 @@ import { raizDe, anfitrionesDe, textosDe } from '../../auth/__tests__/soporte';
 
 /**
  * El flujo del QR en el navegador del familiar (T3): entra por un perfil
- * PENDING, pide el QR al servidor y los cuatro estados del contrato
- * funcionan de punta a punta. Un 409 no deja imagen vieja a medio camino
- * (S4) y un 401 avisa al navegador raíz para cerrar la sesión (S10).
+ * PENDING o — S4 · revinculación — por un perfil LINKED, pide el QR al
+ * servidor y los estados del contrato funcionan de punta a punta. Un 401
+ * avisa al navegador raíz para cerrar la sesión (S10).
  */
 
 const ROSA: PerfilSenior = {
@@ -23,6 +23,8 @@ const ROSA: PerfilSenior = {
   createdAt: '2026-11-05T20:41:00.000Z',
 };
 
+const ROSA_VINCULADA: PerfilSenior = { ...ROSA, linkStatus: 'LINKED' };
+
 const QR_VIEJO = 'data:image/png;base64,AAAAUGVudGlhbEltYWdl';
 const EXPIRA_VIEJA = '2026-11-06T23:10:00.000Z';
 const QR_NUEVO = 'data:image/png;base64,Q29kaWdvUmVnZW5lcmFk';
@@ -32,8 +34,8 @@ let memoria: ReturnType<typeof clienteMemoria>;
 let alSesionVencida: jest.Mock;
 let alRegresar: jest.Mock;
 
-function props(): PropsFlujoQrVinculacion {
-  return { perfil: ROSA, pairing: crearPairing(memoria.cliente), alSesionVencida, alRegresar };
+function props(perfil: PerfilSenior = ROSA): PropsFlujoQrVinculacion {
+  return { perfil, pairing: crearPairing(memoria.cliente), alSesionVencida, alRegresar };
 }
 
 function imagenesDe(vista: { UNSAFE_root?: unknown }): Array<{ props: { source?: { uri?: string } } }> {
@@ -110,7 +112,7 @@ describe('la emisión dentro del flujo del cuidador', () => {
     expect(textoReunido(vista)).not.toContain('AAAAUGVudGlhbEltYWdl');
   });
 
-  it('un 409 muestra el vínculo hecho, sin imagen y sin reintentar (S4)', async () => {
+  it('un 409 cae al error genérico reintentable: ya no es un camino propio (S4 · revinculación)', async () => {
     arbolContexto();
     memoria.responder('POST /api/pairing/qr', 409, {
       error: { code: 'SENIOR_ALREADY_LINKED', message: 'Este perfil ya tiene un teléfono vinculado' },
@@ -119,16 +121,35 @@ describe('la emisión dentro del flujo del cuidador', () => {
     const vista = render(<FlujoQrVinculacion {...props()} />);
 
     await waitFor(() =>
-      expect(screen.getByText('El teléfono de Rosa Pérez ya está vinculado.')).toBeTruthy(),
+      expect(screen.getByText('No pudimos generar el código. Probá de nuevo.')).toBeTruthy(),
     );
     expect(imagenesDe(vista)).toHaveLength(0);
     expect(textoReunido(vista)).not.toContain('base64');
-    expect(screen.queryByRole('button', { name: 'Volver a intentar' })).toBeNull();
-    // La única salida del estado «ya vinculado» es volver al panel (T3: entrar y volver).
-    await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+    expect(screen.queryByRole('button', { name: 'Volver' })).toBeNull();
+    // RG-4: el error reintentable tiene SU única salida.
+    expect(screen.getByRole('button', { name: 'Volver a intentar' })).toBeTruthy();
+  });
+
+  it('un perfil LINKED emite el QR NORMAL y muestra el aviso del teléfono actual (S4 · revinculación)', async () => {
+    arbolContexto();
+    memoria.responder('POST /api/pairing/qr', 201, {
+      expiresAt: EXPIRA_VIEJA,
+      seniorId: ROSA.id,
+      qrCodeDataUrl: QR_VIEJO,
     });
-    expect(alRegresar).toHaveBeenCalledTimes(1);
+
+    const vista = render(<FlujoQrVinculacion {...props(ROSA_VINCULADA)} />);
+
+    await waitFor(() => expect(screen.getByText('Código QR de Rosa Pérez')).toBeTruthy());
+    // La emisión no discrimina: exactamente la imagen del contrato (S1).
+    expect((imagenesDe(vista)[0]?.props.source as { uri?: string } | undefined)?.uri).toBe(QR_VIEJO);
+    expect(screen.getByText(/Vence el 6 de noviembre de 2026/)).toBeTruthy();
+    // S4: el aviso se lee ANTES de que alguien escanee.
+    expect(
+      screen.getByText(
+        'El teléfono actual de Rosa Pérez deja de funcionar en cuanto el teléfono nuevo termine de vincularse. Hasta que eso pase, el teléfono actual sigue funcionando: si te arrepentís, no pasa nada.',
+      ),
+    ).toBeTruthy();
   });
 
   it('un 503 sobre una emisión viva mantiene el QR anterior junto al aviso (RF-7.5, S6)', async () => {

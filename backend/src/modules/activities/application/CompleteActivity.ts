@@ -115,9 +115,11 @@ export class CompleteActivity {
     if (senior === null) {
       throw new AppError(404, 'SENIOR_NOT_FOUND', SENIOR_NOT_FOUND_MESSAGE);
     }
-    // S7: vinculado no es lo mismo que de confianza, y el adulto mayor siempre
-    // opera sobre lo suyo, así que su relación nunca cae acá.
-    if (senior.relation === 'CAREGIVER') {
+    // S7 + T2/S8: vinculado no es lo mismo que de confianza — y el cuidador
+    // ASIGNADO tampoco confirma el cumplimiento (S7: aprobar y confirmar son
+    // del familiar). Un `403` y no un `404` porque quien pide ya sabe que el
+    // perfil existe: puede leerlo por su asignación.
+    if (senior.relation !== 'SENIOR_SELF' && senior.relation !== 'TRUSTED_CAREGIVER') {
       throw new AppError(403, 'NOT_TRUSTED_CAREGIVER', NOT_TRUSTED_CAREGIVER_COMPLETION_MESSAGE);
     }
 

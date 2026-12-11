@@ -177,11 +177,11 @@ describe('accesibilidad del panel (RG-6, S11)', () => {
 });
 
 /**
- * P7/T3: la entrada a la emisión del QR sólo existe para un perfil que todavía
- * puede vincularse. A un perfil ya vinculado no se le dibuja un control que el
- * servidor va a rechazar con 409 (S4 del tramo C).
+ * P7/T3: la entrada al flujo del QR existe para los DOS estados de vínculo:
+ * el perfil pendiente emite su primer código y el perfil vinculado — S4 ·
+ * revinculación — vincula un teléfono nuevo con el aviso de reemplazo.
  */
-describe('la entrada al QR (P7/T3, S4 del tramo C)', () => {
+describe('la entrada al QR (P7/T3, S4 de la revinculación)', () => {
   it('ofrece emitir el QR del perfil pendiente, y el toque avisa con ESE perfil', () => {
     const alEmitirQr = jest.fn();
     render(
@@ -196,18 +196,26 @@ describe('la entrada al QR (P7/T3, S4 del tramo C)', () => {
 
     expect(alEmitirQr).toHaveBeenCalledTimes(1);
     expect(alEmitirQr).toHaveBeenCalledWith(ROSA);
+    // Un perfil pendiente NO ofrece el camino del reemplazo: no hay teléfono que reemplazar.
+    expect(screen.queryByRole('button', { name: /Vincular un teléfono nuevo/ })).toBeNull();
   });
 
-  it('no dibuja el control en un perfil ya vinculado', () => {
+  it('ofrece «Vincular un teléfono nuevo» en el perfil ya vinculado, y el toque avisa con ESE perfil (S4)', () => {
+    const alEmitirQr = jest.fn();
     render(
       <PantallaPanelFamiliar
         {...propsPor({ tipo: 'exito', seniors: [PEDRO] })}
-        alEmitirQr={jest.fn()}
+        alEmitirQr={alEmitirQr}
       />,
     );
 
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Vincular un teléfono nuevo de Pedro Gómez' }),
+    );
+    expect(alEmitirQr).toHaveBeenCalledTimes(1);
+    expect(alEmitirQr).toHaveBeenCalledWith(PEDRO);
+    // El perfil vinculado ya no entra por «Emitir código QR»: entra por el reemplazo.
     expect(screen.queryByRole('button', { name: /Emitir el código QR/ })).toBeNull();
-    expect(screen.getByText('Vinculado')).toBeTruthy();
   });
 
   it('sin la prop no aparece ningún control de QR: el panel no promete lo que no cablea', () => {

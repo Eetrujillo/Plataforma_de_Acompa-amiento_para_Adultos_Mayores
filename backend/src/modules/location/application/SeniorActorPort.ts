@@ -12,7 +12,16 @@
  * sesión `SENIOR` que pregunta por otro perfil — indistinguibles: el 404 lo
  * arma el caso de uso, que es quien conoce los códigos de error.
  */
-export type SeniorActorRelation = 'SENIOR_SELF' | 'TRUSTED_CAREGIVER' | 'CAREGIVER';
+export type SeniorActorRelation =
+  | 'SENIOR_SELF'
+  | 'TRUSTED_CAREGIVER'
+  | 'CAREGIVER'
+  // T2/S8: la cuarta relación — el cuidador ASIGNADO a este perfil por un
+  // familiar de la red T1 (S4). Las lecturas pasan (mirar no decide), la
+  // escritura de notas de bitácora y el atender un SOS pasan (S7), y lo que
+  // exige `SENIOR_SELF` sigue exigiéndolo (el SOS, la ubicación, el
+  // consentimiento): ninguna regla nueva, la misma comparación estricta.
+  | 'ASSIGNED_CAREGIVER';
 
 /** Lo que el puerto devuelve cuando el actor puede ver el perfil. */
 export interface SeniorActor {

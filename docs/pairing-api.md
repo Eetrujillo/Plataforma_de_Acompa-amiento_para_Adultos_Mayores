@@ -232,5 +232,81 @@ Requiere sesión de `CAREGIVER`. Devuelve sólo los perfiles del familiar con un
   recibe el teléfono es el `401 UNAUTHORIZED` genérico de siempre, a propósito: no hay un código que
   distinga «me desvincularon» de «mi sesión venció».
 
+## El QR personal del familiar (red de cuidadores) — T1/S3 del rol cuidador
+
+Además del QR de vinculación del adulto mayor (arriba), el familiar tiene un **QR personal** para su
+«Lista de Cuidadores Vinculados». Es OTRA credencial y OTRA colección (`network_tokens`): **nunca reusa
+el token ni el QR del adulto mayor** (`L11` del backlog), y el sobre del QR es de otro tipo
+(`caregiver-network`, no `senior-pairing`) para que la app pueda rechazar un QR ajeno antes de usar el
+valor. Las reglas del token son las de la skill `pairing-generator`: 32 bytes base64url (43
+ caracteres), sólo `sha256` en la base, vigencia de 24 horas y una sola copia en claro — dentro de la
+imagen. Estar en la lista NO da acceso a ningún adulto mayor (S8): eso llega con la asignación (T2).
+
+Contrato (rutas bajo `/api/network`, todas con sesión + rol `CAREGIVER`):
+
+```http
+POST /api/network/qr            # emitir y REgenerar: el MISMO POST
+GET  /api/network/caregivers    # la lista del familiar
+GET  /api/network/familiars     # la lista del cuidador
+DELETE /api/network/caregivers/:caregiverId   # desvincular (S9)
+POST /api/network/redeem        # el cuidador canjea el QR con su sesión
+```
+
+La emisión responde `201` con `{ familiarId, expiresAt, qrCodeDataUrl }` y `Cache-Control: no-store`;
+el token NO viaja en la respuesta. Emitir de nuevo invalida los QR previos no usados de la cuenta:
+un solo QR vigente por familiar. Un fallo del codificador responde `503 NETWORK_QR_UNAVAILABLE` y no
+toca nada — se puede reintentar.
+
+El canje lleva `{ token, acceptedTerms: true }` — sin la bandera es `400 TERMS_NOT_ACCEPTED` (Ley
+1581) y el QR no se quema — y responde `201` con `{ familiar: { id, fullName, linkedAt } }`. El
+cuidador es SIEMPRE el de la sesión: un `caregiverId` en el cuerpo se ignora. La emisión no acepta
+NINGÚN campo del cuerpo: un `seniorId` que llegue se ignora, porque el QR es de la CUENTA del
+familiar, no de un perfil.
+
+| `error.code` | Status | Cuándo |
+| --- | --- | --- |
+| `VALIDATION_ERROR` | 400 | Token malformado, vencido o invalidado (reemplazado): el mismo mensaje genérico en los tres casos. |
+| `TERMS_NOT_ACCEPTED` | 400 | Falta `acceptedTerms: true`; el QR no se quema. |
+| `NOT_FOUND` | 404 | Token bien formado que la base no conoce (*network token not found*). |
+| `CONFLICT` | 409 | Token ya canjeado, o el perdedor de la carrera del reclamo atómico (*network token already used*). |
+| `NETWORK_SELF_LINK` | 409 | El propio familiar escanea su QR: no quema el QR. |
+| `NETWORK_ALREADY_LINKED` | 409 | El par ya tiene un vínculo activo: no se escribe nada y no quema el QR. |
+| `NETWORK_QR_UNAVAILABLE` | 503 | No se pudo codificar la imagen: no hay credencial nueva y nada se invalidó. |
+
+El reclamo del canje es una escritura condicional de un solo uso (misma forma que el canje del
+adulto mayor): `usedAt: null`, `invalidatedAt: null` y vigente en el mismo filtro. El `usedAt`
+(«canjeado») manda sobre los otros dos: el vencido y el reemplazado comparten el mismo `400`
+genérico y el cliente no distingue cuál de los dos fue. Los 409 propios (`NETWORK_SELF_LINK`,
+`NETWORK_ALREADY_LINKED`) se deciden ANTES del reclamo y no queman el QR: son estados persistentes.
+Si la escritura del vínculo falla después del reclamo, el token ya quedó quemado (falla cerrado).
+
+Desvincular es desactivar, nunca borrar: el documento queda `REMOVED` con su historia. Reintentar
+sobre lo ya desvinculado es otro `204` sin efectos nuevos; un `caregiverId` mal formado, que nunca
+estuvo en esa lista o que no está en la lista de quien pide, es el mismo `404 NOT_FOUND` uniforme.
+Con un vínculo desvinculado el canje vuelve a funcionar: la re-vinculación crea un vínculo nuevo.
+
+**Gancho T2 (S5), CONECTADO:** al desvincular, las asignaciones cuidador×adulto mayor de ese cuidador
+con los perfiles de este familiar caen en el mismo acto (las `APPROVED` se mantienen; las
+`PENDING_APPROVAL` del saliente pasan a decisión del familiar). La transición vive en el slice
+network con el puerto que implementan las actividades; el contrato de las asignaciones está en
+`docs/seniors-api.md` § Asignaciones de cuidadores.
+
 Ver también `.agents/skills/project/pairing-generator/SKILL.md` (reglas del token) y
 `.agents/skills/project/qr-adapter/SKILL.md` (payload y presentación del QR).
+
+## El Espacio Cuidador: asignaciones de cuidadores (rol Cuidador T2)
+
+El familiar gestiona las asignaciones por perfil como sub-recurso del PERFIL
+(`docs/seniors-api.md` § Asignaciones de cuidadores, donde vive el contrato completo: alta,
+desasignación con la transición S5, interruptor de confianza y errores). Del lado del CUIDADOR,
+la lectura propia es:
+
+- **`GET /api/network/assignments`** (200, requiere sesión `CAREGIVER`): los perfiles que otro
+  familiar le asignó a ese cuidador — su Espacio Cuidador. Cuerpo:
+  `{ "assignments": [{ "seniorId", "fullName", "trusted", "assignedAt" }] }`, en orden de
+  asignación. Sin asignaciones responde `200 { "assignments": [] }`. No expone perfiles de los
+  que el cuidador no fue asignado: la autoridad fina sigue por RELACIÓN en los casos de uso del
+  slice de seniors (404 uniforme), no por esta lista.
+
+Estar en la lista de cuidadores de un familiar NO da acceso a ningún adulto mayor: la asignación
+explícita es la única puerta (S3/S4).

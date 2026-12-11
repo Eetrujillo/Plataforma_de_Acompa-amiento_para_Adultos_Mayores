@@ -10,9 +10,10 @@ import {
 /**
  * El gancho de la pantalla del QR (P7, tramo C): emite al montar, REEMPLAZA
  * imagen y vigencia al regenerar quitando la anterior de la pantalla y de la
- * memoria (S3, S7), el 409 apaga la emisión (S4), los cuatro errores se
- * traducen por `code` con frases propias (S6) y un 401 avisa al navegador
- * para cerrar la sesión y volver al login (S10).
+ * memoria (S3, S7), los cuatro errores se traducen por `code` con frases
+ * propias (S6) y un 401 avisa al navegador para cerrar la sesión y volver al
+ * login (S10). Con la revinculación (S4), un perfil LINKED emite NORMAL:
+ * no hay ningún estado especial por «ya vinculado».
  */
 
 const ROSA = { id: '507f1f77bcf86cd799439011', fullName: 'Rosa Pérez', timezone: 'America/Bogota' };
@@ -96,8 +97,11 @@ describe('regenerar es el mismo POST y reemplaza (S3, S7)', () => {
   });
 });
 
-describe('el 409 oculta la emisión (S4)', () => {
-  it('sin QR viejo a medio camino: el vínculo del perfil ya está hecho', async () => {
+describe('el 409 SENIOR_ALREADY_LINKED ya no es un camino propio (S4 · revinculación)', () => {
+  // El backend nuevo emite sobre un perfil vinculado: si un 409 con este
+  // código llegara igual, es UN error genérico reintentable, como cualquier
+  // otro código que la pantalla no nombra. Sin estado especial ni apagado.
+  it('el 409 del vínculo hecho cae al error genérico reintentable', async () => {
     memoria.usarSesion({ token: 'jwt-cuidador' });
     memoria.responder('POST /api/pairing/qr', 201, {
       expiresAt: EXPIRA_VIEJA,
@@ -115,12 +119,10 @@ describe('el 409 oculta la emisión (S4)', () => {
     });
 
     expect(result.current.estado).toEqual({
-      tipo: 'vinculado',
-      mensaje: 'El teléfono de Rosa Pérez ya está vinculado.',
+      tipo: 'error',
+      mensaje: 'No pudimos generar el código. Probá de nuevo.',
     });
-    // Sin imagen previa escondida (S4): el estado ya no contiene el data URL.
-    expect(JSON.stringify(result.current.estado)).not.toContain('AAAAUGVudGlhbEltYWdl');
-    // El 409 NO es reintento: no se avisa al navegador ni se apaga la sesión.
+    // El 409 NO apaga la sesión: no se avisa al navegador.
     expect(alSesionVencida).not.toHaveBeenCalled();
   });
 });
