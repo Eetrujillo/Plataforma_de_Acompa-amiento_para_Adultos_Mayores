@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import type { Almacen } from '../../../compartido/almacen/almacen';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
 import type { Actividad } from '../dominio/Actividad';
 import { esRevocacionDeVinculo } from '../../desvinculacion/guardia';
 import { guardarRutina, leerRutinaGuardada } from '../datos/almacenRutina';
 import type { RepositorioRutina } from '../datos/repositorioRutina';
+import {
+  encolarConfirmacion,
+  leerColaConfirmaciones,
+  retirarConfirmacionesDeActividad,
+  retirarPrimeraConfirmacion,
+} from '../datos/colaConfirmaciones';
 
 /** Los cuatro estados de RG-4, con el matiz de SN-13 en `desactualizada`. */
 export type EstadoRutina =
@@ -28,6 +35,10 @@ export interface DependenciasRutina {
    * RG-4 del estado de la rutina queda intacto.
    */
   alRevocar?: ((error: ErrorDelContrato) => void) | undefined;
+  /** Timer explícito e inyectable (patrón de `useSos`): ninguna prueba espera tiempo real. */
+  programar?: Programador;
+  /** Volver al primer plano, inyectable: por defecto el `AppState` de RN. */
+  suscribirPrimerPlano?: SuscriptorPrimerPlano;
 }
 
 /**
@@ -36,6 +47,37 @@ export interface DependenciasRutina {
  * con él y su duración vive en una sola constante nombrada.
  */
 export const VENTANA_DESHACER_MS = 10_000;
+
+/**
+ * S2 (HU-029): la política del cliente para el reintento de la cola de
+ * confirmaciones. Fija, como en el SOS: sin dependencia de red que anuncie
+ * la reconexión, se reintenta cada 15 s hasta que el servidor conteste.
+ */
+export const INTERVALO_REINTENTO_SYNC_MS = 15_000;
+
+/** Firma del timer inyectable (patrón de `useSos`): agenda y devuelve cómo cancelar. */
+export type Programador = (ejecutar: () => void, ms: number) => () => void;
+
+function agendarConTimeout(ejecutar: () => void, ms: number): () => void {
+  const id = setTimeout(ejecutar, ms);
+  return () => clearTimeout(id);
+}
+
+/**
+ * S2: la suscripción al primer plano, inyectable. Por defecto es el
+ * `AppState` de react-native: cada vez que la app vuelve a estar activa se
+ * corre el listener — el reintento decide si hay algo que mandar.
+ */
+type SuscriptorPrimerPlano = (listener: () => void) => () => void;
+
+function suscribirConAppState(listener: () => void): () => void {
+  const suscripcion = AppState.addEventListener('change', estado => {
+    if (estado === 'active') {
+      listener();
+    }
+  });
+  return () => suscripcion.remove();
+}
 
 function desdeElSobre(dia: string, actividades: Actividad[], desactualizada: boolean): EstadoRutina {
   return actividades.length === 0
@@ -73,7 +115,14 @@ function conActividadReal(estado: EstadoRutina, actividad: Actividad): EstadoRut
   return encontrada ? { ...estado, actividades } : estado;
 }
 
-export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }: DependenciasRutina): {
+export function useRutina({
+  repositorio,
+  almacen,
+  reloj = Date.now,
+  alRevocar,
+  programar = agendarConTimeout,
+  suscribirPrimerPlano = suscribirConAppState,
+}: DependenciasRutina): {
   estado: EstadoRutina;
   recargar: () => void;
   /** S1: el toque marca en el instante, antes de que el PUT viaje. */
@@ -93,7 +142,11 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
   aviso: string | null;
 } {
   const relojRef = useRef(reloj);
+  const programarRef = useRef(programar);
+  const suscribirRef = useRef(suscribirPrimerPlano);
   relojRef.current = reloj;
+  programarRef.current = programar;
+  suscribirRef.current = suscribirPrimerPlano;
 
   const [estado, setEstado] = useState<EstadoRutina>(() => estadoInicial(almacen));
   const [intento, setIntento] = useState(0);
@@ -105,6 +158,8 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
 
   /** S9: los ids con una escritura en vuelo; nada dispara un segundo pedido. */
   const vuelosRef = useRef<Set<string>>(new Set());
+  /** S2: single-flight del reenvío de la cola, como en `useSos`. */
+  const mandandoPendientesRef = useRef(false);
   const vivoRef = useRef(true);
   useEffect(() => {
     vivoRef.current = true;
@@ -155,6 +210,104 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
   }, [almacen, repositorio, intento, alRevocar]);
 
   /**
+   * S2: el reenvío de la cola de confirmaciones. Toma la PRIMERA (FIFO, como
+   * la cola del SOS) y la manda con SU toque (S3), no con el reloj del
+   * reintento. La respuesta del contrato la retira y entra la verdad del
+   * servidor; sin red nada se descarta (S1); un rechazo del contrato retira
+   * las pendientes de ESA actividad — el toque no puede aterrizar.
+   */
+  const enviarPendientes = useCallback(() => {
+    if (!vivoRef.current || mandandoPendientesRef.current) {
+      return;
+    }
+    const primera = leerColaConfirmaciones(almacen)[0];
+    if (primera === undefined) {
+      return;
+    }
+    mandandoPendientesRef.current = true;
+    repositorio
+      .confirmarCumplimiento(primera.activityId, primera.completedAt)
+      .then(actividad => {
+        mandandoPendientesRef.current = false;
+        if (!vivoRef.current) {
+          return;
+        }
+        retirarPrimeraConfirmacion(almacen);
+        setSobreescrituras(previa => {
+          const retirada = new Map(previa);
+          retirada.delete(primera.activityId);
+          return retirada;
+        });
+        // S3: la verdad del servidor entra al estado, con su `completedAt`.
+        setEstado(previo => conActividadReal(previo, actividad));
+        if (leerColaConfirmaciones(almacen).length > 0) {
+          programarRef.current(enviarPendientes, INTERVALO_REINTENTO_SYNC_MS);
+        }
+      })
+      .catch((error: unknown) => {
+        mandandoPendientesRef.current = false;
+        if (!vivoRef.current) {
+          return;
+        }
+        if (error instanceof ErrorSinConexion) {
+          // S1/S8: fracasar no descarta nada; reintento cada 15 s.
+          programarRef.current(enviarPendientes, INTERVALO_REINTENTO_SYNC_MS);
+          return;
+        }
+        // El contrato rechazó el toque: no puede aterrizar jamás. Las
+        // pendientes de ESA actividad salen, la marca y la ventana se
+        // revierten y la frase del sobre se dice.
+        retirarConfirmacionesDeActividad(almacen, primera.activityId);
+        setSobreescrituras(previa => {
+          const retirada = new Map(previa);
+          retirada.delete(primera.activityId);
+          return retirada;
+        });
+        setVentanas(previa => {
+          const cerrada = new Map(previa);
+          cerrada.delete(primera.activityId);
+          return cerrada;
+        });
+        setAviso(fraseDeRechazo(error));
+        // P16a: la escritura con la sesión muerta también notica la
+        // desvinculación — una sola transición.
+        if (esRevocacionDeVinculo(error)) {
+          alRevocar?.(error);
+        }
+        if (leerColaConfirmaciones(almacen).length > 0) {
+          programarRef.current(enviarPendientes, INTERVALO_REINTENTO_SYNC_MS);
+        }
+      });
+  }, [almacen, repositorio, alRevocar]);
+
+  /**
+   * S2: arranque y primer plano. Lo que quedó en cola de una sesión anterior
+   * sale al montar, y al volver a la app también. Limpieza en el unmount:
+   * nada vivo post-desmonte y las cancelaciones del timer y del listener.
+   */
+  useEffect(() => {
+    vivoRef.current = true;
+
+    const arrancarSiHayPendientes = (): void => {
+      if (!vivoRef.current) {
+        return;
+      }
+      if (leerColaConfirmaciones(almacen).length > 0) {
+        enviarPendientes();
+      }
+    };
+
+    const cancelarArranque = programarRef.current(arrancarSiHayPendientes, 0);
+    const dejarDeObservar = suscribirRef.current(arrancarSiHayPendientes);
+
+    return () => {
+      vivoRef.current = false;
+      cancelarArranque();
+      dejarDeObservar();
+    };
+  }, [almacen, enviarPendientes]);
+
+  /**
    * La expiración de la ventana (S8) es una poda de interfaz: quita el control
    * y nada más. No reintenta, no deshace y no habla con el servidor.
    */
@@ -199,6 +352,9 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
       setAviso(null);
       // S1: optimista en memoria, antes de que el PUT salga.
       setSobreescrituras(previa => new Map(previa).set(actividadId, true));
+      // S3: el toque se captura UNA vez al presionar, con el reloj inyectado;
+      // los reintentos reusan esta marca, jamás la de su propio reloj.
+      const toque = new Date(relojRef.current()).toISOString();
       setVentanas(previa =>
         new Map(previa).set(actividadId, relojRef.current() + VENTANA_DESHACER_MS),
       );
@@ -223,7 +379,18 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
             return;
           }
           vuelosRef.current.delete(actividadId);
-          // S1: un rechazo revierte solo; nada queda mintiendo.
+          if (error instanceof ErrorSinConexion) {
+            // S1 (HU-029): sin red la marca queda — el adulto ya lo hizo —,
+            // la ventana de Deshacer sigue abierta y el evento se PERSISTE
+            // ANTES de agendar cualquier reintento. El reenvío manda el
+            // toque capturado, no la hora de la sincronización (S3).
+            encolarConfirmacion(almacen, { completedAt: toque, activityId: actividadId });
+            // S2: reintento cada 15 s hasta que el servidor conteste.
+            programarRef.current(enviarPendientes, INTERVALO_REINTENTO_SYNC_MS);
+            setAviso(fraseDeRechazo(error));
+            return;
+          }
+          // S1: un rechazo del contrato revierte solo; nada queda mintiendo.
           setSobreescrituras(previa => {
             const retirada = new Map(previa);
             retirada.delete(actividadId);
@@ -243,7 +410,7 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
           setAviso(fraseDeRechazo(error));
         });
     },
-    [repositorio, alRevocar],
+    [repositorio, alRevocar, enviarPendientes, almacen],
   );
 
   const deshacer = useCallback(
@@ -263,6 +430,10 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
         return cerrada;
       });
       setSobreescrituras(previa => new Map(previa).set(actividadId, false));
+
+      // S2/S8 (HU-029): una decisión en cola que todavía no salió no se
+      // manda — deshacer la retira del almacén ANTES del DELETE.
+      retirarConfirmacionesDeActividad(almacen, actividadId);
 
       repositorio
         .deshacerCumplimiento(actividadId)
@@ -297,7 +468,7 @@ export function useRutina({ repositorio, almacen, reloj = Date.now, alRevocar }:
           setAviso(fraseDeRechazo(error));
         });
     },
-    [repositorio, ventanas, alRevocar],
+    [repositorio, ventanas, alRevocar, almacen],
   );
 
   return {
