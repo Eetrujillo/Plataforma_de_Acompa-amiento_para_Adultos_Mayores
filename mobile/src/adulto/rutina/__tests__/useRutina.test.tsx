@@ -1,8 +1,10 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { crearAlmacenEnMemoria, CLAVES } from '../../../compartido/almacen/almacen';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
-import { VENTANA_DESHACER_MS } from '../ui/useRutina';
+import { INTERVALO_REINTENTO_SYNC_MS, VENTANA_DESHACER_MS } from '../ui/useRutina';
 import { leerRutinaGuardada } from '../datos/almacenRutina';
+import type { RepositorioRutina } from '../datos/repositorioRutina';
+import type { Actividad } from '../dominio/Actividad';
 import { repositorioConPromesasPendientes } from './soporte';
 import { actividadRutina, formaDeEstado, sobreRutina } from './fabricas';
 import { useRutina, type EstadoRutina } from '../ui/useRutina';
@@ -358,8 +360,9 @@ describe('useRutina · confirmar y deshacer (S1, S2, S5, S6, S7, S8, S9)', () =>
     expect(result.current.sobreescrituras.has('a-1')).toBe(false);
   });
 
-  it('una respuesta que no es del contrato carga el aviso genérico, sin inventarse (S6)', async () => {
-    const { result, escrituras } = prepararEscritura();
+  it('S1 (HU-029): sin conexión la marca queda, el evento entra en cola y la ventana sigue abierta', async () => {
+    jest.useFakeTimers();
+    const { result, almacen, escrituras } = prepararEscritura();
 
     act(() => {
       result.current.confirmar('a-1');
@@ -369,7 +372,15 @@ describe('useRutina · confirmar y deshacer (S1, S2, S5, S6, S7, S8, S9)', () =>
     });
 
     expect(result.current.aviso).toBe('sin conexión');
-    expect(result.current.sobreescrituras.has('a-1')).toBe(false);
+    // S1: la marca NO se revierte — el adulto ya lo hizo.
+    expect(result.current.sobreescrituras.get('a-1')).toBe(true);
+    // y la ventana de Deshacer sigue abierta.
+    expect(result.current.ventanas.has('a-1')).toBe(true);
+    // S1: el evento quedó persistido en el almacén, con el toque del reloj
+    // inyectado en ISO y su ocurrencia.
+    expect(almacen.leer(CLAVES.confirmacionesPendientes)).toBe(
+      JSON.stringify([{ completedAt: '2024-03-15T15:00:00.000Z', activityId: 'a-1' }]),
+    );
   });
 
   it('un 401 se dice en la frase y NO se reintenta en bucle (S6)', async () => {
@@ -490,5 +501,264 @@ describe('useRutina · confirmar y deshacer (S1, S2, S5, S6, S7, S8, S9)', () =>
     });
 
     expect(escrituras).toHaveLength(2);
+  });
+});
+
+describe('useRutina · la cola de confirmaciones offline (HU-029: S1, S2, S3, S8, S9)', () => {
+  const INSTANTE_COLA = Date.parse('2024-03-15T15:00:00.000Z');
+  const TOQUE = '2024-03-15T15:00:00.000Z';
+  const COMPLETADA_DEL_SERVIDOR = '2024-03-15T15:32:07.000Z';
+
+  interface EscrituraGrabada {
+    tipo: 'confirmar' | 'deshacer';
+    actividadId: string;
+    /** Sólo la confirmación puede llevar el toque (el reenvío, S3). */
+    completedAt?: string | undefined;
+    resolver: (respuesta: Actividad) => void;
+    rechazar: (error: unknown) => void;
+  }
+
+  /** Doble que graba los ARGUMENTOS de la escritura: el reenvío debe mandar el toque (S3). */
+  function repositorioGrabador(): {
+    repositorio: RepositorioRutina;
+    escrituras: EscrituraGrabada[];
+  } {
+    const escrituras: EscrituraGrabada[] = [];
+    const repositorio: RepositorioRutina = {
+      obtenerDelDia: () => new Promise(() => {}),
+      confirmarCumplimiento: (actividadId, completedAt) =>
+        new Promise((resolver, rechazar) => {
+          escrituras.push({ tipo: 'confirmar', actividadId, completedAt, resolver, rechazar });
+        }),
+      deshacerCumplimiento: actividadId =>
+        new Promise((resolver, rechazar) => {
+          escrituras.push({ tipo: 'deshacer', actividadId, resolver, rechazar });
+        }),
+    };
+    return { repositorio, escrituras };
+  }
+
+  /**
+   * Prepara el gancho con reloj, programador y suscriptor de primer plano
+   * inyectados: nada de esta pieza depende de tiempo real.
+   */
+  function prepararCola({ sembrada = false }: { sembrada?: boolean } = {}) {
+    let instante = INSTANTE_COLA;
+    const inicial: Record<string, string> = {
+      [CLAVES.rutinaDelDia]: JSON.stringify(
+        sobreRutina([actividadRutina({ id: 'a-1', scheduledAt: '2024-03-15T15:00:00.000Z' })]),
+      ),
+    };
+    if (sembrada) {
+      inicial[CLAVES.confirmacionesPendientes] = JSON.stringify([
+        { completedAt: TOQUE, activityId: 'a-1' },
+      ]);
+    }
+    const almacen = crearAlmacenEnMemoria(inicial);
+    const { repositorio, escrituras } = repositorioGrabador();
+    const reintentos: Array<{
+      ejecutar: () => void;
+      ms: number;
+      /** La cola del almacén EN EL INSTANTE del agendado: prueba el orden (S1). */
+      colaAlAgendar: string | null;
+    }> = [];
+    const programar = (ejecutar: () => void, ms: number) => {
+      reintentos.push({
+        ejecutar,
+        ms,
+        colaAlAgendar: almacen.leer(CLAVES.confirmacionesPendientes),
+      });
+      return () => {};
+    };
+    const oyentesPrimerPlano: Array<() => void> = [];
+    const suscribirPrimerPlano = (listener: () => void) => {
+      oyentesPrimerPlano.push(listener);
+      return () => {};
+    };
+    const rendered = renderHook(() =>
+      useRutina({ repositorio, almacen, reloj: () => instante, programar, suscribirPrimerPlano }),
+    );
+    return {
+      almacen,
+      escrituras,
+      result: rendered.result,
+      reintentos,
+      oyentesPrimerPlano,
+      avanzarReloj: (ms: number) => {
+        instante += ms;
+      },
+    };
+  }
+
+  it('S1: sin conexión el evento se encola ANTES de agendar el reintento y el almacén lo tiene', async () => {
+    const { result, almacen, escrituras, reintentos } = prepararCola();
+
+    act(() => {
+      result.current.confirmar('a-1');
+    });
+    await act(async () => {
+      escrituras[0]?.rechazar(new ErrorSinConexion());
+    });
+
+    const reintento = reintentos.find(r => r.ms === INTERVALO_REINTENTO_SYNC_MS);
+    expect(reintento).toBeDefined();
+    // Persistir ANTES de la red: la cola ya tenía el toque cuando se agenda.
+    expect(reintento?.colaAlAgendar).toBe(
+      JSON.stringify([{ completedAt: TOQUE, activityId: 'a-1' }]),
+    );
+    expect(almacen.leer(CLAVES.confirmacionesPendientes)).toBe(
+      JSON.stringify([{ completedAt: TOQUE, activityId: 'a-1' }]),
+    );
+    expect(result.current.aviso).toBe('sin conexión');
+  });
+
+  it('S2/S3: el reintento manda el toque encolado y, al contestar, retira cola y marca y entra la verdad del servidor', async () => {
+    const { result, almacen, escrituras, reintentos } = prepararCola();
+
+    act(() => {
+      result.current.confirmar('a-1');
+    });
+    await act(async () => {
+      escrituras[0]?.rechazar(new ErrorSinConexion());
+    });
+    // El PUT en línea viaja SIN completedAt: la marca la sella el servidor (HU-019).
+    expect(escrituras[0]?.completedAt).toBeUndefined();
+
+    const reintento = reintentos.find(r => r.ms === INTERVALO_REINTENTO_SYNC_MS);
+    await act(async () => {
+      reintento?.ejecutar();
+    });
+
+    // El reenvío manda el toque capturado, no la hora de la sincronización (S3).
+    expect(escrituras[1]?.tipo).toBe('confirmar');
+    expect(escrituras[1]?.actividadId).toBe('a-1');
+    expect(escrituras[1]?.completedAt).toBe(TOQUE);
+
+    await act(async () => {
+      escrituras[1]?.resolver(
+        actividadRutina({ id: 'a-1', completedAt: COMPLETADA_DEL_SERVIDOR }),
+      );
+    });
+
+    expect(almacen.leer(CLAVES.confirmacionesPendientes)).toBe('[]');
+    expect(result.current.sobreescrituras.has('a-1')).toBe(false);
+    expect(comoLista(result.current.estado).actividades[0]?.completedAt).toBe(
+      COMPLETADA_DEL_SERVIDOR,
+    );
+  });
+
+  it('S2: un reintento sin conexión de nuevo NO descarta la cola ni revierte la marca', async () => {
+    const { result, almacen, escrituras, reintentos } = prepararCola();
+
+    act(() => {
+      result.current.confirmar('a-1');
+    });
+    await act(async () => {
+      escrituras[0]?.rechazar(new ErrorSinConexion());
+    });
+    await act(async () => {
+      reintentos.find(r => r.ms === INTERVALO_REINTENTO_SYNC_MS)?.ejecutar();
+    });
+    await act(async () => {
+      escrituras[1]?.rechazar(new ErrorSinConexion());
+    });
+
+    // S1/S8: fracasar de nuevo no descarta nada.
+    expect(almacen.leer(CLAVES.confirmacionesPendientes)).toBe(
+      JSON.stringify([{ completedAt: TOQUE, activityId: 'a-1' }]),
+    );
+    expect(result.current.sobreescrituras.get('a-1')).toBe(true);
+    // y el ciclo de reintento sigue cada 15 s.
+    expect(reintentos.filter(r => r.ms === INTERVALO_REINTENTO_SYNC_MS)).toHaveLength(2);
+  });
+
+  it('S2: un reintento rechazado por el contrato retira la cola, revierte la marca y dice la frase del sobre', async () => {
+    const { result, almacen, escrituras, reintentos } = prepararCola();
+
+    act(() => {
+      result.current.confirmar('a-1');
+    });
+    await act(async () => {
+      escrituras[0]?.rechazar(new ErrorSinConexion());
+    });
+    await act(async () => {
+      reintentos.find(r => r.ms === INTERVALO_REINTENTO_SYNC_MS)?.ejecutar();
+    });
+    await act(async () => {
+      escrituras[1]?.rechazar(
+        new ErrorDelContrato(409, {
+          error: { code: 'ACTIVITY_DAY_CLOSED', message: 'La actividad ya no es de hoy.' },
+        }),
+      );
+    });
+
+    // El toque no puede aterrizar: las pendientes de ESA actividad salen.
+    expect(almacen.leer(CLAVES.confirmacionesPendientes)).toBe('[]');
+    expect(result.current.sobreescrituras.has('a-1')).toBe(false);
+    expect(result.current.ventanas.has('a-1')).toBe(false);
+    expect(result.current.aviso).toBe('La actividad ya no es de hoy.');
+    // La cola quedó vacía: no hay reintento nuevo agendado.
+    expect(reintentos.filter(r => r.ms === INTERVALO_REINTENTO_SYNC_MS)).toHaveLength(1);
+  });
+
+  it('S2: al montar con un ítem ya en cola de una sesión anterior, el primer envío sale solo con el toque encolado', async () => {
+    const { almacen, escrituras, reintentos } = prepararCola({ sembrada: true });
+
+    const arranque = reintentos.find(r => r.ms === 0);
+    expect(arranque).toBeDefined();
+    await act(async () => {
+      arranque?.ejecutar();
+    });
+
+    expect(escrituras).toHaveLength(1);
+    expect(escrituras[0]?.tipo).toBe('confirmar');
+    expect(escrituras[0]?.actividadId).toBe('a-1');
+    expect(escrituras[0]?.completedAt).toBe(TOQUE);
+    expect(almacen.leer(CLAVES.confirmacionesPendientes)).toBe(
+      JSON.stringify([{ completedAt: TOQUE, activityId: 'a-1' }]),
+    );
+  });
+
+  it('S2/S8: deshacer dentro de la ventana retira el ítem encolado de esa actividad antes del DELETE', async () => {
+    const { result, almacen, escrituras } = prepararCola();
+
+    act(() => {
+      result.current.confirmar('a-1');
+    });
+    await act(async () => {
+      escrituras[0]?.rechazar(new ErrorSinConexion());
+    });
+    expect(almacen.leer(CLAVES.confirmacionesPendientes)).not.toBe('[]');
+
+    act(() => {
+      result.current.deshacer('a-1');
+    });
+
+    // La decisión en cola que todavía no salió no se manda.
+    expect(almacen.leer(CLAVES.confirmacionesPendientes)).toBe('[]');
+    expect(escrituras[1]?.tipo).toBe('deshacer');
+
+    await act(async () => {
+      escrituras[1]?.resolver(actividadRutina({ id: 'a-1' }));
+    });
+    expect(result.current.sobreescrituras.has('a-1')).toBe(false);
+    expect(comoLista(result.current.estado).actividades[0]?.completedAt).toBeUndefined();
+  });
+
+  it('S2: al volver al primer plano, la cola pendiente sale con el listener del suscriptor inyectado', async () => {
+    const { almacen, escrituras, oyentesPrimerPlano, reintentos } = prepararCola({
+      sembrada: true,
+    });
+
+    // El arranque no corrió: el envío sale por el primer plano.
+    expect(reintentos.filter(r => r.ms === INTERVALO_REINTENTO_SYNC_MS)).toHaveLength(0);
+    expect(oyentesPrimerPlano).toHaveLength(1);
+    await act(async () => {
+      oyentesPrimerPlano[0]?.();
+    });
+
+    expect(escrituras).toHaveLength(1);
+    expect(escrituras[0]?.tipo).toBe('confirmar');
+    expect(escrituras[0]?.completedAt).toBe(TOQUE);
   });
 });

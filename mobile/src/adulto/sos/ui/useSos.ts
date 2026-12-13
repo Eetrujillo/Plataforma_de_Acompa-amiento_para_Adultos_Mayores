@@ -113,9 +113,12 @@ export function useSos({
       return;
     }
     if (!instanteEnVentana(Date.parse(primera.activatedAt), relojRef.current())) {
-      // S4/S5: fuera de la ventana el contrato la rechazaría por siempre;
-      // no se despacha y TAMPOCO se descarta — la política completa del
-      // reenvío es HU-030 y queda pendiente en pantalla.
+      // S8 (HU-030): una alerta encolada NUNCA se descarta — ni por
+      // reintentos agotados ni por la ventana vencida. Fuera de la ventana el
+      // contrato la rechazaría por siempre, así que no se despacha: queda
+      // pendiente con su frase (FRASE_COLA_VIEJA) y el reintento de abajo
+      // sigue cada 15 s. Si el reloj vuelve a entrar en ventana, ese mismo
+      // reintento la entrega con su instante original (S4).
       if (vivoRef.current) {
         setEstado(previo =>
           previo.tipo === 'pendiente' ? { ...previo, frase: FRASE_COLA_VIEJA } : previo,

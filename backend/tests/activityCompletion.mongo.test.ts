@@ -371,3 +371,29 @@ mongoTest('S11: la reapertura no borra la marca de cumplimiento', async () => {
   assert.equal(raw.approvedAt, undefined);
   assert.equal(raw.completedAt?.getTime(), NOW.getTime());
 });
+
+// S9/HU-029 — con instante del toque, la marca es ESE instante y el sello
+// sigue siendo del reloj del servidor: la hora de la sincronización no borra
+// la del toque.
+mongoTest('S9: writeCompletion con completedAt del toque escribe ese instante', async () => {
+  await clean();
+  const id = await seed('hoy');
+
+  /** El toque: 09:00 de Bogotá, tres horas antes del reloj del caso de uso. */
+  const toque = new Date('2026-03-14T14:00:00.000Z');
+  const written = await repository().writeCompletion({
+    seniorId: SENIOR_ID,
+    activityId: id,
+    direction: 'CONFIRM',
+    now: NOW,
+    completedAt: toque,
+  });
+
+  assert.ok(written !== null, 'la confirmación debería escribir');
+  assert.equal(written.completedAt?.getTime(), toque.getTime());
+  const raw = await read(id);
+  assert.equal(raw.completedAt?.getTime(), toque.getTime());
+  // El sello de la llegada sigue siendo el reloj del caso de uso.
+  assert.equal(raw.updatedAt.getTime(), NOW.getTime());
+  assert.equal(raw.status, 'APPROVED');
+});

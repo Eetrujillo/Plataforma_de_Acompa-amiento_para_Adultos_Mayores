@@ -39,6 +39,13 @@ export const CLAVES = {
   sesionFamiliar: 'sesion.familiar.v1',
   rutinaDelDia: 'rutina.dia.v1',
   cumplidasLocales: 'rutina.cumplidas.v1',
+  /**
+   * S1 (HU-029): confirmaciones offline pendientes — cada una con el instante
+   * del toque capturado UNA vez (S3). Entra ANTES de intentar la red y sólo
+   * la respuesta del contrato la retira; ni un sin conexión, ni una ventana
+   * vencida la descartan (la política del reenvío la juzga, no la borra).
+   */
+  confirmacionesPendientes: 'rutina.confirmaciones.v1',
   /** S9 (HU-009): contador local de fallos del canje, por dispositivo. */
   vinculoFallos: 'vinculo.fallos.v1',
   /**

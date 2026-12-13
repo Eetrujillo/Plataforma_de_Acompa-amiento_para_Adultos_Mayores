@@ -396,7 +396,10 @@ export function createMongooseActivityRepository(): ActivityRepositoryPort {
         },
         {
           $set: {
-            ...(confirm ? { completedAt: write.now } : {}),
+            // S9: con instante del toque, la marca es ESE instante; sin él, el
+            // reloj del caso de uso, como siempre. `updatedAt` sigue sellando
+            // el reloj del servidor (cuándo llegó la evidencia).
+            ...(confirm ? { completedAt: write.completedAt ?? write.now } : {}),
             // Mismo criterio que el retiro y la decisión: el sello lo fija el
             // reloj inyectado, no Mongoose.
             updatedAt: write.now,

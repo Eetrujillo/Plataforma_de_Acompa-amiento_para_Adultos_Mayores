@@ -841,26 +841,62 @@ Content-Type: application/json
 }
 ```
 
+Con la excepción offline (HU-029), el toque que la cola sincroniza manda su hora:
+
+```http
+PUT /api/seniors/507f1f77bcf86cd799439011/activities/6710f2a41b2c3d4e5f607182/completion
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{ "completedAt": "2026-03-15T03:00:00.000Z" }
+```
+
+El `200` devuelve la ocurrencia con `completedAt` = el instante del toque (22:00 del sábado 14 en
+Bogotá) y `updatedAt` sellado con el reloj del servidor de la sincronización.
+
 El sobre es `{ "activity": … }` en las **dos** respuestas, incluido el `DELETE`: el recurso no sale de
 la API —sigue en la rutina— y el cliente necesita la verdad del servidor después de deshacer. Es la
 diferencia con el `204` del retiro (HU-016), donde el recurso sí deja de ser visible.
 
-### La marca la pone el servidor, y se sella con el mismo instante
+### La marca la pone el servidor — y, desde HU-029, el toque offline puede traer su hora
 
-El cuerpo de `PUT` está **vacío** (`{}` o sin cuerpo): la ruta no define ningún campo, y uno de más es
-`400 INVALID_BODY` con `details.field`. El caso que importa es `completedAt`: mandarlo en el cuerpo es
-`400 INVALID_BODY` con `details.field: "completedAt"` y no se escribe nada.
+El cuerpo de `PUT` está **vacío** (`{}` o sin cuerpo), o trae **sólo** `completedAt`: la segunda
+excepción declarada del repo (hermana de `activatedAt` del SOS, HU-024). La excepción existe para la
+**confirmación offline** (HU-029): una marca hecha sin red no puede sellarse con la hora de la
+sincronización — el criterio del backlog pide «transmite la hora real en que se tocó el botón, no la
+de sincronización». Cualquier OTRO campo es `400 INVALID_BODY` con `details.field`.
 
-El motivo es que el reloj del teléfono no es una fuente de verdad: una marca que el cliente elige no
-es evidencia, y el «toque» que el servidor puede certificar es el instante en que llegó el pedido. El
-reloj se lee **una sola vez** por pedido y ese mismo instante sella `completedAt` y `updatedAt` —nunca
-`timestamps` de Mongoose—, igual que el resto del slice.
+Sin `completedAt`, el reloj del servidor fija la marca: el reloj se lee **una sola vez** por pedido y
+ese mismo instante sella `completedAt` y `updatedAt` —nunca `timestamps` de Mongoose—, igual que el
+resto del slice.
 
-La consecuencia se asume y queda escrita: la **confirmación tardía offline** que necesita la app del
-adulto mayor va a requerir su propia regla —una ventana declarada y validada por el servidor—, y esta
-HU no la anticipa aceptando el campo. «Registra la marca de tiempo exacta del toque» se cumple del lado
-del servidor con la hora de llegada; el cliente, mientras tanto, pinta «Completada» al instante y no
-espera la respuesta.
+Con `completedAt`, el instante del toque es el que viaja y el que se escribe:
+
+- **FORMA** (se juzga ANTES de la autoridad, como en el SOS): instante ISO-8601 con zona (`Z` u
+  offset `±HH:mm`), con fecha y hora que existan en el calendario — el parser de JS hace rodar los
+  componentes que no existen, así que el calendario se valida componente por componente. Es la misma
+  regla compartida del repo (`isActivationInstant`, `backend/src/shared/domain/geoPoint.ts`).
+- **VENTANA** (se juzga DESPUÉS de la única lectura del reloj, porque depende de él): no más de **60
+  segundos** en el futuro ni más de **24 horas** en el pasado, bordes **inclusivos** — los mismos
+  valores y la misma razón que la ventana del SOS: una cola offline.
+- Forma y ventana comparten UN solo código: `400 INVALID_COMPLETED_AT` con
+  `details.field: "completedAt"`. Un `completedAt` que no sea texto con forma de instante también es
+  ese código. Un pedido mal formado no consulta la base ni la relación: un perfil ajeno responde el
+  `400`, no el `404`.
+- La marca se escribe con el instante del toque y `updatedAt` sigue sellando el **reloj del
+  servidor**: cuándo se hizo la actividad es del adulto mayor, cuándo llegó la evidencia es historia
+  del servidor.
+- **La frontera de día se juzga con el DÍA DEL TOQUE**, no con el de la sincronización: si el adulto
+  marcó el sábado 22:00 y la cola sincronizó a la 01:00 del domingo, la ocurrencia del sábado se
+  confirma con la hora del toque. Sin instante del cliente, la frontera sigue siendo la del reloj del
+  pedido, como siempre. El instante del toque no relaja la frontera: un toque de ayer sobre la
+  ocurrencia de hoy sigue siendo `409 ACTIVITY_DAY_CLOSED`, aunque esté dentro de la ventana.
+- El **deshacer** (`DELETE`) no define campos y el instante no lo toca: juzga el día con el reloj del
+  pedido, como siempre.
+
+«Registra la marca de tiempo exacta del toque» se cumple entonces del lado del servidor para el
+pedido en línea (hora de llegada) y del lado del cliente para la cola offline (su instante validado).
+El cliente, mientras tanto, pinta «Completada» al instante y no espera la respuesta.
 
 ### Deshacer es una escritura, no una ventana
 
@@ -878,7 +914,9 @@ motivo es doble: el contrato no puede depender de un reloj de interfaz, y una ve
 Se confirma y se deshace únicamente la ocurrencia cuyo **día local** —`scheduledAt` leído en el
 `timezone` que la ocurrencia guardó al crearse— coincide con el día local de `now` en esa misma zona.
 Un día anterior responde `409 ACTIVITY_DAY_CLOSED` sin escribir, y el borde cuenta: a las 23:59:59 del
-adulto mayor la ocurrencia de su día todavía se confirma, y a las 00:00:01 ya no.
+adulto mayor la ocurrencia de su día todavía se confirma, y a las 00:00:01 ya no. Con instante del
+toque (HU-029), el día se juzga con el día DEL TOQUE en esa misma zona — el adulto estuvo ahí
+mientras el día estaba abierto.
 
 Es la misma frontera que ya usan la edición (HU-015), el retiro (HU-016), la reapertura (HU-017) y la
 rutina, resuelta con la **misma** función `todayInZone`: una sola definición de «hoy» en todo el
@@ -940,7 +978,8 @@ Errores:
 
 | Status | `error.code` | Cuándo |
 | --- | --- | --- |
-| `400` | `INVALID_BODY` | el cuerpo de `PUT` trae un campo que la ruta no define —`completedAt` incluido, y `status`—; `details.field` marca cuál |
+| `400` | `INVALID_BODY` | el cuerpo de `PUT` trae un campo que la ruta no define —`status` y cualquier otro—; `details.field` marca cuál |
+| `400` | `INVALID_COMPLETED_AT` | el `completedAt` opcional del toque offline (HU-029) no valida: no es texto con forma de instante ISO-8601 con zona, su fecha u hora no existe en el calendario, o está fuera de la ventana — no más de 60 s en el futuro ni más de 24 h en el pasado, bordes inclusivos —. UN solo código para forma y ventana, como `INVALID_ACTIVATED_AT` del SOS. `details.field: "completedAt"`. La forma se juzga antes de la autoridad — un perfil ajeno responde este `400`, no el `404` — y la ventana después de la única lectura del reloj |
 | `401` | `UNAUTHORIZED` | no hay sesión, o el token no sirve |
 | `403` | `FORBIDDEN` | la sesión no es de rol `CAREGIVER` ni `SENIOR` |
 | `403` | `NOT_TRUSTED_CAREGIVER` | el familiar está vinculado pero no es el cuidador de confianza. No se escribe nada |

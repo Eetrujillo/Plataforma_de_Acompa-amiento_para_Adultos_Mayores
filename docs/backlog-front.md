@@ -5,6 +5,10 @@ leído por `docs/backlog.md`. Este documento **no inventa requisitos**: recorta 
 `docs/backlog.md` a lo que le toca al cliente móvil y fija qué puede producirse ya y qué
 espera a un servicio de backend.
 
+> **Pendiente de cliente con detalle de implementación:** `docs/pendientes-cliente.md`. Ahí está, por
+> pieza, qué ruta del servidor la alimenta, qué archivos crear en `mobile/`, cómo se verifica y qué
+> decisión la bloquea. Este archivo define **qué** se construye; ese handoff dice **cómo retomarlo**.
+
 ## Decisiones registradas
 
 - **F1.** Base del cliente: **React Native puro (bare)**, sin Expo. El anteproyecto exige
@@ -227,18 +231,22 @@ pantalla puede cerrarse. El front no las parchea ni las da por cumplidas mientra
   en la rpoxima mando arreglas eso aun que deja claro que antes de inicar eso se debe de arreglar
   esa parte"*.
 
-### R4-2 · La ficha médica no es legible por el rol `SENIOR`
+### R4-2 · La ficha médica no es legible por el rol `SENIOR` — ✅ CERRADO (13 de diciembre de 2026)
 
 - **Pantallas afectadas:** P15 (HU-025, tarjeta de auxilio médico) y P13 (HU-023, botón Llamar, que
   toma el contacto de emergencia de esa ficha).
-- **Qué falta, verificado:** `backend/src/modules/seniors/infrastructure/seniorRoutes.ts:32` monta
-  `GET /:id/medical` con `requireCaregiver`, y `docs/seniors-api.md:9-11` lo dice explícito: *"Con
-  sesión de otro rol (por ejemplo `SENIOR`): `403 FORBIDDEN`"*.
-- **Consecuencia en el cliente:** el teléfono del adulto mayor no puede leer su propia ficha, así
-  que P15 y P13 quedan en 🔴 espera por R2. No se resuelve pidiendo credenciales: el adulto mayor no
-  escribe ninguna (L3, SN-5).
-- **Criterio de desbloqueo:** una ruta de lectura de la ficha crítica autorizada para el rol `SENIOR`
-  sobre su propio perfil, con el subconjunto de campos que el titular consintió compartir (RF-15.4).
+- **Qué estaba bloqueado:** `GET /:id/medical` montaba con `requireCaregiver`, así que el teléfono del
+  adulto mayor no podía leer su propia ficha y P15/P13 quedaban en espera.
+- **Qué se hizo:** la ruta pasó al guard compuesto `requireActivityActor`, que admite los dos roles
+  sobre el perfil propio (`backend/src/modules/seniors/infrastructure/seniorRoutes.ts:45-49`). La
+  lectura del `SENIOR_SELF` y el `404` byte a byte para el resto quedaron fijados en
+  `backend/tests/seniorMedicalRead.test.ts`.
+- **Estado en el cliente:** `mobile/src/adulto/medico/ui/PantallaFichaMedica.tsx` consume la ruta y
+  ofrece «Llamar» con `tel:`. P15 y P13 quedan desbloqueadas, sin pedirle una credencial al adulto
+  mayor (L3, SN-5).
+- **Nota de proceso:** este bloqueo siguió escrito como abierto varios rounds después de resolverse.
+  Es el mismo tipo de desvío que el anexo §17 de `docs/estado-del-proyecto.md` registra: el documento
+  se lee contra `git`, no contra la memoria.
 
 ## Cómo se lee la marca 🔴
 

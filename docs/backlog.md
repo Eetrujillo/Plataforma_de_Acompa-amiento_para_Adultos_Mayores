@@ -5,8 +5,18 @@ documento de entrega (`anteproyecto (2) - corregido.docx`, tabla de la línea 12
 inventa requisitos: rellena cada ID del anteproyecto con el criterio de aceptación que el backlog
 anterior ya tenía verificado, y marca explícitamente lo que es nuevo.
 
-**Estado:** ninguna HU implementada. El código se borró en `b3a6b0a`; este documento es el insumo
-del rewrite.
+**Estado al corte vigente (`origin/main` en `d204412`, 13 de diciembre de 2026):** el **servidor** tiene
+HU-001 a HU-028 implementadas y con pruebas; el **cliente** React Native (`mobile/`) está integrado y
+cubre las pantallas del adulto mayor y buena parte de las del familiar. Lo que falta es de cliente:
+panel del cuidador con asignaciones, centro de alertas SOS con mapa, push y HU-029/HU-030.
+
+**Cómo leer las casillas de este archivo:** son los **criterios de aceptación** heredados del
+anteproyecto, no un tablero de progreso. La marca `- [x]` significa que existe una prueba que lo
+cubre, y va acompañada de su archivo de prueba al final de cada sprint. Que una casilla esté vacía
+puede significar dos cosas muy distintas: el criterio no está hecho, o es un criterio de **pantalla**
+que ninguna prueba de servidor puede cubrir. El listado de esas excepciones, con su motivo, está al
+final del documento. El **estado por HU** con su evidencia vive en `docs/estado-del-proyecto.md` §12 y
+en el anexo §17 de ese mismo documento; el detalle por unidad de trabajo, en `odd/tasks/`.
 
 ## Cómo leer las marcas de origen
 

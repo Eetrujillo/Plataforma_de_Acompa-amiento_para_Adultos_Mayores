@@ -21,7 +21,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { planCompletion } from '../src/modules/activities/domain/completion.ts';
+import {
+  COMPLETED_AT_FUTURE_SKEW_SECONDS,
+  COMPLETED_AT_MAX_AGE_HOURS,
+  isWithinCompletionWindow,
+  isValidCompletedAt,
+  planCompletion,
+} from '../src/modules/activities/domain/completion.ts';
 import type { ActivityRecord } from '../src/modules/activities/domain/activity.ts';
 
 const SENIOR = '507f1f77bcf86cd799439011';
@@ -190,4 +196,102 @@ test('S7: una ocurrencia retirada no se confirma ni se deshace', () => {
 
   assert.equal(planCompletion(retired, 'CONFIRM', NOW).kind, 'RETIRED');
   assert.equal(planCompletion(retired, 'UNDO', NOW).kind, 'RETIRED');
+});
+
+// ─── S9/HU-029: el instante del toque que viaja desde la cola offline ────────
+
+/**
+ * S9: la marca se escribe con el instante del toque, NO con el reloj del
+ * pedido. Es la segunda excepción declarada del repo, hermana de `activatedAt`
+ * del SOS: una confirmación hecha sin red conserva SU hora.
+ */
+test('S9: confirmar con instante del cliente escribe ESE instante, no el del reloj', () => {
+  /** El toque: 09:00 de Bogotá, cinco horas antes del reloj del pedido. */
+  const toque = new Date('2026-03-14T14:00:00.000Z');
+
+  const plan = planCompletion(approved('a1', TODAY), 'CONFIRM', NOW, toque);
+
+  assert.equal(plan.kind, 'CONFIRM');
+  assert.ok(plan.kind === 'CONFIRM');
+  assert.equal(plan.completedAt.getTime(), toque.getTime());
+  assert.notEqual(plan.completedAt.getTime(), NOW.getTime());
+});
+
+/**
+ * S9: la frontera de día se juzga con el DÍA DEL TOQUE, no con el de la
+ * sincronización. El caso que S9 existe para resolver: el adulto marcó el
+ * sábado 22:00, la cola sincronizó después de la medianoche. Con el reloj del
+ * pedido sería `DAY_CLOSED` y la confirmación hecha de buena fe se perdería.
+ */
+test('S9: la confirmación encolada que cruzó la medianoche sigue siendo del día', () => {
+  /** El toque: 22:00 del sábado 14 en Bogotá = `2026-03-15T03:00Z`. */
+  const toque = new Date('2026-03-15T03:00:00.000Z');
+  /** El reloj de la sincronización: 01:00 del domingo 15 en Bogotá. */
+  const sync = new Date('2026-03-15T06:00:00.000Z');
+
+  // Contra S1 (el plan sin instante): el día del reloj de sync ya es el 15 y
+  // la ocurrencia es del 14 — sería DAY_CLOSED.
+  assert.equal(planCompletion(approved('a1', TODAY), 'CONFIRM', sync).kind, 'DAY_CLOSED');
+  // Con el instante del toque, el día es el 14 de la ocurrencia: se escribe.
+  const plan = planCompletion(approved('a1', TODAY), 'CONFIRM', sync, toque);
+  assert.equal(plan.kind, 'CONFIRM');
+  assert.ok(plan.kind === 'CONFIRM');
+  assert.equal(plan.completedAt.getTime(), toque.getTime());
+});
+
+/**
+ * S9: el instante del toque no relaja la frontera — un toque fuera del día
+ * local de la ocurrencia sigue siendo `DAY_CLOSED`, aunque esté dentro de la
+ * ventana de 24 h. La ventana dice «plausible»; el día dice «de esta agenda».
+ */
+test('S9: un toque del día de ayer sobre la ocurrencia de hoy sigue cerrado', () => {
+  /** Ayer 22:00 Bogotá, dentro de la ventana de 24 h del reloj del pedido. */
+  const toqueDeAyer = new Date('2026-03-14T03:00:00.000Z');
+
+  const plan = planCompletion(approved('a1', TODAY), 'CONFIRM', NOW, toqueDeAyer);
+
+  assert.equal(plan.kind, 'DAY_CLOSED');
+});
+
+/** S9: el deshacer no define campos — un instante no lo honra y no cambia nada. */
+test('S9: el deshacer sigue juzgando el día con el reloj del pedido', () => {
+  const sync = new Date('2026-03-15T06:00:00.000Z');
+  const toque = new Date('2026-03-15T03:00:00.000Z');
+  const confirmada = approved('a1', TODAY, {
+    completedAt: new Date('2026-03-14T14:00:00.000Z'),
+  });
+
+  // Al deshacer, el «hoy» es el del reloj: la ocurrencia del 14 con reloj del
+  // 15 está cerrada, con o sin instante en el pedido.
+  assert.equal(planCompletion(confirmada, 'UNDO', sync, toque).kind, 'DAY_CLOSED');
+});
+
+/** S9: los bordes de la ventana son inclusivos, como en el SOS. */
+test('S9: la ventana admite 60 s de futuro y 24 h de pasado exactos', () => {
+  const bordeFuturo = new Date(NOW.getTime() + COMPLETED_AT_FUTURE_SKEW_SECONDS * 1000);
+  const bordePasado = new Date(NOW.getTime() - COMPLETED_AT_MAX_AGE_HOURS * 60 * 60 * 1000);
+
+  assert.equal(isWithinCompletionWindow(bordeFuturo, NOW), true);
+  assert.equal(isWithinCompletionWindow(bordePasado, NOW), true);
+  assert.equal(
+    isWithinCompletionWindow(new Date(bordeFuturo.getTime() + 1), NOW),
+    false,
+    'un milisegundo de más en el futuro no entra',
+  );
+  assert.equal(
+    isWithinCompletionWindow(new Date(bordePasado.getTime() - 1), NOW),
+    false,
+    'un milisegundo de más en el pasado no entra',
+  );
+});
+
+/** S9: la forma es la MISMA regla del SOS — instante ISO-8601 con zona. */
+test('S9: la forma exige instante ISO-8601 con zona', () => {
+  const mañana = new Date(NOW.getTime() - 60_000);
+  assert.equal(isValidCompletedAt(mañana.toISOString(), NOW), true);
+  // Hora de pared sin zona: no se puede resolver contra una zona que no viaja.
+  assert.equal(isValidCompletedAt('2026-03-14T09:00', NOW), false);
+  assert.equal(isValidCompletedAt('2026-03-14 09:00:00', NOW), false);
+  assert.equal(isValidCompletedAt(1234, NOW), false);
+  assert.equal(isValidCompletedAt(undefined, NOW), false);
 });

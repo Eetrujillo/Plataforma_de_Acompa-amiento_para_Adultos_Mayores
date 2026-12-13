@@ -74,6 +74,10 @@ async function clean(): Promise<void> {
 }
 
 after(async () => {
+  // El teardown consulta el mismo guard que el pin (convención de `activitySeries.mongo.test.ts`):
+  // sin una base `chk-` configurada el pin se saltea y no hay nada que borrar. Afirmar el borrado
+  // acá convertía un archivo salteado en un archivo rojo.
+  if (MONGO_URL === '' || !guardAcceptsUrl(MONGO_URL)) return;
   const dropped = await teardownTestDb(MONGO_URL, NETWORK_MONGO_URL);
   assert.equal(dropped, true, 'el teardown tenía que borrar su base derivada');
 });
