@@ -28,6 +28,8 @@ export interface PropsPanelFamiliar {
    * el navegador lo cablea cuando integra el puerto de la red de cuidadores.
    */
   estadoCuidador?: EstadoEspacioCuidador;
+  /** S12: limpia la bóveda del cuidador y vuelve al login (botón de cerrar sesión). */
+  alCerrarSesion(): void;
   /** RG-4: la ÚNICA salida del estado de error del espacio familiar. */
   alReintentar(): void;
   /** T6: la ÚNICA salida del error del espacio cuidador: SU reintento. */
@@ -84,6 +86,7 @@ export interface PropsPanelFamiliar {
 export function PantallaPanelFamiliar({
   estado,
   estadoCuidador,
+  alCerrarSesion,
   alReintentar,
   alReintentarCuidador,
   alRefrescarPerfil,
@@ -126,7 +129,7 @@ export function PantallaPanelFamiliar({
     alVerMiQr !== undefined || alEscanearQrFamiliar !== undefined || alVerRedVinculada !== undefined;
 
   return (
-    <View style={estilos.pantalla}>
+    <ScrollView contentContainerStyle={estilos.contenidoScroll}>
       <Text
         style={estilos.titulo}
         accessibilityRole="header"
@@ -136,6 +139,17 @@ export function PantallaPanelFamiliar({
       >
         Panel del familiar
       </Text>
+      <Pressable
+        style={[estilos.boton, estilos.botonSecundario]}
+        accessibilityRole="button"
+        accessibilityLabel="Cerrar sesión"
+        accessibilityHint="Cierra tu sesión y vuelve al login"
+        onPress={alCerrarSesion}
+      >
+        <Text style={estilos.textoTinta} allowFontScaling>
+          Cerrar sesión
+        </Text>
+      </Pressable>
 
       {redGlobalVisible ? (
         <View style={estilos.redGlobal}>
@@ -202,7 +216,7 @@ export function PantallaPanelFamiliar({
           ) : null}
 
           {estado.tipo === 'exito' && estado.seniors.length > 0 ? (
-            <ScrollView contentContainerStyle={estilos.lista}>
+            <View>
               {estado.seniors.map(perfil => (
                 <Tarjeta
                   key={perfil.id}
@@ -226,7 +240,7 @@ export function PantallaPanelFamiliar({
                   Crear perfil
                 </Text>
               </Pressable>
-            </ScrollView>
+            </View>
           ) : null}
         </View>
       ) : null}
@@ -264,7 +278,7 @@ export function PantallaPanelFamiliar({
             : null}
         </View>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -498,9 +512,11 @@ function TarjetaAsignada({
 
 const estilos = StyleSheet.create({
   pantalla: {
-    flex: 1,
     backgroundColor: colores.fondo,
+  },
+  contenidoScroll: {
     padding: espaciado.xxl,
+    paddingBottom: espaciado.xl,
   },
   titulo: {
     fontSize: tipografia.titulo,
@@ -561,7 +577,7 @@ const estilos = StyleSheet.create({
     color: colores.aviso,
   },
   lista: {
-    gap: toque.separacion,
+    gap: espaciado.md,
     paddingBottom: espaciado.xl,
   },
   tarjeta: {
@@ -569,7 +585,7 @@ const estilos = StyleSheet.create({
     borderRadius: radio.chico,
     borderWidth: 1,
     borderColor: colores.linea,
-    padding: espaciado.lg,
+    padding: espaciado.xl,
   },
   nombre: {
     fontSize: tipografia.cuerpo,
@@ -626,8 +642,8 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderColor: colores.linea,
     backgroundColor: colores.superficie,
-    paddingVertical: espaciado.sm,
-    paddingHorizontal: espaciado.lg,
+    paddingVertical: espaciado.md,
+    paddingHorizontal: espaciado.xl,
   },
   textoBoton: {
     fontSize: tipografia.cuerpo,

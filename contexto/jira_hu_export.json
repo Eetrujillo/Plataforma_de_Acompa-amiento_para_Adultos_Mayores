@@ -1,0 +1,1968 @@
+{
+ "expand": "schema,names",
+ "startAt": 0,
+ "maxResults": 100,
+ "total": 56,
+ "issues": [
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10003",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10003",
+   "key": "SCRUM-4",
+   "fields": {
+    "summary": "Subtarea 2.1",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10002",
+     "id": "10002",
+     "description": "Las subtareas realizan un seguimiento de los trabajos pequeños que forman parte de una tarea de mayor tamaño.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10316?size=medium",
+     "name": "Subtarea",
+     "subtask": true,
+     "avatarId": 10316,
+     "entityId": "f8bed3bc-6b1a-44ce-89a4-d0edaf666022",
+     "hierarchyLevel": -1
+    },
+    "description": "",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10033",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10033",
+   "key": "SCRUM-5",
+   "fields": {
+    "summary": "ÉPICA 1: Cuenta, vinculación y consentimiento",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10001",
+     "id": "10001",
+     "description": "Una colección de errores, historias y tareas relacionadas.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+     "name": "Epic",
+     "subtask": false,
+     "avatarId": 10307,
+     "entityId": "5bcb9a55-1902-40cd-8535-cfca3b7dfe42",
+     "hierarchyLevel": 1
+    },
+    "description": null,
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10034",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10034",
+   "key": "SCRUM-6",
+   "fields": {
+    "summary": "ÉPICA 2: Rutinas y actividades",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10001",
+     "id": "10001",
+     "description": "Una colección de errores, historias y tareas relacionadas.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+     "name": "Epic",
+     "subtask": false,
+     "avatarId": 10307,
+     "entityId": "5bcb9a55-1902-40cd-8535-cfca3b7dfe42",
+     "hierarchyLevel": 1
+    },
+    "description": null,
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10035",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10035",
+   "key": "SCRUM-7",
+   "fields": {
+    "summary": "ÉPICA 3: Alertas y botón SOS",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10001",
+     "id": "10001",
+     "description": "Una colección de errores, historias y tareas relacionadas.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+     "name": "Epic",
+     "subtask": false,
+     "avatarId": 10307,
+     "entityId": "5bcb9a55-1902-40cd-8535-cfca3b7dfe42",
+     "hierarchyLevel": 1
+    },
+    "description": null,
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10036",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10036",
+   "key": "SCRUM-8",
+   "fields": {
+    "summary": "ÉPICA 4: Ubicación",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10001",
+     "id": "10001",
+     "description": "Una colección de errores, historias y tareas relacionadas.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+     "name": "Epic",
+     "subtask": false,
+     "avatarId": 10307,
+     "entityId": "5bcb9a55-1902-40cd-8535-cfca3b7dfe42",
+     "hierarchyLevel": 1
+    },
+    "description": null,
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10037",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10037",
+   "key": "SCRUM-9",
+   "fields": {
+    "summary": "Trabajo técnico",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10001",
+     "id": "10001",
+     "description": "Una colección de errores, historias y tareas relacionadas.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+     "name": "Epic",
+     "subtask": false,
+     "avatarId": 10307,
+     "entityId": "5bcb9a55-1902-40cd-8535-cfca3b7dfe42",
+     "hierarchyLevel": 1
+    },
+    "description": null,
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10038",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10038",
+   "key": "SCRUM-10",
+   "fields": {
+    "summary": "HU-001 Registrarme como familiar",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar de un adulto mayor,\nquiero crear mi cuenta con mi correo y una contraseña,\npara administrar las actividades y alertas de mi familiar.\n\n_Criterios de aceptación_\n\n* Con un correo y una contraseña válidos, se crea mi cuenta y veo un mensaje de bienvenida.\n* Si el correo tiene un formato inválido, veo \"Escribe un correo válido\" y no se crea la cuenta.\n* Si el correo ya tiene una cuenta, veo \"Este correo ya tiene una cuenta\" con un enlace para iniciar sesión.\n* La contraseña debe tener mínimo 8 caracteres, con letras y números; si no los cumple, veo la regla explicada.\n* No puedo terminar el registro sin aceptar la política de privacidad y el tratamiento de datos.\n* Si se pierde la conexión al enviar el formulario, veo un mensaje de error y conservo lo que escribí.\n\n_Dependencias_\nNinguna\n\n_Reglas de negocio_\nUn correo solo puede tener una cuenta (sin distinguir mayúsculas). Se registra la fecha y la versión de la política aceptada.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10057",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10057",
+   "key": "SCRUM-29",
+   "fields": {
+    "summary": "HU-020 Ver el estado de las actividades del día",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar, quiero ver si cada actividad de hoy está pendiente, completada o vencida, para saber si mi adulto mayor está cumpliendo su rutina.\n\n_Criterios de aceptación_\n\n* Cada actividad aparece como Pendiente, Completada o Vencida.\n* Cuando el adulto mayor completa una actividad, veo el cambio en menos de 10 segundos sin recargar la página.\n* En las completadas veo la hora en que se marcaron.\n* Si no hay actividades hoy, veo un mensaje con un acceso para crear una.\n* Solo veo las actividades de mi adulto mayor.\n\n_Dependencias_\nHU-018\n\n_Reglas de negocio_\nUna actividad es \"Vencida\" si pasaron 30 minutos de su hora sin ser completada.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10002",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "En revisión",
+     "id": "10002",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/4",
+      "id": 4,
+      "key": "indeterminate",
+      "colorName": "yellow",
+      "name": "En curso"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10039",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10039",
+   "key": "SCRUM-11",
+   "fields": {
+    "summary": "HU-016 Recibir recordatorio de mis actividades",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor, quiero recibir un aviso con sonido a la hora de mis actividades, para no olvidar tomar mis medicinas ni hacer mi rutina.\n\n_Criterios de aceptación_\n\n* A la hora de la actividad, recibo un aviso con el título y el ícono, aunque la app esté cerrada.\n* Si no marqué la actividad como completada, recibo un segundo aviso 10 minutos después.\n* Si ya la marqué como completada, no recibo el aviso.\n* Los avisos suenan aunque no tenga internet.\n* Si cambian la hora de la actividad, el aviso se actualiza a la nueva hora.\n* Si tengo bloqueadas las notificaciones en el celular, la app me muestra un mensaje sencillo que explica cómo activarlas.\n\n_Dependencias_\nHU-012, HU-009\n\n_Reglas de negocio_\nDecisión pendiente: confirmar el segundo aviso a los 10 minutos.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10002",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "En revisión",
+     "id": "10002",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/4",
+      "id": 4,
+      "key": "indeterminate",
+      "colorName": "yellow",
+      "name": "En curso"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10056",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10056",
+   "key": "SCRUM-28",
+   "fields": {
+    "summary": "HU-019 Completar actividades sin internet",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor, quiero poder marcar mis actividades aunque no tenga internet, para no perder mi registro cuando mi conexión falla.\n\n_Criterios de aceptación_\n\n* Sin internet, puedo marcar la actividad y la veo como completada en mi lista.\n* Al recuperar la conexión, la confirmación llega a mi familiar en menos de 1 minuto.\n* Mi familiar ve la hora en que realmente toqué el botón, no la hora en que se envió.\n* Si el envío falla, la app lo intenta de nuevo sin que yo tenga que hacer nada.\n* Si la actividad quedó completada a tiempo, mi familiar no recibe un aviso de incumplimiento (HU-028), aunque la confirmación llegue tarde.\n\n_Dependencias_\nHU-018\n\n_Reglas de negocio_\nNinguna adicional.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10002",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "En revisión",
+     "id": "10002",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/4",
+      "id": 4,
+      "key": "indeterminate",
+      "colorName": "yellow",
+      "name": "En curso"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10054",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10054",
+   "key": "SCRUM-26",
+   "fields": {
+    "summary": "HU-017 Ver mis actividades del día",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor, quiero ver en una lista simple las actividades que me tocan hoy, para saber qué debo hacer y cuáles ya cumplí.\n\n_Criterios de aceptación_\n\n* Veo solo las actividades de hoy, ordenadas por hora.\n* Cada actividad muestra su ícono, título y hora, y se distingue si está pendiente o completada.\n* El texto tiene mínimo 20 sp y alto contraste.\n* Si no hay actividades hoy, veo el mensaje \"Hoy no tienes actividades\".\n* Si no tengo internet, veo la última lista guardada y un aviso discreto de que estoy sin conexión.\n\n_Dependencias_\nHU-009, HU-012\n\n_Reglas de negocio_\n\"Hoy\" se calcula con la zona horaria del celular.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10002",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "En revisión",
+     "id": "10002",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/4",
+      "id": 4,
+      "key": "indeterminate",
+      "colorName": "yellow",
+      "name": "En curso"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10055",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10055",
+   "key": "SCRUM-27",
+   "fields": {
+    "summary": "HU-018 Marcar una actividad como completada",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor, quiero tocar un botón grande en la actividad que ya hice, para que mi familia sepa que la cumplí.\n\n_Criterios de aceptación_\n\n* Al tocar el botón, la actividad cambia de inmediato a \"Completada\" con un cambio visual claro.\n* Si me equivoco, puedo tocar \"Deshacer\" durante los siguientes 10 segundos y la actividad vuelve a \"Pendiente\".\n* Si toco el botón dos veces seguidas, se cuenta una sola confirmación.\n* Se guarda la hora exacta en que toqué el botón.\n* El botón tiene un tamaño grande fácil de tocar (medida mínima definida por diseño).\n\n_Dependencias_\nHU-017\n\n_Reglas de negocio_\nDecisión pendiente: si se puede marcar una actividad antes de su hora.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10002",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "En revisión",
+     "id": "10002",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/4",
+      "id": 4,
+      "key": "indeterminate",
+      "colorName": "yellow",
+      "name": "En curso"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10040",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10040",
+   "key": "SCRUM-12",
+   "fields": {
+    "summary": "HU-002 Confirmar mi correo electrónico",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar recién registrado,\nquiero confirmar mi correo con un enlace,\npara demostrar que la cuenta es mía y poder recuperarla si olvido mi contraseña.\n\n_Criterios de aceptación_\n\n* Después de registrarme, recibo un correo con el enlace en menos de 5 minutos.\n* Al abrir el enlace, mi correo queda confirmado y veo un mensaje que lo indica.\n* Si el enlace venció (más de 24 horas) o ya fue usado, veo un mensaje y puedo pedir uno nuevo.\n* Puedo pedir un nuevo enlace máximo 3 veces por hora; al pasar ese límite veo cuánto debo esperar.\n* Mientras no confirme, veo un aviso visible en mi panel con la opción de reenviar el correo.\n\n_Dependencias_\nHU-001\n\n_Reglas de negocio_\nDecisión pendiente: si no confirmar el correo bloquea alguna función.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10041",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10041",
+   "key": "SCRUM-13",
+   "fields": {
+    "summary": "HU-003 Iniciar sesión",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar registrado,\nquiero iniciar sesión con mi correo y contraseña,\npara consultar el panel de mi adulto mayor.\n\n_Criterios de aceptación_\n\n* Con datos correctos, entro a mi panel.\n* Con datos incorrectos, veo \"Correo o contraseña incorrectos\" sin que se indique cuál falló.\n* Después de 5 intentos fallidos seguidos, no puedo iniciar sesión durante 15 minutos y veo el tiempo restante.\n* Si abro una página del panel sin haber iniciado sesión, me llevan a la pantalla de inicio de sesión.\n* Si mi sesión vence mientras uso el panel, me piden entrar de nuevo sin perder el formulario que estaba llenando.\n* Solo veo la información del adulto mayor vinculado a mi cuenta.\n\n_Dependencias_\nHU-001\n\n_Reglas de negocio_\nEl familiar entra por la plataforma web; el adulto mayor no usa esta pantalla (ver HU-007 y HU-009).",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10042",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10042",
+   "key": "SCRUM-14",
+   "fields": {
+    "summary": "HU-004 Recuperar mi contraseña",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar que olvidó su contraseña,\nquiero restablecerla desde mi correo,\npara recuperar el acceso a mi cuenta sin pedir ayuda a nadie.\n\n_Criterios de aceptación_\n\n* Al escribir mi correo, veo siempre el mismo mensaje (\"Si existe una cuenta, te enviamos un enlace\"), exista o no.\n* El enlace recibido me permite definir una contraseña nueva que cumpla las reglas de HU-001.\n* El enlace funciona una sola vez y vence a los 60 minutos; si está vencido o usado, veo un mensaje y puedo pedir otro.\n* Al cambiar la contraseña, se cierran mis sesiones anteriores.\n* Si la nueva contraseña no cumple las reglas, veo cuáles son y no se guarda el cambio.\n\n_Dependencias_\nHU-001\n\n_Reglas de negocio_\nNinguna adicional.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10043",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10043",
+   "key": "SCRUM-15",
+   "fields": {
+    "summary": "HU-005 Crear el perfil de mi adulto mayor",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar,\nquiero registrar el perfil de mi adulto mayor con su nombre, un PIN y su zona horaria,\npara poder asignarle actividades y conectar su app.\n\n_Criterios de aceptación_\n\n* Con nombre, PIN y zona horaria válidos, se crea el perfil y queda pendiente de vincular.\n* Si dejo el nombre o el PIN vacío, veo qué campo falta y no se crea el perfil.\n* El PIN debe tener exactamente 4 números; si no, veo el mensaje explicativo.\n* Si no elijo zona horaria, se usa la de Colombia (America/Bogotá) y la veo en pantalla.\n* Solo puedo ver y editar perfiles creados desde mi cuenta.\n\n_Dependencias_\nHU-003\n\n_Reglas de negocio_\nDecisión pendiente: para qué se usa el PIN (propuesta: proteger el cierre de sesión en la app del AM, HU-011). Decisión pendiente: cuántos adultos mayores puede tener un familiar.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10044",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10044",
+   "key": "SCRUM-16",
+   "fields": {
+    "summary": "HU-006 Generar un código de vinculación",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar,\nquiero generar un código (o QR) para mi adulto mayor,\npara que conecte su app con mi cuenta sin tener que crear una cuenta propia.\n\n_Criterios de aceptación_\n\n* Al generar el código, veo el código, el QR y la fecha y hora en que vence (24 horas después).\n* Si genero un código nuevo, el anterior deja de servir.\n* Un código ya usado no se puede volver a usar.\n* Si mi adulto mayor ya está vinculado, no se me ofrece generar un código.\n* Puedo copiar el código para enviarlo por otro medio.\n\n_Dependencias_\nHU-005\n\n_Reglas de negocio_\nEl código dura 24 horas y sirve una sola vez.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10045",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10045",
+   "key": "SCRUM-17",
+   "fields": {
+    "summary": "HU-007 Vincular mi app con el código",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor,\nquiero escribir o escanear el código que me dio mi familiar,\npara conectar mi app y ver mis actividades.\n\n_Criterios de aceptación_\n\n* Con un código válido y vigente, y habiendo aceptado el consentimiento (HU-008), mi app queda conectada y veo mis actividades.\n* Si el código está vencido o es incorrecto, veo un mensaje sencillo: \"Pídele a tu familiar un código nuevo\".\n* Después de 5 intentos fallidos, no puedo intentar de nuevo por 15 minutos y veo el aviso.\n* Si no tengo internet, veo un mensaje que explica que necesito conexión para vincular.\n* Puedo escanear el QR con la cámara; si no doy permiso a la cámara, puedo escribir el código.\n\n_Dependencias_\nHU-006, HU-008\n\n_Reglas de negocio_\nLos textos de esta pantalla usan letra grande (mínimo 20 sp) y alto contraste.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10046",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10046",
+   "key": "SCRUM-18",
+   "fields": {
+    "summary": "HU-008 Aceptar o rechazar el consentimiento",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor,\nquiero leer qué información se comparte con mi familiar y decidir si la acepto,\npara usar la app sabiendo qué datos míos se ven.\n\n_Criterios de aceptación_\n\n* Antes de terminar la vinculación, veo en lenguaje sencillo y letra grande qué se comparte: si cumplí mis actividades, mis alertas de ayuda y mi ubicación cuando pido ayuda.\n* Si no acepto, la vinculación no se completa y veo un mensaje que dice que no se compartirá nada.\n* Si acepto, queda registrado el día, la hora y la versión del texto que acepté.\n* Si el texto cambia en el futuro, se me pide aceptarlo de nuevo antes de seguir usando la app.\n* Puedo volver a leer el texto desde los ajustes de la app.\n\n_Dependencias_\nNinguna (se muestra durante HU-007)\n\n_Reglas de negocio_\nLos datos de salud y ubicación son datos sensibles (Ley 1581 de 2012, Colombia). El texto debe ser validado por un asesor jurídico antes de publicarse.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10047",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10047",
+   "key": "SCRUM-19",
+   "fields": {
+    "summary": "HU-009 Mantener mi sesión abierta en la app",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor con la app vinculada,\nquiero que la app me reconozca cada vez que la abro,\npara no tener que recordar ni escribir claves.\n\n_Criterios de aceptación_\n\n* Si abro la app días o semanas después de vincularla, entro directo a mis actividades.\n* Si mi familiar me desvinculó, veo un mensaje sencillo y la app me lleva a la pantalla para vincular de nuevo.\n* Si no tengo internet, entro igual y veo mi última rutina guardada.\n* Si me desvincularon mientras no tenía internet, al recuperar conexión veo el aviso.\n\n_Dependencias_\nHU-007\n\n_Reglas de negocio_\nEl adulto mayor nunca debe escribir correo ni contraseña.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10048",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10048",
+   "key": "SCRUM-20",
+   "fields": {
+    "summary": "HU-010 Desvincular a mi adulto mayor",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar,\nquiero desconectar la app de mi adulto mayor de mi cuenta,\npara dejar de compartir información si cambia el celular o ya no corresponde.\n\n_Criterios de aceptación_\n\n* Antes de desvincular, veo un mensaje que explica qué pasará y debo confirmar.\n* Al confirmar, la app del adulto mayor deja de mostrar actividades y le aparece un aviso.\n* Después de desvincular, ya no recibo alertas ni datos de esa app.\n* Puedo generar un nuevo código para vincular otro celular (HU-006).\n* Solo el familiar dueño de la cuenta puede desvincular.\n\n_Dependencias_\nHU-007\n\n_Reglas de negocio_\nDecisión pendiente: qué pasa con el historial de actividades del adulto mayor tras desvincular.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10049",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10049",
+   "key": "SCRUM-21",
+   "fields": {
+    "summary": "HU-011 Cerrar sesión con mi PIN",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor,\nquiero que la app me pida mi PIN para cerrar sesión,\npara no salirme por accidente y quedar sin recibir mis recordatorios.\n\n_Criterios de aceptación_\n\n* Con el PIN correcto, mi sesión se cierra.\n* Con un PIN incorrecto, veo \"PIN incorrecto\" y sigo dentro de la app.\n* Después de 5 PIN incorrectos seguidos, debo esperar 5 minutos para intentar de nuevo.\n* Puedo cancelar en cualquier momento y volver a mis actividades.\n\n_Dependencias_\nHU-005, HU-007\n\n_Reglas de negocio_\nDecisión pendiente: confirmar que este es el uso del PIN. Si no se confirma, esta historia se elimina.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10050",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10050",
+   "key": "SCRUM-22",
+   "fields": {
+    "summary": "HU-012 Crear una actividad",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar,\nquiero crear una actividad con título, fecha, hora e ícono,\npara que mi adulto mayor sepa qué debe hacer y a qué hora.\n\n_Criterios de aceptación_\n\n* Con todos los datos completos, la actividad se guarda y aparece en la app del adulto mayor en menos de 1 minuto (si tiene internet).\n* Si dejo el título, la fecha, la hora o el ícono vacío, veo qué campo falta y no se guarda.\n* El título puede tener hasta 60 caracteres; al pasar el límite veo el aviso.\n* Si elijo una fecha y hora que ya pasaron, veo un aviso y debo confirmar o corregir.\n* La hora se entiende en la zona horaria del adulto mayor y la veo indicada en el formulario.\n* Solo puedo crear actividades para mi adulto mayor.\n\n_Dependencias_\nHU-005\n\n_Reglas de negocio_\nLos íconos corresponden a categorías (por ejemplo medicina, comida, ejercicio, cita); la lista final la define diseño.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10051",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10051",
+   "key": "SCRUM-23",
+   "fields": {
+    "summary": "HU-013 Repetir una actividad",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar,\nquiero que una actividad se repita todos los días o en los días que elija,\npara no tener que crearla de nuevo cada día.\n\n_Criterios de aceptación_\n\n* Puedo elegir \"una sola vez\", \"todos los días\" o \"días de la semana\" al crear la actividad.\n* Si elijo días de la semana, debo marcar al menos uno; si no, veo el mensaje explicativo.\n* Una actividad repetida aparece automáticamente cada día que corresponde en la app del adulto mayor.\n* En el panel veo un texto que resume la repetición (por ejemplo \"Lunes, miércoles y viernes\").\n\n_Dependencias_\nHU-012\n\n_Reglas de negocio_\nDecisión pendiente: confirmar las opciones de repetición y si se necesita una fecha de finalización.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10052",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10052",
+   "key": "SCRUM-24",
+   "fields": {
+    "summary": "HU-014 Editar una actividad",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar,\nquiero cambiar los datos de una actividad,\npara mantener la rutina de mi adulto mayor al día cuando algo cambia.\n\n_Criterios de aceptación_\n\n* Al guardar los cambios, la actividad se actualiza desde hoy en adelante.\n* Los días anteriores conservan los datos con los que se cumplieron.\n* Si la actividad de hoy ya fue completada, sigue marcada como completada.\n* Si cambio la hora, el adulto mayor ve la nueva hora en menos de 1 minuto (con internet).\n* Se aplican las mismas validaciones de HU-012.\n\n_Dependencias_\nHU-012\n\n_Reglas de negocio_\nNinguna adicional.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10053",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10053",
+   "key": "SCRUM-25",
+   "fields": {
+    "summary": "HU-015 Eliminar una actividad",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar,\nquiero borrar una actividad que ya no aplica,\npara que mi adulto mayor no reciba recordatorios innecesarios.\n\n_Criterios de aceptación_\n\n* Antes de borrar, se me pide confirmar.\n* Al confirmar, la actividad deja de aparecer y de generar recordatorios desde hoy.\n* El historial de los días anteriores se conserva.\n* Si no hay internet en el celular del adulto mayor, la actividad desaparece al reconectarse.\n* No se genera aviso de incumplimiento (HU-028) por una actividad eliminada.\n\n_Dependencias_\nHU-012\n\n_Reglas de negocio_\nNinguna adicional.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10058",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10058",
+   "key": "SCRUM-30",
+   "fields": {
+    "summary": "HU-021 Ver el avance del día",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar, quiero ver cuántas actividades de hoy se han cumplido, para entender de un vistazo cómo va el día de mi adulto mayor.\n\n_Criterios de aceptación_\n\n* Veo el avance como texto y barra (por ejemplo \"3 de 5\").\n* El avance se actualiza cuando el adulto mayor completa una actividad, en menos de 10 segundos.\n* Las actividades vencidas cuentan como no completadas.\n* Si no hay actividades hoy, veo \"Sin actividades hoy\" y no un 0 %.\n\n_Dependencias_\nHU-020\n\n_Reglas de negocio_\nAvance = actividades completadas ÷ actividades del día.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10059",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10059",
+   "key": "SCRUM-31",
+   "fields": {
+    "summary": "HU-022 Consultar el historial de cumplimiento",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar, quiero ver el cumplimiento de la semana y del mes, para detectar si mi adulto mayor está dejando de cumplir su rutina.\n\n_Criterios de aceptación_\n\n* Puedo elegir vista semanal o mensual y ver el porcentaje de cumplimiento de cada día.\n* Al seleccionar un día, veo qué actividades se cumplieron, cuáles no y a qué hora.\n* Si no hay datos en el periodo, veo un mensaje informativo.\n\n_Dependencias_\nHU-020\n\n_Reglas de negocio_\nFase 2.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10060",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10060",
+   "key": "SCRUM-32",
+   "fields": {
+    "summary": "HU-023 Pedir ayuda con el botón SOS",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor, quiero un botón de ayuda siempre visible, para avisar a mi familia rápidamente si tengo una emergencia.\n\n_Criterios de aceptación_\n\n* El botón rojo \"SOS\" se ve en mi pantalla principal en todo momento.\n* Al tocarlo, aparece una cuenta regresiva de 5 segundos con un botón grande \"Cancelar\".\n* Si no cancelo, al terminar la cuenta se envía la alerta y veo \"Alerta enviada. Tu familia fue avisada\".\n* Si toco \"Cancelar\", no se envía nada y vuelvo a mi pantalla.\n* Si cierro la app durante la cuenta regresiva, no se envía la alerta.\n\n_Dependencias_\nHU-009\n\n_Reglas de negocio_\nLa cuenta regresiva dura 5 segundos.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10061",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10061",
+   "key": "SCRUM-33",
+   "fields": {
+    "summary": "HU-024 Enviar el SOS aunque tenga mala conexión",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor, quiero que mi alerta de ayuda se envíe apenas tenga conexión, para que mi familia se entere aunque mi señal falle en ese momento.\n\n_Criterios de aceptación_\n\n* Si no hay internet al terminar la cuenta regresiva, veo \"No se pudo enviar. Lo intentaremos de nuevo\".\n* La app reintenta el envío cada 15 segundos hasta lograrlo.\n* Cuando se envía, veo el mensaje \"Alerta enviada\".\n* Mi familiar ve la hora en que presioné el botón, no la hora en que llegó.\n* Si cierro la app antes de que se envíe, la alerta pendiente se envía al volver a abrirla.\n\n_Dependencias_\nHU-023\n\n_Reglas de negocio_\nIntervalo de reintento propuesto: 15 segundos (por confirmar).",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10062",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10062",
+   "key": "SCRUM-34",
+   "fields": {
+    "summary": "HU-025 Activar las notificaciones en mi navegador",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar, quiero autorizar las notificaciones de mi navegador, para enterarme de un SOS aunque no esté mirando la plataforma.\n\n_Criterios de aceptación_\n\n* La primera vez que entro, veo una explicación clara de por qué son importantes y un botón para activarlas.\n* Si las activo, recibo una notificación de prueba que confirma que funcionan.\n* Si las rechazo, veo un aviso permanente en mi panel que explica el riesgo y cómo activarlas.\n* Si mi navegador no las permite, veo un mensaje que lo indica.\n\n_Dependencias_\nHU-003\n\n_Reglas de negocio_\nPor ahora las notificaciones del navegador son el único canal de aviso. Riesgo: si el navegador está cerrado o sin permiso, el familiar puede no enterarse. Se recomienda agregar correo o SMS como respaldo cuanto antes.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10063",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10063",
+   "key": "SCRUM-35",
+   "fields": {
+    "summary": "HU-026 Recibir una alerta de SOS",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar, quiero recibir un aviso inmediato cuando mi adulto mayor pida ayuda, para reaccionar lo más rápido posible.\n\n_Criterios de aceptación_\n\n* Veo una alerta destacada, visual y con sonido, en menos de 10 segundos desde que el SOS llega.\n* La alerta muestra el nombre de mi adulto mayor y la hora en que pidió ayuda.\n* La alerta permanece visible hasta que se marque como atendida (HU-027).\n* Si estuve sin conexión, al volver veo las alertas que no había visto.\n* Solo recibo alertas de mi adulto mayor.\n\n_Dependencias_\nHU-023, HU-025\n\n_Reglas de negocio_\nNinguna adicional.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10064",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10064",
+   "key": "SCRUM-36",
+   "fields": {
+    "summary": "HU-027 Marcar una alerta como atendida",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar, quiero indicar que ya atendí una alerta, para dejar constancia de que alguien se ocupó y no seguir viéndola como pendiente.\n\n_Criterios de aceptación_\n\n* Al tocar \"Atendida\", la alerta queda registrada con mi nombre y la hora.\n* Al abrir una alerta atendida, veo quién la atendió y cuándo.\n* Mientras esté sin atender, la alerta sigue destacada en mi panel.\n* No puedo marcar como atendida una alerta de otro adulto mayor.\n\n_Dependencias_\nHU-026\n\n_Reglas de negocio_\nNinguna adicional.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10065",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10065",
+   "key": "SCRUM-37",
+   "fields": {
+    "summary": "HU-028 Recibir aviso de una actividad no cumplida",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar, quiero que la plataforma me avise si mi adulto mayor no cumplió una actividad, para llamarlo o intervenir a tiempo sin estar revisando el panel.\n\n_Criterios de aceptación_\n\n* Si pasan 30 minutos desde la hora de la actividad sin que se marque como completada, recibo un aviso con el título y la hora de esa actividad.\n* Recibo un solo aviso por actividad, aunque siga sin cumplirse.\n* Si la actividad fue completada a tiempo (incluso sin internet y sincronizada después), no recibo aviso; si ya se envió, se anula.\n* Si la actividad fue eliminada, no recibo aviso.\n* El aviso se ve en mi panel y como notificación del navegador, si la tengo activada.\n\n_Dependencias_\nHU-018, HU-019, HU-025\n\n_Reglas de negocio_\nLos 30 minutos son el valor inicial; decisión pendiente si el familiar podrá cambiarlo.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10066",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10066",
+   "key": "SCRUM-38",
+   "fields": {
+    "summary": "HU-029 Compartir mi ubicación al pedir ayuda",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor, quiero que mi ubicación se envíe junto con mi alerta de ayuda, para que mi familia sepa dónde estoy cuando más lo necesito.\n\n_Criterios de aceptación_\n\n* La app me pide permiso de ubicación solo mientras la uso, con un texto sencillo que explica para qué.\n* Si di permiso, mi ubicación actual se adjunta a la alerta de SOS.\n* Si no di permiso o no se puede obtener la ubicación, la alerta se envía igual, sin ubicación.\n* Si obtener la ubicación tarda más de 5 segundos, la alerta se envía sin esperarla.\n* Mi ubicación se toma únicamente al pedir ayuda, no en otros momentos.\n\n_Dependencias_\nHU-023, HU-008\n\n_Reglas de negocio_\nEn esta versión la ubicación solo se comparte al enviar un SOS.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10067",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10067",
+   "key": "SCRUM-39",
+   "fields": {
+    "summary": "HU-030 Ver en un mapa dónde está mi adulto mayor al pedir ayuda",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar, quiero ver en un mapa la ubicación desde donde mi adulto mayor pidió ayuda, para llegar hasta él o indicar a alguien cercano dónde ir.\n\n_Criterios de aceptación_\n\n* Si la alerta incluye ubicación, al abrirla veo un mapa con el punto marcado y la hora en que se tomó.\n* Si la alerta no incluye ubicación, veo el mensaje \"Ubicación no disponible\".\n* Si el mapa no carga, veo un mensaje de error y puedo reintentar.\n* Solo puedo ver ubicaciones de mi adulto mayor.\n\n_Dependencias_\nHU-026, HU-029\n\n_Reglas de negocio_\nNinguna adicional.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10068",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10068",
+   "key": "SCRUM-40",
+   "fields": {
+    "summary": "HU-031 Compartir mi ubicación de forma periódica",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor, quiero que mi ubicación se comparta automáticamente cada cierto tiempo, para que mi familia esté tranquila sabiendo que estoy bien.\n\n_Criterios de aceptación_\n\n* Con el modo privacidad apagado, mi ubicación se envía cada 10 minutos, aunque la app esté cerrada.\n* Sin internet, la ubicación se guarda y se envía al reconectarme.\n* Si retiro el permiso de ubicación, la app me pide reactivarlo y mi familiar ve \"Ubicación no disponible\".\n* Solo se comparte si acepté el consentimiento (HU-008).\n\n_Dependencias_\nHU-008, TEC-15\n\n_Reglas de negocio_\nDecisión pendiente: por cuánto tiempo se conserva el historial de ubicaciones.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10069",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10069",
+   "key": "SCRUM-41",
+   "fields": {
+    "summary": "HU-032 Ver la ubicación de mi adulto mayor en un mapa",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar, quiero ver en un mapa dónde está mi adulto mayor, para saber que está en un lugar habitual y seguro.\n\n_Criterios de aceptación_\n\n* Al abrir el mapa, veo su última ubicación con el tiempo transcurrido (por ejemplo \"hace 5 min\").\n* Si aún no hay ubicaciones, veo un mensaje que lo explica.\n* Si el mapa no carga, veo un mensaje de error y puedo reintentar.\n\n_Dependencias_\nHU-031\n\n_Reglas de negocio_\nNinguna adicional.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10070",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10070",
+   "key": "SCRUM-42",
+   "fields": {
+    "summary": "HU-033 Pausar el uso de mi ubicación",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo adulto mayor, quiero apagar temporalmente el envío de mi ubicación, para tener privacidad cuando lo necesite.\n\n_Criterios de aceptación_\n\n* Hay un interruptor visible en la app para pausar y reanudar.\n* Al pausar, la app deja de enviar mi ubicación de inmediato.\n* Mi familiar ve el aviso \"Ubicación pausada desde las [hora]\" junto a la última ubicación conocida.\n* Al reanudar, se vuelve a compartir mi ubicación.\n* Si pido ayuda con el SOS mientras está pausada, se envía mi ubicación en ese momento.\n\n_Dependencias_\nHU-031\n\n_Reglas de negocio_\nDecisión pendiente: confirmar que el SOS envía ubicación aun con el modo privacidad activo.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10071",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10071",
+   "key": "SCRUM-43",
+   "fields": {
+    "summary": "HU-034 Ver la última ubicación conocida",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10004",
+     "id": "10004",
+     "description": "Las historias realizan un seguimiento de las funciones o funcionalidades expresadas como metas del usuario.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+     "name": "Historia",
+     "subtask": false,
+     "avatarId": 10315,
+     "entityId": "920f4b65-c21b-4b4c-b8af-a0c57be03d7a",
+     "hierarchyLevel": 0
+    },
+    "description": "_Historia_\nComo familiar, quiero saber cuál fue la última ubicación de mi adulto mayor cuando su celular no tiene conexión, para tener una referencia de dónde buscarlo.\n\n_Criterios de aceptación_\n\n* Veo la última ubicación con su fecha y hora.\n* Si hace más de 1 hora que no llega una ubicación, veo un aviso de que la información puede estar desactualizada.\n* Veo la diferencia entre \"sin conexión\" y \"ubicación pausada por el usuario\".\n* Si nunca se ha recibido una ubicación, veo un mensaje que lo indica.\n\n_Dependencias_\nHU-031\n\n_Reglas de negocio_\nNinguna adicional.",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10072",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10072",
+   "key": "SCRUM-44",
+   "fields": {
+    "summary": "TEC-01 Guardar contraseñas y PIN de forma cifrada",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-001, HU-005",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10073",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10073",
+   "key": "SCRUM-45",
+   "fields": {
+    "summary": "TEC-02 Manejo de sesiones seguras y renovación automática",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-003, HU-009",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10074",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10074",
+   "key": "SCRUM-46",
+   "fields": {
+    "summary": "TEC-03 Códigos de vinculación aleatorios, de un solo uso y con vencimiento",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-006, HU-007",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10075",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10075",
+   "key": "SCRUM-47",
+   "fields": {
+    "summary": "TEC-04 Límite de intentos y bloqueo temporal",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-003, HU-007, HU-011",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10076",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10076",
+   "key": "SCRUM-48",
+   "fields": {
+    "summary": "TEC-05 Envío de correos (confirmación y recuperación)",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-002, HU-004",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10077",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10077",
+   "key": "SCRUM-49",
+   "fields": {
+    "summary": "TEC-06 Guardar fecha y hora con zona horaria",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-012",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10078",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10078",
+   "key": "SCRUM-50",
+   "fields": {
+    "summary": "TEC-07 Generar las actividades repetidas de cada día",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-013",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10079",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10079",
+   "key": "SCRUM-51",
+   "fields": {
+    "summary": "TEC-08 Recordatorios programados en el celular (funcionan sin internet)",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-016",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10080",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10080",
+   "key": "SCRUM-52",
+   "fields": {
+    "summary": "TEC-09 Almacenamiento local y cola de sincronización",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-017, HU-019, HU-024",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10081",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10081",
+   "key": "SCRUM-53",
+   "fields": {
+    "summary": "TEC-10 Actualización en vivo del panel (menos de 10 s)",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-020, HU-021, HU-026",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10082",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10082",
+   "key": "SCRUM-54",
+   "fields": {
+    "summary": "TEC-11 Proceso programado que revisa incumplimientos sin duplicar avisos",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-028",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10083",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10083",
+   "key": "SCRUM-55",
+   "fields": {
+    "summary": "TEC-12 Integración con el servicio de mapas",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-030, HU-032",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10084",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10084",
+   "key": "SCRUM-56",
+   "fields": {
+    "summary": "TEC-13 Notificaciones del navegador",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-025, HU-026",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10085",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10085",
+   "key": "SCRUM-57",
+   "fields": {
+    "summary": "TEC-14 Índice de base de datos para consultar la última ubicación",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-034",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10086",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10086",
+   "key": "SCRUM-58",
+   "fields": {
+    "summary": "TEC-15 Investigación: ubicación en segundo plano en Android e iOS (batería, permisos, límites)",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-031",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  },
+  {
+   "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+   "id": "10087",
+   "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/agile/1.0/issue/10087",
+   "key": "SCRUM-59",
+   "fields": {
+    "summary": "TEC-16 Registro del consentimiento con fecha, hora y versión",
+    "issuetype": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/issuetype/10003",
+     "id": "10003",
+     "description": "Las tareas realizan un seguimiento de los trabajos pequeños e independientes.",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+     "name": "Tarea",
+     "subtask": false,
+     "avatarId": 10318,
+     "entityId": "e52645b9-98ba-4121-84e4-e9b0aad827ba",
+     "hierarchyLevel": 0
+    },
+    "description": "Tarea técnica que apoya a: HU-008",
+    "status": {
+     "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/status/10000",
+     "description": "",
+     "iconUrl": "https://unimayor-team-qv3i018t.atlassian.net/images/icons/statuses/generic.png",
+     "name": "Por hacer",
+     "id": "10000",
+     "statusCategory": {
+      "self": "https://unimayor-team-qv3i018t.atlassian.net/rest/api/2/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "Por hacer"
+     }
+    }
+   }
+  }
+ ]
+}
