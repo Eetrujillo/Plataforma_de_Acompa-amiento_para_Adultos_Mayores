@@ -195,6 +195,13 @@ export interface ActivityCompletionWrite {
    * confirmar y el `updatedAt` en las dos direcciones.
    */
   readonly now: Date;
+  /**
+   * S9/HU-029: el instante del toque que el cliente mandó, ya validado por el
+   * caso de uso (forma ISO-8601 con zona + ventana). Sólo llega en `CONFIRM`
+   * y sólo entonces: la marca se escribe con SU hora y `updatedAt` sigue con
+   * el reloj del servidor. Ausente ⇒ el comportamiento de HU-019 intacto.
+   */
+  readonly completedAt?: Date;
 }
 
 /** HU-015: lo que el plan del dominio se convierte antes de tocar la colección. */

@@ -383,8 +383,9 @@ export class InMemoryActivityRepository implements ActivityRepositoryPort {
     if (write.direction === 'CONFIRM') {
       const confirmed: ActivityRecord = {
         ...current,
-        completedAt: write.now,
-        // Mismo criterio que el retiro: el sello lo fija el reloj del caso de uso.
+        // S9: con instante del toque, la marca es ESE instante; sin él, el
+        // reloj del caso de uso, como siempre. El sello sigue siendo `now`.
+        completedAt: write.completedAt ?? write.now,
         updatedAt: write.now,
       };
       this.activities[index] = confirmed;

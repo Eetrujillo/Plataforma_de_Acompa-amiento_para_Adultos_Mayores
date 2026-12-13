@@ -34,7 +34,7 @@ import {
   ACTIVITY_NOT_APPROVED_MESSAGE,
   ACTIVITY_NOT_FOUND_MESSAGE,
   ACTIVITY_DAY_CLOSED_MESSAGE,
-  INVALID_BODY_MESSAGE,
+  INVALID_COMPLETED_AT_MESSAGE,
   NOT_TRUSTED_CAREGIVER_COMPLETION_MESSAGE,
 } from '../src/modules/activities/application/activityMessages.ts';
 import { resolveScheduledAt } from '../src/modules/activities/domain/activity.ts';
@@ -355,9 +355,9 @@ test('S7: inexistente, mal formada, de otro perfil y retirada dan el MISMO 404',
   });
 });
 
-// ─── S1: la marca no la elige el cliente ───────────────────────────────────
+// ─── S9: la marca del cuerpo se valida — forma y ventana, un solo código ────
 
-test('S1: un completedAt en el cuerpo se rechaza y no se escribe', async () => {
+test('S9: un completedAt fuera de la ventana se rechaza y no se escribe', async () => {
   const harness = makeHarness();
   await withServer(harness, async (base) => {
     const dueña = await seedCaregiver(harness, base, 'duena@example.com');
@@ -374,8 +374,8 @@ test('S1: un completedAt en el cuerpo se rechaza y no se escribe', async () => {
 
     assert.equal(refused.status, 400, `cuerpo: ${refused.text}`);
     const envelope = errorEnvelope(refused.json);
-    assert.equal(envelope.code, 'INVALID_BODY');
-    assert.equal(envelope.message, INVALID_BODY_MESSAGE);
+    assert.equal(envelope.code, 'INVALID_COMPLETED_AT');
+    assert.equal(envelope.message, INVALID_COMPLETED_AT_MESSAGE);
     assert.deepEqual(envelope.details, { field: 'completedAt' });
     assert.equal('completedAt' in persisted(harness, activityId), false);
     assert.equal(harness.activityRepo.completionCalls, 0);
@@ -648,5 +648,158 @@ test('S8: sin sesión las dos rutas responden 401', async () => {
     assert.equal(confirmed.status, 401, `cuerpo: ${confirmed.text}`);
     assert.equal(undone.status, 401, `cuerpo: ${undone.text}`);
     assert.equal(harness.activityRepo.completionCalls, 0);
+  });
+});
+
+// ─── S9/HU-029: el instante del toque que viaja desde la cola offline ────────
+
+/**
+ * S9: la confirmación offline manda su hora y el servidor la escribe. Es la
+ * segunda excepción declarada del repo (hermana de `activatedAt` del SOS): el
+ * cuerpo `PUT` acepta `{ completedAt }` y la marca es ESE instante, no el del
+ * reloj. `updatedAt` sigue sellando el reloj del servidor — cuándo llegó la
+ * evidencia es historia del servidor, no del cliente.
+ */
+test('S9: confirmar con completedAt del toque escribe el instante del toque', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'duena@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+    const activityId = seedActivity(harness, { seniorId, createdBy: dueña.userId });
+
+    /** El toque: 06:00 de Bogotá, una hora antes del reloj del arnés. */
+    const toque = '2026-03-14T11:00:00.000Z';
+    harness.clock.now = NOW;
+    const confirmed = await put(
+      base,
+      completionPath(seniorId, activityId),
+      { completedAt: toque },
+      auth(dueña.token),
+    );
+
+    assert.equal(confirmed.status, 200, `cuerpo: ${confirmed.text}`);
+    const body = confirmed.json as ActivityBody;
+    assert.equal(body.activity['completedAt'], toque);
+    // El sello sigue siendo del servidor.
+    assert.equal(body.activity['updatedAt'], NOW.toISOString());
+    const guardada = persisted(harness, activityId);
+    assert.equal(guardada.completedAt?.getTime(), Date.parse(toque));
+    assert.equal(guardada.updatedAt.getTime(), NOW.getTime());
+  });
+});
+
+/**
+ * S9: la confirmación encolada que cruzó la medianoche no es un día cerrado.
+ * El toque (22:00 del sábado 14) pertenece al día local de la ocurrencia; la
+ * sincronización (23:00 del sábado 14 Bogotá = domingo 15 en el reloj)
+ * habría rechazado con `DAY_CLOSED` si el servidor juzgara con su reloj.
+ */
+test('S9: la confirmación encolada que cruzó la medianoche se confirma con su hora', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'duena@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+    const activityId = seedActivity(harness, { seniorId, createdBy: dueña.userId });
+
+    const toque = '2026-03-15T03:00:00.000Z'; // 22:00 del sábado 14 en Bogotá
+    harness.clock.now = new Date('2026-03-15T06:00:00.000Z'); // 01:00 del domingo 15
+    const confirmed = await put(
+      base,
+      completionPath(seniorId, activityId),
+      { completedAt: toque },
+      auth(dueña.token),
+    );
+
+    assert.equal(confirmed.status, 200, `cuerpo: ${confirmed.text}`);
+    const body = confirmed.json as ActivityBody;
+    assert.equal(body.activity['completedAt'], toque);
+  });
+});
+
+/** S9: la forma se juzga ANTES de la autoridad — un id ajeno ni siquiera se consulta. */
+test('S9: un completedAt sin forma de instante es 400 incluso sobre un perfil ajeno', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'duena@example.com');
+
+    harness.clock.now = NOW;
+    const ajeno = await put(
+      base,
+      completionPath('507f1f77bcf86cd799439099', '507f1f77bcf86cd799439098'),
+      { completedAt: '2026-03-14T09:00' }, // hora de pared sin zona: forma rota
+      auth(dueña.token),
+    );
+
+    assert.equal(ajeno.status, 400, `cuerpo: ${ajeno.text}`);
+    const sobre = errorEnvelope(ajeno.json);
+    assert.equal(sobre.code, 'INVALID_COMPLETED_AT');
+    assert.equal(sobre.message, INVALID_COMPLETED_AT_MESSAGE);
+    assert.deepEqual((sobre.details as Record<string, unknown>)['field'], 'completedAt');
+  });
+});
+
+/** S9: la ventana — un solo código para forma y ventana, como en el SOS. */
+test('S9: un completedAt fuera de la ventana es 400 INVALID_COMPLETED_AT', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'duena@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+    const activityId = seedActivity(harness, { seniorId, createdBy: dueña.userId });
+
+    harness.clock.now = NOW;
+    // Más de 60 s en el futuro.
+    const futuro = await put(
+      base,
+      completionPath(seniorId, activityId),
+      { completedAt: new Date(NOW.getTime() + 61_000).toISOString() },
+      auth(dueña.token),
+    );
+    assert.equal(futuro.status, 400, `cuerpo: ${futuro.text}`);
+    assert.equal(errorEnvelope(futuro.json).code, 'INVALID_COMPLETED_AT');
+
+    // Más de 24 horas en el pasado — y el día del toque tampoco es el de la
+    // ocurrencia: la ventana manda el mismo código.
+    const viejo = await put(
+      base,
+      completionPath(seniorId, activityId),
+      { completedAt: new Date(NOW.getTime() - 25 * 60 * 60 * 1000).toISOString() },
+      auth(dueña.token),
+    );
+    assert.equal(viejo.status, 400, `cuerpo: ${viejo.text}`);
+    const sobre = errorEnvelope(viejo.json);
+    assert.equal(sobre.code, 'INVALID_COMPLETED_AT');
+    assert.deepEqual((sobre.details as Record<string, unknown>)['field'], 'completedAt');
+
+    // Nada se escribió en ninguno de los dos rechazos.
+    const guardada = persisted(harness, activityId);
+    assert.equal(guardada.completedAt, undefined);
+  });
+});
+
+/**
+ * S8/S9: el campo que la ruta no define sigue rechazándose — la excepción es
+ * SÓLO `completedAt`; `status` viajando sigue siendo `400 INVALID_BODY`.
+ */
+test('S9: un campo distinto de completedAt sigue siendo 400 INVALID_BODY', async () => {
+  const harness = makeHarness();
+  await withServer(harness, async (base) => {
+    const dueña = await seedCaregiver(harness, base, 'duena@example.com');
+    const seniorId = await createSenior(base, dueña.token);
+    const activityId = seedActivity(harness, { seniorId, createdBy: dueña.userId });
+
+    harness.clock.now = NOW;
+    const rechazado = await put(
+      base,
+      completionPath(seniorId, activityId),
+      { status: 'APPROVED', completedAt: '2026-03-14T14:00:00.000Z' },
+      auth(dueña.token),
+    );
+
+    assert.equal(rechazado.status, 400, `cuerpo: ${rechazado.text}`);
+    const sobre = errorEnvelope(rechazado.json);
+    assert.equal(sobre.code, 'INVALID_BODY');
+    assert.deepEqual((sobre.details as Record<string, unknown>)['field'], 'status');
+    const guardada = persisted(harness, activityId);
+    assert.equal(guardada.completedAt, undefined);
   });
 });
