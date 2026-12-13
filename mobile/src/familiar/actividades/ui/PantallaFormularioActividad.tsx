@@ -166,10 +166,12 @@ export function PantallaFormularioActividad({
   const abrirSelectorHora = async (): Promise<void> => {
     if (Platform.OS !== 'android') return;
     try {
-      const [horaBruta, minutoBruto] = formulario.hora.split(':').map(Number);
+      const horaBase = formulario.hora ? formulario.hora.split(':').map(Number) : [12, 0];
+      const horaBruta = horaBase[0] ?? 12;
+      const minutoBruto = horaBase[1] ?? 0;
       const resultado = await TimePickerAndroid.open({
-        hour: horaBruta ?? 12,
-        minute: minutoBruto ?? 0,
+        hour: horaBruta,
+        minute: minutoBruto,
         is24Hour: true,
       });
       if (resultado.action !== TimePickerAndroid.dismissedAction) {
@@ -395,7 +397,7 @@ export function PantallaFormularioActividad({
 const estilos = StyleSheet.create({
   pantalla: {
     backgroundColor: colores.fondo,
-    padding: espaciado.lg,
+    padding: espaciado.xl,
     paddingBottom: espaciado.xxl,
     gap: espaciado.md,
   },
