@@ -2,11 +2,11 @@ import { act, renderHook } from '@testing-library/react-native';
 import { CLAVES, crearAlmacenEnMemoria } from '../../../../compartido/almacen/almacen';
 import type { Almacen } from '../../../../compartido/almacen/almacen';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../../compartido/http/errores';
-import { encolarSos, leerColaSos } from '../../datos/colaSos';
+import { INTERVALO_REINTENTO_SOS_MS, encolarSos, leerColaSos } from '../../datos/colaSos';
 import type { PuertoSos } from '../../datos/repositorioSos';
 import { aInstanteContrato } from '../../dominio/instante';
 import type { AlertaSos } from '../../dominio/alerta';
-import { useSos, type EstadoSos } from '../useSos';
+import { useSos, type EstadoSos, type Programador } from '../useSos';
 
 /** P14 con el cronómetro EXPLÍCITO: el reloj y el timer entran por parámetro,
  * ninguna prueba duerme. */
@@ -562,5 +562,97 @@ describe('useSos · la ventana del contrato en la cola (S4, S5)', () => {
       puerto.lecturas[0]?.resolver(null);
     });
     expect(almacen.leer(CLAVES.sosPendiente)).toBeNull();
+  });
+});
+
+describe('useSos · la alerta encolada fuera de ventana NUNCA se descarta (S8)', () => {
+  it('S8: la alerta encolada fuera de ventana NO se despacha y NO se descarta', () => {
+    const almacen = crearAlmacenEnMemoria();
+    const vieja = aInstanteContrato(HORA_INICIAL - 25 * 60 * 60 * 1000);
+    encolarSos(almacen, vieja);
+    const { result, puerto } = armar(almacen);
+
+    arrancar();
+
+    // Fuera de la ventana el puerto NO recibe `activar`, la cola del almacén
+    // conserva el ítem y la pantalla lo dice con su frase.
+    expect(puerto.esperas).toHaveLength(0);
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: vieja }]);
+    expect(result.current.estado).toEqual({
+      tipo: 'pendiente',
+      frase: 'La alerta lleva más de un día pendiente.',
+    });
+  });
+
+  it('S8: el reintento sigue cada 15 s por el programador inyectado, sin descartar', () => {
+    const almacen = crearAlmacenEnMemoria();
+    const vieja = aInstanteContrato(HORA_INICIAL - 25 * 60 * 60 * 1000);
+    encolarSos(almacen, vieja);
+    const reloj = relojManual(HORA_INICIAL);
+    const puerto = puertoSosDePrueba();
+    const agendas: number[] = [];
+    const programar: Programador = (ejecutar, ms) => {
+      agendas.push(ms);
+      const id = setTimeout(ejecutar, ms);
+      return () => clearTimeout(id);
+    };
+
+    const { result } = renderHook(() =>
+      useSos({ sos: puerto.sos, almacen, reloj: reloj.ahora, programar }),
+    );
+    arrancar();
+
+    // El arranque corre en un tick; el único agendado siguiente es el reintento
+    // del intervalo fijo del slice, por el `programar` inyectado.
+    expect(agendas).toEqual([0, INTERVALO_REINTENTO_SOS_MS]);
+
+    act(() => {
+      reloj.avanzar(INTERVALO_REINTENTO_SOS_MS);
+      jest.advanceTimersByTime(INTERVALO_REINTENTO_SOS_MS);
+    });
+
+    // Un reintento agenda el siguiente: la cadena no se corta jamás.
+    expect(agendas).toEqual([0, INTERVALO_REINTENTO_SOS_MS, INTERVALO_REINTENTO_SOS_MS]);
+    expect(puerto.esperas).toHaveLength(0);
+    expect(leerColaSos(almacen)).toEqual([{ activatedAt: vieja }]);
+    expect(tipoDeEstado(result.current.estado)).toBe('pendiente');
+  });
+
+  it('S8: si el reloj reentra en ventana, el reintento siguiente la entrega', async () => {
+    const almacen = crearAlmacenEnMemoria();
+    // El reloj del teléfono iba 25 h ADELANTADO en la sesión anterior: el
+    // instante quedó 25 h en el FUTURO — fuera de la ventana (más de los 60 s
+    // de margen) al arrancar, pero el reloj, avanzando, lo alcanza.
+    const adelantoMs = 25 * 60 * 60 * 1000;
+    const futura = aInstanteContrato(HORA_INICIAL + adelantoMs);
+    encolarSos(almacen, futura);
+    const reloj = relojManual(HORA_INICIAL);
+    const { result, puerto } = armar(almacen, { reloj });
+
+    arrancar();
+    expect(puerto.esperas).toHaveLength(0);
+    expect(result.current.estado).toEqual({
+      tipo: 'pendiente',
+      frase: 'La alerta lleva más de un día pendiente.',
+    });
+
+    // 25 h menos 30 s después el instante queda a 30 s en el futuro: reentra
+    // en la ventana del contrato (margen futuro de 60 s) y el reintento ya
+    // programado lo despacha con EL instante original (S4).
+    act(() => {
+      reloj.avanzar(adelantoMs - 30_000);
+      jest.advanceTimersByTime(INTERVALO_REINTENTO_SOS_MS);
+    });
+
+    expect(puerto.esperas).toHaveLength(1);
+    expect(puerto.esperas[0]?.instante).toBe(futura);
+
+    await act(async () => {
+      puerto.esperas[0]?.resolver(alertaDelServidor(futura));
+    });
+
+    // La respuesta del contrato retira la alerta y la pantalla pasa a activa.
+    expect(result.current.estado).toEqual({ tipo: 'activa', alerta: alertaDelServidor(futura) });
+    expect(leerColaSos(almacen)).toEqual([]);
   });
 });
