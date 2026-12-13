@@ -98,6 +98,7 @@ export function BotonSos({ estado, iniciarPresion, soltarPresion }: PropsBotonSo
 const estilos = StyleSheet.create({
   zona: {
     gap: espaciado.sm,
+    paddingHorizontal: espaciado.md,
   },
   boton: {
     // S10/SN-2: 84 px de alto — mucho más que el mínimo 48×48 del binario.

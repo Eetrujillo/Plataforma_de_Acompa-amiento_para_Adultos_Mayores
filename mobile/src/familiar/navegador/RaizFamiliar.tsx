@@ -68,6 +68,13 @@ export function RaizFamiliar(): ReactElement {
   const [correoOlvido, setCorreoOlvido] = useState('');
   const [claveNueva, setClaveNueva] = useState('');
 
+  /** Al cerrar sesión también se borran los campos del formulario de login. */
+  const cerrarSesionYLimpiarCampos = (): void => {
+    cerrarSesionYVolverAlLogin();
+    setCorreoDeLogin('');
+    setClaveDeLogin('');
+  };
+
   if (arranque.tipo === 'arrancando') {
     return (
       <Envolvente>
@@ -107,7 +114,7 @@ export function RaizFamiliar(): ReactElement {
           <FlujoQrVinculacion
             perfil={perfilAVincular}
             pairing={PAIRING}
-            alSesionVencida={cerrarSesionYVolverAlLogin}
+            alSesionVencida={cerrarSesionYLimpiarCampos}
             alRegresar={() => setPerfilAVincular(null)}
           />
         </Envolvente>
@@ -122,7 +129,7 @@ export function RaizFamiliar(): ReactElement {
           actividades={ACTIVIDADES}
           redCuidadores={RED_CUIDADORES}
           visor={VISOR_QR_FAMILIAR}
-          alSesionVencida={cerrarSesionYVolverAlLogin}
+          alSesionVencida={cerrarSesionYLimpiarCampos}
           alEmitirQr={setPerfilAVincular}
         />
       </Envolvente>
@@ -197,7 +204,7 @@ export function RaizFamiliar(): ReactElement {
           }}
           // S3: al éxito cerrarSesionYa quitó la sesión vieja de la bóveda;
           // el botón es la puerta visible durante ese instante.
-          alVolverALogin={cerrarSesionYVolverAlLogin}
+          alVolverALogin={cerrarSesionYLimpiarCampos}
         />
       </Envolvente>
     );

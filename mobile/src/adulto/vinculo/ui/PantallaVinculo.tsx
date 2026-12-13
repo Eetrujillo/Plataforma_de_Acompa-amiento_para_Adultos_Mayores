@@ -228,7 +228,7 @@ const estilos = StyleSheet.create({
     /* Los bordes son del marco; el interior lo dibuja el adaptador de
        escaneo. Sin visor inyectado, el recuadro sigue siendo el punto
        donde mirar. */
-    height: toque.tarjeta,
+    height: 300,
     borderRadius: radio.medio,
     overflow: 'hidden',
     backgroundColor: colores.lienzo,

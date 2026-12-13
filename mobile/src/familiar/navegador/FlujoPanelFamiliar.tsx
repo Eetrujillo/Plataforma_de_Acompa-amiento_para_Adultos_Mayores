@@ -93,6 +93,8 @@ export function FlujoPanelFamiliar({
   const [perfilADesvincular, setPerfilADesvincular] = useState<PerfilSenior | null>(null);
   const [perfilEnRutina, setPerfilEnRutina] = useState<PerfilSenior | null>(null);
   const [actividadAEditar, setActividadAEditar] = useState<Actividad | null>(null);
+  /** Forzar remount de la rutina tras crear/editar para que recargue del servidor. */
+  const [rutinaKey, setRutinaKey] = useState(0);
   /** T8/S4: el perfil cuya administración de asignaciones está abierta. */
   const [perfilEnAsignaciones, setPerfilEnAsignaciones] = useState<{
     id: string;
@@ -134,8 +136,9 @@ export function FlujoPanelFamiliar({
           actividades={actividades}
           alSesionVencida={alSesionVencida}
           alGuardado={() => {
-            // El regreso al listado lo REMONTA: la rutina se recarga del servidor.
+            // El regreso al listado lo REMONTA y recarga del servidor.
             setActividadAEditar(null);
+            setRutinaKey(k => k + 1);
           }}
           alRegresar={() => setActividadAEditar(null)}
         />
@@ -143,6 +146,7 @@ export function FlujoPanelFamiliar({
     }
     return (
       <RutinaQueLista
+        key={rutinaKey}
         senior={perfilEnRutina}
         actividades={actividades}
         alSesionVencida={alSesionVencida}
@@ -445,6 +449,7 @@ function PanelQueLista({
     <PantallaPanelFamiliar
       estado={estado}
       estadoCuidador={estadoCuidador}
+      alCerrarSesion={alSesionVencida}
       alReintentar={recargar}
       alReintentarCuidador={recargarEspacioCuidador}
       alRefrescarPerfil={refrescarPerfil}

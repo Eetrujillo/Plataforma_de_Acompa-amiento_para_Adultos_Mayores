@@ -1,5 +1,17 @@
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  KeyboardAvoidingView,
+  DatePickerAndroid,
+  TimePickerAndroid,
+  Platform,
+} from 'react-native';
 import type { ReactElement } from 'react';
+import { useState } from 'react';
 import type {
   EstadoFormulario,
   FormularioActividad,
@@ -130,9 +142,49 @@ export function PantallaFormularioActividad({
   const errorDePared = mensajeDeError !== null && campoDeError === 'localDateTime';
   const errorDeRegla = mensajeDeError !== null && campoDeError === 'repeat';
   const conFinDeSerie = formulario.repeticion === 'daily' || formulario.repeticion === 'weekly';
+  const [mostrandoFecha, setMostrandoFecha] = useState(false);
+  const [mostrandoHora, setMostrandoHora] = useState(false);
+
+  const abrirSelectorFecha = async (): Promise<void> => {
+    if (Platform.OS !== 'android') return;
+    try {
+      const fechaBase = formulario.fecha ? new Date(formulario.fecha) : new Date();
+      const resultado = await DatePickerAndroid.open({
+        date: fechaBase,
+        minDate: new Date(),
+      });
+      if (resultado.action !== DatePickerAndroid.dismissedAction) {
+        const { day, month, year } = resultado;
+        const fechaFormateada = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        alCambiarFecha(fechaFormateada);
+      }
+    } catch {
+      // El usuario canceló o el dispositivo no soporta el selector nativo.
+    }
+  };
+
+  const abrirSelectorHora = async (): Promise<void> => {
+    if (Platform.OS !== 'android') return;
+    try {
+      const [horaBruta, minutoBruto] = formulario.hora.split(':').map(Number);
+      const resultado = await TimePickerAndroid.open({
+        hour: horaBruta ?? 12,
+        minute: minutoBruto ?? 0,
+        is24Hour: true,
+      });
+      if (resultado.action !== TimePickerAndroid.dismissedAction) {
+        const { hour, minute } = resultado;
+        const horaFormateada = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+        alCambiarHora(horaFormateada);
+      }
+    } catch {
+      // El usuario canceló o el dispositivo no soporta el selector nativo.
+    }
+  };
 
   return (
-    <ScrollView contentContainerStyle={estilos.pantalla} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={estilos.pantalla} keyboardShouldPersistTaps="handled">
       <View style={estilos.encabezado}>
         <Pressable
           style={estilos.cerrar}
@@ -181,29 +233,31 @@ export function PantallaFormularioActividad({
           <Text style={estilos.etiqueta} allowFontScaling>
             Fecha de la primera
           </Text>
-          <TextInput
-            style={estilos.campo}
-            value={formulario.fecha}
-            onChangeText={alCambiarFecha}
+          <Pressable
+            style={[estilos.campo, enEnvio && estilos.campoDeshabilitado]}
             accessibilityLabel="Fecha de la primera actividad"
-            placeholder="AAAA-MM-DD"
-            editable={!enEnvio}
-            allowFontScaling
-          />
+            accessibilityHint="Selecciona la fecha del calendario"
+            onPress={abrirSelectorFecha}
+          >
+            <Text style={estilos.textoCampo} allowFontScaling>
+              {formulario.fecha || 'AAAA-MM-DD'}
+            </Text>
+          </Pressable>
         </View>
         <View style={estilos.duoItem}>
           <Text style={estilos.etiqueta} allowFontScaling>
             Hora
           </Text>
-          <TextInput
-            style={estilos.campo}
-            value={formulario.hora}
-            onChangeText={alCambiarHora}
+          <Pressable
+            style={[estilos.campo, enEnvio && estilos.campoDeshabilitado]}
             accessibilityLabel="Hora de la actividad"
-            placeholder="HH:mm"
-            editable={!enEnvio}
-            allowFontScaling
-          />
+            accessibilityHint="Selecciona la hora del reloj"
+            onPress={abrirSelectorHora}
+          >
+            <Text style={estilos.textoCampo} allowFontScaling>
+              {formulario.hora || 'HH:mm'}
+            </Text>
+          </Pressable>
         </View>
       </View>
       {errorDePared ? (
@@ -333,7 +387,8 @@ export function PantallaFormularioActividad({
           {modo === 'crear' ? 'Crear actividad' : 'Guardar cambios'}
         </Text>
       </Pressable>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -389,6 +444,12 @@ const estilos = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colores.linea,
     paddingHorizontal: espaciado.md,
+    justifyContent: 'center',
+  },
+  campoDeshabilitado: {
+    opacity: 0.5,
+  },
+  textoCampo: {
     fontSize: tipografia.cuerpo,
     color: colores.tinta,
   },

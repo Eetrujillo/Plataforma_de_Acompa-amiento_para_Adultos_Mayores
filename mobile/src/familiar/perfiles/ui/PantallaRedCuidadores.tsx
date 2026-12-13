@@ -331,7 +331,7 @@ const estilos = StyleSheet.create({
     color: colores.aviso,
   },
   contenido: {
-    gap: toque.separacion,
+    gap: espaciado.md,
     paddingBottom: espaciado.xl,
   },
   seccion: {
@@ -342,8 +342,8 @@ const estilos = StyleSheet.create({
     borderRadius: radio.chico,
     borderWidth: 1,
     borderColor: colores.linea,
-    padding: espaciado.lg,
-    marginBottom: toque.separacion,
+    padding: espaciado.xl,
+    marginBottom: espaciado.md,
   },
   fila: {
     flexDirection: 'row',
@@ -353,7 +353,7 @@ const estilos = StyleSheet.create({
   },
   filaDeBotones: {
     flexDirection: 'row',
-    gap: toque.separacion,
+    gap: espaciado.md,
     flexWrap: 'wrap',
   },
   nombre: {
@@ -391,7 +391,7 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderColor: colores.linea,
     backgroundColor: colores.superficie,
-    paddingHorizontal: espaciado.lg,
+    paddingHorizontal: espaciado.xl,
     paddingVertical: espaciado.md,
     alignSelf: 'flex-start',
   },
