@@ -83,6 +83,9 @@ Validar la propiedad de la cuenta por enlace de correo.
 - [ ] Token expirado o ya usado responde el error del contrato, sin distinguir cuál de los dos fue.
 - [ ] Bloquea el reenvío al cuarto intento dentro de una hora (HTTP 429).
 - [ ] Arma el enlace con `APP_URL` de configuración, nunca con el header `Host` del pedido.
+- [ ] El enlace abre una página destino (`GET /verify-email`) que **nunca confirma por sí sola**: el
+  GET no consume el token, el token de la query no se refleja en el HTML, y la confirmación real es
+  el `POST /api/auth/verify-email` que la página dispara al clic.
 - [ ] Persiste solo `sha256(token)`; el token en claro viaja únicamente en el correo.
 - [ ] El contador de reenvíos se incrementa también para correos inexistentes o ya verificados: un 429 que solo aparece con cuentas reales es un oráculo de existencia.
 
