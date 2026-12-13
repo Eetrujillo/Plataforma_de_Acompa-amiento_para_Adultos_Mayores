@@ -10,10 +10,13 @@
  *
  * El orden de los pasos es el del contrato y ninguno escribe antes de tiempo:
  *
- *   1. CUERPO (S1): la ruta no define ningún campo —la marca la pone el
- *      servidor—, así que `{}` y el cuerpo vacío pasan y cualquier campo se
- *      rechaza con `400 INVALID_BODY`. El `completedAt` del cuerpo es el caso
- *      que S1 nombra: el reloj del teléfono no es fuente de verdad.
+ *   1. CUERPO (S1/S8/S9): sin campo, la marca la pone el servidor — `{}` y el
+ *      cuerpo vacío pasan y cualquier campo no definido se rechaza con `400
+ *      INVALID_BODY`. Con la segunda excepción declarada del repo (S9/HU-029,
+ *      hermana de `activatedAt` del SOS), el `completedAt` del cuerpo es el
+ *      instante del toque que una confirmación offline conservó: se valida
+ *      forma antes de la autoridad y ventana después del reloj, con la misma
+ *      disciplina del SOS.
  *   2. AUTORIDAD (S7): el perfil con la relación del actor, por el MISMO puerto
  *      angosto de la decisión (`SeniorActorPort`). Ajeno, inexistente o mal
  *      formado es el `404 SENIOR_NOT_FOUND` de siempre.
@@ -37,7 +40,10 @@
  */
 import { AppError } from '../../../shared/errors/AppError.ts';
 import { SENIOR_NOT_FOUND_MESSAGE } from '../../seniors/application/loadAccessibleSenior.ts';
-import { planCompletion } from '../domain/completion.ts';
+import {
+  isActivationInstant,
+} from '../../../shared/domain/geoPoint.ts';
+import { isWithinCompletionWindow, planCompletion } from '../domain/completion.ts';
 import type { CompletionDirection } from '../domain/completion.ts';
 import type { ActivityRecord } from '../domain/activity.ts';
 import type { ActivityRepositoryPort } from './ActivityRepositoryPort.ts';
@@ -48,29 +54,48 @@ import {
   ACTIVITY_NOT_APPROVED_MESSAGE,
   ACTIVITY_NOT_FOUND_MESSAGE,
   INVALID_BODY_MESSAGE,
+  INVALID_COMPLETED_AT_MESSAGE,
   NOT_TRUSTED_CAREGIVER_COMPLETION_MESSAGE,
 } from './activityMessages.ts';
 
 /**
- * S8: `PUT` acepta el cuerpo vacío o `{}`; cualquier campo —`completedAt`
- * incluido— se rechaza. `DELETE` no tiene cuerpo, así que ni se mira.
+ * S8/S9: `PUT` acepta el cuerpo vacío, `{}` o `{ completedAt }` — con la
+ * segunda excepción declarada del repo (hermana de `activatedAt` del SOS),
+ * la confirmación offline manda SU hora del toque. Cualquier OTRO campo se
+ * rechaza con `INVALID_BODY` y `details.field`, y un `completedAt` que no
+ * sea un texto con forma de instante se rechaza con `INVALID_COMPLETED_AT`
+ * (la FORMA se juzga acá, ANTES de la autoridad, como en el SOS; la VENTANA
+ * depende del reloj y la juzga el caso de uso después de la única lectura).
+ * `DELETE` no tiene cuerpo, así que ni se mira.
  *
- * La ruta no define NINGÚN campo: la marca la pone el servidor (S1). Se escribe
- * como lista vacía implícita —cualquier clave es un campo que la ruta no define—
- * para que el día que alguien agregue uno tenga que pasar por esta función.
+ * La lista de campos definidos queda escrita explícita para que el día que
+ * alguien agregue uno tenga que pasar por esta función.
  */
-function assertEmptyBody(body: unknown): void {
+function readCompletionBody(body: unknown): { completedAt?: string } {
   // Express 4 deja `{}` cuando el pedido no trae cuerpo; `undefined` llega en las
   // pruebas que llaman al caso de uso sin pasar por el parser.
-  if (body === undefined || body === null) return;
+  if (body === undefined || body === null) return {};
   if (typeof body !== 'object' || Array.isArray(body)) {
     throw new AppError(400, 'INVALID_BODY', INVALID_BODY_MESSAGE);
   }
-  for (const field of Object.keys(body as Record<string, unknown>)) {
-    // `completedAt` es el caso nombrado por S1: no se ignora, se rechaza, porque
-    // una marca que el cliente elige no es evidencia.
+  const keys = Object.keys(body as Record<string, unknown>);
+  if (keys.length > 1 || (keys.length === 1 && keys[0] !== 'completedAt')) {
+    // El primer campo que la ruta no define nombra el rechazo, como S1.
+    const field = keys.find((key) => key !== 'completedAt') ?? keys[0];
     throw new AppError(400, 'INVALID_BODY', INVALID_BODY_MESSAGE, { field });
   }
+  const raw = (body as Record<string, unknown>).completedAt;
+  if (raw !== undefined) {
+    // S9: la forma es del texto con zona, ANTES de la autoridad. Un no-texto
+    // es el mismo código del mismo campo.
+    if (typeof raw !== 'string' || !isActivationInstant(raw)) {
+      throw new AppError(400, 'INVALID_COMPLETED_AT', INVALID_COMPLETED_AT_MESSAGE, {
+        field: 'completedAt',
+      });
+    }
+    return { completedAt: raw };
+  }
+  return {};
 }
 
 export interface CompleteActivityCommand {
@@ -104,7 +129,10 @@ export class CompleteActivity {
   }
 
   async execute(command: CompleteActivityCommand): Promise<ActivityRecord> {
-    if (command.direction === 'CONFIRM') assertEmptyBody(command.body);
+    // S8/S9: la FORMA del cuerpo y del instante se juzgan ANTES de la autoridad
+    // (mismo criterio del SOS): un pedido mal formado no consulta la base ni
+    // la relación.
+    const body = command.direction === 'CONFIRM' ? readCompletionBody(command.body) : {};
 
     // S7: la autoridad primero. `null` es ajeno, inexistente o mal formado, y
     // una sesión `SENIOR` ni siquiera resuelve el perfil de otro.
@@ -136,7 +164,18 @@ export class CompleteActivity {
     // (S4) depende de «hoy»: sin él no hay forma de saber si la ocurrencia sigue
     // siendo de hoy.
     const now = this.clock.now();
-    const plan = planCompletion(target, command.direction, now);
+    // S9: la VENTANA del instante del cliente se juzga DESPUÉS de la única
+    // lectura del reloj (depende de él), igual que en el SOS.
+    let instant: Date | undefined;
+    if (body.completedAt !== undefined) {
+      instant = new Date(body.completedAt);
+      if (!isWithinCompletionWindow(instant, now)) {
+        throw new AppError(400, 'INVALID_COMPLETED_AT', INVALID_COMPLETED_AT_MESSAGE, {
+          field: 'completedAt',
+        });
+      }
+    }
+    const plan = planCompletion(target, command.direction, now, instant);
     if (plan.kind === 'IDEMPOTENT') return target;
     if (plan.kind === 'NOT_APPROVED') {
       throw new AppError(409, 'ACTIVITY_NOT_APPROVED', ACTIVITY_NOT_APPROVED_MESSAGE);
@@ -155,6 +194,8 @@ export class CompleteActivity {
       activityId: target.id,
       direction: command.direction,
       now,
+      // S9: la marca del toque, no la de la sincronización.
+      ...(instant !== undefined ? { completedAt: instant } : {}),
     });
     if (written !== null) return written;
 
@@ -168,7 +209,7 @@ export class CompleteActivity {
     if (winner === null || winner.deletedAt !== undefined) {
       throw new AppError(404, 'ACTIVITY_NOT_FOUND', ACTIVITY_NOT_FOUND_MESSAGE);
     }
-    const afterRace = planCompletion(winner, command.direction, now);
+    const afterRace = planCompletion(winner, command.direction, now, instant);
     if (afterRace.kind === 'IDEMPOTENT') return winner;
     if (afterRace.kind === 'NOT_APPROVED') {
       throw new AppError(409, 'ACTIVITY_NOT_APPROVED', ACTIVITY_NOT_APPROVED_MESSAGE);

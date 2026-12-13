@@ -11,23 +11,33 @@ en `odd/tasks/`.
 
 El backend existe y compila: `backend/src/` está en construcción por slices verticales sobre
 hexagonal y escribe con **Mongoose** sobre MongoDB. Prisma no está en el proyecto y
-`backend/prisma/` no existe.
+`backend/prisma/` no existe. **Hay nueve módulos** en `backend/src/modules/`: `auth`, `seniors`,
+`pairing`, `network`, `activities`, `logbook`, `sos`, `location` y `device`.
 
 - **Existe:** `docker-compose.yml`, `backend/Dockerfile`, workflow de deploy, `backend/package.json`,
   `backend/src/`, `backend/tests/`, plantillas de entorno, `docs/` (contratos HTTP y estado),
-  `.agents/skills/` y `odd/tasks/`. `frontend/` ya salió del compose; sólo queda el residuo de
-  `node_modules`/`dist` por borrar.
-- **El proyecto React Native existe:** rama `chore/scaffold-rn-doble-binario` en el worktree
-  `.worktrees/adulto-mayor` (52 commits sobre `main` al corte de esta nota), con los dos binarios
-  (`index.adulto.js` / `index.familiar.js` por flavors de Gradle), auth completa (registro, login,
-  pendiente de verificación con «Ir a entrar» tras confirmar, olvido/nueva clave), rutina del día,
-  vínculo QR, SOS, ficha médica y su suite. Hay dos APK compilados: `app-adulto-release.apk` y
-  `app-familiar-release.apk`. La rama sigue sin mergear a `main`: integrarla es la tarea abierta.
+  `.agents/skills/`, `odd/tasks/` **y `mobile/`, el proyecto React Native integrado en `main`**.
+  `design/` y `mockup-de-adulto-mayor/` también están versionados. El servicio `frontend/` salió del
+  compose y la carpeta sólo tiene `dist/` + `node_modules/` sin versionar (68 MB): borrarla es una
+  decisión del humano, no un pendiente técnico.
+- **El proyecto React Native está en `main`**, en la carpeta `mobile/` del repo: **dos binarios**
+  Android desde una sola base (`index.adulto.js` / `index.familiar.js`, flavors de Gradle
+  `-Pbinario=adulto|familiar`), sin pantallas compartidas entre apps. Tiene auth completa (registro,
+  login, pendiente de verificación con «Ir a entrar» tras confirmar, olvido/nueva clave), rutina del
+  día del adulto mayor, vínculo QR y re-vinculación, banda y botón SOS, ficha médica con «Llamar»,
+  aviso de desvinculación y su suite con Jest. Las cuatro ramas de cliente que se trabajaron en
+  worktrees (`chore/scaffold-rn-doble-binario`, `chore/diseno-front-adulto-mayor`,
+  `fix/ruta-medica-senior`) ya están integradas: no hay trabajo huérfano ahí. Los APK se compilan a
+  `mobile/android/app/build/outputs/apk/{adulto,familiar}/release/`.
 - **Sprint 3 del servidor ya está en `main`:** HU-024 (SOS), HU-026 (atender alerta), HU-027
   (ubicación) y HU-028 (desconexión) integradas, más la página `GET /verify-email` del enlace del
-  correo (desplegada y verificada con deploy en verde).
+  correo. Y desde el round de red de cuidadores, el módulo `network` (`/api/network`) con el QR del
+  cuidador, el canje y las asignaciones por perfil. **Del cliente faltan** el panel del cuidador con
+  asignaciones, el centro de alertas SOS con mapa, todo push (no hay FCM) y HU-029/HU-030.
 - **Punto de recuperación:** el código anterior vive en la historia, en `25672da` y anteriores
   (`git show 25672da:backend/src/...`). Es consulta, no base: el rewrite no hereda esa estructura.
+- **Estado real y verificable:** `docs/estado-del-proyecto.md` (corte vigente + anexo §17 con la
+  auditoría documento-vs-código). Si este archivo y ese documento discrepan, gana el documento.
 
 ## Stack
 
@@ -48,8 +58,8 @@ Fuente de verdad del stack: `anteproyecto` (documento de entrega), no este archi
 difieren, gana el anteproyecto y este archivo se corrige.
 
 **No hay aplicación web.** La entrega son dos APK. El antiguo contenedor `frontend/` (Vite + nginx
-sirviendo una SPA en `3201`) quedó fuera del alcance y está pendiente de retiro junto con su servicio
-en `docker-compose.yml`.
+sirviendo una SPA en `3201`) quedó fuera del alcance y **ya salió de `docker-compose.yml`**; de la
+carpeta sólo sobreviven `dist/` y `node_modules/` sin versionar. El cliente real es `mobile/`.
 
 ## Los dos clientes son dos aplicaciones
 
@@ -74,7 +84,7 @@ trabajo hasta la raíz del repo).
 ```
 .agents/skills/
 ├── vendor/    60 skills de terceros, copiadas y pineadas (ver README con repo + commit)
-└── project/   13 reglas nuestras, derivadas de las HU y de docs/
+└── project/   16 reglas nuestras, derivadas de las HU y de docs/
 ```
 
 Regla de uso: **se lee la skill antes de tocar el código que gobierna**, no después. El inventario
@@ -137,5 +147,11 @@ sobre colecciones existentes.
 ## Documentación
 
 `docs/` tiene los contratos HTTP y de configuración ya decididos: `auth-api.md`, `pairing-api.md`,
-`seniors-api.md`, `error-handling.md`, `google-signin.md`, `smtp-setup.md`, y `backlog.md` con las
-30 HU en 3 sprints.
+`seniors-api.md`, `activities-api.md`, `logbook-api.md`, `sos-api.md`, `location-api.md`,
+`error-handling.md`, `google-signin.md` (documento sin implementación: decisión pendiente) y
+`smtp-setup.md`. El estado técnico vive en `estado-del-proyecto.md`, el avance en `backlog.md` (30 HU
+en 3 sprints) y `backlog-front.md` (pantallas), las pantallas especificadas en `pantallas-front.md`,
+el proceso en `flujo-de-trabajo.md` y los defectos ya vistos del arnés en
+`arnes-defectos-conocidos.md`. **Lo que falta del cliente, con el detalle para implementarlo, está en
+`pendientes-cliente.md`** (handoff por pieza: qué ruta del servidor la alimenta, qué archivos crear en
+`mobile/`, cómo se verifica y qué decisión la bloquea).

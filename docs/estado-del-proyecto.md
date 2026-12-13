@@ -1,6 +1,15 @@
 # Estado del proyecto — Plataforma de Acompañamiento para Adultos Mayores
 
-> Documento de estado técnico. Fecha de corte: `main` en `8c1c2721084ad57a18f6b7bafdb55d3cf1e42595`
+> **Corte vigente — 13 de diciembre de 2026, `origin/main` en
+> `d204412be8447123fc4383d2fb611ec28d7efdbb` (`d204412`).** Este cuerpo se escribió en el corte
+> `8c1c272`/`549ebd8` y, al medirlo contra el árbol de hoy, **varias de sus afirmaciones ya eran
+> falsas**: el cliente React Native está en `main`, el Sprint 3 del servidor está integrado y existe
+> un módulo `network` que este documento no conocía. Los cortes anteriores quedan como historia, no
+> como estado. **El estado es lo que dice este bloque más lo que corrige el anexo §17**, que registra
+> cada desvío con su evidencia (`path:line`, comandos y su salida). Donde el cuerpo de §1–§15 y §17
+> discrepen, gana §17.
+>
+> Documento de estado técnico. Fecha de corte original: `main` en `8c1c2721084ad57a18f6b7bafdb55d3cf1e42595`
 > (corto `8c1c272`), **3 de diciembre de 2026**, rama de edición `docs/estado-8c1c272` (a la par de `main`,
 > sin desviarse del contenido de `main`). Describe **qué está construido, con qué, cómo se verificó y
 > qué falta**. No es el anteproyecto ni el backlog: el backlog vive en `docs/backlog.md` y es la fuente
@@ -39,38 +48,55 @@
 
 ## 1. Resumen ejecutivo
 
-**Lo que hay:** un backend completo y funcional para los Sprints 1 y 2 del lado del servidor —cuentas,
-vinculación, actividades y bitácora (HU-001 a HU-022) en el servidor—, escrito en TypeScript estricto
-sobre Express 4 + MongoDB/Mongoose, con arquitectura Vertical Slicing sobre Hexagonal. **71 archivos
-de prueba** y **667 casos automatizados**, todos pasando en la última corrida real con MongoDB:
-667/667, 0 fallas, 0 saltados.
+**Lo que hay:** un backend completo y funcional —cuentas, vinculación, perfiles, actividades,
+bitácora, alertas SOS, ubicación y red de cuidadores (HU-001 a HU-028 del lado del servidor)—, escrito
+en TypeScript estricto sobre Express 4 + MongoDB/Mongoose, con Vertical Slicing sobre Hexagonal y
+**nueve módulos** bajo `backend/src/modules/`: `auth`, `seniors`, `pairing`, `network`, `activities`,
+`logbook`, `sos`, `location` y `device`. **Y un cliente React Native integrado en `main`**: la carpeta
+`mobile/` con los dos binarios Android, la app del adulto mayor y la del familiar/cuidador.
 
-**Lo que no hay en `main`:** ningún cliente integrado. La aplicación React Native con los dos APK
-**existe** en la rama `chore/scaffold-rn-doble-binario` (worktree `.worktrees/adulto-mayor`, detalle
-en el anexo de corte suplementario), pendiente de mergear a `main`. En `main` nadie consume todavía
-el canal realtime que vive en el servidor desde HU-026, no hay Firebase Cloud Messaging ni
-`react-native-maps`. El contenedor `frontend/` salió del compose; sólo queda el residuo de
-`node_modules`/`dist` por borrar.
+**Lo que falta, medido sobre el árbol y no sobre el relato:** el cliente va por la mitad. Hecho:
+auth completo del familiar (registro, login, verificación con «Ir a entrar», olvido y nueva clave),
+rutina del día del adulto mayor con confirmación y deshacer, vínculo por QR y re-vinculación, banda y
+botón SOS, ficha médica con «Llamar», aviso de desvinculación, sesión persistente y navegador raíz por
+binario. **No hecho:** el panel dual del cuidador con asignaciones —el backend de `/api/network`
+existe y ninguna pantalla lo consume—, el centro de alertas SOS con mapa, `react-native-maps`, todo
+push (FCM no aparece ni en `backend/` ni en `mobile/`), y las dos HUs sin conexión (HU-029/HU-030,
+cero código). El canal realtime sí existe y sí está probado: `SosRealtime.ts` y el puerto
+`DeviceRealtimeNotifierPort`, ambos del lado del servidor.
 
-**Cifras del rewrite** (desde la reducción del repo en `b3a6b0a` hasta `8c1c272`):
+**Cifras del rewrite y del cliente** (desde la reducción del repo en `b3a6b0a` hasta `origin/main` en
+`d204412`, medidas con los comandos de §15):
 
 | Métrica | Valor |
 | --- | --- |
-| Commits desde la reducción (`b3a6b0a..8c1c272`) | 183 |
-| Archivos TypeScript en `backend/src/` | 120 |
-| Líneas en `backend/src/` | 13.520 |
-| Archivos de prueba en `backend/tests/` | 71 (50 suites + 21 contra Mongo) + 7 helpers en `tests/support/` |
-| Líneas en `backend/tests/` | 27.663 |
-| Casos de prueba | 667 |
-| Suite con MongoDB (`npm test` + `MONGO_URL`) | **667 pasan, 0 fallan, 0 saltados** (≈38 s) |
-| Suite sin `MONGO_URL` | 556 pasan, 0 fallan, **111 saltados** (los pines contra Mongo) |
+| Commits desde la reducción (`b3a6b0a..origin/main`) | 317 |
+| Archivos TypeScript en `backend/src/` | 197 |
+| Líneas en `backend/src/` | 21.129 |
+| Archivos de prueba en `backend/tests/` | 112 (84 suites + 28 contra Mongo) |
+| Líneas en `backend/tests/` | 38.446 |
+| Archivos del cliente en `mobile/` | 250 (205 `.ts`/`.tsx`) |
+| Líneas en `mobile/` | 51.429 |
+| Casos de prueba del servidor | 898 |
+| Suite con MongoDB (`npm test` + `MONGO_URL` con `directConnection=true`) | **898 pasan, 0 fallan, 0 saltados** (54 s) |
+| Suite sin `MONGO_URL` | 898 contados: **749 pasan, 0 fallan**, 149 saltados |
+| Documentos de feature en `odd/tasks/` | 45 |
+| Skills de proyecto en `.agents/skills/project/` | 16 |
+| Documentos y contratos en `docs/` | 16 archivos `.md` |
+
+Las **dos fallas sin `MONGO_URL` que tenía esta suite ya están arregladas** (commit de este round):
+el `after` de `networkRepository.mongo.test.ts` y de `caregiverAssignmentRepository.mongo.test.ts`
+afirmaba `dropped === true` aunque el pin se hubiera salteado —sin `MONGO_URL` el guard rechaza la
+base, el teardown no borra nada y la aserción reventaba—. Ahora los dos consultan el mismo guard que
+el pin, como el resto de los archivos `.mongo.test.ts`. Dos archivos rojos en el comando que el README
+te dice que corras entrenan a ignorar el rojo, así que la suite rápida también tiene que estar verde.
 | Documentos de feature en `odd/tasks/` | 22 |
 | Skills de proyecto en `.agents/skills/project/` | 14 |
 | Contratos HTTP en `docs/` | 7 (`auth-api`, `seniors-api`, `pairing-api`, `activities-api`, `logbook-api`, `error-handling`, `smtp-setup`) |
 
-Los 111 casos saltados sin Mongo no son fallos: son los pines contra MongoDB real, que sólo corren
-con `MONGO_URL` definida y una base con prefijo `chk-`. Con la base de trabajo del compose definida,
-los 667 corren y pasan.
+Los saltados sin Mongo no son fallos: son los pines contra MongoDB real, que sólo corren con
+`MONGO_URL` definida y una base con prefijo `chk-`. Con la base de trabajo del compose definida y
+`directConnection=true`, los 898 corren y pasan.
 
 **Cómo se construyó:** no se heredó código del intento anterior. El commit `b3a6b0a` borró 229
 archivos y 27.317 líneas; lo que vino después es una reconstrucción guiada por especificación
@@ -741,22 +767,43 @@ persistente y la caché de la rutina tampoco). El servidor ni las pide ni las su
 
 ### Sprint 3 — Comunicación, emergencias, ubicación (HU-023 a HU-028)
 
-❌ **Ninguna iniciada.** No hay botón Llamar, ni SOS, ni tarjeta de auxilio, ni centro de alertas, ni
-ubicación.
+| HU | Título | Estado | Detalle |
+| --- | --- | --- | --- |
+| HU-023 | Botón Llamar del adulto mayor | ✅ cliente | `mobile/src/adulto/medico/ui/PantallaFichaMedica.tsx` abre el marcador con `tel:`; la app del adulto mayor no escribe credenciales |
+| HU-024 | SOS con presión sostenida | ✅ | Servidor: `POST /api/seniors/:id/sos` (`seniorRoutes.ts:155`), una sola alerta abierta por perfil, `SENIOR_SELF` obligatorio. Cliente: `mobile/src/adulto/sos/` |
+| HU-025 | Tarjeta de auxilio médico | ✅ cliente | `PantallaFichaMedica.tsx`, legible por el adulto mayor sobre `GET /api/seniors/:id/medical` con `requireActivityActor` |
+| HU-026 | Recibir y atender la alerta | 🟡 | Servidor completo: `POST …/sos/attend` (`seniorRoutes.ts:167`) y canal `sos:alert` (`SosRealtime.ts`). **Falta el centro de alertas con mapa en el binario familiar**: `mobile/src/familiar/` no tiene pantalla de SOS ni de mapa |
+| HU-027 | Ubicación del adulto mayor | 🟡 | Servidor completo: `POST`/`GET /api/seniors/:id/location` (`seniorRoutes.ts:177,188`), colección `locationpoints`. Cliente: envía puntos; **leer y dibujar el día en un mapa no existe** (`react-native-maps` no está en `mobile/package.json`) |
+| HU-028 | Aviso de desconexión | 🟡 | Servidor: latido derivado, detector por lectura, puerto realtime + push. Cliente: sin pantalla de aviso; el canal real cae a `console` porque no hay FCM |
+
+El servidor del Sprint 3 está entero y probado; lo que falta del sprint es **la mitad de cliente**:
+centro de alertas, mapa y push. Un `🟡` acá no significa «a medias en el servidor».
 
 ### Clientes
 
-❌ **Ninguno iniciado.** No existe proyecto React Native para el adulto mayor ni para el
-familiar/cuidador. Las 14 skills de proyecto ya están escritas (`senior-ui-wcag`, `pairing-link`,
-`qr-adapter`, entre otras), así que la especificación de UI está lista aunque el código no. En
-paralelo corre el trabajo del cliente en otros worktrees (`adulto-mayor`, `diseno-binarios`), que no
-tocan este corte.
+✅ **Integrados en `main`.** El proyecto React Native vive en `mobile/` (250 archivos versionados en
+`origin/main`), compila **dos APK** desde una sola base —dos entrypoints, `index.adulto.js` e
+`index.familiar.js`, por flavors de Gradle (`-Pbinario=adulto|familiar`)— y **no comparte pantallas**:
+cada binario tiene su navegador raíz.
 
-**Resumen, contado sobre las tablas de esta sección: 22 HUs en ✅ o 🟡 (21 ✅ y 1 🟡) y 8 sin
-iniciar**, sobre las 30 del backlog. Del Sprint 1, once filas aparecen ✅ y HU-006 🟡 (la
-persistencia en el dispositivo es del cliente). Del Sprint 2, HU-013 a HU-022 están integradas en
-`main`; las pantallas, la notificación local y las HU-029/HU-030 siguen para el cliente. El Sprint 3
-sigue en cero. Los conteos salen de las tablas mismas de arriba, no de una verificación nueva.
+- **Adulto mayor** (`mobile/src/adulto/`): `rutina` (agenda del día, confirmar y deshacer, recordatorios
+  locales), `sos` (presión sostenida), `medico` (tarjeta de auxilio y «Llamar»), `vinculo`,
+  `desvinculacion` (aviso de perfil desvinculado) y `tema`. Regido por `senior-ui-wcag`: 20 pt mínimo,
+  áreas de 48×48, cero credenciales.
+- **Familiar/cuidador** (`mobile/src/familiar/`): `auth`, `perfiles` (alta y ficha médica), `pairing`
+  (emisión, regeneración y canje), `actividades` (crear, aprobar, editar, retirar) y `navegador`
+  (panel dual).
+- **Compartido**: cliente HTTP tipado, modelos de dominio, sesión sobre Keystore + MMKV.
+
+**Pendiente de cliente, no de servidor:** panel del cuidador con asignaciones (HU-011/rol cuidador T3),
+centro de alertas SOS con mapa (HU-026/HU-027), cualquier push (HU-020/HU-023/HU-028 con la app
+cerrada) y la cola sin conexión (HU-029/HU-030).
+
+**Resumen, contado sobre las tablas de esta sección al corte vigente:** de las 30 HU del backlog, el
+**servidor** tiene HU-001 a HU-028 implementadas y probadas; del **cliente** están hechas las del
+adulto mayor (rutina, SOS, ficha médica, vínculo) y las del familiar hasta actividades y vínculo, y
+faltan las seis piezas listadas arriba más HU-029/HU-030. El detalle por HU y su evidencia está en
+`docs/backlog.md` y `docs/backlog-front.md`.
 
 ---
 
@@ -764,10 +811,11 @@ sigue en cero. Los conteos salen de las tablas mismas de arriba, no de una verif
 
 Ordenados por gravedad, no por comodidad.
 
-1. **No hay cliente, y la entrega son dos APK.** El anteproyecto promete dos binarios Android
-   conviviendo sobre una sola base de código. Hoy hay cero líneas de React Native. Es la brecha más
-   grande del proyecto y la que más tiempo de reloj consume, porque no se puede paralelizar con el
-   backend: el backend ya está.
+1. **El cliente va por la mitad y la entrega son dos APK.** El riesgo ya no es «no hay cliente» sino
+   **el desbalance**: el servidor está completo y probado hasta HU-028, y del cliente faltan el panel
+   del cuidador con asignaciones, el centro de alertas SOS con mapa, todo push y la cola sin conexión.
+   Un backend que nadie consume no se puede demostrar: la verificación de esas HUs queda pendiente de
+   que exista la pantalla.
 2. **CI sin gates.** El workflow de `prod` despliega sin correr `npm test` ni `npm run typecheck`. Un
    commit que rompe la suite llega a producción igual. El riesgo es bajo mientras el deploy sea
    manual y el humano verifique, y alto en cuanto haya más de una persona integrando.
@@ -775,23 +823,24 @@ Ordenados por gravedad, no por comodidad.
    límite. No hay job de limpieza. Con 30 personas no importa; con tráfico real, sí.
 4. **Rate limiting en memoria, por proceso.** Con más de una instancia del backend, cada una lleva su
    propio contador y el límite efectivo se multiplica. Documentado en `env.sample`; no resuelto.
-5. **El realtime apenas nace y no hay push.** Desde HU-026 el backend tiene el primer canal
-   realtime: Socket.IO 4 (`socket.io@^4`, dependencia nueva) sobre el mismo `http.Server`, con
-   handshake de sesión y evento `sos:alert` para la alerta SOS (`docs/sos-api.md`). No hay FCM ni
-   ninguna pieza que registre el token de dispositivo: quedó declarado como D1 de HU-026. El resto
-   de la capa no existe: el realtime del aviso al panel cuando el adulto mayor aprueba o rechaza
-   (HU-017, HU-019) y el aviso de desconexión (HU-028). Para HU-020/HU-023 el push con la app
-   cerrada sigue siendo lo que falta.
+5. **Hay realtime y no hay push.** El servidor tiene Socket.IO 4 sobre el mismo `http.Server` con
+   handshake de sesión: `sos:alert` en `SosRealtime.ts` y el puerto `DeviceRealtimeNotifierPort` para
+   el aviso de desconexión. Lo que falta es la otra mitad: **FCM no existe** (cero referencias en
+   `backend/` y en `mobile/`), así que con la app cerrada no llega nada, y el canal de dispositivo
+   cae a `console`. Tampoco hay realtime para la aprobación del adulto mayor (HU-017/HU-019): esa
+   pantalla del familiar relee, no escucha.
 6. **`docs/google-signin.md` describe algo que no está implementado** y que no figura en el Sprint 1
    del backlog. Decisión pendiente: implementarlo o retirar el documento.
-7. **Sin `eslint` ni `prettier`.** `tsc --noEmit` cubre tipos, no estilo. La coherencia hoy depende
-   de las skills y de la revisión, no de una herramienta.
-8. **`AGENTS.md` desactualizado** en tres afirmaciones (ver §2). Cualquier agente o persona que lo lea
-   primero recibe un estado equivocado.
+7. **Sin `eslint` ni `prettier` en el backend.** `tsc --noEmit` cubre tipos, no estilo, y la coherencia
+   depende de las skills y de la revisión. El cliente **sí** tiene lint (`mobile/.eslintrc.js`): la
+   deuda es del servidor y es desigual a propósito.
+8. ~~`AGENTS.md` desactualizado~~ **Corregido en este mismo round** (§17): el archivo ya no describe la
+   reducción `b3a6b0a`.
 9. **El canal `console` del correo es fail-open silencioso.** Sin `SMTP_HOST` en producción, los
    enlaces se imprimen en el log y no llegan a nadie. El sistema no falla: parece funcionar.
-10. **`frontend/` quedó como carpeta vacía con `node_modules` residual.** Ruido que confunde sobre
-    qué contiene el proyecto.
+10. **`frontend/` quedó como residuo sin versionar**: sólo `dist/` y `node_modules/` (68 MB), cero
+    archivos rastreados por git. No está en el compose y no confunde a un agente que lea el árbol de
+    git, pero sigue ocupando disco y aparece en `ls`. Borrarlo es una decisión del humano.
 
 ### Deuda técnica reconocida (no es riesgo, es trabajo pendiente)
 
@@ -803,22 +852,26 @@ Ordenados por gravedad, no por comodidad.
 
 ## 14. Próximos pasos sugeridos
 
-En este orden, por dependencia y no por gusto:
+En este orden, por dependencia y no por gusto: primero lo que el servidor ya sabe hacer y el cliente
+todavía no muestra, después lo que falta en las dos puntas.
 
-1. **HU-029 y HU-030 en el cliente:** funcionar sin conexión (la cola local que sincronice cuando
-   haya red) y el almacenamiento del dispositivo (sesión persistente, caché de la agenda). Son las
-   dos piezas del Sprint 2 que el backend no cubre.
-2. **Arrancar el proyecto React Native** con la base compartida (TypeScript, cliente HTTP, modelos
-   de dominio) y **dos navegadores raíz separados**, empezando por la app del adulto mayor y su
-   pantalla de vinculación (HU-009), que es lo único que hoy puede consumir el backend tal como está.
-3. HU-006 del lado del cliente: sesión persistente en almacenamiento seguro, no en memoria.
-4. **Actualizar `AGENTS.md`** con el estado real: el actual describe el árbol en la reducción
-   `b3a6b0a` (sin `backend/src/`, con `backend/prisma/` como referencia y el frontend “pendiente de
-   retiro”), que ya no es el estado del repo; barato, y desbloquea a cualquier colaborador o agente
-   que llegue después.
-5. **Agregar `npm test` y `npm run typecheck` al workflow** de `prod`, o a un workflow de PR que no
-   despliegue.
-6. Recién entonces, **Sprint 3**: realtime (Socket.IO), push (FCM), SOS, ubicación.
+1. **Panel dual del cuidador con asignaciones (rol cuidador T3).** El backend está: `/api/network`
+   (QR propio, canje, listado de cuidadores), `POST`/`GET`/`PUT`/`DELETE /api/seniors/:id/assignments`
+   y la autoridad por RELACIÓN. Falta la UI en `mobile/src/familiar/`; hoy ninguna pantalla consume
+   `/api/network`.
+2. **Centro de alertas SOS con mapa (HU-026/HU-027).** `sos:alert` ya se emite y la ubicación ya se
+   guarda; falta la pantalla del familiar y `react-native-maps`.
+3. **Push real (FCM).** Es la precondición del aviso de omisión (HU-020) y del de desconexión
+   (HU-028) con la app cerrada. Sin esto el canal existe y no llega.
+4. **HU-029 y HU-030:** cola sin conexión y caché de la agenda en el dispositivo. Cero código hoy.
+5. **Gates de CI:** `npm test` y `npm run typecheck` en un workflow de PR que no despliegue. Hoy `prod`
+   despliega sin correr la suite.
+6. **Cerrar los tres pendientes de decisión** (§17): App Link del correo, canal `console` del mail en
+   producción y `docs/google-signin.md` (implementar o retirar).
+
+El detalle de cada pieza de cliente pendiente —qué ruta del servidor la alimenta, qué archivos crear en
+`mobile/`, cómo se verifica y qué decisión la bloquea— está en **`docs/pendientes-cliente.md`**, escrito
+para retomarse en otra sesión sin volver a investigar.
 
 ---
 
@@ -829,7 +882,7 @@ En este orden, por dependencia y no por gusto:
 cp env.sample .env          # completar JWT_SECRET
 docker compose up -d mongo mongo-rs-init
 cd backend && npm ci
-npm test                    # 667 casos con MONGO_URL (todos pasan); sin ella, 556 con 111 de Mongo saltados
+npm test                    # sin MONGO_URL: la suite rápida; los pines contra Mongo se saltean
 npm run typecheck
 npm run build && npm start  # escucha en 3500
 
@@ -837,8 +890,13 @@ npm run build && npm start  # escucha en 3500
 docker compose up -d --build
 
 # Pruebas de pin contra MongoDB real (una base con prefijo chk-)
-MONGO_URL="mongodb://127.0.0.1:4301/chk-local?replicaSet=rs0" npm test
+MONGO_URL="mongodb://127.0.0.1:4301/chk-local?directConnection=true" npm test
 ```
+
+**`directConnection=true`, no `replicaSet=rs0`.** Desde el host, `?replicaSet=rs0` hace que el driver
+descubra el set y reciba el hostname que el contenedor anuncia (`mongo:27017`), que no resuelve fuera
+de la red del compose: los 162 casos de Mongo fallan con `getaddrinfo EAI_AGAIN mongo`. Con
+`directConnection=true` se conecta al miembrosingle del set y las transacciones funcionan.
 
 Reglas de la base de trabajo, en `docs/flujo-de-trabajo.md`: cualquier prueba que escriba datos usa
 prefijo identificable (`chk-`, `e2e-`, `smoke-`) y limpia al terminar; contra la base desplegada no
@@ -898,7 +956,11 @@ proyecto. El conteo de casos (667) sale de la corrida de §9, no de un archivo.
 
 ---
 
-## Anexo — corte suplementario (9 de diciembre de 2026)
+## Anexo — corte suplementario (9 de diciembre de 2026) · **histórico, superado por §17**
+
+> Se conserva como registro de lo que se verificó en ese corte. Sus afirmaciones sobre el cliente
+> («52 commits sin mergear», «en `main` nadie consume el realtime») **ya no son ciertas**: el anexo §17
+> las mide contra `origin/main` en `d204412`. Para el estado vigente, gana §17.
 
 > Medido sobre el árbol al cierre de esta pasada. Corrige lo que el cuerpo del documento (corte
 > `8c1c272`) dejó desactualizado; el cuerpo se conserva como corte del 3 de diciembre.
@@ -988,3 +1050,103 @@ tokens, `stopReason: length`, cero texto) y el grupo se rechazó; el proveedor a
 ningún defecto del candidato**. Es el mismo modo de falla que ya se vio con `reliability` en P20c y
 P25/1: con el modelo configurado hoy, los lentes `risk` y `reliability` se caen por razonamiento en
 candidatos de ~700 líneas o más. La lineage queda `reviewing` con el slot pendiente.
+
+---
+
+## 17. Anexo de corte — auditoría documento contra código (`origin/main` en `d204412`)
+
+**Por qué existe este anexo.** El cuerpo de §1–§16 se escribió en el corte `8c1c272`/`549ebd8`. Al
+medirlo contra el árbol del 13 de diciembre de 2026 (`origin/main` en
+`d204412be8447123fc4383d2fb611ec28d7efdbb`), **varias afirmaciones ya eran falsas**. Este anexo no
+narra: registra cada desvío con la evidencia que lo contradice. Donde el cuerpo y este anexo discrepen,
+gana este anexo.
+
+### 17.1 Desvíos encontrados
+
+| Lo que decía el documento | Lo que hay en el árbol | Evidencia |
+| --- | --- | --- |
+| «No existe proyecto React Native» / «52 commits sin mergear» | `mobile/` está en `main`: 250 archivos versionados, 205 `.ts`/`.tsx`, 51.429 líneas, dos entrypoints por flavor | `git ls-tree -r origin/main -- mobile`; `git log --oneline -1 origin/main` = merge del PR #30 |
+| «Sprint 3: ❌ ninguna iniciada» | HU-024 a HU-028 con rutas montadas y canal realtime | `backend/src/app.ts`; `seniorRoutes.ts:155,167,177,188,195`; `modules/sos/infrastructure/SosRealtime.ts` |
+| «No hay realtime» | Socket.IO 4 en el servidor: `SosRealtime.ts` y el puerto `DeviceRealtimeNotifierPort` | `grep -r socket.io backend/package.json`; archivos citados |
+| «No hay push (FCM)» | **Correcto**: cero referencias a Firebase en `backend/` y en `mobile/` | `grep -ri firebase backend/src mobile/src` sin resultados |
+| «Ningún cliente consume el canal realtime» | **Correcto**: no hay `socket.io-client` usado en `mobile/src`; sí está en devDependencies del backend | `mobile/package.json` |
+| «`frontend/` es una carpeta vacía con residuo» | Sólo `dist/` + `node_modules/`, 68 MB, **cero archivos rastreados** | `du -sh frontend`; `git ls-tree -r HEAD -- frontend` vacío |
+| «Sin `eslint` ni `prettier`» | Cierto para el backend; el cliente tiene `mobile/.eslintrc.js` | `ls mobile/.eslintrc.js` |
+| «`backend/prisma/` no existe» | **Correcto**: no existe, el ODM es Mongoose | `ls backend/prisma` → no existe |
+| Sprint 1 del backlog con todas las casillas vacías | El servidor está hecho y con pruebas; las casillas son criterios de aceptación, no un tablero | `docs/backlog.md` §«Cómo leer las casillas», corregido en este round |
+| «R4-2: la ficha no es legible por el SENIOR» | Cerrado: `GET /:id/medical` usa `requireActivityActor`, que admite al adulto mayor | `seniorRoutes.ts:49`; `tests/seniorMedicalRead.test.ts` |
+
+### 17.2 Estado de integración Git
+
+Medido con `git branch --contains`, `git rev-list --count main..<rama>` y `git log`:
+
+- `origin/main` = `d204412` («Merge pull request #30 from Eetrujillo/chore/scaffold-rn-doble-binario»).
+- `main` local = `369bcba`, **3 commits atrás** de `origin/main`. Un checkout desactualizado miente
+  sobre el estado: hay que mirar `origin/main`.
+- `feat/red-cuidadores` = `entrega/10-backend-cuidador` = `04148c9`, **contenido en `origin/main`**: el
+  módulo `network` ya está integrado. No hay trabajo sin mergear de ese round.
+- `chore/diseno-front-adulto-mayor`, `fix/ruta-medica-senior` y `prod`: **0 commits por delante** de
+  `main`. Su contenido está integrado; no son trabajo huérfano.
+- Los tres commits que separan `main` local de `origin/main` tocan sólo `mobile/` y `odd/tasks/`.
+
+### 17.3 Suite: cómo se midió y qué salió
+
+```bash
+cd backend
+npm run typecheck                                              # limpio
+npm test                                                       # 898 contados: 749 pasan, 0 fallan, 149 saltados
+MONGO_URL="mongodb://127.0.0.1:4301/chk-local?directConnection=true" npm test   # 898/898, 0 fallan
+```
+
+- **Con Mongo: 898 pasan, 0 fallan, 0 saltados.** El servidor está verde de verdad, con 317 commits
+  encima del corte anterior.
+- **Sin Mongo: 749 pasan, 0 fallan, 149 saltados.** Los dos teardowns que se rompían cuando el pin se
+  salteaba quedaron arreglados en este round (ver §1); antes de eso, la suite rápida tenía dos
+  archivos rojos.
+- **El comando de §15 estaba mal.** Con `?replicaSet=rs0` desde el host, el driver descubre el set y
+  recibe el hostname que anuncia el contenedor (`mongo:27017`), que no resuelve fuera de la red del
+  compose: **162 fallas con `getaddrinfo EAI_AGAIN mongo`**. Con `directConnection=true` todo pasa.
+  §15 quedó corregido.
+
+### 17.4 Pendientes de código, verificados
+
+| Pieza | Estado | Evidencia |
+| --- | --- | --- |
+| Panel del cuidador con asignaciones (rol cuidador T3) | Backend listo, **sin pantalla** | `networkRoutes.ts` (`/qr`, `/redeem`, `/caregivers`, `/familiars`, `/assignments`) y `seniorRoutes.ts:82-96`; `mobile/src/familiar/` no tiene directorio de red ni de asignaciones |
+| Centro de alertas SOS con mapa (HU-026/027) | Cliente **sin pantalla y sin mapa** | `mobile/src/familiar/` = `actividades`, `auth`, `navegador`, `pairing`, `perfiles`, `tema`; `react-native-maps` ausente de `mobile/package.json` |
+| Push real (FCM) | **No existe** en ninguna de las dos puntas | `grep -ri firebase` sin resultados; `DeviceRealtimeNotifierPort` cae a `console` |
+| HU-029 / HU-030 (sin conexión, caché) | **Cero código** | `grep -ri "sqlite\|offline" mobile/src` sin resultados |
+| Consumo de `/api/network` desde el cliente | **No existe** | `grep -rn "/api/network" mobile/src` sin resultados |
+| TTL en `pairing_tokens` / `password_reset_tokens` | Sigue abierto | `grep -rn expireAfterSeconds backend/src/shared/models` sin resultados |
+| Rate limiting en memoria por proceso | Sigue abierto | `modules/auth/application/LoginIpThrottle.ts:12` |
+| Logger estructurado | Sigue abierto: `console` con redacción manual | `backend/src/server.ts`, `errorHandler.ts:38` |
+| `APP_URL` del APK al loopback del emulador | Sigue abierto | `mobile/src/compartido/config.ts:10` |
+
+### 17.5 Decisiones que no puede tomar el agente
+
+1. **App Link / deep link del correo** (HU-002, HU-004, HU-011): sin él, el enlace del mail no abre la
+   app. Registrado como precondición en `docs/backlog-front.md` y en
+   `odd/tasks/familiar-red-cuidadores.md`.
+2. **Canal `console` del correo en producción**: hoy es fail-open silencioso; si falta `SMTP_HOST`, los
+   enlaces se imprimen en el log y no llegan. Decidir si el arranque debe fallar cerrado.
+3. **`docs/google-signin.md`**: describe algo que no está implementado ni en el backend ni en el
+   cliente. Implementarlo o retirar el documento.
+4. **`frontend/` (68 MB de residuo sin versionar)**: borrarlo o dejarlo.
+5. **Lineage `reviewing` de `feat/revincular-dispositivo`**: el grupo se rechazó porque el lente `risk`
+   agotó su techo de salida. Requiere decisión sobre cómo seguir (candidato más chico o cambiar el
+   modelo del lente); no se resuelve reintentando igual.
+
+### 17.6 Cómo se midió todo esto
+
+```bash
+git rev-parse origin/main; git log --oneline main..origin/main
+git branch -a --contains 04148c9
+git rev-list --count main..<rama>            # por cada rama local
+git ls-tree -r --name-only origin/main -- backend/src | wc -l
+git archive origin/main backend/src | tar -xO | wc -l
+cd backend && npm run typecheck && npm test  # con y sin MONGO_URL
+grep -rn "socket.io\|firebase" backend/package.json mobile/package.json
+```
+
+Ninguna cifra de este anexo se copió del cuerpo del documento: todas salieron de esos comandos,
+ejecutados sobre `d204412`.

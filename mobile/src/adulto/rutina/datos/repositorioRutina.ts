@@ -10,13 +10,17 @@ import type { Actividad, RespuestaRutina } from '../dominio/Actividad';
  * La escritura es el sub-recurso de cumplimiento
  * (docs/activities-api.md, "Confirmar el cumplimiento"): `PUT …/completion`
  * confirma y `DELETE …/completion` deshace; las dos responden `200 {
- * activity }` y son idempotentes. El cuerpo es `{}` — la ruta no define
- * campos, y mandar `completedAt` o `status` es `400 INVALID_BODY` (S5).
+ * activity }` y son idempotentes. El cuerpo es `{}` — la marca la sella el
+ * servidor (S3) —, o `{ completedAt }` con el instante del toque (S9, la
+ * excepción offline de HU-029): cualquier OTRO campo es `400 INVALID_BODY`.
  */
 export interface RepositorioRutina {
   obtenerDelDia(): Promise<RespuestaRutina>;
-  /** Confirma el cumplimiento: la marca la sella el servidor (S3). */
-  confirmarCumplimiento(actividadId: string): Promise<Actividad>;
+  /**
+   * Confirma el cumplimiento. Con `completedAt` del toque (S9), la marca
+   * es ESE instante; sin él, la sella el servidor (S3).
+   */
+  confirmarCumplimiento(actividadId: string, completedAt?: string): Promise<Actividad>;
   /** Deshace el cumplimiento: la ocurrencia vuelve sin marca. */
   deshacerCumplimiento(actividadId: string): Promise<Actividad>;
 }
@@ -70,12 +74,15 @@ export function crearRepositorioRutina(
     },
 
     /**
-     * El cuerpo es `{}` y nada más: el put de esta ruta no define campos, y
-     * `completedAt` o `status` viajando serían un 400 (S5). La actividad que
-     * vuelve trae la hora sellada por el servidor (S3).
+     * S3/S9: sin instante el cuerpo es `{}` (la marca la sella el servidor);
+     * con el toque encolado, `{ completedAt }` — la única excepción del
+     * contrato, validada por el servidor con forma y ventana.
      */
-    async confirmarCumplimiento(actividadId) {
-      const { data } = await cliente.put<unknown>(ruta(actividadId), {});
+    async confirmarCumplimiento(actividadId, completedAt) {
+      const { data } =
+        completedAt === undefined
+          ? await cliente.put<unknown>(ruta(actividadId), {})
+          : await cliente.put<unknown>(ruta(actividadId), { completedAt });
       return aActividad(data);
     },
 
