@@ -18,6 +18,16 @@ export const INVALID_SCHEDULED_AT_MESSAGE =
 export const INVALID_BODY_MESSAGE = 'El cuerpo del pedido no tiene el formato esperado';
 
 /**
+ * HU-029/S9: el `completedAt` del cuerpo del `PUT` de completion — ausente,
+ * que no es texto, con forma fuera del ISO-8601 con zona, o fuera de la
+ * ventana (más de 60 s en el futuro, más de 24 h en el pasado). UN solo
+ * código para los cuatro, como `INVALID_ACTIVATED_AT` del SOS: para el
+ * cliente el problema es el mismo campo.
+ */
+export const INVALID_COMPLETED_AT_MESSAGE =
+  'La hora de confirmación no es válida: instante ISO-8601 con zona, no más de 24 horas en el pasado';
+
+/**
  * T2/S8: la rama defensiva de la creación para una relación `SENIOR_SELF`.
  * Por HTTP es inalcanzable — el guard de la ruta exige la sesión `CAREGIVER`
  * —, así que el texto no está en el contrato: la regla es que el adulto mayor
