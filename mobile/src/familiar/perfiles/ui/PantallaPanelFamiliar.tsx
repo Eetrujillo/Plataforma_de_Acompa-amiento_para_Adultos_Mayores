@@ -2,7 +2,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
 import type { EstadoEspacioCuidador, EstadoPanel } from './usePanelPerfiles';
 import type { AsignacionEnEspacioCuidador } from '../../red/dominio/redCuidadores';
+import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
 import type { PerfilSenior } from '../datos/puertoPerfiles';
+import { AvisoDesconexion } from '../../dispositivo/ui/AvisoDesconexion';
+import type { AvisoDePerfil } from '../../dispositivo/ui/useAvisoDesconexion';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -20,6 +23,10 @@ import { colores, espaciado, radio, tipografia, toque } from '../../tema';
  * regla de visibilidad (S1): el espacio cuidador se dibuja sólo con
  * asignaciones, y el familiar con perfiles o con el cuidador vacío — una
  * cuenta recién creada siempre conserva el camino de «Crear perfil».
+ *
+ * P24/T1: la banda del aviso de desconexión vive SOBRE la lista y se pasa
+ * como prop OPCIONAL — sin ella el panel sigue presentacional y no promete
+ * lo que no cablea.
  */
 export interface PropsPanelFamiliar {
   estado: EstadoPanel;
@@ -54,6 +61,21 @@ export interface PropsPanelFamiliar {
   /** P18: abrir la rutina del día de este perfil. */
   alAbrirRutina?(perfil: PerfilSenior): void;
   /**
+   * P20 · HU-021/HU-022: abrir la bitácora del día de este perfil — las notas
+   * que la familia escribió y el compositor para agregar una nueva.
+   */
+  alVerBitacora?(perfil: PerfilSenior): void;
+  /**
+   * P22 · HU-026: abrir el centro de alertas SOS de este perfil — la alerta
+   * abierta, su hora y su ubicación, con la acción de atenderla.
+   */
+  alAbrirAlertas?(perfil: PerfilSenior): void;
+  /**
+   * P23 · HU-027: abrir la ubicación del día de este perfil — el último
+   * punto en el mapa, su hora y cuántos puntos trajo el día.
+   */
+  alVerUbicacion?(perfil: PerfilSenior): void;
+  /**
    * P9 · HU-012: entrada a la desvinculación del DISPOSITIVO del perfil
    * (RF-9.1/9.2). Sólo se ofrece para un perfil ya `LINKED`: un perfil
    * `PENDING` no tiene teléfono reclamado que quitar y se le dibuja... nada.
@@ -79,6 +101,17 @@ export interface PropsPanelFamiliar {
   alVerMiQr?(): void;
   alEscanearQrFamiliar?(): void;
   alVerRedVinculada?(): void;
+  /**
+   * P24 · T1: el aviso de desconexión del dispositivo (HU-028), OPCIONAL —
+   * sin él el panel no dibuja nada del aviso y queda siendo la pantalla
+   * presentacional de siempre. La banda sale sobre la lista y el nombre y
+   * la zona del aviso salen de la MISMA lista de perfiles (S1, S3).
+   */
+  avisoDesconexion?: {
+    avisos: AvisoDePerfil[];
+    estadoCanal: EstadoCanal;
+    alDescartar(seniorId: string): void;
+  };
 }
 
 export function PantallaPanelFamiliar({
@@ -97,6 +130,10 @@ export function PantallaPanelFamiliar({
   alVerMiQr,
   alEscanearQrFamiliar,
   alVerRedVinculada,
+  alVerBitacora,
+  alAbrirAlertas,
+  alVerUbicacion,
+  avisoDesconexion,
 }: PropsPanelFamiliar): ReactElement | null {
   if (estado.tipo === 'sesionVencida' || estadoCuidador?.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador va al login.
@@ -193,6 +230,17 @@ export function PantallaPanelFamiliar({
             Mis familiares a cargo
           </Text>
 
+          {/* P24 · T1: la banda del aviso vive SOBRE la lista (S3); con la
+          lista cargada, porque el nombre y la zona salen de ella (S1). */}
+          {estado.tipo === 'exito' && avisoDesconexion !== undefined ? (
+            <AvisoDesconexion
+              avisos={avisoDesconexion.avisos}
+              perfiles={estado.seniors}
+              estadoCanal={avisoDesconexion.estadoCanal}
+              alDescartar={avisoDesconexion.alDescartar}
+            />
+          ) : null}
+
           {estado.tipo === 'cargando' ? <Cargando /> : null}
 
           {estado.tipo === 'error' ? <Error mensaje={estado.mensaje} alReintentar={alReintentar} /> : null}
@@ -213,6 +261,9 @@ export function PantallaPanelFamiliar({
                   {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
                   {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
                   {...(alVerAsignaciones === undefined ? {} : { alVerAsignaciones })}
+                  {...(alVerBitacora === undefined ? {} : { alVerBitacora })}
+                  {...(alAbrirAlertas === undefined ? {} : { alAbrirAlertas })}
+                  {...(alVerUbicacion === undefined ? {} : { alVerUbicacion })}
                 />
               ))}
               <Pressable
@@ -335,6 +386,9 @@ function Tarjeta({
   alDesvincularDispositivo,
   alAbrirRutina,
   alVerAsignaciones,
+  alVerBitacora,
+  alAbrirAlertas,
+  alVerUbicacion,
 }: {
   perfil: PerfilSenior;
   alRefrescarPerfil(id: string): void;
@@ -342,6 +396,12 @@ function Tarjeta({
   alVerRed?(perfil: PerfilSenior): void;
   /** P18: abrir la rutina del día de este perfil. */
   alAbrirRutina?(perfil: PerfilSenior): void;
+  /** P20: abrir la bitácora del día de este perfil (HU-021/HU-022). */
+  alVerBitacora?(perfil: PerfilSenior): void;
+  /** P22: abrir el centro de alertas SOS de este perfil (HU-026). */
+  alAbrirAlertas?(perfil: PerfilSenior): void;
+  /** P23: abrir la ubicación del día de este perfil (HU-027). */
+  alVerUbicacion?(perfil: PerfilSenior): void;
   alDesvincularDispositivo?(perfil: PerfilSenior): void;
   /** T6/S4: entrada a la administración de asignaciones del FAMILIAR (S7). */
   alVerAsignaciones?(perfil: { id: string; fullName: string }): void;
@@ -434,6 +494,45 @@ function Tarjeta({
         >
           <Text style={estilos.textoChico} allowFontScaling>
             Cuidadores
+          </Text>
+        </Pressable>
+      ) : null}
+      {alVerBitacora !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Bitácora de ${perfil.fullName}`}
+          accessibilityHint="Abre las notas del día de este adulto mayor, con el espacio para escribir una nueva"
+          onPress={() => alVerBitacora(perfil)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Bitácora
+          </Text>
+        </Pressable>
+      ) : null}
+      {alAbrirAlertas !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Alertas de ${perfil.fullName}`}
+          accessibilityHint="Abre la alerta SOS de este adulto mayor, con la acción de atenderla"
+          onPress={() => alAbrirAlertas(perfil)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Alertas
+          </Text>
+        </Pressable>
+      ) : null}
+      {alVerUbicacion !== undefined ? (
+        <Pressable
+          style={[estilos.boton, estilos.botonChico]}
+          accessibilityRole="button"
+          accessibilityLabel={`Ubicación de ${perfil.fullName}`}
+          accessibilityHint="Abre el mapa con la última ubicación del día de este adulto mayor"
+          onPress={() => alVerUbicacion(perfil)}
+        >
+          <Text style={estilos.textoChico} allowFontScaling>
+            Ubicación
           </Text>
         </Pressable>
       ) : null}

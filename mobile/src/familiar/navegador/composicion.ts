@@ -19,7 +19,16 @@ import type { PuertoActividades } from '../actividades/datos/puertoActividades';
 import { crearRedCuidadores, type PuertoRedCuidadores } from '../red/datos/redCuidadoresApi';
 import { crearVisorCamera } from '../red/ui/adaptadorVisorCamera';
 import type { VisorQrFamiliar } from '../red/ui/useCanjeQrFamiliar';
+import { crearBitacora } from '../../compartido/bitacora/bitacoraApi';
+import type { PuertoBitacora } from '../../compartido/bitacora/puertoBitacora';
+import { crearCanalRealtime } from '../../compartido/realtime/canalRealtime';
+import type { PuertoRealtime } from '../../compartido/realtime/puertoRealtime';
+import { crearSos } from '../sos/datos/sosApi';
+import type { PuertoSos } from '../sos/datos/puertoSos';
+import { crearUbicacion } from '../ubicacion/datos/ubicacionApi';
+import type { PuertoUbicacion } from '../ubicacion/datos/puertoUbicacion';
 import type { Programador, Reloj } from '../auth/ui/useCuentaRegresiva';
+import { io } from 'socket.io-client';
 
 /**
  * Composición del binario FAMILIAR: el único lugar donde se atan los
@@ -102,6 +111,41 @@ export const RED_CUIDADORES: PuertoRedCuidadores = crearRedCuidadores(cliente);
  * inyectan SU doble por la prop `visor` del flujo del panel.
  */
 export const VISOR_QR_FAMILIAR: VisorQrFamiliar = crearVisorCamera();
+
+/**
+ * P20: la bitácora del día de un perfil usa el MISMO cliente con el Bearer
+ * de la sesión (`docs/logbook-api.md`, HU-021 escritura + HU-022 lectura;
+ * el contrato sirve la misma ruta a los dos binarios).
+ */
+export const BITACORA: PuertoBitacora = crearBitacora(cliente);
+
+/**
+ * P22: las rutas SOS de un perfil usan el MISMO cliente con el Bearer de la
+ * sesión (`docs/sos-api.md`: HU-024 lectura + HU-026 attend; el «Atendida»
+ * viaja sin cuerpo).
+ */
+export const SOS: PuertoSos = crearSos(cliente);
+
+/**
+ * P23: la lectura de la ubicación del día de un perfil usa el MISMO cliente
+ * con el Bearer de la sesión (`docs/location-api.md`, HU-027; la ruta ya
+ * está desplegada y el familiar sólo LEE — el punto lo escribe el teléfono
+ * del adulto mayor).
+ */
+export const UBICACION: PuertoUbicacion = crearUbicacion(cliente);
+
+/**
+ * P22 · T1: el canal realtime autenticado con la MISMA sesión que el HTTP
+ * (S3): el token sale del callback en cada intento de handshake y nunca se
+ * loguea (S9). `io` es socket.io-client — JavaScript puro, sin tocar
+ * Android — y la reconexión la lleva la biblioteca; el socket se abre sólo
+ * cuando una pantalla se suscribe.
+ */
+export const REALTIME: PuertoRealtime = crearCanalRealtime({
+  baseURL: APP_URL,
+  sesion: sesionParaCliente,
+  abrir: io,
+});
 
 /** Los dos tics del estado bloqueado (S8): sistema en producción, dobles en test. */
 export const RELOJ: Reloj = { ahora: () => Date.now() };

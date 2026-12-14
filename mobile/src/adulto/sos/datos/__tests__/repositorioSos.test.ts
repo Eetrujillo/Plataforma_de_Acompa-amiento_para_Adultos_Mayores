@@ -1,6 +1,7 @@
 import type { AxiosInstance } from 'axios';
 import { SobreFueraDeContrato } from '../../dominio/alerta';
 import { crearRepositorioSos } from '../repositorioSos';
+import type { PuntoUbicacion } from '../../../ubicacion/dominio/punto';
 
 const ACTIVADA = '2026-01-01T00:00:00.000Z';
 
@@ -107,5 +108,53 @@ describe('repositorioSos · el sobre `{ alert }` de las dos respuestas (S7, S9)'
     const sos = crearRepositorioSos(cliente, 'senior-1');
 
     await expect(sos.activar(ACTIVADA)).rejects.toBeInstanceOf(SobreFueraDeContrato);
+  });
+});
+
+describe('repositorioSos · la `location` del toque (HU-027, S6)', () => {
+  const MEDICION: PuntoUbicacion = {
+    lat: 4.711,
+    lng: -74.0721,
+    accuracy: 8,
+    capturedAt: '2026-01-01T00:00:02.000Z',
+  };
+
+  it('el cuerpo es { activatedAt, location } — el punto del contrato, nada más', async () => {
+    const { cliente, pedidos } = clienteConPost(() => ({ alert: alertaDelServidor() }));
+    const sos = crearRepositorioSos(cliente, 'senior-1');
+
+    await sos.activar(ACTIVADA, MEDICION);
+
+    expect(pedidos.url).toBe('/api/seniors/senior-1/sos');
+    expect(pedidos.cuerpos[0]).toEqual({
+      activatedAt: ACTIVADA,
+      location: { lat: 4.711, lng: -74.0721, accuracy: 8, capturedAt: MEDICION.capturedAt },
+    });
+  });
+
+  it('sin accuracy la clave no existe en la location, ni siquiera con undefined suelto', async () => {
+    const { cliente, pedidos } = clienteConPost(() => ({ alert: alertaDelServidor() }));
+    const sos = crearRepositorioSos(cliente, 'senior-1');
+
+    // Una medición puede llegar con la clave puesta a `undefined` (un spread
+    // de JS): el contrato la deja AUSENTE, así que el adaptador la defiende.
+    const punto = { lat: 4.711, lng: -74.0721, capturedAt: MEDICION.capturedAt };
+    const conClaveSuelta = { ...punto, accuracy: undefined } as unknown as PuntoUbicacion;
+
+    await sos.activar(ACTIVADA, conClaveSuelta);
+
+    const cuerpo = pedidos.cuerpos[0] as { location?: Record<string, unknown> };
+    expect('accuracy' in (cuerpo.location ?? {})).toBe(false);
+    expect(cuerpo.location).toEqual({ lat: 4.711, lng: -74.0721, capturedAt: MEDICION.capturedAt });
+  });
+
+  it('sin medición el cuerpo sigue siendo { activatedAt } y nada más (S6)', async () => {
+    const { cliente, pedidos } = clienteConPost(() => ({ alert: alertaDelServidor() }));
+    const sos = crearRepositorioSos(cliente, 'senior-1');
+
+    await sos.activar(ACTIVADA);
+
+    expect(pedidos.cuerpos[0]).toEqual({ activatedAt: ACTIVADA });
+    expect(Object.keys(pedidos.cuerpos[0] as object)).toHaveLength(1);
   });
 });

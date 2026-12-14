@@ -3,10 +3,11 @@ import type {
   Actividad,
   CuerpoDeCreacion,
   CuerpoDeEdicion,
-  DecisionDeActividad,
+  DecisionDeAprobacion,
   PuertoActividades,
   RutinaDelDia,
   SobreDeActividad,
+  SobreDeDecision,
 } from './puertoActividades';
 
 /**
@@ -59,17 +60,20 @@ export function crearActividades(cliente: AxiosInstance): PuertoActividades {
     async decidir(
       seniorId: string,
       activityId: string,
-      decision: DecisionDeActividad,
-    ): Promise<Actividad> {
-      // El cuerpo es UNA clave: `decision` es la enumeración cerrada y el
+      decision: DecisionDeAprobacion,
+    ): Promise<SobreDeDecision> {
+      // El cuerpo es EXACTAMENTE `{ decision }`: cualquier otro campo es
+      // `400 INVALID_BODY` y un valor fuera de la enumeración es `400
+      // INVALID_DECISION` (S1). El PUT es idempotente: repetir el mismo
+      // signo es otro `200` con el mismo cuerpo y sin escribir nada (S4);
+      // el signo contrario sube tal cual como `409
+      // ACTIVITY_ALREADY_DECIDED` (RG-2) y lo retirado como `404`. El
       // `approvedBy` lo saca el servidor de la SESIÓN, nunca del cuerpo.
-      const respuesta = await cliente.put<{ activity: Actividad }>(
+      const respuesta = await cliente.put<SobreDeDecision>(
         `/api/seniors/${seniorId}/activities/${activityId}/approval`,
         { decision },
       );
-      // El sobre de la decisión es `{ activity }`: la decisión habla de la
-      // ocurrencia, no del pedido — sin `warnings` ni `occurrences`.
-      return respuesta.data.activity;
+      return respuesta.data;
     },
   };
 }

@@ -359,7 +359,8 @@ red, por UI ni por sobreposición.
 - RF-14.2 Dispara solo a los 3 s sostenidos con instrucción visible en pantalla.
 - RF-14.3 Presión más corta ⇒ cancela **sin** mensaje de error.
 - RF-14.4 Al dispararse, envía hora de activación original (nunca la de reintento).
-- RF-14.5 Sin red: "Sin conexión. Reintentando..." y reintento cada 15 s (HU-030);
+- RF-14.5 Sin red: "Sin conexión. Reintentando..." y reintento con espera creciente —2, 4, 8,
+  16, 32 y 60 s— (HU-030);
   el envío en cola nunca se descarta.
 
 **Aprobación**
@@ -403,24 +404,27 @@ pantalla de vínculo sin perder contenido.
 
 ---
 
-## 5. Pantallas de Sprints 2–3 pendientes de backend (estado 🔴/🟡, regla R2)
+## 5. Pantallas de Sprints 2–3 — estado del desbloqueo (regla R2)
 
-Se especifican ya (no se implementan aún) con su criterio de desbloqueo:
+El bloqueo por backend ya no existe: el servidor de HU-013 a HU-028 está integrado en `main` y sus
+contratos están congelados en `docs/`. Lo que queda de cada pantalla es **trabajo de cliente**, no
+espera. Estado al corte de `main` en `34de52c` (cliente React Native ya integrado en `mobile/`):
 
-| Pantalla | HU | Criterios de desbloqueo (resumen) |
-| --- | --- | --- |
-| P17 · Crear/editar/repetir actividad | 013–015 | Lista/estados del contrato `/activities` (🟡 ya existe: especificación completa con P-crear y P-editar; ver RF del backlog) |
-| P18 · Retirar actividad (modal + 204 idempotente) | 016 | contrato ✅ — producible |
-| P19 · Aprobación / cuidador de confianza | 017 | 🔴 espera R2: sin estado "por aprobar" consumible |
-| P20 · Bitácora (nota + avance + historial) | 021–022 | 🔴 espera R2: sin endpoints de bitácora |
-| P21 · Alerta de omisión para el familiar | 020 | 🔴 espera R2: sin Socket.IO ni FCM |
-| P22 · Panel de alertas SOS + mapa | 026 | 🔴 espera R2: sin Socket.IO ni `sos_emergency` |
-| P23 · Consentimiento y purga de 30 días de ubicación | 027 | 🔴 espera R2 |
-| P24 · Aviso de desconexión | 028 | 🔴 espera R2 |
-| P25 · Cola offline (SQLite) de confirmaciones | 029 | parcial: colas locales ya posibles |
+| Pantalla | HU | Estado | Pendiente |
+| --- | --- | --- | --- |
+| P17 · Crear/editar/repetir actividad | 013–015 | ✅ implementada (`mobile/src/familiar/actividades/`) | — |
+| P18 · Retirar actividad (modal + 204 idempotente) | 016 | ✅ implementada (misma pantalla) | — |
+| P19 · Aprobación / cuidador de confianza | 017 | ✅ implementada (`mobile/src/familiar/actividades/`) | Por decisión de producto, **sólo el cuidador de confianza decide y sólo desde el binario familiar**: el adulto mayor no decide desde el teléfono, así que no hay pantalla senior de aprobación |
+| P20 · Bitácora (nota + avance + historial) | 021–022 | 🟡 en curso | `odd/tasks/p20-bitacora-front.md`, tres tramos |
+| P21 · Alerta de omisión para el familiar | 020 | ⚪ falta realtime | El emisor del aviso (realtime + push) es deuda declarada del backend (`ConsolePushNotifier`) |
+| P22 · Panel de alertas SOS + mapa | 026 | ⚪ falta realtime y mapa | `socket.io-client` y `react-native-maps` no están en `mobile/package.json` |
+| P23 · Consentimiento y purga de 30 días de ubicación | 027 | ⚪ sin empezar | Envío periódico (30 min) y GPS al SOS; permiso informado por `ley-1581` |
+| P24 · Aviso de desconexión | 028 | ⚪ sin empezar | Consume `device:disconnected` por realtime |
+| P25 · Cola offline (SQLite) de confirmaciones y SOS | 029–030 | ⚪ sin empezar | La cola del SOS ya existe en memoria (`mobile/src/adulto/sos/datos/colaSos.ts`); falta persistencia |
 
-Las pantallas 🔴 **no se aprueban** aunque su UI exista: se demostró UI de ejemplo, no
-producto (regla R2 del `backlog-front.md`).
+Ninguna pantalla ⚪ se aprueba aunque su UI exista: se demostró UI de ejemplo, no producto (regla R2
+del `backlog-front.md`). Cada una se abre con su documento en `odd/tasks/`, sus `S#` y sus criterios
+de aprobación de este documento, y sólo entonces se escribe código.
 
 ---
 

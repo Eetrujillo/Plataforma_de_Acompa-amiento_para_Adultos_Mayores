@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
 import type {
   Actividad,
-  DecisionDeActividad,
+  DecisionDeAprobacion,
   PuertoActividades,
 } from '../datos/puertoActividades';
 
@@ -44,10 +44,11 @@ export function useActividades(puertos: PuertosActividades): {
   /** P18: el toque CONFIRMADO del retiro llega acá. */
   retirar(activityId: string): void;
   /**
-   * P19 · HU-017: la decisión CONFIRMADA de una pendiente llega acá.
-   * `decidiendo` lleva SU marca en vuelo: nada de doble submit.
+   * P19 · HU-017: la decisión CONFIRMADA de una pendiente llega acá y viaja
+   * por el puerto (`PUT …/approval`). `decidiendo` lleva SU marca en vuelo:
+   * nada de doble submit.
    */
-  decidir(activityId: string, decision: DecisionDeActividad): void;
+  decidir(activityId: string, decision: DecisionDeAprobacion): void;
   /** La actividad cuya decisión está en vuelo; `null` cuando ninguna. */
   decidiendo: string | null;
 } {
@@ -118,7 +119,7 @@ export function useActividades(puertos: PuertosActividades): {
   );
 
   const decidir = useCallback(
-    async (activityId: string, decision: DecisionDeActividad): Promise<void> => {
+    async (activityId: string, decision: DecisionDeAprobacion): Promise<void> => {
       // Nada de doble submit: UNA decisión en vuelo; la marca por actividad
       // es la que deshabilita SUS botones.
       if (decisionEnVuelo.current !== null) {
@@ -131,7 +132,10 @@ export function useActividades(puertos: PuertosActividades): {
         decisionEnVuelo.current = null;
         setDecidiendo(null);
         // El servidor ya escribió la decisión: la rutina nueva lee DEL
-        // SERVIDOR (el estado del servidor manda, igual que el retiro).
+        // SERVIDOR (el estado del servidor manda, igual que el retiro). El
+        // reintento idempotente del mismo signo también cae aquí: otro 200
+        // y otra relectura honesta. Un rechazo del contrato NO relee: la
+        // lista que hay sigue siendo la verdad.
         await cargarTodo();
       } catch (error) {
         decisionEnVuelo.current = null;
