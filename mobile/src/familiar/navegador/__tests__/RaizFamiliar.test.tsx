@@ -48,6 +48,10 @@ jest.mock('../composicion', () => {
   // auth no la provee porque le pertenece al slice de perfiles.
   const { crearRed } = require('../../perfiles/datos/redApi');
   const { crearSos } = require('../../sos/datos/sosApi');
+  // Modo guardia (T3): dobles en memoria para que ninguna suite toque
+  // Notifee ni MMKV — el gancho de la raíz los recibe por composición.
+  const { crearAlmacenEnMemoria } = require('../../../compartido/almacen/almacen');
+  const { crearNotificadorGuardiaEnMemoria } = require('../../guardia/datos/puertoNotificadorGuardia');
   return Object.assign(doble, {
     RED: crearRed(doble.__dobles.memoria.cliente),
     // Rol Cuidador (T8): con sesión, el flujo pide el puerto de la red y el
@@ -66,6 +70,17 @@ jest.mock('../composicion', () => {
       suscribirAlSos: () => () => {},
       suscribirAlDispositivo: () => () => {},
       suscribirAlCanal: () => () => {},
+    },
+    // Modo guardia (T3): la raíz monta `useGuardia` con estos puertos —
+    // dobles en memoria para que ninguna suite toque Notifee ni MMKV.
+    GUARDIA: {
+      realtime: {
+        suscribirAlSos: () => () => {},
+        suscribirAlDispositivo: () => () => {},
+        suscribirAlCanal: () => () => {},
+      },
+      almacen: crearAlmacenEnMemoria(),
+      notificador: crearNotificadorGuardiaEnMemoria(),
     },
   });
 });
