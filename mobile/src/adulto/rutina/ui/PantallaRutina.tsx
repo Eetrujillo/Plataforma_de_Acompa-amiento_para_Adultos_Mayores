@@ -115,17 +115,21 @@ export function PantallaRutina({
   return (
     <View style={estilos.pantalla}>
       <View style={estilos.cabecera}>
-        <Pressable
-          style={estilos.cerrar}
-          accessibilityRole="button"
-          accessibilityLabel="Actualizar rutina"
-          accessibilityHint="Vuelve a pedir tus actividades al servidor"
-          onPress={onRecargar}
-        >
-          <Text style={estilos.letraCerrar} allowFontScaling>
-            ↻
-          </Text>
-        </Pressable>
+        {/* El refresco manual sólo existe cuando hay rutina que pedir:
+         * en carga, vacío y error no se dibuja control sin propósito. */}
+        {estado.tipo === 'lista' ? (
+          <Pressable
+            style={estilos.cerrar}
+            accessibilityRole="button"
+            accessibilityLabel="Actualizar rutina"
+            accessibilityHint="Vuelve a pedir tus actividades al servidor"
+            onPress={onRecargar}
+          >
+            <Text style={estilos.letraCerrar} allowFontScaling>
+              ↻
+            </Text>
+          </Pressable>
+        ) : null}
         <Text style={estilos.titulo} accessibilityRole="header" allowFontScaling>
           Mi rutina
         </Text>

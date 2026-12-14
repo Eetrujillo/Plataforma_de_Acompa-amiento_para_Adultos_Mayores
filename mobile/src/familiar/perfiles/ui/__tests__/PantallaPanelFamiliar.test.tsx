@@ -33,6 +33,7 @@ const PEDRO: PerfilSenior = {
 function propsPor(estado: PropsPanelFamiliar['estado']): PropsPanelFamiliar {
   return {
     estado,
+    alCerrarSesion: jest.fn(),
     alReintentar: jest.fn(),
     alRefrescarPerfil: jest.fn(),
     alCrearPerfil: jest.fn(),
@@ -86,9 +87,14 @@ describe('los cuatro estados del panel (RG-4, S10)', () => {
     render(<PantallaPanelFamiliar {...props} />);
 
     expect(screen.getByText('sin conexión')).toBeTruthy();
-    const botones = screen.root.findAll(
-      nodo => typeof nodo.type === 'string' && nodo.props.accessibilityRole === 'button',
-    );
+    // El cierre de sesión es un control propio del panel; las demás salidas
+    // siguen siendo UNA sola (RG-4): «Volver a intentar».
+    expect(screen.getByRole('button', { name: 'Volver a intentar' })).toBeTruthy();
+    const botones = screen.root
+      .findAll(
+        nodo => typeof nodo.type === 'string' && nodo.props.accessibilityRole === 'button',
+      )
+      .filter(boton => boton.props.accessibilityLabel !== 'Cerrar sesión');
     expect(botones).toHaveLength(1);
     fireEvent.press(screen.getByRole('button', { name: 'Volver a intentar' }));
     expect(props.alReintentar).toHaveBeenCalledTimes(1);
@@ -271,6 +277,7 @@ function propsConCuidador(
   return {
     estado,
     estadoCuidador,
+    alCerrarSesion: jest.fn(),
     alReintentar: jest.fn(),
     alReintentarCuidador: jest.fn(),
     alRefrescarPerfil: jest.fn(),
@@ -305,9 +312,11 @@ describe('el espacio cuidador (T6, S1, S7)', () => {
     // UNA acción por tarjeta (S7).
     expect(screen.getByRole('button', { name: 'Ver rutina de Doña Elvira' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ver rutina de Luz María' })).toBeTruthy();
-    const botones = screen.root.findAll(
-      nodo => typeof nodo.type === 'string' && nodo.props.accessibilityRole === 'button',
-    );
+    const botones = screen.root
+      .findAll(
+        nodo => typeof nodo.type === 'string' && nodo.props.accessibilityRole === 'button',
+      )
+      .filter(boton => boton.props.accessibilityLabel !== 'Cerrar sesión');
     expect(botones).toHaveLength(2);
     // El cuidador NO administra nada (S7): ni «Crear perfil», ni el vacío del familiar.
     expect(screen.queryByRole('button', { name: 'Crear perfil' })).toBeNull();
@@ -343,9 +352,11 @@ describe('el espacio cuidador (T6, S1, S7)', () => {
     );
 
     expect(screen.queryByRole('button', { name: /Ver rutina/ })).toBeNull();
-    const botones = screen.root.findAll(
-      nodo => typeof nodo.type === 'string' && nodo.props.accessibilityRole === 'button',
-    );
+    const botones = screen.root
+      .findAll(
+        nodo => typeof nodo.type === 'string' && nodo.props.accessibilityRole === 'button',
+      )
+      .filter(boton => boton.props.accessibilityLabel !== 'Cerrar sesión');
     expect(botones).toHaveLength(0);
   });
 

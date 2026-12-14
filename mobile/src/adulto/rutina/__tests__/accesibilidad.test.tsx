@@ -137,7 +137,12 @@ describe('accesibilidad · roles, etiquetas y ayudas (S8, RG-6)', () => {
       instancia => instancia.props.role === 'status',
     );
     expect(deEstado).toHaveLength(1);
-    expect(screen.queryByRole('button')).toBeNull();
+    // La banda no es un botón: la única salida del estado lista es el refresco
+    // manual legítimo de la cabecera.
+    const botones = screen
+      .getAllByRole('button')
+      .filter(boton => boton.props.accessibilityLabel !== 'Actualizar rutina');
+    expect(botones).toHaveLength(0);
   });
 
   it('la tarjeta se lee entera: hora, título y estado en una etiqueta', () => {

@@ -64,6 +64,13 @@ describe('la banda del SOS con el botón montado (S1, S10)', () => {
     const banda = screen.getByTestId('banda-sos', { includeHiddenElements: true });
     expect(banda.props.accessibilityElementsHidden).toBe(true);
     expect(banda.props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(screen.queryByRole('button')).toBeNull();
+    // Sin el botón montado no hay control del SOS; el refresco de la cabecera
+    // es el único botón legítimo del estado lista.
+    expect(screen.queryByRole('button', { name: 'Pedir ayuda' })).toBeNull();
+    expect(
+      screen
+        .getAllByRole('button')
+        .filter(boton => boton.props.accessibilityLabel !== 'Actualizar rutina'),
+    ).toHaveLength(0);
   });
 });
