@@ -3,8 +3,8 @@ import type { Almacen } from '../../../../compartido/almacen/almacen';
 import {
   encolarConfirmacion,
   leerColaConfirmaciones,
+  retirarConfirmacion,
   retirarConfirmacionesDeActividad,
-  retirarPrimeraConfirmacion,
   toqueEnVentana,
 } from '../colaConfirmaciones';
 
@@ -25,57 +25,57 @@ describe('colaConfirmaciones · la persistencia ANTES de la red (S1)', () => {
   it('encolar deja el toque y la ocurrencia en el almacén antes de cualquier intento', () => {
     const almacen = crearAlmacenEnMemoria();
 
-    encolarConfirmacion(almacen, { completedAt: T1, activityId: A1 });
+    encolarConfirmacion(almacen, A1, T1);
 
-    expect(leerColaConfirmaciones(almacen)).toEqual([{ completedAt: T1, activityId: A1 }]);
+    expect(leerColaConfirmaciones(almacen)).toEqual([{ actividadId: A1, tocadaEn: T1 }]);
   });
 
   it('la cola conserva el orden de los toques: el más viejo sale primero', () => {
     const almacen = crearAlmacenEnMemoria();
 
-    encolarConfirmacion(almacen, { completedAt: T1, activityId: A1 });
-    encolarConfirmacion(almacen, { completedAt: T2, activityId: A2 });
+    encolarConfirmacion(almacen, A1, T1);
+    encolarConfirmacion(almacen, A2, T2);
 
     expect(leerColaConfirmaciones(almacen)).toEqual([
-      { completedAt: T1, activityId: A1 },
-      { completedAt: T2, activityId: A2 },
+      { actividadId: A1, tocadaEn: T1 },
+      { actividadId: A2, tocadaEn: T2 },
     ]);
   });
 
   it('retirar la primera (served FIFO) quita sólo esa confirmación', () => {
     const almacen = crearAlmacenEnMemoria();
-    encolarConfirmacion(almacen, { completedAt: T1, activityId: A1 });
-    encolarConfirmacion(almacen, { completedAt: T2, activityId: A2 });
+    encolarConfirmacion(almacen, A1, T1);
+    encolarConfirmacion(almacen, A2, T2);
 
-    retirarPrimeraConfirmacion(almacen);
+    retirarConfirmacion(almacen, A1);
 
-    expect(leerColaConfirmaciones(almacen)).toEqual([{ completedAt: T2, activityId: A2 }]);
+    expect(leerColaConfirmaciones(almacen)).toEqual([{ actividadId: A2, tocadaEn: T2 }]);
   });
 
   it('el deshacer retira las pendientes de SU ocurrencia y nada más', () => {
     const almacen = crearAlmacenEnMemoria();
-    encolarConfirmacion(almacen, { completedAt: T1, activityId: A1 });
-    encolarConfirmacion(almacen, { completedAt: T2, activityId: A2 });
+    encolarConfirmacion(almacen, A1, T1);
+    encolarConfirmacion(almacen, A2, T2);
 
     retirarConfirmacionesDeActividad(almacen, A1);
 
-    expect(leerColaConfirmaciones(almacen)).toEqual([{ completedAt: T2, activityId: A2 }]);
+    expect(leerColaConfirmaciones(almacen)).toEqual([{ actividadId: A2, tocadaEn: T2 }]);
   });
 
   it('retirar una ocurrencia que no está en cola es un no-op', () => {
     const almacen = crearAlmacenEnMemoria();
-    encolarConfirmacion(almacen, { completedAt: T1, activityId: A1 });
+    encolarConfirmacion(almacen, A1, T1);
 
     retirarConfirmacionesDeActividad(almacen, A2);
 
-    expect(leerColaConfirmaciones(almacen)).toEqual([{ completedAt: T1, activityId: A1 }]);
+    expect(leerColaConfirmaciones(almacen)).toEqual([{ actividadId: A1, tocadaEn: T1 }]);
   });
 
   it('retirar la última deja una cola vacía, no un nulo corrupto', () => {
     const almacen = crearAlmacenEnMemoria();
-    encolarConfirmacion(almacen, { completedAt: T1, activityId: A1 });
+    encolarConfirmacion(almacen, A1, T1);
 
-    retirarPrimeraConfirmacion(almacen);
+    retirarConfirmacion(almacen, A1);
 
     expect(leerColaConfirmaciones(almacen)).toEqual([]);
   });
@@ -93,15 +93,15 @@ describe('colaConfirmaciones · nada corrompe el envío', () => {
   });
 
   it('un valor que no es arreglo también es cola vacía', () => {
-    expect(leerColaConfirmaciones(almacenCon('{"completedAt": "x"}'))).toEqual([]);
+    expect(leerColaConfirmaciones(almacenCon('{"tocadaEn": "x"}'))).toEqual([]);
   });
 
   it('los ítems incompletos no se mandan pero tampoco tiran la cola', () => {
     const almacen = almacenCon(
-      `[{"otra":"cosa"}, {"completedAt":"${T1}","activityId":"act-1"}]`,
+      `[{"otra":"cosa"}, {"actividadId":"act-1","tocadaEn":"${T1}"}]`,
     );
     expect(leerColaConfirmaciones(almacen)).toEqual([
-      { completedAt: T1, activityId: 'act-1' },
+      { actividadId: 'act-1', tocadaEn: T1 },
     ]);
   });
 });

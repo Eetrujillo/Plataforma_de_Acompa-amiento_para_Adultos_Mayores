@@ -3,6 +3,7 @@ import type {
   Actividad,
   RutinaDelDia,
   SobreDeActividad,
+  SobreDeDecision,
 } from '../puertoActividades';
 import { crearActividades } from '../actividadesApi';
 
@@ -346,55 +347,78 @@ describe('retirar · DELETE /api/seniors/:id/activities/:activityId (P18 · HU-0
 });
 
 describe('decidir · PUT /api/seniors/:id/activities/:activityId/approval (P19 · HU-017)', () => {
-  const RUTA = `/api/seniors/${SENIOR}/activities/${ACTIVIDAD}/approval`;
-  const DECIDIDA: Actividad = {
-    ...ACT_UNA,
-    status: 'APPROVED',
-    updatedAt: '2026-11-07T09:12:00.000Z',
-    approvedBy: '507f1f77bcf86cd799439011',
-    approvedAt: '2026-11-07T09:12:00.000Z',
-  };
+  it('manda SÓLO { decision } al PUT de la ocurrencia: la ruta del cuerpo EXACTO (S1)', async () => {
+    memoria.responder(`PUT /api/seniors/${SENIOR}/activities/${ACTIVIDAD}/approval`, 200, {
+      activity: { ...ACT_UNA, status: 'APPROVED', approvedBy: '507f1f77bcf86cd799439012', approvedAt: '2026-11-07T09:12:00.000Z', updatedAt: '2026-11-07T09:12:00.000Z' },
+    });
 
-  it('manda la decisión APPROVED en SU ruta con SU cuerpo de UNA clave y devuelve la ocurrencia decidida', async () => {
-    memoria.responder(`PUT ${RUTA}`, 200, { activity: DECIDIDA });
-
-    const actividad = await actividades.decidir(SENIOR, ACTIVIDAD, 'APPROVED');
+    await actividades.decidir(SENIOR, ACTIVIDAD, 'APPROVED');
 
     expect(memoria.pedidos[0]).toMatchObject({
       metodo: 'PUT',
-      url: RUTA,
+      url: `/api/seniors/${SENIOR}/activities/${ACTIVIDAD}/approval`,
+      // El cuerpo no define OTRO campo: uno de más es 400 INVALID_BODY.
       cuerpo: { decision: 'APPROVED' },
-      sesion: { token: 'jwt-cuidador' },
-    });
-    expect(actividad).toEqual(DECIDIDA);
-  });
-
-  it('REJECTED viaja en el mismo cuerpo de una sola clave', async () => {
-    memoria.responder(`PUT ${RUTA}`, 200, {
-      activity: { ...DECIDIDA, status: 'REJECTED' },
-    });
-
-    await actividades.decidir(SENIOR, ACTIVIDAD, 'REJECTED');
-
-    expect(memoria.pedidos[0]).toMatchObject({
-      metodo: 'PUT',
-      url: RUTA,
-      cuerpo: { decision: 'REJECTED' },
     });
   });
 
-  it('el sobre de la decisión es { activity }: la decisión habla de la ocurrencia, no del pedido', async () => {
-    memoria.responder(`PUT ${RUTA}`, 200, { activity: DECIDIDA });
+  it('el 200 es el sobre { activity } SIN warnings y SIN occurrences (S1); el signo REJECTED viaja igual', async () => {
+    const APROBADA: Actividad = {
+      ...ACT_UNA,
+      status: 'APPROVED',
+      approvedBy: '507f1f77bcf86cd799439012',
+      approvedAt: '2026-11-07T09:12:00.000Z',
+      updatedAt: '2026-11-07T09:12:00.000Z',
+    };
+    memoria.responder(`PUT /api/seniors/${SENIOR}/activities/${ACTIVIDAD}/approval`, 200, {
+      activity: APROBADA,
+    });
 
-    const actividad = await actividades.decidir(SENIOR, ACTIVIDAD, 'APPROVED');
+    const sobre: SobreDeDecision = await actividades.decidir(SENIOR, ACTIVIDAD, 'APPROVED');
 
-    expect(actividad).toEqual(DECIDIDA);
-    expect(actividad.approvedBy).toBe('507f1f77bcf86cd799439011');
-    expect(actividad.approvedAt).toBe('2026-11-07T09:12:00.000Z');
+    expect(sobre).toEqual({ activity: APROBADA });
+    expect('warnings' in sobre).toBe(false);
+    expect('occurrences' in sobre).toBe(false);
+
+    const RECHAZADA: Actividad = { ...ACT_UNA, status: 'REJECTED', approvedBy: '507f1f77bcf86cd799439012', approvedAt: '2026-11-07T09:12:00.000Z', updatedAt: '2026-11-07T09:12:00.000Z' };
+    memoria.responder(`PUT /api/seniors/${SENIOR}/activities/${ACTIVIDAD}/approval`, 200, {
+      activity: RECHAZADA,
+    });
+
+    await expect(actividades.decidir(SENIOR, ACTIVIDAD, 'REJECTED')).resolves.toEqual({
+      activity: RECHAZADA,
+    });
+  });
+
+  it('repetir el MISMO signo no es un error: otro 200 con el mismo cuerpo (S4, el PUT idempotente)', async () => {
+    memoria.responder(`PUT /api/seniors/${SENIOR}/activities/${ACTIVIDAD}/approval`, 200, {
+      activity: { ...ACT_UNA, status: 'APPROVED', approvedBy: '507f1f77bcf86cd799439012', approvedAt: '2026-11-07T09:12:00.000Z', updatedAt: '2026-11-07T09:12:00.000Z' },
+    });
+
+    await actividades.decidir(SENIOR, ACTIVIDAD, 'APPROVED');
+    await expect(actividades.decidir(SENIOR, ACTIVIDAD, 'APPROVED')).resolves.toBeTruthy();
+
+    expect(memoria.pedidos).toHaveLength(2);
+    expect(memoria.pedidos[1]).toMatchObject({ metodo: 'PUT', cuerpo: { decision: 'APPROVED' } });
+  });
+
+  it('el 409 ACTIVITY_ALREADY_DECIDED sube con SU mensaje del sobre (RG-2, nada reinterpretado)', async () => {
+    memoria.responder(`PUT /api/seniors/${SENIOR}/activities/${ACTIVIDAD}/approval`, 409, {
+      error: {
+        code: 'ACTIVITY_ALREADY_DECIDED',
+        message: 'La actividad ya fue decidida; el camino de vuelta es reasignar al cuidador de confianza',
+      },
+    });
+
+    await expect(actividades.decidir(SENIOR, ACTIVIDAD, 'REJECTED')).rejects.toMatchObject({
+      estado: 409,
+      codigo: 'ACTIVITY_ALREADY_DECIDED',
+      message: 'La actividad ya fue decidida; el camino de vuelta es reasignar al cuidador de confianza',
+    });
   });
 
   it('el 403 NOT_TRUSTED_CAREGIVER sube con SU código y SU mensaje claro del servidor (RG-2, nada re-escrito)', async () => {
-    memoria.responder(`PUT ${RUTA}`, 403, {
+    memoria.responder(`PUT /api/seniors/${SENIOR}/activities/${ACTIVIDAD}/approval`, 403, {
       error: {
         code: 'NOT_TRUSTED_CAREGIVER',
         message: 'Sólo el cuidador de confianza puede decidir sobre una actividad',
@@ -409,20 +433,8 @@ describe('decidir · PUT /api/seniors/:id/activities/:activityId/approval (P19 �
     });
   });
 
-  it('el 409 ACTIVITY_ALREADY_DECIDED sube con SU mensaje: la decisión no se re-escribe', async () => {
-    memoria.responder(`PUT ${RUTA}`, 409, {
-      error: { code: 'ACTIVITY_ALREADY_DECIDED', message: 'La actividad ya fue decidida' },
-    });
-
-    await expect(actividades.decidir(SENIOR, ACTIVIDAD, 'REJECTED')).rejects.toMatchObject({
-      estado: 409,
-      codigo: 'ACTIVITY_ALREADY_DECIDED',
-      message: 'La actividad ya fue decidida',
-    });
-  });
-
   it('404 ACTIVITY_NOT_FOUND (inexistente, ajena o retirada) sube con SU mensaje (RG-2)', async () => {
-    memoria.responder(`PUT ${RUTA}`, 404, {
+    memoria.responder(`PUT /api/seniors/${SENIOR}/activities/${ACTIVIDAD}/approval`, 404, {
       error: { code: 'ACTIVITY_NOT_FOUND', message: 'La actividad no existe' },
     });
 

@@ -80,6 +80,11 @@ jest.mock('../composicion', () => {
     abrirMarcador: jest.fn(),
   };
 
+  const bitacora = {
+    estado: { tipo: 'exito', dia: '2026-01-15', notas: [] } as const,
+    reintentar: jest.fn(),
+  };
+
   return {
     __esModule: true,
     USE_RUTINA: (_sesion: unknown, alRevocar?: (error: ErrorDelContrato) => void) => {
@@ -88,6 +93,11 @@ jest.mock('../composicion', () => {
       return rutina;
     },
     USE_FICHA: () => ficha,
+    USE_BITACORA: () => bitacora,
+    USE_UBICACION: () => ({
+      consentimiento: { estado: { tipo: 'inicial' } as const, otorgar: jest.fn(), revocar: jest.fn() },
+      envio: { estado: { tipo: 'consultando' } as const, habilitarPermiso: jest.fn(), enviarAhora: jest.fn() },
+    }),
     USE_SOS_VINCULO: () => ({
       estado: { tipo: 'reposo' } as const,
       iniciarPresion: jest.fn(),

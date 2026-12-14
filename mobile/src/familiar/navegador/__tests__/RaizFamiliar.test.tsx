@@ -47,6 +47,7 @@ jest.mock('../composicion', () => {
   // P8: la red de cuidadores sale del mismo cliente doble; la fábrica de
   // auth no la provee porque le pertenece al slice de perfiles.
   const { crearRed } = require('../../perfiles/datos/redApi');
+  const { crearSos } = require('../../sos/datos/sosApi');
   return Object.assign(doble, {
     RED: crearRed(doble.__dobles.memoria.cliente),
     // Rol Cuidador (T8): con sesión, el flujo pide el puerto de la red y el
@@ -58,6 +59,14 @@ jest.mock('../composicion', () => {
       emitirQrPropio: () => Promise.resolve({ clase: 'EXITO', datos: {} }),
     },
     VISOR_QR_FAMILIAR: { montar: () => null, iniciarEscaneo: () => undefined },
+    // P22: el centro de alertas sale del mismo cliente doble, y el canal
+    // realtime es un puerto que no abre nada si nadie se suscribe.
+    SOS: crearSos(doble.__dobles.memoria.cliente),
+    REALTIME: {
+      suscribirAlSos: () => () => {},
+      suscribirAlDispositivo: () => () => {},
+      suscribirAlCanal: () => () => {},
+    },
   });
 });
 

@@ -127,6 +127,8 @@ android {
                 applicationId "com.acompanamiento.familiar"
             }
         }
+        // P22: la clave del mapa entra por propiedad — nunca al repositorio.
+        manifestPlaceholders = [mapsApiKey: (project.findProperty("MAPS_API_KEY") ?: "")]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

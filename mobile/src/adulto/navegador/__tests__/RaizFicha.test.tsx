@@ -94,6 +94,10 @@ jest.mock('../composicion', () => {
     reintentar: jest.fn(),
     abrirMarcador: jest.fn(),
   };
+  const bitacora = {
+    estado: { tipo: 'exito', dia: '2026-01-15', notas: [] } as const,
+    reintentar: jest.fn(),
+  };
   const sesion = {
     token: 'jwt-del-adulto',
     seniorId: '507f1f77bcf86cd799439011',
@@ -103,6 +107,11 @@ jest.mock('../composicion', () => {
     __esModule: true,
     USE_RUTINA: () => rutina,
     USE_FICHA: () => ficha,
+    USE_BITACORA: () => bitacora,
+    USE_UBICACION: () => ({
+      consentimiento: { estado: { tipo: 'inicial' } as const, otorgar: jest.fn(), revocar: jest.fn() },
+      envio: { estado: { tipo: 'consultando' } as const, habilitarPermiso: jest.fn(), enviarAhora: jest.fn() },
+    }),
     cargarSesion: () => Promise.resolve(sesion),
     CANJE_VINCULO: {},
     bovedaFicha: {},
@@ -189,7 +198,13 @@ describe('RaizAdulto · la tarjeta médica queda a un toque de la rutina (P15 S3
     await waitFor(() => {
       expect(screen.getByText('Tarjeta de auxilio')).toBeTruthy();
     });
-    fireEvent.press(screen.getByRole('button', { name: 'Volver a tu rutina' }));
+    // P20: la bitácora comparte el texto del regreso — el control se busca
+    // en SU pantalla, no en el árbol entero.
+    fireEvent.press(
+      within(screen.getByTestId('pantalla-ficha')).getByRole('button', {
+        name: 'Volver a tu rutina',
+      }),
+    );
 
     expect(viajeDeLaPila.goBack).toHaveBeenCalledTimes(1);
   });

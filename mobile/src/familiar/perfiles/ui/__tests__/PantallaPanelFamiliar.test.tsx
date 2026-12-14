@@ -4,6 +4,7 @@ import { PantallaPanelFamiliar, type PropsPanelFamiliar } from '../PantallaPanel
 import type { PerfilSenior } from '../../datos/puertoPerfiles';
 import type { AsignacionEnEspacioCuidador } from '../../../red/dominio/redCuidadores';
 import type { EstadoEspacioCuidador } from '../usePanelPerfiles';
+import type { AvisoDePerfil } from '../../../dispositivo/ui/useAvisoDesconexion';
 import { raizDe, anfitrionesDe, textosDe, type Instancia } from '../../../auth/__tests__/soporte';
 import { colores, cumpleAA } from '../../../tema';
 
@@ -177,6 +178,27 @@ describe('accesibilidad del panel (RG-6, S11)', () => {
     expect(cumpleAA(colores.tinta, colores.fondo)).toBe(true);
   });
 });
+
+/**
+/**
+ * P24 · T1: la banda del aviso de desconexión vive SOBRE la lista y se pasa
+ * como prop OPCIONAL — sin ella el panel sigue presentacional y no promete
+ * lo que no cablea.
+ */
+const AVISO_ROSA: AvisoDePerfil = {
+  seniorId: '507f1f77bcf86cd799439011',
+  lastSeenAt: '2026-03-14T13:00:00.000Z',
+};
+
+function propsConAviso(
+  estado: PropsPanelFamiliar['estado'],
+  avisos: AvisoDePerfil[] = [AVISO_ROSA],
+): PropsPanelFamiliar {
+  return {
+    ...propsPor(estado),
+    avisoDesconexion: { avisos, estadoCanal: 'conectado', alDescartar: jest.fn() },
+  };
+}
 
 /**
  * P7/T3: la entrada al flujo del QR existe para los DOS estados de vínculo:
@@ -462,6 +484,123 @@ describe('la entrada a las asignaciones (T6, S4)', () => {
 });
 
 /**
+ * P20 · HU-021/HU-022: la entrada a la bitácora del día vive junto a la
+ * entrada de la rutina: el toque avisa con ESE perfil y sin la prop nada se
+ * dibuja — el panel no promete lo que no cablea.
+ */
+describe('la entrada a la bitácora (P20 · HU-021/HU-022)', () => {
+  it('cada tarjeta ofrece la bitácora del perfil, y el toque avisa con ESE perfil', () => {
+    const alVerBitacora = jest.fn();
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [ROSA] })}
+        alVerBitacora={alVerBitacora}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: `Bitácora de ${ROSA.fullName}` }));
+
+    expect(alVerBitacora).toHaveBeenCalledTimes(1);
+    expect(alVerBitacora).toHaveBeenCalledWith(ROSA);
+  });
+
+  it('sin la prop no aparece ningún control de bitácora: el panel no promete lo que no cablea', () => {
+    render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.queryByRole('button', { name: /Bitácora/ })).toBeNull();
+  });
+});
+
+describe('la entrada al centro de alertas (P22 · HU-026)', () => {
+  it('cada tarjeta ofrece las alertas del perfil, y el toque avisa con ESE perfil', () => {
+    const alAbrirAlertas = jest.fn();
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [ROSA] })}
+        alAbrirAlertas={alAbrirAlertas}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: `Alertas de ${ROSA.fullName}` }));
+
+    expect(alAbrirAlertas).toHaveBeenCalledTimes(1);
+    expect(alAbrirAlertas).toHaveBeenCalledWith(ROSA);
+  });
+
+  it('sin la prop no aparece el control: el panel no promete lo que no cablea', () => {
+    render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.queryByRole('button', { name: /Alertas de/ })).toBeNull();
+  });
+});
+
+/**
+ * P24 · HU-028: la banda del aviso de desconexión del dispositivo (T1) vive
+ * sobre la lista del panel, con el nombre y la hora de la zona del PERFIL.
+ * La lista sigue ahí y sigue siendo usable (S3); sin la prop el panel no
+ * dibuja nada del aviso.
+ */
+describe('la banda del aviso de desconexión (P24 · HU-028)', () => {
+  it('la banda aparece sobre la lista, con el nombre del perfil (S1)', () => {
+    render(<PantallaPanelFamiliar {...propsConAviso({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.getByText('Aviso de Rosa Pérez')).toBeTruthy();
+    // S3: la lista sigue renderizada y usable debajo de la banda.
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+  });
+
+  it('la banda queda ARRIBA de la lista (S3)', () => {
+    render(<PantallaPanelFamiliar {...propsConAviso({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    const textos = textosDe(screen.root as unknown as Instancia).map(nodo =>
+      String(nodo.props.children ?? ''),
+    );
+    expect(textos.indexOf('Aviso de Rosa Pérez')).toBeLessThan(textos.indexOf('Rosa Pérez'));
+  });
+
+  it('descartar avisa con el seniorId del aviso y el gancho decide', () => {
+    const props = propsConAviso({ tipo: 'exito', seniors: [ROSA] });
+    render(<PantallaPanelFamiliar {...props} />);
+
+    fireEvent.press(screen.getByRole('button', { name: 'Descartar el aviso de Rosa Pérez' }));
+
+    const alDescartar = props.avisoDesconexion?.alDescartar as jest.Mock;
+    expect(alDescartar).toHaveBeenCalledWith('507f1f77bcf86cd799439011');
+  });
+
+  it('sin la prop no aparece nada del aviso: el panel no promete lo que no cablea', () => {
+    render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.queryByText(/Aviso de/)).toBeNull();
+    expect(screen.queryByText(/tiempo real/)).toBeNull();
+  });
+
+  it('en carga y en error no hay banda: el aviso no ensucia el estado del contrato', () => {
+    render(<PantallaPanelFamiliar {...propsConAviso({ tipo: 'cargando' })} />);
+    expect(screen.queryByText(/Aviso de/)).toBeNull();
+
+    render(<PantallaPanelFamiliar {...propsConAviso({ tipo: 'error', mensaje: 'sin conexión' })} />);
+    expect(screen.queryByText(/Aviso de/)).toBeNull();
+  });
+
+  it('canal caído y sin avisos: se dice el canal y NO es un error del panel (S4)', () => {
+    render(
+      <PantallaPanelFamiliar
+        {...propsConAviso({ tipo: 'exito', seniors: [ROSA] }, [])}
+        avisoDesconexion={{ avisos: [], estadoCanal: 'sinCanal', alDescartar: jest.fn() }}
+      />,
+    );
+
+    expect(
+      screen.getByText('Sin conexión en tiempo real. La pantalla sigue consultando al servidor.'),
+    ).toBeTruthy();
+    // El panel sigue con SU contenido: la lista está y no hay salida de error.
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+    expect(screen.queryByText('Volver a intentar')).toBeNull();
+  });
+});
+
+/**
  * T8/S3 del `odd/tasks/rol-cuidador.md`: el bloque GLOBAL de red de la
  * cuenta — el QR personal propio, el canje del QR de otro familiar y la
  * lista de cuidadores vinculados. Es de la CUENTA, no de una tarjeta:
@@ -516,6 +655,33 @@ describe('el bloque global de red de la cuenta (T8, S3)', () => {
   });
 });
 
+/**
+ * P23 · HU-027: la entrada a la ubicación del día vive junto a las entradas
+ * de la bitácora y de las alertas: el toque avisa con ESE perfil y sin la
+ * prop nada se dibuja — el panel no promete lo que no cablea.
+ */
+describe('la entrada a la ubicación (P23 · HU-027)', () => {
+  it('cada tarjeta ofrece la ubicación del perfil, y el toque avisa con ESE perfil', () => {
+    const alVerUbicacion = jest.fn();
+    render(
+      <PantallaPanelFamiliar
+        {...propsPor({ tipo: 'exito', seniors: [ROSA] })}
+        alVerUbicacion={alVerUbicacion}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: `Ubicación de ${ROSA.fullName}` }));
+
+    expect(alVerUbicacion).toHaveBeenCalledTimes(1);
+    expect(alVerUbicacion).toHaveBeenCalledWith(ROSA);
+  });
+
+  it('sin la prop no aparece el control: el panel no promete lo que no cablea', () => {
+    render(<PantallaPanelFamiliar {...propsPor({ tipo: 'exito', seniors: [ROSA] })} />);
+
+    expect(screen.queryByRole('button', { name: /Ubicación de/ })).toBeNull();
+  });
+});
 /**
  * Regresión de lo que NO se pidió cambiar (T6): con el espacio cuidador
  * cableado y vacío, el espacio familiar se comporta EXACTAMENTE como hoy —

@@ -336,7 +336,7 @@ El anteproyecto introduce la aprobación por parte del adulto mayor o de un cuid
 
 ### HU-027 · Ubicación periódica y ubicación con la alerta · `nueva + repo 029`
 **Skills:** `mobile-storage-mmkv`, `ley-1581`, `sos-hexagonal`
-- [ ] Envía la ubicación cada 30 minutos mientras el dispositivo está vinculado.
+- [ ] Envía la ubicación cada 10 minutos mientras el dispositivo está vinculado.
 - [x] Adjunta las coordenadas GPS a la alerta SOS en el momento de la activación.
 - [x] Envía la alerta sin coordenadas si el GPS está desactivado o excede el tiempo límite.
 - [ ] Solicita el permiso de ubicación informando su uso exclusivo para SOS y seguimiento consentido.
@@ -439,5 +439,5 @@ lista abajo como pendiente con su motivo.
 | HU-020 | «Emite un único aviso al familiar» | la unicidad está probada del lado del servidor (`S4: dos lecturas seguidas devuelven el mismo conjunto`), pero **el envío** del aviso es de la entrega de alertas: el servidor no emite push ni abre socket |
 | HU-020 | «El panel se actualiza en menos de 10 segundos» | del cliente: el servidor entrega la lectura, no el canal |
 | HU-022 | «El avance como barra e indicador numérico» | el servidor da las cifras probadas (`S3/S4`), la barra es de pantalla |
-| HU-027 | «Envía la ubicación cada 30 minutos mientras el dispositivo está vinculado» | del cliente (D3): el servidor recibe, valida y guarda el punto (`S3` de `locationPoints.test.ts`), pero la cadencia de envío es del teléfono |
+| HU-027 | «Envía la ubicación cada 10 minutos mientras el dispositivo está vinculado» | del cliente (D3): el servidor recibe, valida y guarda el punto (`S3` de `locationPoints.test.ts`), pero la cadencia de envío es del teléfono |
 | HU-027 | «Solicita el permiso de ubicación informando su uso exclusivo para SOS y seguimiento consentido» | del cliente (C4, compuesto): el permiso del sistema es del teléfono; del lado del servidor el consentimiento que guarda está probado (`S4`) y el texto del canje lo informa (C9) |

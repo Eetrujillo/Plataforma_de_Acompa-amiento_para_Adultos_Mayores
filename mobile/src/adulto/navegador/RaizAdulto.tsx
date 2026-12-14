@@ -7,11 +7,16 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PantallaRutina } from '../rutina/ui/PantallaRutina';
 import { PantallaFichaMedica } from '../medico/ui/PantallaFichaMedica';
+import { PantallaBitacora } from '../bitacora/ui/PantallaBitacora';
+import { PantallaUbicacion } from '../ubicacion/ui/PantallaUbicacion';
+import { EntradaBitacora } from '../bitacora/ui/EntradaBitacora';
+import { EntradaUbicacion } from '../ubicacion/ui/EntradaUbicacion';
 import { BotonSos } from '../sos/ui/BotonSos';
 import type { EstadoSos } from '../sos/ui/useSos';
 import type { SesionSenior } from '../../compartido/sesion/sesion';
-import { colores, espaciado, tipografia } from '../tema';
-import { USE_RUTINA, USE_FICHA, USE_SOS_VINCULO, CANJE_VINCULO, almacen, cargarSesion, secretos, limpiarVinculoMuerto } from './composicion';
+import { colores, espaciado, tipografia, toque } from '../tema';
+import { USE_RUTINA, USE_FICHA, USE_BITACORA, USE_UBICACION, USE_SOS_VINCULO, CANJE_VINCULO, almacen, cargarSesion, secretos, limpiarVinculoMuerto } from './composicion';
+import type { UbicacionCompuesta } from './composicion';
 import { PantallaVinculoMontada } from '../vinculo/adaptadorVisionCamera';
 import { avisoDeRevocacion } from '../desvinculacion/guardia';
 import { ErrorDelContrato } from '../../compartido/http/errores';
@@ -21,13 +26,16 @@ import type { DatosSesionCanjeada } from '../vinculo/datos/canjeador';
  * Navegador raíz del binario ADULTO MAYOR. Uno solo por binario (F2): este
  * archivo no importa nada de `src/familiar` y una regla de eslint lo impide.
  *
- * SN-12: la rutina es la pantalla inicial y ninguna otra se abre sola. La
- * única excepción, ahora presente, es la tarjeta médica (P15): se abre SOLO
- * con el toque de la entrada de la rutina y su vuelta regresa a la rutina (T4).
+ * SN-12: la rutina es la pantalla inicial y ninguna otra se abre sola. Las
+ * únicas excepciones, ahora presentes, son la tarjeta médica (P15) y la
+ * bitácora del día (P20 · T3): las dos se abren SOLO con el toque de una
+ * entrada de la rutina y su vuelta regresa a la rutina (T4).
  *
- * P14 S1 (SN-10): el SOS nunca queda detrás de otra pantalla del binario — la
- * tarjeta médica también reserva su banda y la sostiene con el mismo estado
- * del SOS que vive en la cabecera del navegador.
+ * P14 S1 (SN-10): el SOS nunca queda detrás de otra pantalla del binario —
+ * la tarjeta médica y la bitácora también reservan su banda y la sostienen
+ * con el mismo estado del SOS que vive en la cabecera del navegador.
+ * La ENTRADA de la bitácora va encima de la rutina, como parte de la
+ * pantalla: nunca empuja la banda del SOS fuera de vista.
  *
  * S5 (HU-009): la sesión se lee de forma asíncrona —el token vive en el
  * Keystore— y ocurre UNA vez al abrir la app. Mientras corre, este
@@ -72,6 +80,8 @@ type PantallasRaiz = {
 type PantallasTablero = {
   Rutina: undefined;
   Ficha: undefined;
+  Bitacora: undefined;
+  Ubicacion: undefined;
 };
 
 type Arranque =
@@ -106,34 +116,66 @@ function TableroVivo({
     sos,
   } = USE_RUTINA(sesion, alRevocar);
 
+  /**
+   * P23 (S3): el envío periódico y el consentimiento viven AQUÍ — en el
+   * tablero, mientras la app está viva — y la pantalla de ubicación recibe
+   * LA MISMA instancia: un solo reloj de envío, no uno por pantalla.
+   */
+  const ubicacion = USE_UBICACION(sesion, alRevocar);
+
   return (
     <PilaTablero.Navigator screenOptions={{ headerShown: false }}>
       <PilaTablero.Screen name="Rutina">
         {({ navigation }: { navigation: NavegacionDelTablero }) => (
-          <PantallaRutina
-            estado={estado}
-            onRecargar={recargar}
-            ahora={Date.now()}
-            sobreescrituras={sobreescrituras}
-            ventanas={ventanas}
-            onConfirmar={confirmar}
-            onDeshacer={deshacer}
-            aviso={aviso}
-            timezone={timezone}
-            alarmas={alarmas}
-            onActivarAlarmas={activarAlarmas}
-            /* P15 S3: la ficha queda a un toque, sin menús ni pasos. */
-            onAbrirFicha={() => {
-              navigation.navigate('Ficha');
-            }}
-            botonSos={
-              <BotonSos
-                estado={sos.estado}
-                iniciarPresion={sos.iniciarPresion}
-                soltarPresion={sos.soltarPresion}
-              />
-            }
-          />
+          /* P20 · T3: la entrada de la bitácora vive en la composición del
+           * navegador, ENCIMA de la rutina: botón grande con texto (SN-6,
+           * SN-11) que no roba el lugar del SOS (SN-10), que sigue al pie
+           * de la rutina, dentro de PantallaRutina. */
+          <View style={estilos.columnaTablero}>
+            {/* P23: las dos entradas del tablero van en una fila — el alto
+             * vertical no crece y la banda del SOS (SN-10) sigue al pie de
+             * la rutina, tan visible como antes. */}
+            <View style={estilos.filaEntradas}>
+              <View style={estilos.entradaMitad}>
+                <EntradaBitacora
+                  onAbrir={() => {
+                    navigation.navigate('Bitacora');
+                  }}
+                />
+              </View>
+              <View style={estilos.entradaMitad}>
+                <EntradaUbicacion
+                  onAbrir={() => {
+                    navigation.navigate('Ubicacion');
+                  }}
+                />
+              </View>
+            </View>
+            <PantallaRutina
+              estado={estado}
+              onRecargar={recargar}
+              ahora={Date.now()}
+              sobreescrituras={sobreescrituras}
+              ventanas={ventanas}
+              onConfirmar={confirmar}
+              onDeshacer={deshacer}
+              aviso={aviso}
+              timezone={timezone}
+              alarmas={alarmas}
+              onActivarAlarmas={activarAlarmas}
+              /* P15 S3: la ficha queda a un toque, sin menús ni pasos. */
+              onAbrirFicha={() => {
+                navigation.navigate('Ficha');
+              }}
+              botonSos={
+                <BotonSos
+                  estado={sos.estado}
+                  iniciarPresion={sos.iniciarPresion}
+                  soltarPresion={sos.soltarPresion}
+                />
+              }
+            />
+          </View>
         )}
       </PilaTablero.Screen>
       <PilaTablero.Screen name="Ficha">
@@ -141,6 +183,26 @@ function TableroVivo({
           <TarjetaViva
             sesion={sesion}
             alRevocar={alRevocar}
+            sos={sos}
+            volver={() => navigation.goBack()}
+          />
+        )}
+      </PilaTablero.Screen>
+      <PilaTablero.Screen name="Bitacora">
+        {({ navigation }: { navigation: NavegacionDelTablero }) => (
+          <BitacoraViva
+            sesion={sesion}
+            alRevocar={alRevocar}
+            sos={sos}
+            volver={() => navigation.goBack()}
+          />
+        )}
+      </PilaTablero.Screen>
+      <PilaTablero.Screen name="Ubicacion">
+        {({ navigation }: { navigation: NavegacionDelTablero }) => (
+          <UbicacionViva
+            sesion={sesion}
+            ubicacion={ubicacion}
             sos={sos}
             volver={() => navigation.goBack()}
           />
@@ -154,6 +216,77 @@ interface SosMontado {
   estado: EstadoSos;
   iniciarPresion: () => void;
   soltarPresion: () => void;
+}
+
+/**
+ * P23: la pantalla de ubicación del adulto. Se monta SÓLO al llegar por la
+ * entrada de la rutina — el par del consentimiento y el estado del envío
+ * llegan de la MISMA compuesta del tablero, el envío no se duplica — y su
+ * SOS comparte la prensa del binario (SN-10).
+ */
+function UbicacionViva({
+  sesion,
+  ubicacion,
+  sos,
+  volver,
+}: {
+  sesion: SesionSenior;
+  ubicacion: UbicacionCompuesta;
+  sos: SosMontado;
+  volver: () => void;
+}): ReactElement {
+  return (
+    <PantallaUbicacion
+      zonaDelPerfil={sesion.timezone}
+      consentimiento={ubicacion.consentimiento}
+      envio={ubicacion.envio}
+      alRegresar={volver}
+      botonSos={
+        <BotonSos
+          estado={sos.estado}
+          iniciarPresion={sos.iniciarPresion}
+          soltarPresion={sos.soltarPresion}
+        />
+      }
+    />
+  );
+}
+
+/**
+ * P20 · T3: la bitácora del día del adulto. Se monta SÓLO al llegar por la
+ * entrada de la rutina — el día se lee en el viaje, no en el arranque — y su
+ * SOS comparte la prensa del binario: la misma emergencia, la misma cola
+ * (SN-10). La sesión del adulto SÓLO LEE (S7): el `POST` del contrato sería
+ * `403`, y la pantalla no ofrece escritura ni borrado (SN-5, S10).
+ */
+function BitacoraViva({
+  sesion,
+  alRevocar,
+  sos,
+  volver,
+}: {
+  sesion: SesionSenior;
+  alRevocar: (error: ErrorDelContrato) => void;
+  sos: SosMontado;
+  volver: () => void;
+}): ReactElement {
+  const bitacora = USE_BITACORA(sesion, alRevocar);
+
+  return (
+    <PantallaBitacora
+      zonaDelPerfil={sesion.timezone}
+      estado={bitacora.estado}
+      alReintentar={bitacora.reintentar}
+      alRegresar={volver}
+      botonSos={
+        <BotonSos
+          estado={sos.estado}
+          iniciarPresion={sos.iniciarPresion}
+          soltarPresion={sos.soltarPresion}
+        />
+      }
+    />
+  );
 }
 
 /**
@@ -323,6 +456,25 @@ function Arrancando(): ReactElement {
 }
 
 const estilos = StyleSheet.create({
+  /**
+   * P20 · T3: la columna del tablero sostiene la entrada de la bitácora
+   * ENCIMA de la rutina, con el mismo fondo y márgenes de la pantalla: la
+   * entrada se ve como parte de la rutina, no como un menú (SN-11).
+   */
+  columnaTablero: {
+    flex: 1,
+    backgroundColor: colores.fondo,
+    paddingHorizontal: espaciado.xl,
+    paddingTop: espaciado.sm,
+  },
+  filaEntradas: {
+    flexDirection: 'row',
+    gap: toque.separacion,
+    marginBottom: espaciado.md,
+  },
+  entradaMitad: {
+    flex: 1,
+  },
   centro: {
     flex: 1,
     backgroundColor: colores.fondo,

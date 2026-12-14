@@ -1,13 +1,22 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
+
 import { clienteMemoria } from '../../auth/__tests__/soporte';
+import type { UsuarioFamiliar } from '../../../compartido/sesion/sesionFamiliar';
+import type { Actividad } from '../../actividades/datos/puertoActividades';
 import { crearPerfiles } from '../../perfiles/datos/perfilesApi';
 import { crearRed } from '../../perfiles/datos/redApi';
 import { crearActividades } from '../../actividades/datos/actividadesApi';
+import { crearBitacora } from '../../../compartido/bitacora/bitacoraApi';
 import type { PerfilSenior, PuertoPerfiles } from '../../perfiles/datos/puertoPerfiles';
 import { crearRedCuidadores } from '../../red/datos/redCuidadoresApi';
 import type { PuertoRedCuidadores } from '../../red/datos/puertoRedCuidadores';
 import type { VisorQrFamiliar } from '../../red/ui/useCanjeQrFamiliar';
+import type { AvisoDispositivo, PuertoRealtime } from '../../../compartido/realtime/puertoRealtime';
+import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
+import { crearSos } from '../../sos/datos/sosApi';
+import { crearUbicacion } from '../../ubicacion/datos/ubicacionApi';
+
 import { FlujoPanelFamiliar, type PropsFlujoPanelFamiliar } from '../FlujoPanelFamiliar';
 
 /**
@@ -31,6 +40,10 @@ let puertos: PuertoPerfiles;
 let red: ReturnType<typeof crearRed>;
 let gustosActividades: ReturnType<typeof crearActividades>;
 let redCuidadores: PuertoRedCuidadores;
+let gustosBitacora: ReturnType<typeof crearBitacora>;
+let gustosSos: ReturnType<typeof crearSos>;
+let gustosUbicacion: ReturnType<typeof crearUbicacion>;
+let canal: ReturnType<typeof canalDePrueba>;
 
 /**
  * Doble del visor de cámara (T8/S3): el navegador inyecta el visor al canje,
@@ -45,6 +58,44 @@ const visorDePrueba: VisorQrFamiliar = {
   },
 };
 
+/**
+ * P24 · T1: el panel del flujo SÍ se suscribe al dispositivo — el gancho del
+ * aviso vive dentro de `PanelQueLista`. El doble entrega lo que el test
+ * emite y deja mudos los canales que la ronda no usa.
+ */
+function canalDePrueba(): {
+  puerto: PuertoRealtime;
+  emitirDispositivo(aviso: AvisoDispositivo): void;
+  cambiarCanal(estado: EstadoCanal): void;
+} {
+  let alDispositivo: ((aviso: AvisoDispositivo) => void) | null = null;
+  let alCanal: ((estado: EstadoCanal) => void) | null = null;
+  return {
+    puerto: {
+      suscribirAlSos: () => () => {},
+      suscribirAlDispositivo(alRecibir) {
+        alDispositivo = alRecibir;
+        return () => {
+          alDispositivo = null;
+        };
+      },
+      suscribirAlCanal(alCambiar) {
+        alCanal = alCambiar;
+        return () => {
+          alCanal = null;
+        };
+      },
+    },
+    emitirDispositivo(aviso) {
+      alDispositivo?.(aviso);
+    },
+    cambiarCanal(estado) {
+      alCanal?.(estado);
+    },
+  };
+}
+
+
 beforeEach(() => {
   memoria = clienteMemoria();
   memoria.usarSesion({ token: 'jwt-cuidador' });
@@ -57,6 +108,11 @@ beforeEach(() => {
   // T8: con el puerto de la red cableado, el panel SIEMPRE pregunta el
   // espacio cuidador; por defecto, vacío.
   memoria.responder('GET /api/network/assignments', 200, { assignments: [] });
+  gustosBitacora = crearBitacora(memoria.cliente);
+  gustosSos = crearSos(memoria.cliente);
+  gustosUbicacion = crearUbicacion(memoria.cliente);
+  canal = canalDePrueba();
+
 });
 
 function props(): PropsFlujoPanelFamiliar {
@@ -66,6 +122,10 @@ function props(): PropsFlujoPanelFamiliar {
     actividades: gustosActividades,
     redCuidadores,
     visor: visorDePrueba,
+    bitacora: gustosBitacora,
+    sos: gustosSos,
+    ubicacion: gustosUbicacion,
+    realtime: canal.puerto,
     alSesionVencida,
   };
 }
@@ -712,52 +772,109 @@ describe('las asignaciones del perfil y la rutina del cuidador (T8, S4/S7)', () 
 // recibe — el cuidador crea y lee, nunca decide (S7).
 // ---------------------------------------------------------------------------
 
-describe('la aprobación es del espacio FAMILIAR (S2 · HU-017)', () => {
-  const PENDIENTE = {
+
+describe('panel ⇄ rutina: quién decide (P19 · HU-017, S2)', () => {
+  const POR_APROBAR: Actividad = {
     id: '6710f2a41b2c3d4e5f607182',
     seniorId: ROSA.id,
     title: 'Remedios de la mañana',
-    scheduledAt: '2026-03-15T13:00:00.000Z',
+    scheduledAt: '2026-03-14T13:00:00.000Z',
     timezone: ROSA.timezone,
     status: 'PENDING_APPROVAL',
     createdBy: '507f1f77bcf86cd799439012',
     createdAt: '2026-03-14T10:00:00.000Z',
     updatedAt: '2026-03-14T10:00:00.000Z',
   };
+  const JUAN: UsuarioFamiliar = {
+    id: '507f1f77bcf86cd799439012',
+    email: 'juan@example.com',
+    fullName: 'Juan Gómez',
+  };
+
   const APROBADA = {
-    ...PENDIENTE,
+    ...POR_APROBAR,
     status: 'APPROVED',
     updatedAt: '2026-11-07T09:12:00.000Z',
     approvedBy: '507f1f77bcf86cd799439011',
     approvedAt: '2026-11-07T09:12:00.000Z',
   };
-  const RUTA_APPROVAL = `/api/seniors/${ROSA.id}/activities/${PENDIENTE.id}/approval`;
+  const RUTA_APPROVAL = `/api/seniors/${ROSA.id}/activities/${POR_APROBAR.id}/approval`;
 
-  function abrirRutinaFamiliar(): void {
+  beforeEach(() => {
     memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
     memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 200, {
       date: '2026-03-14',
-      activities: [PENDIENTE],
+      activities: [POR_APROBAR],
     });
-  }
+    // La etiqueta la dice el servidor: la red del perfil con SU role.
+    memoria.responder(`GET /api/seniors/${ROSA.id}/caregivers`, 200, {
+      caregivers: [
+        {
+          id: JUAN.id,
+          fullName: JUAN.fullName,
+          role: 'OWNER',
+          linkedAt: '2026-10-01T10:00:00.000Z',
+        },
+      ],
+    });
+  });
 
-  it('la tarjeta pendiente ofrece Aprobar y Rechazar; aprobar manda SU PUT y recarga del servidor', async () => {
-    abrirRutinaFamiliar();
-    memoria.responder(`PUT ${RUTA_APPROVAL}`, 200, { activity: APROBADA });
+  it('la sesión del OWNER de la red ve Aprobar y Rechazar en la rutina (S2)', async () => {
+    render(<FlujoPanelFamiliar {...props()} usuario={JUAN} />);
 
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+
+    expect(await screen.findByLabelText(`Aprobar ${POR_APROBAR.title}`)).toBeTruthy();
+    expect(screen.getByLabelText(`Rechazar ${POR_APROBAR.title}`)).toBeTruthy();
+  }, 15_000);
+
+  it('un vinculado que NO es el OWNER no los ve: no se dibuja lo que el 403 va a rechazar (S2)', async () => {
+    memoria.responder(`GET /api/seniors/${ROSA.id}/caregivers`, 200, {
+      caregivers: [
+        {
+          id: JUAN.id,
+          fullName: JUAN.fullName,
+          role: 'FAMILY',
+          linkedAt: '2026-10-01T10:00:00.000Z',
+        },
+      ],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} usuario={JUAN} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+    await screen.findByText('La rutina del día 2026-03-14');
+    expect(screen.queryByLabelText(`Aprobar ${POR_APROBAR.title}`)).toBeNull();
+    expect(screen.queryByLabelText(`Rechazar ${POR_APROBAR.title}`)).toBeNull();
+  }, 15_000);
+
+  it('sin la sesión no se dibuja NINGÚN control de decisión (S2, conservador)', async () => {
     render(<FlujoPanelFamiliar {...props()} />);
 
     fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
-    expect(await screen.findByText(PENDIENTE.title)).toBeTruthy();
-    expect(screen.getByRole('button', { name: `Aprobar ${PENDIENTE.title}` })).toBeTruthy();
-    expect(screen.getByRole('button', { name: `Rechazar ${PENDIENTE.title}` })).toBeTruthy();
+    await screen.findByText('La rutina del día 2026-03-14');
+    expect(screen.queryByLabelText(`Aprobar ${POR_APROBAR.title}`)).toBeNull();
+  }, 15_000);
+
+  // Los caminos de la decisión (PUT y rechazo con confirmación) con la
+  // sesión del OWNER cableada: el botón existe y el contrato habla.
+
+  it('la tarjeta pendiente ofrece Aprobar y Rechazar; aprobar manda SU PUT y recarga del servidor', async () => {
+    memoria.responder(`PUT ${RUTA_APPROVAL}`, 200, { activity: APROBADA });
+
+    render(<FlujoPanelFamiliar {...props()} usuario={JUAN} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+    expect(await screen.findByText(POR_APROBAR.title)).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Aprobar ${POR_APROBAR.title}` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Rechazar ${POR_APROBAR.title}` })).toBeTruthy();
 
     // La recarga del servidor manda: la rutina vuelve con la ocurrencia APROBADA.
     memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 200, {
       date: '2026-03-14',
       activities: [APROBADA],
     });
-    fireEvent.press(screen.getByRole('button', { name: `Aprobar ${PENDIENTE.title}` }));
+    fireEvent.press(screen.getByRole('button', { name: `Aprobar ${POR_APROBAR.title}` }));
 
     await waitFor(() =>
       expect(
@@ -765,21 +882,20 @@ describe('la aprobación es del espacio FAMILIAR (S2 · HU-017)', () => {
       ).toMatchObject({ cuerpo: { decision: 'APPROVED' } }),
     );
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: `Aprobar ${PENDIENTE.title}` })).toBeNull(),
+      expect(screen.queryByRole('button', { name: `Aprobar ${POR_APROBAR.title}` })).toBeNull(),
     );
     expect(screen.getByText('Aprobada')).toBeTruthy();
   }, 15_000);
 
   it('Rechazar pasa por SU confirmación y manda decision REJECTED', async () => {
-    abrirRutinaFamiliar();
     memoria.responder(`PUT ${RUTA_APPROVAL}`, 200, {
       activity: { ...APROBADA, status: 'REJECTED' },
     });
 
-    render(<FlujoPanelFamiliar {...props()} />);
+    render(<FlujoPanelFamiliar {...props()} usuario={JUAN} />);
 
     fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
-    fireEvent.press(await screen.findByRole('button', { name: `Rechazar ${PENDIENTE.title}` }));
+    fireEvent.press(await screen.findByRole('button', { name: `Rechazar ${POR_APROBAR.title}` }));
 
     expect(await screen.findByLabelText('Rechazar actividad')).toBeTruthy();
     expect(screen.getByText(/no aparece nunca en la rutina del adulto mayor/)).toBeTruthy();
@@ -811,7 +927,7 @@ describe('la aprobación es del espacio FAMILIAR (S2 · HU-017)', () => {
       activities: [{ ...ACTIVIDAD_ELVIRA, status: 'PENDING_APPROVAL' }],
     });
 
-    render(<FlujoPanelFamiliar {...props()} />);
+    render(<FlujoPanelFamiliar {...props()} usuario={JUAN} />);
 
     fireEvent.press(await screen.findByRole('button', { name: 'Ver rutina de Doña Elvira' }));
 
@@ -820,5 +936,141 @@ describe('la aprobación es del espacio FAMILIAR (S2 · HU-017)', () => {
     expect(screen.queryByRole('button', { name: `Rechazar ${ACTIVIDAD_ELVIRA.title}` })).toBeNull();
     // El cuidador asignado SÍ sigue creando (queda pendiente de aprobación).
     expect(screen.getByRole('button', { name: 'Nueva actividad' })).toBeTruthy();
+  }, 15_000);
+});
+
+/**
+ * P24 · T1: el aviso de desconexión vive en el panel del flujo. El gancho
+ * se suscribe por el puerto realtime REAL de la composición — acá el doble
+ * emite lo que el servidor diría — y la banda sale SOBRE la lista sin
+ * ensuciarla (S3); un canal caído no es un error del panel (S4).
+ */
+describe('el aviso de desconexión en el panel (P24 · HU-028)', () => {
+  it('el evento dibuja la banda con el nombre del perfil y la lista sigue ahí', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+
+    act(() => {
+      canal.emitirDispositivo({ seniorId: ROSA.id, lastSeenAt: '2026-03-14T13:00:00.000Z' });
+    });
+
+    expect(screen.getByText('Aviso de Rosa Pérez')).toBeTruthy();
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+  }, 15_000);
+
+  it('descartarla la quita y un evento NUEVO del mismo perfil la vuelve a mostrar (S3)', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+    act(() => {
+      canal.emitirDispositivo({ seniorId: ROSA.id, lastSeenAt: '2026-03-14T13:00:00.000Z' });
+    });
+    expect(screen.getByText('Aviso de Rosa Pérez')).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Descartar el aviso de Rosa Pérez' }));
+    expect(screen.queryByText('Aviso de Rosa Pérez')).toBeNull();
+
+    act(() => {
+      canal.emitirDispositivo({ seniorId: ROSA.id, lastSeenAt: '2026-03-14T16:00:00.000Z' });
+    });
+    expect(screen.getByText('Aviso de Rosa Pérez')).toBeTruthy();
+  }, 15_000);
+
+  it('un perfil que la lista no conoce no tumba el panel ni inventa un nombre', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+
+    act(() => {
+      canal.emitirDispositivo({
+        seniorId: '999f1f77bcf86cd799439099',
+        lastSeenAt: '2026-03-14T13:00:00.000Z',
+      });
+    });
+
+    expect(screen.getByText('Aviso de un adulto mayor')).toBeTruthy();
+    // RG-1: el id del evento jamás aparece en pantalla.
+    expect(screen.queryByText('999f1f77bcf86cd799439099')).toBeNull();
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+  }, 15_000);
+
+  it('canal caído: la lista sigue, no hay banda ni estado de error (S4)', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+
+    act(() => {
+      canal.cambiarCanal('sinCanal');
+    });
+
+    expect(
+      screen.getByText('Sin conexión en tiempo real. La pantalla sigue consultando al servidor.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Aviso de/)).toBeNull();
+    expect(screen.queryByText('Volver a intentar')).toBeNull();
+    expect(screen.getByText('Rosa Pérez')).toBeTruthy();
+  }, 15_000);
+});
+
+/**
+ * P23 · HU-027: la tarjeta del panel abre la ubicación del día, que lee la
+ * ruta SIN `?date` (el hoy del PERFIL lo resuelve el servidor) y muestra el
+ * día DEVUELTO. El regreso vuelve al panel sin perder la lista (S6).
+ */
+describe('panel ⇄ ubicación (P23 · HU-027)', () => {
+  it('la tarjeta abre la ubicación, que pide SIN ?date y muestra el día del sobre', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/location`, 200, {
+      date: '2026-03-14',
+      points: [
+        {
+          id: '6710f2a41b2c3d4e5f607182',
+          seniorId: ROSA.id,
+          lat: 4.711,
+          lng: -74.0721,
+          capturedAt: '2026-03-14T15:00:00.000Z',
+          recordedAt: '2026-03-14T15:00:07.456Z',
+        },
+      ],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: `Ubicación de ${ROSA.fullName}` })).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: `Ubicación de ${ROSA.fullName}` }));
+
+    expect(await screen.findByText('Ubicación de Rosa Pérez')).toBeTruthy();
+    expect(await screen.findByText('2026-03-14')).toBeTruthy();
+    expect(
+      memoria.pedidos.some(
+        pedido =>
+          pedido.metodo === 'GET' &&
+          pedido.url === `/api/seniors/${ROSA.id}/location` &&
+          !/date=/.test(pedido.url),
+      ),
+    ).toBe(true);
+    // El regreso vuelve al panel: la lista del servidor sigue ahí (S6).
+    fireEvent.press(screen.getByLabelText('Volver'));
+    expect(await screen.findByText('Rosa Pérez')).toBeTruthy();
+  }, 15_000);
+
+  it('un 401 de la ubicación cierra la sesión por medio del navegador — S12', async () => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+    memoria.usarSesion({ token: 'jwt-que-dejaba-de-valer' });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/location`, 401, {
+      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ubicación de ${ROSA.fullName}`));
+
+    await waitFor(() => expect(alSesionVencida).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('header', { name: `Ubicación de ${ROSA.fullName}` })).toBeNull();
   }, 15_000);
 });
