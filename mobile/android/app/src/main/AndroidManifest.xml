@@ -6,6 +6,11 @@
          imposible en el teléfono. Lo encontramos instalando el APK de verdad. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- P23 · HU-027: la ubicación la mide el teléfono del adulto mayor y sólo la
+         envía con su consentimiento vigente (Ley 1581). Los dos permisos porque
+         Android 12+ deja al usuario elegir precisión. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
       android:name=".MainApplication"
@@ -16,6 +21,12 @@
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
+      <!-- P22 · HU-026: el mapa del centro de alertas. La clave NO se commitea:
+           llega como manifestPlaceholder desde `MAPS_API_KEY` en gradle.properties
+           (o el entorno). Vacía, el mapa no carga pero la app compila. -->
+      <meta-data
+        android:name="com.google.android.geo.API_KEY"
+        android:value="${mapsApiKey}" />
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"

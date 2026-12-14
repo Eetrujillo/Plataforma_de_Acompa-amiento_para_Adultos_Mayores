@@ -20,7 +20,7 @@ import {
   leerSesion,
 } from './composicion';
 import { FlujoPanelFamiliar } from './FlujoPanelFamiliar';
-import { ACTIVIDADES } from './composicion';
+import { ACTIVIDADES, BITACORA, REALTIME, SOS, UBICACION } from './composicion';
 import { FlujoQrVinculacion } from './FlujoQrVinculacion';
 import type { PerfilSenior } from '../perfiles/datos/puertoPerfiles';
 import { PantallaLoginFamiliar } from '../auth/ui/PantallaLoginFamiliar';
@@ -122,6 +122,17 @@ export function RaizFamiliar(): ReactElement {
           actividades={ACTIVIDADES}
           redCuidadores={RED_CUIDADORES}
           visor={VISOR_QR_FAMILIAR}
+          bitacora={BITACORA}
+          // P22: el centro de alertas lee por HTTP y escucha el canal con
+          // la MISMA sesión del cuidador (S3).
+          sos={SOS}
+          // P23: la ubicación del día lee por el MISMO cliente con el
+          // Bearer de la sesión del cuidador (docs/location-api.md).
+          ubicacion={UBICACION}
+          realtime={REALTIME}
+          // P19 · S2: el id de la sesión es el que se cruza contra la red
+          // del perfil para saber si esta sesión es el OWNER.
+          usuario={arranque.sesion.usuario}
           alSesionVencida={cerrarSesionYVolverAlLogin}
           alEmitirQr={setPerfilAVincular}
         />

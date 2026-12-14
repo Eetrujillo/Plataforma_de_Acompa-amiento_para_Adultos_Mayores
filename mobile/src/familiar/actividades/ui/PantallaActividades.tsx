@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
 import type { EstadoActividades } from './useActividades';
-import type { Actividad } from '../datos/puertoActividades';
+import type { Actividad, DecisionDeAprobacion } from '../datos/puertoActividades';
 import { horaDePared } from '../dominio/hora';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
@@ -36,13 +36,17 @@ export interface PropsPantallaActividades {
   /** El toque CONFIRMADO del retiro: el gancho manda el DELETE (S7: sólo el familiar). */
   alRetirarConfirmado?(activityId: string): void;
   /**
-   * P19 · HU-017 (S2): el acto de APROBAR una pendiente. Opcional como
-   * editar/retirar: sólo el espacio familiar lo recibe — sin el acto, la
-   * tarjeta pendiente no ofrece lo que el servidor va a rechazar.
+   * P19 · HU-017: la decisión de UNA ocurrencia. La llama el gancho, que la
+   * manda por el puerto y RELEE la rutina del servidor — nada se parchea
+   * acá (S3).
    */
-  alAprobar?(activityId: string): void;
-  /** El acto de RECHAZAR: pasa por SU confirmación (la rechazada no aparece nunca en la rutina del adulto mayor). */
-  alRechazar?(activityId: string): void;
+  alDecidir?(activityId: string, decision: DecisionDeAprobacion): void;
+  /**
+   * S2: los botones de decisión SÓLO se dibujan si la sesión es la del
+   * OWNER del perfil. Sin la prop (o en falso) no se dibuja un control que
+   * el contrato va a rechazar con `403 NOT_TRUSTED_CAREGIVER`.
+   */
+  puedeDecidir?: boolean;
   /** La actividad cuya decisión está en vuelo: SUS botones no se tocan dos veces. */
   decidiendo?: string | null;
 }
@@ -67,8 +71,8 @@ export function PantallaActividades({
   alCrear,
   alEditar,
   alRetirarConfirmado,
-  alAprobar,
-  alRechazar,
+  alDecidir,
+  puedeDecidir = false,
   decidiendo,
 }: PropsPantallaActividades): ReactElement | null {
   const [porRetirar, setPorRetirar] = useState<Actividad | null>(null);
@@ -158,10 +162,9 @@ export function PantallaActividades({
               {...(alRetirarConfirmado === undefined
                 ? {}
                 : { alPedirRetiro: () => setPorRetirar(actividad) })}
-              {...(alAprobar === undefined ? {} : { alAprobar: () => alAprobar(actividad.id) })}
-              {...(alRechazar === undefined
-                ? {}
-                : { alPedirRechazo: () => setPorRechazar(actividad) })}
+              {...(alDecidir === undefined ? {} : { alDecidir })}
+              {...(puedeDecidir ? { puedeDecidir: true } : {})}
+              {...(alDecidir === undefined ? {} : { alPedirRechazo: () => setPorRechazar(actividad) })}
               {...(decidiendo === undefined ? {} : { decidiendo })}
             />
           ))
@@ -273,8 +276,8 @@ export function PantallaActividades({
                 accessibilityLabel="Rechazar"
                 accessibilityHint="La decisión queda escrita en el servidor con SU autor y no se deshace"
                 onPress={() => {
-                  if (porRechazar !== null) {
-                    alRechazar?.(porRechazar.id);
+                  if (porRechazar !== null && alDecidir !== undefined) {
+                    alDecidir(porRechazar.id, 'REJECTED');
                   }
                   setPorRechazar(null);
                 }}
@@ -314,9 +317,10 @@ function Encabezado({ nombreSenior, alRegresar }: { nombreSenior: string; alRegr
 
 function TarjetaDeActividad({
   actividad,
+  puedeDecidir,
+  alDecidir,
   alEditar,
   alPedirRetiro,
-  alAprobar,
   alPedirRechazo,
   decidiendo,
 }: {
@@ -325,8 +329,14 @@ function TarjetaDeActividad({
   alEditar?(): void;
   /** S7: sin este acto la tarjeta no ofrece retirar. */
   alPedirRetiro?(): void;
-  /** S2: sin estos actos la tarjeta pendiente no ofrece decidir (HU-017). */
-  alAprobar?(): void;
+  /**
+   * P19 · HU-017: la decisión de UNA ocurrencia. S2: junto con
+   * `puedeDecidir` — sin la etiqueta del servidor no se dibuja un control
+   * que el contrato va a rechazar con `403 NOT_TRUSTED_CAREGIVER`.
+   */
+  puedeDecidir?: boolean;
+  alDecidir?: ((activityId: string, decision: DecisionDeAprobacion) => void) | undefined;
+  /** El toque de rechazar pide SU confirmación: la rechazada no aparece nunca. */
   alPedirRechazo?(): void;
   /** HU-017: la actividad cuya decisión vuela; SUS botones no se tocan dos veces. */
   decidiendo?: string | null;
@@ -341,7 +351,8 @@ function TarjetaDeActividad({
   const enVuelo = decidiendo === actividad.id;
   const muestraDecisiones =
     actividad.status === 'PENDING_APPROVAL' &&
-    (alAprobar !== undefined || alPedirRechazo !== undefined);
+    puedeDecidir === true &&
+    alDecidir !== undefined;
 
   return (
     <View style={estilos.tarjeta}>
@@ -386,44 +397,50 @@ function TarjetaDeActividad({
           )}
         </View>
       )}
+      {/*
+       * S2: el control SÓLO se dibuja para el OWNER de la red del perfil —
+       * un vinculado sin la etiqueta recibiría `403
+       * NOT_TRUSTED_CAREGIVER`, y no se ofrece lo que el contrato va a
+       * rechazar. Y sólo sobre lo PENDING_APPROVAL: la ocurrencia ya
+       * decidida no se re-escribe (`409 ACTIVITY_ALREADY_DECIDED`), el
+       * camino de vuelta es reasignar al cuidador de confianza, no otro
+       * PUT. La decisión es de UNA ocurrencia (S3): las demás filas no
+       * participan.
+       */}
       {muestraDecisiones ? (
         <View style={estilos.filaDeBotones}>
-          {alAprobar === undefined ? null : (
-            <Pressable
-              style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaPrimario]}
-              accessibilityRole="button"
-              accessibilityLabel={`Aprobar ${actividad.title}`}
-              accessibilityHint="La decisión queda escrita en el servidor con SU autor y no se deshace"
-              disabled={enVuelo}
-              onPress={() => {
-                if (!enVuelo) {
-                  alAprobar();
-                }
-              }}
-            >
-              <Text style={estilos.textoBotonPrincipal} allowFontScaling>
-                Aprobar
-              </Text>
-            </Pressable>
-          )}
-          {alPedirRechazo === undefined ? null : (
-            <Pressable
-              style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaSecundario]}
-              accessibilityRole="button"
-              accessibilityLabel={`Rechazar ${actividad.title}`}
-              accessibilityHint="Pide confirmación: la rechazada no aparece nunca en la rutina del adulto mayor"
-              disabled={enVuelo}
-              onPress={() => {
-                if (!enVuelo) {
-                  alPedirRechazo();
-                }
-              }}
-            >
-              <Text style={estilos.textoBotonSecundario} allowFontScaling>
-                Rechazar
-              </Text>
-            </Pressable>
-          )}
+          <Pressable
+            style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaPrimario]}
+            accessibilityRole="button"
+            accessibilityLabel={`Aprobar ${actividad.title}`}
+            accessibilityHint="La decisión queda escrita en el servidor con SU autor y no se deshace"
+            disabled={enVuelo}
+            onPress={() => {
+              if (!enVuelo) {
+                alDecidir?.(actividad.id, 'APPROVED');
+              }
+            }}
+          >
+            <Text style={estilos.textoBotonPrincipal} allowFontScaling>
+              Aprobar
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[estilos.botonDeTarjeta, estilos.botonDeTarjetaSecundario]}
+            accessibilityRole="button"
+            accessibilityLabel={`Rechazar ${actividad.title}`}
+            accessibilityHint="Pide confirmación: la rechazada no aparece nunca en la rutina del adulto mayor"
+            disabled={enVuelo}
+            onPress={() => {
+              if (!enVuelo && alPedirRechazo !== undefined) {
+                alPedirRechazo();
+              }
+            }}
+          >
+            <Text style={estilos.textoBotonSecundario} allowFontScaling>
+              Rechazar
+            </Text>
+          </Pressable>
         </View>
       ) : null}
     </View>

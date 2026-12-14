@@ -16,11 +16,6 @@
  */
 export type EstadoDeActividad = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 
-/**
- * La decisión de HU-017 es una enumeración cerrada de DOS valores: cualquier
- * otro es `400 INVALID_DECISION` del servidor.
- */
-export type DecisionDeActividad = 'APPROVED' | 'REJECTED';
 
 export interface Actividad {
   id: string;
@@ -89,6 +84,21 @@ export interface RutinaDelDia {
   activities: Actividad[];
 }
 
+/**
+ * La decisión de HU-017: la enumeración cerrada del contrato. El signo
+ * viaja tal cual; cualquier otro valor sería `400 INVALID_DECISION`.
+ */
+export type DecisionDeAprobacion = 'APPROVED' | 'REJECTED';
+
+/**
+ * El sobre de la decisión: el de la creación SIN `warnings` y SIN
+ * `occurrences` — la decisión no habla del pedido, habla de LA ocurrencia
+ * que el `:activityId` del path señala (S1).
+ */
+export interface SobreDeDecision {
+  activity: Actividad;
+}
+
 export interface PuertoActividades {
   /**
    * GET /api/seniors/:id/activities sin `?date`: el HOD del perfil lo dice
@@ -103,16 +113,18 @@ export interface PuertoActividades {
   /** DELETE · HU-016: 204 sin cuerpo; el reintento es otro 204 sin efectos nuevos. */
   retirar(seniorId: string, activityId: string): Promise<void>;
   /**
-   * PUT …/approval · HU-017 (P19): decide UNA ocurrencia —la del path— con
-   * la decisión; el servidor escribe `approvedBy`/`approvedAt`, no se
-   * deshace y sólo se decide lo que está `PENDING_APPROVAL` (un signo
-   * contrario sobre lo ya decidido es `409 ACTIVITY_ALREADY_DECIDED`).
+   * PUT …/approval · HU-017: decide UNA ocurrencia —la del path— con la
+   * decisión; no arrastra a la serie (S3). El servidor escribe
+   * `approvedBy`/`approvedAt`, no se deshace y sólo se decide lo que está
+   * `PENDING_APPROVAL`. Repetir el MISMO signo es otro `200` idempotente
+   * (S4); el signo contrario es `409 ACTIVITY_ALREADY_DECIDED` y lo
+   * retirado es `404`.
    * RG-2: el `403 NOT_TRUSTED_CAREGIVER` sube tal cual, con SU código y SU
    * mensaje claro del servidor — el cliente no lo re-escribe.
    */
   decidir(
     seniorId: string,
     activityId: string,
-    decision: DecisionDeActividad,
-  ): Promise<Actividad>;
+    decision: DecisionDeAprobacion,
+  ): Promise<SobreDeDecision>;
 }

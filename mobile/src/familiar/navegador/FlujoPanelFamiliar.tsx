@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PerfilSenior, PuertoPerfiles } from '../perfiles/datos/puertoPerfiles';
 import type { PuertoRed } from '../perfiles/datos/redApi';
+import type { UsuarioFamiliar } from '../../compartido/sesion/sesionFamiliar';
 import type {
   AsignacionEnEspacioCuidador,
   PuertoRedCuidadores,
@@ -31,6 +32,17 @@ import {
   type PuertosFormularioActividad,
 } from '../actividades/ui/useFormularioActividad';
 import { PantallaFormularioActividad } from '../actividades/ui/PantallaFormularioActividad';
+import type { PuertoBitacora } from '../../compartido/bitacora/puertoBitacora';
+import { useBitacora } from '../bitacora/ui/useBitacora';
+import { PantallaBitacora } from '../bitacora/ui/PantallaBitacora';
+import type { PuertoRealtime } from '../../compartido/realtime/puertoRealtime';
+import type { PuertoSos } from '../sos/datos/puertoSos';
+import { useCentroAlertas } from '../sos/ui/useCentroAlertas';
+import { PantallaCentroAlertas } from '../sos/ui/PantallaCentroAlertas';
+import type { PuertoUbicacion } from '../ubicacion/datos/puertoUbicacion';
+import { useUbicacion } from '../ubicacion/ui/useUbicacion';
+import { PantallaUbicacion } from '../ubicacion/ui/PantallaUbicacion';
+import { useAvisoDesconexion } from '../dispositivo/ui/useAvisoDesconexion';
 import { colores, espaciado, tipografia } from '../tema';
 
 /**
@@ -41,8 +53,11 @@ import { colores, espaciado, tipografia } from '../tema';
  * el canje del QR de un familiar ⇠ «Escanear el QR de un familiar», la red
  * vinculada ⇠ «Mis cuidadores vinculados», la administración de
  * asignaciones de un perfil (S4) y la rutina del espacio cuidador (S7),
- * que el cuidador LEE y CREA pero nunca administra. El regreso del alta NO
- * agrega el perfil nuevo a mano (S5): la pantalla del panel se remonta y
+ * que el cuidador LEE y CREA pero nunca administra. Del lado de la
+ * bitácora (T-front): la bitácora del día (P20 · HU-021/HU-022), el centro
+ * de alertas SOS (P22 · HU-026), la ubicación del día (P23 · HU-027) y el
+ * aviso de desconexión del dispositivo (P24 · HU-028). El regreso del alta
+ * NO agrega el perfil nuevo a mano (S5): la pantalla del panel se remonta y
  * vuelve a pedirle la lista al servidor. Lo mismo pasa al volver del P9:
  * tras el 204 la desvinculación remonta el panel, que RECARGA y el estado
  * mostrado vuelve a "Pendiente de vincular" (RF-9.2). La red y la
@@ -61,6 +76,21 @@ export interface PropsFlujoPanelFamiliar {
   redCuidadores: PuertoRedCuidadores;
   /** T8/S3: el visor de cámara del canje, atado en composición e inyectado. */
   visor: VisorQrFamiliar;
+  /** P20: el puerto de la bitácora (leer las notas del día y escribir una). */
+  bitacora: PuertoBitacora;
+  /** P22: el puerto SOS del centro de alertas (leer la abierta y atender). */
+  sos: PuertoSos;
+  /** P23: el puerto de la ubicación (leer los puntos del día). */
+  ubicacion: PuertoUbicacion;
+  /** P22 · T1: el canal realtime con la MISMA sesión del cuidador (S3). */
+  realtime: PuertoRealtime;
+  /**
+   * P19 · S2: la sesión del cuidador. Sin ella (o sin id que cruzar contra
+   * la red) no se dibuja NINGÚN control de decisión: el control ausente es
+   * la salida conservadora, nunca un botón que el `403
+   * NOT_TRUSTED_CAREGIVER` va a rechazar.
+   */
+  usuario?: UsuarioFamiliar;
   /** S12: limpia la bóveda del cuidador y vuelve al login. */
   alSesionVencida(): void | Promise<void>;
   /** P7/T3: el panel avisa qué perfil se quiere vincular; el navegador raíz abre el QR. */
@@ -77,7 +107,10 @@ type Vista =
   | 'canje'
   | 'redVinculada'
   | 'asignaciones'
-  | 'rutinaAsignada';
+  | 'rutinaAsignada'
+  | 'bitacora'
+  | 'alertas'
+  | 'ubicacion';
 
 export function FlujoPanelFamiliar({
   perfiles,
@@ -85,6 +118,11 @@ export function FlujoPanelFamiliar({
   actividades,
   redCuidadores,
   visor,
+  bitacora,
+  sos,
+  ubicacion,
+  realtime,
+  usuario,
   alSesionVencida,
   alEmitirQr,
 }: PropsFlujoPanelFamiliar): ReactElement {
@@ -92,6 +130,12 @@ export function FlujoPanelFamiliar({
   const [perfilEnRed, setPerfilEnRed] = useState<PerfilSenior | null>(null);
   const [perfilADesvincular, setPerfilADesvincular] = useState<PerfilSenior | null>(null);
   const [perfilEnRutina, setPerfilEnRutina] = useState<PerfilSenior | null>(null);
+  /** P20: el perfil cuya bitácora del día se está leyendo y escribiendo. */
+  const [perfilEnBitacora, setPerfilEnBitacora] = useState<PerfilSenior | null>(null);
+  /** P22: el perfil cuyo centro de alertas se está mirando y atendiendo. */
+  const [perfilEnAlertas, setPerfilEnAlertas] = useState<PerfilSenior | null>(null);
+  /** P23: el perfil cuya ubicación del día se está mirando. */
+  const [perfilEnUbicacion, setPerfilEnUbicacion] = useState<PerfilSenior | null>(null);
   const [actividadAEditar, setActividadAEditar] = useState<Actividad | null>(null);
   /** T8/S4: el perfil cuya administración de asignaciones está abierta. */
   const [perfilEnAsignaciones, setPerfilEnAsignaciones] = useState<{
@@ -145,11 +189,56 @@ export function FlujoPanelFamiliar({
       <RutinaQueLista
         senior={perfilEnRutina}
         actividades={actividades}
+        red={red}
+        usuario={usuario}
         alSesionVencida={alSesionVencida}
         alCrear={() => setActividadAEditar(ACTIVIDAD_VACIA)}
         alEditar={setActividadAEditar}
         alRegresar={() => {
           setPerfilEnRutina(null);
+          setVista('panel');
+        }}
+      />
+    );
+  }
+
+  if (vista === 'bitacora' && perfilEnBitacora !== null) {
+    return (
+      <BitacoraQueEscribe
+        senior={perfilEnBitacora}
+        bitacora={bitacora}
+        alSesionVencida={alSesionVencida}
+        alRegresar={() => {
+          setPerfilEnBitacora(null);
+          setVista('panel');
+        }}
+      />
+    );
+  }
+
+  if (vista === 'alertas' && perfilEnAlertas !== null) {
+    return (
+      <AlertasQueVigilan
+        senior={perfilEnAlertas}
+        sos={sos}
+        realtime={realtime}
+        alSesionVencida={alSesionVencida}
+        alRegresar={() => {
+          setPerfilEnAlertas(null);
+          setVista('panel');
+        }}
+      />
+    );
+  }
+
+  if (vista === 'ubicacion' && perfilEnUbicacion !== null) {
+    return (
+      <UbicacionQueMira
+        senior={perfilEnUbicacion}
+        ubicacion={ubicacion}
+        alSesionVencida={alSesionVencida}
+        alRegresar={() => {
+          setPerfilEnUbicacion(null);
           setVista('panel');
         }}
       />
@@ -236,6 +325,7 @@ export function FlujoPanelFamiliar({
     <PanelQueLista
       perfiles={perfiles}
       redCuidadores={redCuidadores}
+      realtime={realtime}
       alSesionVencida={alSesionVencida}
       alCrearPerfil={() => setVista('alta')}
       {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
@@ -251,6 +341,18 @@ export function FlujoPanelFamiliar({
         setPerfilEnRutina(perfil);
         setActividadAEditar(null);
         setVista('actividades');
+      }}
+      alVerBitacora={perfil => {
+        setPerfilEnBitacora(perfil);
+        setVista('bitacora');
+      }}
+      alAbrirAlertas={perfil => {
+        setPerfilEnAlertas(perfil);
+        setVista('alertas');
+      }}
+      alVerUbicacion={perfil => {
+        setPerfilEnUbicacion(perfil);
+        setVista('ubicacion');
       }}
       // T8/S3: las tres entradas del bloque global de red de la cuenta.
       alVerMiQr={() => setVista('qrPropio')}
@@ -283,9 +385,53 @@ const ACTIVIDAD_VACIA: Actividad = {
   updatedAt: '',
 };
 
+/**
+ * S2: la etiqueta de confianza la dice el SERVIDOR — `GET …/caregivers`
+ * trae el `role` de cada vínculo — y se cruza con el id de la propia
+ * sesión. Sin campo nuevo, sin endpoint nuevo y sin regla inventada acá:
+ * la misma etiqueta que HU-005 declaró informativa es la que autoriza
+ * decidir. Antes de saberlo, y si la red no se pudo leer, devuelve falso:
+ * un control oculto de más se recupera recargando; un botón que el
+ * contrato rechaza con `403 NOT_TRUSTED_CAREGIVER` mentiría al usuario.
+ */
+function useEsElPrincipal(
+  seniorId: string,
+  usuarioId: string | null,
+  red: PuertoRed,
+): boolean {
+  const [esElPrincipal, setEsElPrincipal] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    if (usuarioId === null) {
+      setEsElPrincipal(false);
+      return () => {
+        vivo = false;
+      };
+    }
+    red
+      .listarCuidadores(seniorId)
+      .then(cuidadores => {
+        if (vivo) {
+          setEsElPrincipal(cuidadores.some(c => c.id === usuarioId && c.role === 'OWNER'));
+        }
+      })
+      .catch(() => {
+        if (vivo) {
+          setEsElPrincipal(false);
+        }
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [seniorId, usuarioId, red]);
+  return esElPrincipal;
+}
+
 interface PropsRutinaQueLista {
   senior: PerfilSenior;
   actividades: PuertoActividades;
+  red: PuertoRed;
+  usuario?: UsuarioFamiliar | undefined;
   alSesionVencida(): void | Promise<void>;
   alCrear(): void;
   alEditar(actividad: Actividad): void;
@@ -296,16 +442,21 @@ interface PropsRutinaQueLista {
 function RutinaQueLista({
   senior,
   actividades,
+  red,
+  usuario,
   alSesionVencida,
   alCrear,
   alEditar,
   alRegresar,
 }: PropsRutinaQueLista): ReactElement | null {
-  const { estado, recargar, retirar, decidir, decidiendo } = useActividades({
+  const { estado, recargar, retirar, decidir } = useActividades({
     seniorId: senior.id,
     actividades,
     alSesionVencida,
   });
+  // P19 · S2: quién puede decidir lo dice la red del perfil cruzada con la
+  // sesión — no una etiqueta local ni una regla del cliente.
+  const puedeDecidir = useEsElPrincipal(senior.id, usuario?.id ?? null, red);
 
   if (estado.tipo === 'sesionVencida') {
     // S12: el navegador raíz limpia la bóveda y va al login.
@@ -321,10 +472,153 @@ function RutinaQueLista({
       alCrear={alCrear}
       alEditar={alEditar}
       alRetirarConfirmado={retirar}
-      // S2/HU-017: la decisión es del ESPACIO FAMILIAR — acá sí se cablea.
-      alAprobar={activityId => decidir(activityId, 'APPROVED')}
-      alRechazar={activityId => decidir(activityId, 'REJECTED')}
-      decidiendo={decidiendo}
+      {...(puedeDecidir ? { puedeDecidir: true, alDecidir: decidir } : {})}
+    />
+  );
+}
+
+interface PropsBitacoraQueEscribe {
+  senior: PerfilSenior;
+  bitacora: PuertoBitacora;
+  alSesionVencida(): void | Promise<void>;
+  /** El regreso al panel REMONTA el navegador: el estado del servidor manda. */
+  alRegresar(): void;
+}
+
+function BitacoraQueEscribe({
+  senior,
+  bitacora,
+  alSesionVencida,
+  alRegresar,
+}: PropsBitacoraQueEscribe): ReactElement | null {
+  const {
+    estado,
+    borrador,
+    enviando,
+    cambiarBorrador,
+    recargar,
+    retrocederDia,
+    avanzarDia,
+    enviarNota,
+    estadoAvance,
+    alcance,
+    cambiarAlcance,
+    reintentarAvance,
+  } = useBitacora({
+    seniorId: senior.id,
+    bitacora,
+    alSesionVencida,
+  });
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: el navegador raíz limpia la bóveda y va al login.
+    return null;
+  }
+
+  return (
+    <PantallaBitacora
+      nombreSenior={senior.fullName}
+      // RG-5: la hora de cada nota se muestra en la zona del PERFIL, que es
+      // la que el servidor usó para resolver el día — nunca la del teléfono.
+      zonaDelPerfil={senior.timezone}
+      estado={estado}
+      alReintentar={recargar}
+      alRegresar={alRegresar}
+      alRetrocederDia={retrocederDia}
+      alAvanzarDia={avanzarDia}
+      // R3-001: el borrador es del gancho; la pantalla sólo lo pinta y avisa.
+      borrador={borrador}
+      enviando={enviando}
+      alCambiarBorrador={cambiarBorrador}
+      alEnviarNota={() => enviarNota()}
+      // S8: la tarjeta de avance vive acá, en el panel del familiar, con las
+      // cuatro cifras del servidor y los tres alcances del enumerado.
+      estadoAvance={estadoAvance}
+      alcance={alcance}
+      alCambiarAlcance={cambiarAlcance}
+      alReintentarAvance={reintentarAvance}
+    />
+  );
+}
+
+interface PropsAlertasQueVigilan {
+  senior: PerfilSenior;
+  sos: PuertoSos;
+  realtime: PuertoRealtime;
+  alSesionVencida(): void | Promise<void>;
+  /** El regreso al panel REMONTA el navegador: el estado del servidor manda. */
+  alRegresar(): void;
+}
+
+function AlertasQueVigilan({
+  senior,
+  sos,
+  realtime,
+  alSesionVencida,
+  alRegresar,
+}: PropsAlertasQueVigilan): ReactElement | null {
+  const { estado, estadoCanal, recargar, atender } = useCentroAlertas({
+    seniorId: senior.id,
+    sos,
+    realtime,
+    alSesionVencida,
+  });
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: el navegador raíz limpia la bóveda y va al login.
+    return null;
+  }
+
+  return (
+    <PantallaCentroAlertas
+      nombreSenior={senior.fullName}
+      // RG-5: la hora de la alerta se muestra en la zona del PERFIL.
+      zonaDelPerfil={senior.timezone}
+      estado={estado}
+      estadoCanal={estadoCanal}
+      alRecargar={recargar}
+      alAtender={atender}
+      alRegresar={alRegresar}
+    />
+  );
+}
+
+interface PropsUbicacionQueMira {
+  senior: PerfilSenior;
+  ubicacion: PuertoUbicacion;
+  alSesionVencida(): void | Promise<void>;
+  /** El regreso al panel REMONTA el navegador: el estado del servidor manda. */
+  alRegresar(): void;
+}
+
+function UbicacionQueMira({
+  senior,
+  ubicacion,
+  alSesionVencida,
+  alRegresar,
+}: PropsUbicacionQueMira): ReactElement | null {
+  const { estado, recargar, retrocederDia, avanzarDia } = useUbicacion({
+    seniorId: senior.id,
+    ubicacion,
+    alSesionVencida,
+  });
+
+  if (estado.tipo === 'sesionVencida') {
+    // S12: el navegador raíz limpia la bóveda y va al login.
+    return null;
+  }
+
+  return (
+    <PantallaUbicacion
+      nombreSenior={senior.fullName}
+      // RG-5: la hora del punto se muestra en la zona del PERFIL, la misma
+      // que el servidor usó para resolver el día — nunca la del teléfono.
+      zonaDelPerfil={senior.timezone}
+      estado={estado}
+      alReintentar={recargar}
+      alRegresar={alRegresar}
+      alRetrocederDia={retrocederDia}
+      alAvanzarDia={avanzarDia}
     />
   );
 }
@@ -390,6 +684,8 @@ interface PropsPanelQueLista {
   perfiles: PuertoPerfiles;
   /** T8/S3: el puerto de la red de CUIDADORES: alimenta el espacio cuidador. */
   redCuidadores: PuertoRedCuidadores;
+  /** P24 · T1: el canal realtime que trae el aviso de desconexión (HU-028). */
+  realtime: PuertoRealtime;
   alSesionVencida(): void | Promise<void>;
   alCrearPerfil(): void;
   alEmitirQr?(perfil: PerfilSenior): void;
@@ -401,6 +697,12 @@ interface PropsPanelQueLista {
   alVerRed(perfil: PerfilSenior): void;
   /** P18: la tarjeta abre la rutina del día (HU-016/HU-018). */
   alAbrirRutina(perfil: PerfilSenior): void;
+  /** P20: la tarjeta abre la bitácora del día (HU-021/HU-022). */
+  alVerBitacora?(perfil: PerfilSenior): void;
+  /** P22: la tarjeta abre el centro de alertas SOS (HU-026). */
+  alAbrirAlertas?(perfil: PerfilSenior): void;
+  /** P23: la tarjeta abre la ubicación del día (HU-027). */
+  alVerUbicacion?(perfil: PerfilSenior): void;
   /** T8/S3: el bloque global de red abre el QR personal de la cuenta. */
   alVerMiQr(): void;
   /** T8/S3: el bloque global de red abre el canje del QR de un familiar. */
@@ -416,12 +718,16 @@ interface PropsPanelQueLista {
 function PanelQueLista({
   perfiles,
   redCuidadores,
+  realtime,
   alSesionVencida,
   alCrearPerfil,
   alEmitirQr,
   alDesvincularDispositivo,
   alVerRed,
   alAbrirRutina,
+  alVerBitacora,
+  alAbrirAlertas,
+  alVerUbicacion,
   alVerMiQr,
   alEscanearQrFamiliar,
   alVerRedVinculada,
@@ -435,6 +741,11 @@ function PanelQueLista({
     listarEspacioCuidador: redCuidadores.listarEspacioCuidador,
     alSesionVencida,
   });
+  // P24 · T1: el aviso de desconexión vive con el panel — el servidor
+  // decide la regla y este gancho sólo guarda lo que llega (S1) y lo que
+  // el familiar todavía no descartó (S3). El canal caído se dice y no es
+  // un error del panel (S4).
+  const aviso = useAvisoDesconexion(realtime);
 
   if (estado.tipo === 'sesionVencida' || estadoCuidador.tipo === 'sesionVencida') {
     // S12: nada de una lista vacía que mienta; el navegador raíz va al login.
@@ -445,6 +756,11 @@ function PanelQueLista({
     <PantallaPanelFamiliar
       estado={estado}
       estadoCuidador={estadoCuidador}
+      avisoDesconexion={{
+        avisos: aviso.avisos,
+        estadoCanal: aviso.estadoCanal,
+        alDescartar: aviso.descartar,
+      }}
       alReintentar={recargar}
       alReintentarCuidador={recargarEspacioCuidador}
       alRefrescarPerfil={refrescarPerfil}
@@ -453,6 +769,9 @@ function PanelQueLista({
       {...(alDesvincularDispositivo === undefined ? {} : { alDesvincularDispositivo })}
       alVerRed={alVerRed}
       {...(alAbrirRutina === undefined ? {} : { alAbrirRutina })}
+      {...(alVerBitacora === undefined ? {} : { alVerBitacora })}
+      {...(alAbrirAlertas === undefined ? {} : { alAbrirAlertas })}
+      {...(alVerUbicacion === undefined ? {} : { alVerUbicacion })}
       alVerAsignaciones={alVerAsignaciones}
       alVerRutinaAsignada={alVerRutinaAsignada}
       alVerMiQr={alVerMiQr}
@@ -686,9 +1005,9 @@ function AsignacionesQueAdministra({
 // perfil (`perfiles.obtener(seniorId)`, con SU carga y SU error) y después
 // monta la MISMA pantalla de rutina SIN `alEditar` ni `alRetirarConfirmado`
 // — el cuidador crea (queda pendiente de aprobación) y lee, pero no
-// administra. Tampoco recibe `alAprobar` ni `alRechazar` (S7: no decide;
-// la decisión es del familiar, S2), así que la tarjeta pendiente no ofrece
-// decidir. La rutina del espacio familiar sigue pasando los cinco actos.
+// administra. Tampoco recibe la decisión (S7: no decide; la decisión es del
+// familiar, S2), así que la tarjeta pendiente no ofrece decidir. La rutina
+// del espacio familiar sigue pasando todos los actos.
 // ---------------------------------------------------------------------------
 
 interface PropsRutinaAsignadaQueLee {

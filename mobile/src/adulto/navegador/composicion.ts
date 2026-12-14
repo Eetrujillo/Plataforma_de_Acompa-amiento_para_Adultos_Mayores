@@ -17,10 +17,31 @@ import { useRutina, type EstadoRutina } from '../rutina/ui/useRutina';
 import { crearRepositorioSos, type PuertoSos } from '../sos/datos/repositorioSos';
 import { useSos, type EstadoSos, type SosEnMarcha } from '../sos/ui/useSos';
 import { crearRepositorioFichaMedica, type PuertoFichaMedica } from '../medico/datos/repositorioFichaMedica';
+import { crearBitacora } from '../../compartido/bitacora/bitacoraApi';
+import {
+  crearRepositorioBitacora,
+  type PuertoBitacoraSenior,
+} from '../bitacora/datos/repositorioBitacora';
+import { useBitacora, type EstadoBitacora } from '../bitacora/ui/useBitacora';
 import { crearCopiaFichaMedica } from '../medico/datos/almacenFicha';
 import { useFichaMedica, type EstadoFicha } from '../medico/ui/useFichaMedica';
 import { crearBovedaFichaMedica } from '../../compartido/sesion/adaptadorKeychain';
 import { quitarSesion } from '../../compartido/sesion/sesion';
+import {
+  crearRepositorioUbicacion,
+  type PuertoUbicacion,
+} from '../ubicacion/datos/repositorioUbicacion';
+import { crearMedidorDispositivo } from '../ubicacion/datos/adaptadorMedidor';
+import { crearFuenteGps } from '../ubicacion/datos/fuenteGpsDispositivo';
+import {
+  useConsentimientoUbicacion,
+  type ConsentimientoEnMarcha,
+} from '../ubicacion/ui/useConsentimientoUbicacion';
+import {
+  useEnvioUbicacion,
+  type EnvioEnMarcha,
+} from '../ubicacion/ui/useEnvioUbicacion';
+import { tieneConsentimientoVigente } from '../ubicacion/dominio/consentimiento';
 
 /**
  * Composición del binario ADULTO MAYOR: el único lugar donde se atan los
@@ -124,6 +145,112 @@ export interface FichaCompuesta {
   abrirMarcador: (url: string) => void;
 }
 
+/**
+ * P20 · T3: puerto de la bitácora sin sesión — la lectura rechaza limpio y
+ * la pantalla no queda colgada en «cargando».
+ */
+const BITACORA_SIN_SESION: PuertoBitacoraSenior = {
+  leerElDia: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+};
+
+/**
+ * P23: puerto de ubicación sin sesión — los actos rechazan limpio, sin
+ * inventar ni un par de instantes. Las tres rutas son `SENIOR_SELF`: este
+ * puerto no existe en el binario del familiar.
+ */
+const PUERTO_UBICACION_SIN_SESION: PuertoUbicacion = {
+  otorgarConsentimiento: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+  revocarConsentimiento: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+  enviarPunto: () => Promise.reject(new Error('sin sesión de adulto mayor')),
+};
+
+/**
+ * P23 · T2 (S5): el GPS del teléfono es el único medidor. La fuente nativa
+ * de medición es deuda declarada (ver `adaptadorMedidor`): mientras no
+ * exista, no hay medición y NUNCA coordenadas inventadas.
+ */
+// P23 · S5: el GPS real entra por composición; los tests siguen con su doble.
+const MEDIDOR_UBICACION = crearMedidorDispositivo(crearFuenteGps());
+
+/**
+ * P23: lo que la pantalla de ubicación necesita de este binario — el
+ * consentimiento de T1 y el envío periódico de T2, los dos con LA MISMA
+ * instancia: el envío vive mientras la app está viva, no mientras la
+ * pantalla está abierta.
+ */
+export interface UbicacionCompuesta {
+  consentimiento: ConsentimientoEnMarcha;
+  envio: EnvioEnMarcha;
+}
+
+export function USE_UBICACION(
+  sesion: SesionSenior | null,
+  alRevocar?: (error: ErrorDelContrato) => void,
+): UbicacionCompuesta {
+  const puerto = useMemo<PuertoUbicacion>(() => {
+    if (sesion === null) {
+      return PUERTO_UBICACION_SIN_SESION;
+    }
+    const cliente = crearCliente({ baseURL: APP_URL, sesion: () => sesion });
+    return crearRepositorioUbicacion(cliente);
+  }, [sesion]);
+
+  /**
+   * T1 (S1, S3): el par de instantes sólo llega por un acto — el contrato
+   * no tiene lectura del consentimiento — y de ahí sale la señal que el
+   * envío obedece: otorgado y no revocado reanuda, revocado corta (S3).
+   */
+  const consentimiento = useConsentimientoUbicacion({
+    puerto,
+    seniorId: sesion?.seniorId ?? '',
+    alRevocar,
+  });
+
+  const consentimientoVigente =
+    consentimiento.estado.tipo === 'exito'
+      ? tieneConsentimientoVigente(consentimiento.estado.consentimiento)
+      : null;
+
+  const envio = useEnvioUbicacion({
+    puerto,
+    medidor: MEDIDOR_UBICACION,
+    seniorId: sesion?.seniorId ?? '',
+    consentimientoVigente,
+    alRevocar,
+  });
+
+  return { consentimiento, envio };
+}
+
+export interface BitacoraCompuesta {
+  estado: EstadoBitacora;
+  reintentar: () => void;
+}
+
+/**
+ * P20 (S9, S10): la bitácora del día con la sesión DEL PROPIO adulto
+ * (`SENIOR_SELF`). La lectura va por el puerto compartido
+ * (`compartido/bitacora`); el atado con `seniorId` queda en
+ * `bitacora/datos/repositorioBitacora` y de ahí sale un puerto de SOLO
+ * LECTURA: el `POST` de su sesión sería `403` (S7) y la composición no lo
+ * ata siquiera. Nada se persiste (S10): las notas viven en memoria del
+ * gancho, y el JWT sigue sólo en el Keystore.
+ */
+export function USE_BITACORA(
+  sesion: SesionSenior | null,
+  alRevocar?: (error: ErrorDelContrato) => void,
+): BitacoraCompuesta {
+  const repositorio = useMemo<PuertoBitacoraSenior>(() => {
+    if (sesion === null) {
+      return BITACORA_SIN_SESION;
+    }
+    const cliente = crearCliente({ baseURL: APP_URL, sesion: () => sesion });
+    return crearRepositorioBitacora(crearBitacora(cliente), sesion.seniorId);
+  }, [sesion]);
+
+  return useBitacora({ repositorio, alRevocar });
+}
+
 const FICHA_SIN_SESION: PuertoFichaMedica = {
   leer: () => Promise.reject(new Error('sin sesión de adulto mayor')),
 };
@@ -139,14 +266,20 @@ const PUERTO_SOS_SIN_SESION: PuertoSos = {
 };
 
 /**
- * P16b (RF-16.2, SN-10): el SOS del adulto sin vínculo. La cola de emergencias
- * persistida sobrevive a la desvinculación (vive en el almacén del dispositivo,
- * no en la bóveda del vínculo): al volver a canjear un QR, la cola sigue su
- * envío con el token nuevo. Mientras tanto, el envío caído RETIENE la cola
- * (S11 de P14) y dice su frase del sobre del contrato.
+ * P16b (RF-16.2, SN-10): el SOS del adulto sin vínculo. Decisión del dueño
+ * del producto: sin vínculo el SOS no promete lo que no puede cumplir — el
+ * toque se dice claro (frase del producto) y NO encola: una alerta que no
+ * puede salir no se guarda, porque la promesa de «pendiente» sería falsa y
+ * el reintento eterno la dejaría dicha de por vida. La opción llega
+ * EXPLÍCITA al gancho — nunca una heurística sobre el error del puerto.
+ * El botón sigue visible y sigue sin deshabilitarse por red (SN-10).
+ *
+ * La cola persistida sobrevive a la desvinculación (vive en el almacén del
+ * dispositivo, no en la bóveda del vínculo): al volver a canjear un QR, la
+ * cola existente sigue su envío con el token nuevo, como siempre.
  */
 export function USE_SOS_VINCULO(): SosEnMarcha {
-  return useSos({ sos: PUERTO_SOS_SIN_SESION, almacen });
+  return useSos({ sos: PUERTO_SOS_SIN_SESION, almacen, sinVinculo: true });
 }
 
 /**
@@ -221,7 +354,9 @@ export function USE_RUTINA(sesion: SesionSenior | null, alRevocar?: (error: Erro
   /**
    * P14: puerto del SOS, atado a la misma sesión y al mismo almacén que la
    * rutina. Sin sesión el puerto no falsea una activación: los intentos
-   * fallan limpio y la cola NO se descarta (S11).
+   * fallan limpio y la cola NO se descarta (S11). La opción `sinVinculo`
+   * es EXPLÍCITA — el corte de sesión lo sabe la composición, no se olfatea
+   * del error —: el toque no encola ni reintenta, y la pantalla lo dice.
    */
   const puertoSos = useMemo<PuertoSos>(() => {
     if (sesion === null) {
@@ -231,7 +366,7 @@ export function USE_RUTINA(sesion: SesionSenior | null, alRevocar?: (error: Erro
     return crearRepositorioSos(cliente, sesion.seniorId);
   }, [sesion]);
 
-  const sos = useSos({ sos: puertoSos, almacen });
+  const sos = useSos({ sos: puertoSos, almacen, sinVinculo: sesion === null });
 
   /**
    * S5: al montar se LEE el estado del permiso de alarmas exactas, verificado

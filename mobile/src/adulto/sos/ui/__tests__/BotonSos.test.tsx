@@ -45,12 +45,21 @@ function SosMontado({
   sos,
   reloj,
   almacen,
+  sinVinculo,
 }: {
   sos: PuertoSos;
   reloj: () => number;
   almacen: Almacen;
+  sinVinculo?: boolean;
 }): ReactElement {
-  const marcha = useSos({ sos, almacen, reloj });
+  const marcha = useSos({
+    sos,
+    almacen,
+    reloj,
+    // exactOptionalPropertyTypes: la clave sólo existe cuando la prueba la
+    // inyecta; `undefined` es «con vínculo», el comportamiento de siempre.
+    ...(sinVinculo !== undefined ? { sinVinculo } : {}),
+  });
   return (
     <BotonSos
       estado={marcha.estado}
@@ -64,12 +73,22 @@ function armar(
   opciones: {
     reloj?: ReturnType<typeof relojManual>;
     puerto?: ReturnType<typeof puertoConPendientes>;
+    sinVinculo?: boolean;
   } = {},
 ) {
   const reloj = opciones.reloj ?? relojManual(HORA_INICIAL);
   const puerto = opciones.puerto ?? puertoConPendientes();
   const almacen = crearAlmacenEnMemoria();
-  render(<SosMontado sos={puerto.sos} reloj={reloj.ahora} almacen={almacen} />);
+  // exactOptionalPropertyTypes: la opción `sinVinculo` sólo existe cuando la
+  // prueba de verdad la inyecta.
+  render(
+    <SosMontado
+      sos={puerto.sos}
+      reloj={reloj.ahora}
+      almacen={almacen}
+      {...(opciones.sinVinculo !== undefined ? { sinVinculo: opciones.sinVinculo } : {})}
+    />,
+  );
   return { reloj, puerto, almacen };
 }
 
@@ -180,6 +199,24 @@ describe('BotonSos · el progreso de la presión (S3, S10)', () => {
     expect(screen.getByText('Tu alerta está pendiente.')).toBeTruthy();
     expect(screen.queryByTestId('sos-progreso')).toBeNull();
     expect(leerColaSos(almacen)).toHaveLength(1);
+  });
+
+  it('sin vínculo la prensa completa dice la frase del producto y el botón sigue en pie (SN-10)', () => {
+    const { reloj, almacen } = armar({ sinVinculo: true });
+
+    presionar();
+    act(() => {
+      reloj.avanzar(3000);
+      jest.advanceTimersByTime(3000);
+    });
+
+    // La frase visible, sin códigos ni ids; la promesa de «pendiente» no se
+    // dijo porque nada entró en la cola.
+    expect(screen.getByText('Todavía no estás vinculado.')).toBeTruthy();
+    expect(screen.queryByText('Tu alerta está pendiente.')).toBeNull();
+    expect(leerColaSos(almacen)).toHaveLength(0);
+    // SN-10: el control sigue siendo un botón vivo, nunca deshabilitado.
+    expect(screen.getByRole('button', { name: 'Pedir ayuda' })).toBeTruthy();
   });
 });
 
