@@ -54,6 +54,13 @@ export const CLAVES = {
    * 401, ni un sin conexión, ni una ventana vencida la descartan (S11).
    */
   sosPendiente: 'sos.pendiente.v1',
+  /**
+   * Modo guardia (S4): el interruptor PERSISTIDO del binario familiar. Al
+   * abrir la app se reanuda si quedó activa y al cerrar sesión se apaga.
+   * Sólo guarda el estado — `'true'` o `'false'` —; el token del cuidador
+   * NUNCA vive acá (RG-3).
+   */
+  guardiaActiva: 'guardia.activa.v1',
 } as const;
 
 /**

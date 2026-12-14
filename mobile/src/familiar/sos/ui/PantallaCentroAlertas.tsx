@@ -6,6 +6,16 @@ import { coordenadasDeLaAlerta, instanteDeLaAlerta } from './descripcionDeAlerta
 import { MapaDelFamiliar } from '../../mapa/MapaDelFamiliar';
 import type { EstadoCentro } from './useCentroAlertas';
 
+/** S5: el interruptor del modo guardia vive en el centro de alertas. Lo
+ * trae el navegador raíz desde `useGuardia` — la pantalla no decide nada
+ * de la guardia, sólo la muestra y la alterna. */
+export interface InterruptorDeGuardia {
+  activa: boolean;
+  /** S6: el permiso de notificaciones se negó; se dice en la pantalla. */
+  permisoDenegado?: boolean;
+  alternar(): void | Promise<void>;
+}
+
 /**
  * Pantalla del centro de alertas en el panel del familiar (P22 · HU-026).
  * Presentacional: el estado lo lleva el gancho (`useCentroAlertas`).
@@ -29,6 +39,8 @@ export interface PropsPantallaCentroAlertas {
   estado: EstadoCentro;
   /** S3: la pieza separada del canal — su caída no toca la alerta. */
   estadoCanal: EstadoCanal;
+  /** S5: el interruptor del modo guardia; sin él no se dibuja (tests viejos intactos). */
+  guardia?: InterruptorDeGuardia;
   /** RG-4 del error: la ÚNICA salida, y a pedido el releer de D3. */
   alRecargar(): void;
   /** S4: el «Atendida» — el gancho manda el POST sin cuerpo. */
@@ -42,6 +54,7 @@ export function PantallaCentroAlertas({
   zonaDelPerfil,
   estado,
   estadoCanal,
+  guardia,
   alRecargar,
   alAtender,
   alRegresar,
@@ -82,6 +95,46 @@ export function PantallaCentroAlertas({
             ? 'Sin conexión en tiempo real. La pantalla sigue consultando al servidor.'
             : 'Conexión en tiempo real: reconectando…'}
         </Text>
+      )}
+
+      {guardia === undefined ? null : (
+        <View style={estilos.filaGuardia}>
+          <View style={estilos.textoGuardia}>
+            <Text style={estilos.tituloGuardia} allowFontScaling>
+              Modo guardia
+            </Text>
+            <Text style={estilos.detalleGuardia} allowFontScaling>
+              {guardia.activa
+                ? 'Escuchando las emergencias aunque la app esté en segundo plano.'
+                : 'Apagado: escucha sólo con la app abierta.'}
+            </Text>
+            {guardia.permisoDenegado === true ? (
+              <Text style={estilos.detalleGuardia} allowFontScaling>
+                Falta el permiso de notificaciones: activalo en los ajustes del teléfono para
+                encender la guardia.
+              </Text>
+            ) : null}
+          </View>
+          {/* RG-6: rol, etiqueta, pista y el estado ACTUAL — el mismo
+          interruptor, con el estado leído por la voz del sistema. */}
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Modo guardia"
+            accessibilityHint="Mantiene la escucha de emergencias aunque la app esté en segundo plano"
+            accessibilityState={{ checked: guardia.activa }}
+            onPress={() => {
+              void guardia.alternar();
+            }}
+            style={estilos.botonGuardia}
+          >
+            <Text
+              style={guardia.activa ? estilos.textoGuardiaActiva : estilos.textoGuardiaApagada}
+              allowFontScaling
+            >
+              {guardia.activa ? 'Activado' : 'Apagado'}
+            </Text>
+          </Pressable>
+        </View>
       )}
 
       {estado.tipo === 'cargando' ? (
@@ -216,6 +269,51 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.cuerpoSecundario,
     lineHeight: tipografia.cuerpoSecundario * tipografia.interlineado,
     color: colores.tintaSecundaria,
+  },
+  // S5: el interruptor del modo guardia — una fila con su texto y su control.
+  filaGuardia: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaciado.md,
+    borderColor: colores.linea,
+    borderWidth: 1,
+    borderRadius: radio.chico,
+    backgroundColor: colores.superficie,
+    padding: espaciado.md,
+  },
+  textoGuardia: {
+    flex: 1,
+    gap: espaciado.xs,
+  },
+  tituloGuardia: {
+    fontSize: tipografia.cuerpo,
+    color: colores.tinta,
+    fontWeight: '600',
+  },
+  detalleGuardia: {
+    fontSize: tipografia.cuerpoSecundario,
+    lineHeight: tipografia.cuerpoSecundario * tipografia.interlineado,
+    color: colores.tintaSecundaria,
+  },
+  botonGuardia: {
+    minHeight: toque.minimo,
+    minWidth: toque.minimo,
+    borderRadius: radio.chico,
+    borderColor: colores.linea,
+    borderWidth: 1,
+    backgroundColor: colores.superficie,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: espaciado.md,
+  },
+  textoGuardiaActiva: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.exito,
+    fontWeight: '600',
+  },
+  textoGuardiaApagada: {
+    fontSize: tipografia.cuerpoSecundario,
+    color: colores.tinta,
   },
   aviso: {
     fontSize: tipografia.cuerpoSecundario,

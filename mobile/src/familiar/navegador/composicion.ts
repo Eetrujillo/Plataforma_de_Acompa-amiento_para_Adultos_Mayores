@@ -23,6 +23,19 @@ import { crearBitacora } from '../../compartido/bitacora/bitacoraApi';
 import type { PuertoBitacora } from '../../compartido/bitacora/puertoBitacora';
 import { crearCanalRealtime } from '../../compartido/realtime/canalRealtime';
 import type { PuertoRealtime } from '../../compartido/realtime/puertoRealtime';
+import {
+  crearNotificadorGuardia,
+} from '../guardia/datos/notificadorGuardia';
+import {
+  fijarGuardia,
+} from '../guardia/datos/estadoGuardia';
+import {
+  detenerTareaDeGuardia,
+} from '../guardia/datos/tareaGuardia';
+import type {
+  NotificadorGuardia,
+} from '../guardia/datos/puertoNotificadorGuardia';
+import type { PuertosGuardia } from '../guardia/ui/useGuardia';
 import { crearSos } from '../sos/datos/sosApi';
 import type { PuertoSos } from '../sos/datos/puertoSos';
 import { crearUbicacion } from '../ubicacion/datos/ubicacionApi';
@@ -66,6 +79,15 @@ export async function guardarSesion(sesion: SesionFamiliar): Promise<void> {
 
 /** S3: cerrar sesión es del cliente — bóveda y metadato, sin endpoint. */
 export async function borrarSesion(): Promise<void> {
+  // S4: cerrar sesión (o que el `sv` quede inválido) APAGA la guardia: el
+  // servicio no puede seguir escuchando con una sesión que ya no vale.
+  try {
+    await detenerTareaDeGuardia();
+    fijarGuardia(almacenFamiliar, false);
+    await NOTIFICADOR_GUARDIA.detenerGuardia();
+  } catch {
+    console.warn('El apagado de la guardia falló al cerrar la sesión; se sigue igual.');
+  }
   await quitarSesionFamiliar(almacenFamiliar, bovedaFamiliar);
   sesionActual = null;
 }
@@ -146,6 +168,20 @@ export const REALTIME: PuertoRealtime = crearCanalRealtime({
   sesion: sesionParaCliente,
   abrir: io,
 });
+
+/**
+ * Modo guardia (S2–S6): el notificador real de Notifee (canales + foreground
+ * service), y los puertos completos que el gancho `useGuardia` recibe desde
+ * la raíz del navegador. La TAREA del servicio se registra en
+ * `mobile/index.familiar.js` con este mismo notificador, el canal y el
+ * almacén — sin árbol de React.
+ */
+export const NOTIFICADOR_GUARDIA: NotificadorGuardia = crearNotificadorGuardia();
+export const GUARDIA: PuertosGuardia = {
+  realtime: REALTIME,
+  almacen: almacenFamiliar,
+  notificador: NOTIFICADOR_GUARDIA,
+};
 
 /** Los dos tics del estado bloqueado (S8): sistema en producción, dobles en test. */
 export const RELOJ: Reloj = { ahora: () => Date.now() };

@@ -238,6 +238,59 @@ describe('PantallaCentroAlertas · releer y navegación', () => {
   });
 });
 
+describe('PantallaCentroAlertas · el interruptor del modo guardia (S5)', () => {
+  /** S5: el interruptor vive en el centro de alertas, con rol, etiqueta y
+   * estado de accesibilidad. Sin el prop no existe: las suites viejas no
+   * lo ven (el centro de alertas no cambia por sí solo). */
+  it('sin el prop, no hay interruptor y la pantalla queda exactamente igual', () => {
+    const pantalla = render(montar());
+
+    expect(pantalla.queryByLabelText('Modo guardia')).toBeNull();
+    expect(pantalla.getByText('Sin emergencia')).toBeTruthy();
+  });
+
+  it('el interruptor declara rol `switch`, etiqueta, pista y el estado ACTUAL (RG-6)', () => {
+    const pantalla = render(
+      montar({ guardia: { activa: false, alternar: () => Promise.resolve() } }),
+    );
+
+    const interruptor = pantalla.getByLabelText('Modo guardia');
+    expect(interruptor.props.accessibilityRole).toBe('switch');
+    expect(interruptor.props.accessibilityHint).toBe(
+      'Mantiene la escucha de emergencias aunque la app esté en segundo plano',
+    );
+    expect(interruptor.props.accessibilityState).toMatchObject({ checked: false });
+  });
+
+  it('activa, el estado del interruptor lo dice (checked)', () => {
+    const pantalla = render(
+      montar({ guardia: { activa: true, alternar: () => Promise.resolve() } }),
+    );
+
+    expect(pantalla.getByLabelText('Modo guardia').props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+  });
+
+  it('tocarlo llama al alternar del gancho de la guardia', () => {
+    const alternar = jest.fn();
+    const pantalla = render(montar({ guardia: { activa: false, alternar } }));
+
+    fireEvent.press(pantalla.getByLabelText('Modo guardia'));
+
+    expect(alternar).toHaveBeenCalledTimes(1);
+  });
+
+  it('el interruptor NO toca el resto del centro: la alerta se sigue mostrando', () => {
+    const pantalla = render(
+      montar({ estado: EXITO_CON_ALERTA, guardia: { activa: true, alternar: () => Promise.resolve() } }),
+    );
+
+    expect(pantalla.getByText('Emergencia activa')).toBeTruthy();
+    expect(pantalla.getByLabelText('Modo guardia')).toBeTruthy();
+  });
+});
+
 describe('PantallaCentroAlertas · accesibilidad declarada (RG-6)', () => {
   it('todo control declara rol, etiqueta y pista', () => {
     const pantalla = render(montar({ estado: EXITO_CON_ALERTA }));
@@ -250,5 +303,27 @@ describe('PantallaCentroAlertas · accesibilidad declarada (RG-6)', () => {
       expect(typeof control.props.accessibilityHint).toBe('string');
       expect((control.props.accessibilityHint as string).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('PantallaCentroAlertas · el permiso negado del modo guardia (S6)', () => {
+  it('dice que falta el permiso de notificaciones cuando el interruptor no pudo encender', () => {
+    const pantalla = render(
+      montar({
+        guardia: { activa: false, permisoDenegado: true, alternar: () => Promise.resolve() },
+      }),
+    );
+
+    expect(
+      pantalla.getByText(/Falta el permiso de notificaciones/),
+    ).toBeTruthy();
+  });
+
+  it('sin la marca de permiso negado no muestra el aviso', () => {
+    const pantalla = render(
+      montar({ guardia: { activa: false, alternar: () => Promise.resolve() } }),
+    );
+
+    expect(pantalla.queryByText(/Falta el permiso de notificaciones/)).toBeNull();
   });
 });
