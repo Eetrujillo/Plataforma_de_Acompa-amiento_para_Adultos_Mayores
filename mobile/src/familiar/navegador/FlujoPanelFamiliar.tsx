@@ -38,7 +38,7 @@ import { PantallaBitacora } from '../bitacora/ui/PantallaBitacora';
 import type { PuertoRealtime } from '../../compartido/realtime/puertoRealtime';
 import type { PuertoSos } from '../sos/datos/puertoSos';
 import { useCentroAlertas } from '../sos/ui/useCentroAlertas';
-import { PantallaCentroAlertas } from '../sos/ui/PantallaCentroAlertas';
+import { PantallaCentroAlertas, type InterruptorDeGuardia } from '../sos/ui/PantallaCentroAlertas';
 import type { PuertoUbicacion } from '../ubicacion/datos/puertoUbicacion';
 import { useUbicacion } from '../ubicacion/ui/useUbicacion';
 import { PantallaUbicacion } from '../ubicacion/ui/PantallaUbicacion';
@@ -85,6 +85,12 @@ export interface PropsFlujoPanelFamiliar {
   /** P22 · T1: el canal realtime con la MISMA sesión del cuidador (S3). */
   realtime: PuertoRealtime;
   /**
+   * S5: el interruptor del modo guardia — vive en la raíz (`useGuardia`)
+   * y se muestra en el centro de alertas. Sin él (tests del flujo) no se
+   * dibuja ningún control de guardia.
+   */
+  guardia?: InterruptorDeGuardia;
+  /**
    * P19 · S2: la sesión del cuidador. Sin ella (o sin id que cruzar contra
    * la red) no se dibuja NINGÚN control de decisión: el control ausente es
    * la salida conservadora, nunca un botón que el `403
@@ -122,6 +128,7 @@ export function FlujoPanelFamiliar({
   sos,
   ubicacion,
   realtime,
+  guardia,
   usuario,
   alSesionVencida,
   alEmitirQr,
@@ -222,6 +229,7 @@ export function FlujoPanelFamiliar({
         senior={perfilEnAlertas}
         sos={sos}
         realtime={realtime}
+        {...(guardia === undefined ? {} : { guardia })}
         alSesionVencida={alSesionVencida}
         alRegresar={() => {
           setPerfilEnAlertas(null);
@@ -545,6 +553,8 @@ interface PropsAlertasQueVigilan {
   senior: PerfilSenior;
   sos: PuertoSos;
   realtime: PuertoRealtime;
+  /** S5: el interruptor del modo guardia, traído desde la raíz. */
+  guardia?: InterruptorDeGuardia | undefined;
   alSesionVencida(): void | Promise<void>;
   /** El regreso al panel REMONTA el navegador: el estado del servidor manda. */
   alRegresar(): void;
@@ -554,6 +564,7 @@ function AlertasQueVigilan({
   senior,
   sos,
   realtime,
+  guardia,
   alSesionVencida,
   alRegresar,
 }: PropsAlertasQueVigilan): ReactElement | null {
@@ -576,6 +587,7 @@ function AlertasQueVigilan({
       zonaDelPerfil={senior.timezone}
       estado={estado}
       estadoCanal={estadoCanal}
+      {...(guardia === undefined ? {} : { guardia })}
       alRecargar={recargar}
       alAtender={atender}
       alRegresar={alRegresar}

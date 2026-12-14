@@ -20,7 +20,8 @@ import {
   leerSesion,
 } from './composicion';
 import { FlujoPanelFamiliar } from './FlujoPanelFamiliar';
-import { ACTIVIDADES, BITACORA, REALTIME, SOS, UBICACION } from './composicion';
+import { ACTIVIDADES, BITACORA, GUARDIA, REALTIME, SOS, UBICACION } from './composicion';
+import { useGuardia } from '../guardia/ui/useGuardia';
 import { FlujoQrVinculacion } from './FlujoQrVinculacion';
 import type { PerfilSenior } from '../perfiles/datos/puertoPerfiles';
 import { PantallaLoginFamiliar } from '../auth/ui/PantallaLoginFamiliar';
@@ -50,6 +51,16 @@ export function RaizFamiliar(): ReactElement {
     reloj: RELOJ,
     programador: PROGRAMADOR,
   });
+
+  /**
+   * Modo guardia (T3 · S4/S5): el gancho vive en la raíz porque la
+   * reanudación es del ARRANQUE — si quedó activa (S4, MMKV), al entrar al
+   * panel se reanuda. El interruptor se muestra en el centro de alertas
+   * (S5). El APAGADO es del cierre de sesión o de la revocación: ambos pasan
+   * por `borrarSesion` de la composición, que detiene la tarea, el servicio
+   * y el estado persistido.
+   */
+  const guardia = useGuardia(GUARDIA, arranque.tipo === 'panel');
 
   const [correoDeLogin, setCorreoDeLogin] = useState('');
   const [claveDeLogin, setClaveDeLogin] = useState('');
@@ -130,6 +141,8 @@ export function RaizFamiliar(): ReactElement {
           // Bearer de la sesión del cuidador (docs/location-api.md).
           ubicacion={UBICACION}
           realtime={REALTIME}
+          // S5: el interruptor del modo guardia vive en el centro de alertas.
+          guardia={{ activa: guardia.activa, alternar: guardia.alternar }}
           // P19 · S2: el id de la sesión es el que se cruza contra la red
           // del perfil para saber si esta sesión es el OWNER.
           usuario={arranque.sesion.usuario}
