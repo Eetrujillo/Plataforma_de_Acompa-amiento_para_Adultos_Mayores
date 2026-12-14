@@ -115,6 +115,17 @@ export function PantallaRutina({
   return (
     <View style={estilos.pantalla}>
       <View style={estilos.cabecera}>
+        <Pressable
+          style={estilos.cerrar}
+          accessibilityRole="button"
+          accessibilityLabel="Actualizar rutina"
+          accessibilityHint="Vuelve a pedir tus actividades al servidor"
+          onPress={onRecargar}
+        >
+          <Text style={estilos.letraCerrar} allowFontScaling>
+            ↻
+          </Text>
+        </Pressable>
         <Text style={estilos.titulo} accessibilityRole="header" allowFontScaling>
           Mi rutina
         </Text>
@@ -419,5 +430,19 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.etiqueta,
     color: colores.tinta,
     lineHeight: tipografia.etiqueta * tipografia.interlineado,
+  },
+  cerrar: {
+    minHeight: toque.minimo,
+    minWidth: toque.minimo,
+    borderRadius: radio.chico,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colores.linea,
+    backgroundColor: colores.superficie,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  letraCerrar: {
+    fontSize: tipografia.titulo,
+    color: colores.tinta,
   },
 });

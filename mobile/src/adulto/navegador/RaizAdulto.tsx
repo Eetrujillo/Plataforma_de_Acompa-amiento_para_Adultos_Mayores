@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { ReactElement } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ import { USE_RUTINA, USE_FICHA, USE_BITACORA, USE_UBICACION, USE_SOS_VINCULO, CA
 import type { UbicacionCompuesta } from './composicion';
 import { PantallaVinculoMontada } from '../vinculo/adaptadorVisionCamera';
 import { avisoDeRevocacion } from '../desvinculacion/guardia';
+import { fijarSesion } from '../../compartido/sesion/sesion';
 import { ErrorDelContrato } from '../../compartido/http/errores';
 import type { DatosSesionCanjeada } from '../vinculo/datos/canjeador';
 
@@ -122,6 +123,17 @@ function TableroVivo({
    * LA MISMA instancia: un solo reloj de envío, no uno por pantalla.
    */
   const ubicacion = USE_UBICACION(sesion, alRevocar);
+
+  // Cuando la app vuelve al foreground, recargar la rutina para reflejar
+  // cambios hechos desde el familiar (nueva actividad, etc.).
+  useEffect(() => {
+    const suscripcion = AppState.addEventListener('change', estadoApp => {
+      if (estadoApp === 'active') {
+        recargar();
+      }
+    });
+    return () => suscripcion.remove();
+  }, [recargar]);
 
   return (
     <PilaTablero.Navigator screenOptions={{ headerShown: false }}>
@@ -422,9 +434,10 @@ export function RaizAdulto(): ReactElement {
         ) : arranque.tipo === 'sinVinculo' ? (
           <VinculoVivo
             aviso={arranque.aviso}
-            alVincular={sesionCanjeada =>
-              setArranque({ tipo: 'conSesion', sesion: sesionCanjeada })
-            }
+            alVincular={async (sesionCanjeada) => {
+              await fijarSesion(almacen, secretos, sesionCanjeada);
+              setArranque({ tipo: 'conSesion', sesion: sesionCanjeada });
+            }}
           />
         ) : (
           <TableroVivo sesion={arranque.sesion} alRevocar={alRevocar} />

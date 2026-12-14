@@ -11,3 +11,6 @@ docker-compose.override.yml
 # checkouts: committing one from the other session's tree would sweep in
 # node_modules and its whole build output.
 .worktrees/
+
+# Expo autogenerado
+expo-env.d.ts

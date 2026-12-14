@@ -451,7 +451,7 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    padding: espaciado.lg,
+    padding: espaciado.xl,
     gap: espaciado.sm,
   },
   encabezado: {
@@ -514,8 +514,8 @@ const estilos = StyleSheet.create({
     borderRadius: radio.chico,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colores.linea,
-    padding: espaciado.md,
-    gap: espaciado.sm,
+    padding: espaciado.lg,
+    gap: espaciado.md,
   },
   cabezaDeTarjeta: {
     flexDirection: 'row',
@@ -541,7 +541,7 @@ const estilos = StyleSheet.create({
   },
   filaDeBotones: {
     flexDirection: 'row',
-    gap: espaciado.sm,
+    gap: espaciado.md,
   },
   botonDeTarjeta: {
     flex: 1,
