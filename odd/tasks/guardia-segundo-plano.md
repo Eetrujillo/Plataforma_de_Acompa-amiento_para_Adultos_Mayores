@@ -58,3 +58,19 @@ Pedido del humano (L1), textual:
   (el humano pregunta por la pieza pendiente y se le explica).
 - **L2**: «vamos con otraaa opcion que no sea la de firebase» → se ofrecen las alternativas sin FCM y
   elige **servicio en primer plano con socket** (con notificación fija y SOS al instante).
+
+### Evidencia de T4 (14/12/2026, rama `feat/guardia-segundo-plano`)
+
+- Mobile: **118 suites / 1372 tests** en verde; `tsc --noEmit` limpio.
+- APK compilados: `adulto` y `familiar` **BUILD SUCCESSFUL**, 94 MB cada uno
+  (`mobile/android/app/build/outputs/apk/{adulto,familiar}/release/`, 14/12 17:40–17:41).
+- Manifest fusionado (familiarRelease) verificado: `<service android:name="app.notifee.core.ForegroundService"
+  android:foregroundServiceType="dataSync">` y permisos `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`,
+  `FOREGROUND_SERVICE_DATA_SYNC` presentes.
+- Cobertura por spec: S2 (fija + canal HIGH, test de adaptador/hook), S3 (9 tests dominio + hook),
+  S4 (persistencia, reanudación al entrar al panel, apagado en `borrarSesion`), S5 (interruptor
+  accesible + 5 tests), S6 (manifest + registerForegroundService en `index.familiar.js` + permiso
+  pedido antes de encender: 2 tests del hook + 2 de pantalla), S7/S8 (adulto y backend intactos).
+- Límite no verificado en dispositivo real: comportamiento del foreground service y del gesto de
+  MIUI al matar la app (el mensaje del sistema al usuario final sigue siendo excluirla de ahorro de
+  batería si el fabricante lo exige).
