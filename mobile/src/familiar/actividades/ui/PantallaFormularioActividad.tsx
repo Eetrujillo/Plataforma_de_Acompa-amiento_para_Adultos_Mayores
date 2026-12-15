@@ -1,5 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ReactElement } from 'react';
+import { useRef } from 'react';
+import type { ScrollViewInstance } from 'react-native';
 import type {
   EstadoFormulario,
   FormularioActividad,
@@ -131,8 +133,47 @@ export function PantallaFormularioActividad({
   const errorDeRegla = mensajeDeError !== null && campoDeError === 'repeat';
   const conFinDeSerie = formulario.repeticion === 'daily' || formulario.repeticion === 'weekly';
 
+  /**
+   * B: al enfocar un campo, el ScrollView lo sube para que el teclado de
+   * Android no lo tape. Cada campo se mide contra el contenido del propio
+   * ScrollView y se descuenta un margen para que quede visible entero.
+   * Si el entorno no expone `measureLayout` (jest), no pasa nada: el campo
+   * sigue enfocándose igual.
+   */
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const camposRef = useRef<Record<string, unknown>>({});
+  const MARGEN_SOBRE_TECLADO = 96;
+
+  const alEnfocar = (clave: string) => (): void => {
+    const campo = camposRef.current[clave] as
+      | {
+          measureLayout?: (
+            relativo: number,
+            ok: (x: number, y: number, ancho: number, alto: number) => void,
+            fallo?: () => void,
+          ) => void;
+        }
+      | null
+      | undefined;
+    const scroll = scrollRef.current;
+    if (scroll === null || campo == null || typeof campo.measureLayout !== 'function') {
+      return;
+    }
+    const relativo = scroll.getInnerViewNode();
+    if (typeof relativo !== 'number') {
+      return;
+    }
+    campo.measureLayout(relativo, (_x, y) => {
+      scroll.scrollTo({ y: Math.max(0, y - MARGEN_SOBRE_TECLADO), animated: true });
+    });
+  };
+
   return (
-    <ScrollView contentContainerStyle={estilos.pantalla} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      ref={scrollRef}
+      contentContainerStyle={estilos.pantalla}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={estilos.encabezado}>
         <Pressable
           style={estilos.cerrar}
@@ -159,6 +200,10 @@ export function PantallaFormularioActividad({
         ¿Qué va a hacer {nombreSenior}?
       </Text>
       <TextInput
+        ref={nodo => {
+          camposRef.current['titulo'] = nodo;
+        }}
+        onFocus={alEnfocar('titulo')}
         style={estilos.campo}
         value={formulario.titulo}
         onChangeText={alCambiarTitulo}
@@ -182,6 +227,10 @@ export function PantallaFormularioActividad({
             Fecha de la primera
           </Text>
           <TextInput
+            ref={nodo => {
+              camposRef.current['fecha'] = nodo;
+            }}
+            onFocus={alEnfocar('fecha')}
             style={estilos.campo}
             value={formulario.fecha}
             onChangeText={alCambiarFecha}
@@ -196,6 +245,10 @@ export function PantallaFormularioActividad({
             Hora
           </Text>
           <TextInput
+            ref={nodo => {
+              camposRef.current['hora'] = nodo;
+            }}
+            onFocus={alEnfocar('hora')}
             style={estilos.campo}
             value={formulario.hora}
             onChangeText={alCambiarHora}
@@ -278,6 +331,10 @@ export function PantallaFormularioActividad({
                 Termina el
               </Text>
               <TextInput
+                ref={nodo => {
+                  camposRef.current['fechaFin'] = nodo;
+                }}
+                onFocus={alEnfocar('fechaFin')}
                 style={estilos.campo}
                 value={formulario.fechaFin}
                 onChangeText={alCambiarFechaFin}
@@ -292,6 +349,10 @@ export function PantallaFormularioActividad({
                 — o — después de
               </Text>
               <TextInput
+                ref={nodo => {
+                  camposRef.current['tope'] = nodo;
+                }}
+                onFocus={alEnfocar('tope')}
                 style={estilos.campo}
                 value={formulario.tope}
                 onChangeText={alCambiarTope}
