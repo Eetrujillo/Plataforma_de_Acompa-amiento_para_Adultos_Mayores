@@ -10,6 +10,8 @@ import type {
 import { fechaDePared, horaDePared } from '../dominio/hora';
 import {
   MENSAJE_SIN_CAMBIOS,
+  filtrarFecha,
+  filtrarHora,
   normalizarTitulo,
   validarFechaYHora,
   validarReglaDeRepeticion,
@@ -98,11 +100,11 @@ export function useFormularioActividad(puertos: PuertosFormularioActividad): {
   }, []);
 
   const alCambiarFecha = useCallback((valor: string): void => {
-    setFormulario(prev => ({ ...prev, fecha: valor }));
+    setFormulario(prev => ({ ...prev, fecha: filtrarFecha(valor) }));
   }, []);
 
   const alCambiarHora = useCallback((valor: string): void => {
-    setFormulario(prev => ({ ...prev, hora: valor }));
+    setFormulario(prev => ({ ...prev, hora: filtrarHora(valor) }));
   }, []);
 
   const alElegirRepeticion = useCallback((opcion: OpcionesDeRepeticion): void => {
@@ -117,7 +119,7 @@ export function useFormularioActividad(puertos: PuertosFormularioActividad): {
   }, []);
 
   const alCambiarFechaFin = useCallback((valor: string): void => {
-    setFormulario(prev => ({ ...prev, fechaFin: valor }));
+    setFormulario(prev => ({ ...prev, fechaFin: filtrarFecha(valor) }));
   }, []);
 
   const alCambiarTope = useCallback((valor: string): void => {

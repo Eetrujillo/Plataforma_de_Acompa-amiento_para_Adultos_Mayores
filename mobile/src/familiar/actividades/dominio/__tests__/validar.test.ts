@@ -9,6 +9,8 @@ import {
   MENSAJE_TITULO_LOCAL,
   diaDeLaSemanaISO,
   diasEntre,
+  filtrarFecha,
+  filtrarHora,
   normalizarDiasDeSemana,
   normalizarTitulo,
   sumarDias,
@@ -196,5 +198,39 @@ describe('MENSAJE_*_LOCAL · una sola frase por campo', () => {
     expect(MENSAJE_FIN_DE_SERIE_LOCAL).toContain('fin');
     expect(MENSAJE_RANGO_DE_SERIE_LOCAL).toContain('fin');
     expect(MENSAJE_FECHA_HORA_LOCAL).toContain('AAAA-MM-DD');
+  });
+});
+
+describe('filtrarFecha · el campo sólo acepta AAAA-MM-DD', () => {
+  it('deja sólo dígitos y pone los guiones solo mientras se escribe', () => {
+    expect(filtrarFecha('2')).toBe('2');
+    expect(filtrarFecha('2026')).toBe('2026');
+    expect(filtrarFecha('202612')).toBe('2026-12');
+    expect(filtrarFecha('20261214')).toBe('2026-12-14');
+  });
+
+  it('descarta letras, símbolos y separadores tipeados a mano', () => {
+    expect(filtrarFecha('2026/12/14')).toBe('2026-12-14');
+    expect(filtrarFecha('26 mar 2026')).toBe('2620-26'); // los dígitos de las letras caen donde caen
+    expect(filtrarFecha('AAAA-MM-DD')).toBe('');
+    expect(filtrarFecha('2026-12-14-extra')).toBe('2026-12-14');
+  });
+
+  it('no crece más allá de ocho dígitos', () => {
+    expect(filtrarFecha('202612149999')).toBe('2026-12-14');
+  });
+});
+
+describe('filtrarHora · el campo sólo acepta HH:mm', () => {
+  it('pone los dos puntos solo mientras se escribe', () => {
+    expect(filtrarHora('0')).toBe('0');
+    expect(filtrarHora('09')).toBe('09');
+    expect(filtrarHora('0930')).toBe('09:30');
+  });
+
+  it('descarta lo que no es dígito y no crece de cuatro', () => {
+    expect(filtrarHora('09:30')).toBe('09:30');
+    expect(filtrarHora('9.30 pm')).toBe('93:0');
+    expect(filtrarHora('093012')).toBe('09:30');
   });
 });
