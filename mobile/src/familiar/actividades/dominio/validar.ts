@@ -93,6 +93,31 @@ export function esFechaDeCalendario(valor: string): boolean {
  * otra cosa es `400 INVALID_SCHEDULED_AT` en el servidor; acá el mismo
  * juicio le ahorra al formulario un envío garantizado a caer.
  */
+/**
+ * El campo de fecha SÓLO acepta la forma `AAAA-MM-DD`: se descarta todo lo
+ * que no sea dígito y los guiones se ponen solos mientras se escribe. Así
+ * el usuario no puede dejar una fecha con forma inválida en el campo — la
+ * regla de calendario (mes 13, 30 de febrero) la sigue juzgando
+ * `validarFechaYHora` al enviar, con SU mensaje junto al campo.
+ */
+export function filtrarFecha(bruta: string): string {
+  const digitos = bruta.replace(/\D/g, '').slice(0, 8);
+  if (digitos.length <= 4) return digitos;
+  if (digitos.length <= 6) return `${digitos.slice(0, 4)}-${digitos.slice(4)}`;
+  return `${digitos.slice(0, 4)}-${digitos.slice(4, 6)}-${digitos.slice(6)}`;
+}
+
+/**
+ * El campo de hora SÓLO acepta la forma `HH:mm`: dígitos y los dos puntos
+ * puestos solos. `validarFechaYHora` juzga el rango (hora ≤ 23, minuto ≤ 59)
+ * al enviar.
+ */
+export function filtrarHora(bruta: string): string {
+  const digitos = bruta.replace(/\D/g, '').slice(0, 4);
+  if (digitos.length <= 2) return digitos;
+  return `${digitos.slice(0, 2)}:${digitos.slice(2)}`;
+}
+
 export function validarFechaYHora(fechaBruta: string, horaBruta: string): string | null {
   const fecha = fechaBruta.trim();
   const hora = horaBruta.trim();
