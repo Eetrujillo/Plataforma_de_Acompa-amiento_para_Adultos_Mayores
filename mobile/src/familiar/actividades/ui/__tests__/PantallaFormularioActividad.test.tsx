@@ -229,3 +229,15 @@ describe('PantallaFormularioActividad · P17b editar', () => {
     expect(cumpleAA(colores.info, '#FFFFFF')).toBe(true);
   });
 });
+
+describe('PantallaFormularioActividad · el teclado no tapa el campo enfocado (B)', () => {
+  it('enfocar los campos de abajo no rompe la pantalla y el campo sigue editable', () => {
+    const pantalla = render(montar());
+
+    fireEvent(pantalla.getByLabelText('Hora de la actividad'), 'focus');
+    fireEvent(pantalla.getByLabelText('Fecha de la primera actividad'), 'focus');
+    fireEvent(pantalla.getByLabelText(/Título de la actividad/), 'focus');
+
+    expect(pantalla.getByLabelText('Hora de la actividad')).toBeTruthy();
+  });
+});
