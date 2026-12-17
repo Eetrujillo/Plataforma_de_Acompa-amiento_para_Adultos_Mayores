@@ -431,6 +431,18 @@ for el in body.iter(qn('w:p')):
     if nuevo != txt:
         set_text(el, nuevo)
 
+# --- 10. que Word actualice los campos (indice, listas, numeracion SEQ) al abrir
+ajustes = doc.settings.element
+if ajustes.find(qn('w:updateFields')) is None:
+    uf = OxmlElement('w:updateFields')
+    uf.set(qn('w:val'), 'true')
+    ancla = ajustes.find(qn('w:rsids'))
+    if ancla is not None:
+        ancla.addprevious(uf)
+    else:
+        ajustes.append(uf)
+    print('marca updateFields agregada a settings.xml')
+
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 doc.save(OUT)
 
