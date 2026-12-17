@@ -54,7 +54,7 @@ P El sistema se despliega con contenedores sobre un servidor virtual. El procedi
 
 L Requisitos del servidor: Docker con Docker Compose, un dominio que apunte al servidor y los puertos 80 y 443 libres para el proxy inverso.
 
-L Configuración: copiar la plantilla de variables de entorno del proyecto a un archivo `.env` fuera del control de versiones y fijar el secreto de sesión con una cadena aleatoria de al menos 32 bytes, la dirección pública de la aplicación, el origen permitido y los datos del servidor de correo. Sin secreto de sesión el servidor no arranca, y es a propósito.
+L Configuración: copiar la plantilla de variables de entorno del proyecto a un archivo de variables de entorno fuera del control de versiones y fijar el secreto de sesión con una cadena aleatoria de al menos 32 bytes, la dirección pública de la aplicación, el origen permitido y los datos del servidor de correo. Sin secreto de sesión el servidor no arranca, y es a propósito.
 
 L Arranque: levantar los servicios con Docker Compose. El archivo declara tres servicios —la base de datos, el servidor de la interfaz y el proxy inverso— con volúmenes persistentes para la base y verificaciones de estado.
 

@@ -114,3 +114,12 @@ neutro sin terminología de nicho. Salida: `docs/entrega/documento-final-entrega
 - **L22.** (observación para el humano) el paso a español neutro dejó los objetivos específicos 2 y 3
   con «servidor» donde el anteproyecto aprobado dice «backend». Si el jurado compara literalmente,
   se revierte esa palabra en esos dos objetivos.
+
+- **L23.** (dato del humano) la divulgación no es un evento externo: es la sustentación en la
+  universidad, con fecha aún sin asignar. Se escribe el apartado **3.8 Socialización y divulgación**
+  sin inventar ponencias ni publicaciones: declara que la instancia prevista es la sustentación ante
+  los jurados del programa, y que la divulgación verificable se apoya en el sistema publicado y en
+  el repositorio. 468 párrafos, 14 tablas, 30 figuras.
+- **L24.** (corrección de forma) se quitaron las comillas invertidas de markdown que habían quedado
+  alrededor del nombre del archivo de variables de entorno en el anexo C, y de la dirección del
+  sistema en el apartado 3.8: no son caracteres válidos en la prosa del documento.
