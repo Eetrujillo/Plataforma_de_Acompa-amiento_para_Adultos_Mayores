@@ -19,13 +19,13 @@ const MEDICION: MedicionUbicacion = {
   capturedAt: '2026-01-05T14:22:00.000Z',
 };
 
-/** ~22 m al norte: no supera el umbral de 100 m — quieto. */
+/** ~22 m al norte: no supera el umbral de 50 m — quieto. */
 const CERCA: MedicionUbicacion = { ...MEDICION, lat: 4.7112 };
 
-/** ~133 m al norte: supera el umbral de 100 m — en movimiento. */
+/** ~133 m al norte: supera el umbral de 50 m — en movimiento. */
 const LEJOS: MedicionUbicacion = { ...MEDICION, lat: 4.7122 };
 
-/** ~244 m al norte de MEDICION: otro movimiento más, > 100 m de LEJOS. */
+/** ~244 m al norte de MEDICION: otro movimiento más, > 50 m de LEJOS. */
 const MAS_LEJOS: MedicionUbicacion = { ...MEDICION, lat: 4.7132 };
 
 interface EnvioPendiente {
@@ -322,7 +322,7 @@ describe('useEnvioUbicacion · el consentimiento manda (S3)', () => {
     expect(result.current.estado).toEqual({ tipo: 'falla', frase: 'sin conexión' });
 
     // S5: el fallo borra la referencia del punto anterior — el próximo espera
-    // los 20 minutos de «quieto».
+    // los 5 minutos de «quieto».
     await avanzar(INTERVALO_QUIETO_MS);
     expect(puerto.envios).toHaveLength(2);
   });
@@ -389,7 +389,7 @@ describe('useEnvioUbicacion · el consentimiento manda (S3)', () => {
     await resolverUltimoEnvio(puerto);
     expect(tipoDe(rendered.result.current)).toBe('activo');
 
-    // Otro ciclo arrancó por el intervalo (el primer envío agendó 20 min) y
+    // Otro ciclo arrancó por el intervalo (el primer envío agendó 5 min) y
     // sigue en vuelo cuando llega la revocación.
     medidor.medicion = LEJOS;
     await avanzar(INTERVALO_QUIETO_MS);
@@ -438,7 +438,7 @@ describe('useEnvioUbicacion · el consentimiento manda (S3)', () => {
 });
 
 describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
-  it('el primer envío — sin punto anterior — programa 20 minutos', async () => {
+  it('el primer envío — sin punto anterior — programa 5 minutos', async () => {
     const puerto = puertoDePrueba();
     const medidor = medidorDePrueba();
     const { result } = armar(puerto, medidor);
@@ -452,7 +452,7 @@ describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
     expect(puerto.envios).toHaveLength(2);
   });
 
-  it('tras un envío sin movimiento (22 m) programa 20 minutos', async () => {
+  it('tras un envío sin movimiento (22 m) programa 5 minutos', async () => {
     const puerto = puertoDePrueba();
     const medidor = medidorDePrueba();
     const { result } = armar(puerto, medidor);
@@ -460,7 +460,7 @@ describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
     await resolverUltimoEnvio(puerto);
 
     // El ciclo siguiente mide y envía igual — ya no se salta el envío —, pero
-    // no se movió más de 100 m: el próximo espera 20 minutos.
+    // no se movió más de 50 m: el próximo espera 5 minutos.
     medidor.medicion = CERCA;
     await avanzar(INTERVALO_QUIETO_MS);
     expect(puerto.envios).toHaveLength(2);
@@ -475,7 +475,7 @@ describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
     expect(envioNumero(puerto, 2).punto).toEqual(CERCA);
   });
 
-  it('tras un envío con movimiento (133 m) programa 5 minutos, y vuelve a 20 si el siguiente no se mueve', async () => {
+  it('tras un envío con movimiento (133 m) programa 2 minutos, y vuelve a 5 si el siguiente no se mueve', async () => {
     const puerto = puertoDePrueba();
     const medidor = medidorDePrueba();
     const { result } = armar(puerto, medidor);
@@ -488,7 +488,7 @@ describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
     await resolverUltimoEnvio(puerto);
     expect(tipoDe(result.current)).toBe('activo');
 
-    // Se movió más de 100 m: el próximo punto sale a los 5 minutos.
+    // Se movió más de 50 m: el próximo punto sale a los 2 minutos.
     await avanzar(INTERVALO_EN_MOVIMIENTO_MS - 1);
     expect(puerto.envios).toHaveLength(2);
     await avanzar(1);
@@ -496,7 +496,7 @@ describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
     expect(envioNumero(puerto, 2).punto).toEqual(LEJOS);
     await resolverUltimoEnvio(puerto);
 
-    // El tercero salió con la misma posición: quieto otra vez → 20 minutos.
+    // El tercero salió con la misma posición: quieto otra vez → 5 minutos.
     await avanzar(INTERVALO_EN_MOVIMIENTO_MS);
     expect(puerto.envios).toHaveLength(3);
     await avanzar(INTERVALO_QUIETO_MS - INTERVALO_EN_MOVIMIENTO_MS);
@@ -504,14 +504,14 @@ describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
     await resolverUltimoEnvio(puerto);
   });
 
-  it('vuelve a 20 minutos después de un fallo, aunque el anterior hubiera sido en movimiento', async () => {
+  it('vuelve a 5 minutos después de un fallo, aunque el anterior hubiera sido en movimiento', async () => {
     const puerto = puertoDePrueba();
     const medidor = medidorDePrueba();
     const { result } = armar(puerto, medidor);
     await arrancar();
     await resolverUltimoEnvio(puerto);
 
-    // Segundo envío en movimiento: deja agendados 5 minutos.
+    // Segundo envío en movimiento: deja agendados 2 minutos.
     medidor.medicion = LEJOS;
     await avanzar(INTERVALO_QUIETO_MS);
     await resolverUltimoEnvio(puerto);
@@ -528,7 +528,7 @@ describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
     });
     expect(result.current.estado).toEqual({ tipo: 'falla', frase: 'sin conexión' });
 
-    // El fallo borra la referencia del punto anterior: 20 minutos, no 5.
+    // El fallo borra la referencia del punto anterior: 5 minutos, no 2.
     await avanzar(INTERVALO_EN_MOVIMIENTO_MS);
     expect(puerto.envios).toHaveLength(3);
     await avanzar(INTERVALO_QUIETO_MS - INTERVALO_EN_MOVIMIENTO_MS - 1);
@@ -540,7 +540,7 @@ describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
     expect(tipoDe(result.current)).toBe('activo');
   });
 
-  it('el primer punto se envía siempre, y tras re-otorgar el consentimiento el primero vuelve a salir y espera 20 minutos', async () => {
+  it('el primer punto se envía siempre, y tras re-otorgar el consentimiento el primero vuelve a salir y espera 5 minutos', async () => {
     const puerto = puertoDePrueba();
     const medidor = medidorDePrueba();
     const rendered = armar(puerto, medidor, { consentimientoVigente: null });

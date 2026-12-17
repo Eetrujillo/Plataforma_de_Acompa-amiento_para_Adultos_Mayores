@@ -7,19 +7,19 @@ import type { PuntoUbicacion } from './punto';
  * sabe qué cadencia usó el teléfono).
  *
  * Quieto — no se movió más de `DISTANCIA_MOVIMIENTO_METROS` desde el último
- * punto enviado — espera 20 minutos: el histórico del día ya tiene dónde está
+ * punto enviado — espera 5 minutos: el histórico del día ya tiene dónde está
  * el adulto mayor y cada envío enciende el GPS y gasta batería. En
- * movimiento — se movió más — espera 5 minutos: hay recorrido que seguir.
+ * movimiento — se movió más — espera 2 minutos: hay recorrido que seguir.
  */
-export const INTERVALO_QUIETO_MS = 20 * 60 * 1000;
-export const INTERVALO_EN_MOVIMIENTO_MS = 5 * 60 * 1000;
+export const INTERVALO_QUIETO_MS = 5 * 60 * 1000;
+export const INTERVALO_EN_MOVIMIENTO_MS = 2 * 60 * 1000;
 
 /**
  * S5: el umbral de movimiento. Si el adulto mayor se movió MÁS de esta
  * distancia respecto del último punto enviado, se está trasladando y la
  * cadencia se acorta; si no, se queda la cadencia larga.
  */
-export const DISTANCIA_MOVIMIENTO_METROS = 100;
+export const DISTANCIA_MOVIMIENTO_METROS = 50;
 
 /** Un lugar del mapa: lo único que la distancia necesita de un punto. */
 export type Coordenada = Pick<PuntoUbicacion, 'lat' | 'lng'>;
@@ -62,11 +62,11 @@ export function estaLejosDe(
 /**
  * S5: cuánto esperar hasta el PRÓXIMO punto.
  *
- * Si hubo punto anterior y la distancia hasta este punto supera los 100 m, el
- * adulto mayor está en movimiento → `INTERVALO_EN_MOVIMIENTO_MS` (5 min). En
+ * Si hubo punto anterior y la distancia hasta este punto supera los 50 m, el
+ * adulto mayor está en movimiento → `INTERVALO_EN_MOVIMIENTO_MS` (2 min). En
  * cualquier otro caso — el primer punto (no hay con qué comparar), o no se
- * movió más de 100 m — la cadencia es la de quieto → `INTERVALO_QUIETO_MS`
- * (20 min). El borde es estricto: 100 m exactos son «quieto».
+ * movió más de 50 m — la cadencia es la de quieto → `INTERVALO_QUIETO_MS`
+ * (5 min). El borde es estricto: 50 m exactos son «quieto».
  */
 export function intervaloParaSiguienteEnvio(
   anterior: Coordenada | null,

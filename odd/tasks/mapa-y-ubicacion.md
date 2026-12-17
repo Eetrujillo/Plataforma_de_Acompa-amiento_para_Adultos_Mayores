@@ -76,3 +76,10 @@ de movimiento.
   el intervalo que decide la distancia al último punto enviado (20 min si falló o si no hay anterior).
   `docs/location-api.md` describe la cadencia adaptativa.
 - **L11.** (verificación propia) `npx tsc --noEmit` exit 0 y `npx jest` completo: 120 suites, 1413 tests.
+- **L12.** (pedido del humano) cadencia otra vez: «si se mueve mas de 50 metros el envio lo hacemos
+  cada 2 minutos, si no se dezplaza el envio se hace cada 5 minutos». Constantes: `INTERVALO_QUIETO_MS`
+  = 5 min, `INTERVALO_EN_MOVIMIENTO_MS` = 2 min, `DISTANCIA_MOVIMIENTO_METROS` = 50. Docs y tests
+  actualizados. Evaluación de carga hecha para el humano: peor caso 100 personas en movimiento ≈
+  0,83 req/s y ≈4 MB por persona en 30 días; no satura.
+- **L13.** (verificación propia) `npx tsc --noEmit` exit 0; `npx jest` 120 suites / 1413 tests; APK
+  recompilados (22:16 y 22:17).

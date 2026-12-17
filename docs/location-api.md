@@ -5,8 +5,8 @@ El teléfono del adulto mayor mide dónde está: la alerta SOS lleva las coorden
 servidor guarda por perfil mientras el titular tenga el consentimiento vigente. Este documento cubre
 las cuatro rutas de HU-027: el **punto de seguimiento** (`POST …/location`), su **lectura del día**
 (`GET …/location`), el **consentimiento que lo habilita** (`POST`/`DELETE …/location-consent`) y la
-**purga** a los 30 días. La cadencia adaptativa del cliente —20 minutos si no se movió más de 100
-metros desde el último punto enviado, 5 minutos si se movió más—, el SOS que manda su lectura fresca
+**purga** a los 30 días. La cadencia adaptativa del cliente —5 minutos si no se movió más de 50
+metros desde el último punto enviado, 2 minutos si se movió más—, el SOS que manda su lectura fresca
 en el toque sin pasar por esa cadencia, el permiso del sistema y las pantallas son del binario del
 adulto mayor; el servidor recibe, valida, guarda, lee y borra.
 
@@ -244,7 +244,7 @@ Ninguna ruta del slice toca `sosalerts`.
 | --- | --- |
 | **D1** — sin scheduler dentro del proceso | la purga es un script idempotente que dispara un cron externo (la línea exacta de arriba). El proyecto no tiene scheduler — HU-022 ya declaró ese límite — y no hay `setInterval` ni índice TTL de Mongo: el job observable, contable y probado es el caso de uso + el script |
 | **D2** — la ubicación de la alerta se fija al crear | el reenvío de un SOS que mueve la hora NO reescribe la coordenada: el `location` pertenece al primer toque (la creación), y el seguimiento de S3 cubre el resto. Ver `docs/sos-api.md` |
-| **D3** — la cadencia adaptativa es del cliente | el servidor recibe, valida y guarda el punto; no programa envíos ni sabe qué cadencia usó el teléfono. La cadencia la decide el teléfono: espera **20 minutos** si no se movió más de 100 metros respecto del último punto enviado y **5 minutos** si se movió más; cada ciclo mide y envía. El SOS no pasa por esa cadencia: manda su lectura fresca en el toque |
+| **D3** — la cadencia adaptativa es del cliente | el servidor recibe, valida y guarda el punto; no programa envíos ni sabe qué cadencia usó el teléfono. La cadencia la decide el teléfono: espera **5 minutos** si no se movió más de 50 metros respecto del último punto enviado y **2 minutos** si se movió más; cada ciclo mide y envía. El SOS no pasa por esa cadencia: manda su lectura fresca en el toque |
 
 ## Errores
 
