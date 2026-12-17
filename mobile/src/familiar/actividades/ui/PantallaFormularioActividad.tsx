@@ -7,6 +7,7 @@ import type {
   FormularioActividad,
   OpcionesDeRepeticion,
 } from './useFormularioActividad';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -401,9 +402,10 @@ export function PantallaFormularioActividad({
 const estilos = StyleSheet.create({
   pantalla: {
     backgroundColor: colores.fondo,
-    padding: espaciado.lg,
+    paddingHorizontal: aire.margenLateral,
+    paddingTop: aire.aireVertical,
     paddingBottom: espaciado.xxl,
-    gap: espaciado.md,
+    gap: aire.separacionBloques,
   },
   encabezado: {
     flexDirection: 'row',
@@ -536,7 +538,8 @@ const estilos = StyleSheet.create({
     color: colores.aviso,
   },
   informativo: {
-    padding: espaciado.md,
+    paddingVertical: aire.rellenoAvisoVertical,
+    paddingHorizontal: aire.rellenoAvisoHorizontal,
     borderRadius: radio.chico,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colores.info,
@@ -548,7 +551,8 @@ const estilos = StyleSheet.create({
     color: colores.info,
   },
   sobreAviso: {
-    padding: espaciado.sm,
+    paddingVertical: aire.rellenoAvisoVertical,
+    paddingHorizontal: aire.rellenoAvisoHorizontal,
     borderRadius: radio.chico,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colores.info,

@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import type { EstadoAlta, FormularioAlta } from './useAltaPerfil';
 import { GRUPOS_SANGUINEOS, MAX_ITEMS_DE_LISTA, MAX_LARGO_DE_ITEM, type GrupoSanguineo } from '../datos/puertoPerfiles';
 import { LISTA_DE_ZONAS, type ZonaDePerfiles } from '../dominio/zonas';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -370,7 +371,8 @@ function ListaAgregable({
 const estilos = StyleSheet.create({
   pantalla: {
     backgroundColor: colores.fondo,
-    padding: espaciado.xxl,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
   },
   titulo: {
     fontSize: tipografia.titulo,

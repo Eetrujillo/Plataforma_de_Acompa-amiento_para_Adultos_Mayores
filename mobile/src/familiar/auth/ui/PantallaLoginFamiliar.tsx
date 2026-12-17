@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ReactElement } from 'react';
 import type { EstadoLogin } from './useLoginFamiliar';
 import { formatoRestante } from './useCuentaRegresiva';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -195,7 +196,8 @@ const estilos = StyleSheet.create({
     flex: 1,
     backgroundColor: colores.fondo,
     justifyContent: 'center',
-    padding: espaciado.xxl,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
   },
   titulo: {
     fontSize: tipografia.titulo,

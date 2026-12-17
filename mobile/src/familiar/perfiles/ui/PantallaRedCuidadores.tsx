@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import type { EstadoRed } from './useRedCuidadores';
 import type { CuidadorVinculado } from '../datos/puertoRed';
 import type { PerfilSenior } from '../datos/puertoPerfiles';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -298,7 +299,8 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    padding: espaciado.xxl,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
   },
   encabezado: {
     marginBottom: espaciado.lg,
@@ -342,7 +344,8 @@ const estilos = StyleSheet.create({
     borderRadius: radio.chico,
     borderWidth: 1,
     borderColor: colores.linea,
-    padding: espaciado.xl,
+    paddingVertical: aire.rellenoTarjetaVertical,
+    paddingHorizontal: aire.rellenoTarjetaHorizontal,
     marginBottom: espaciado.md,
   },
   fila: {

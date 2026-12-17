@@ -1,6 +1,7 @@
 import { Image, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import type { ReactElement } from 'react';
 import type { EstadoQrPropio } from './useQrPropio';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -187,8 +188,9 @@ const estilos = StyleSheet.create({
     backgroundColor: colores.fondo,
   },
   contenido: {
-    padding: espaciado.xxl,
-    gap: espaciado.lg,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
+    gap: aire.separacionBloques,
   },
   titulo: {
     fontSize: tipografia.titulo,

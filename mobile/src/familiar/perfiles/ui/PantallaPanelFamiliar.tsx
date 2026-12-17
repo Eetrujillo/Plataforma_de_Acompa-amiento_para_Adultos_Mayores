@@ -6,6 +6,7 @@ import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
 import type { PerfilSenior } from '../datos/puertoPerfiles';
 import { AvisoDesconexion } from '../../dispositivo/ui/AvisoDesconexion';
 import type { AvisoDePerfil } from '../../dispositivo/ui/useAvisoDesconexion';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -614,8 +615,9 @@ const estilos = StyleSheet.create({
     backgroundColor: colores.fondo,
   },
   contenidoScroll: {
-    padding: espaciado.xxl,
-    paddingBottom: espaciado.xl,
+    paddingHorizontal: aire.margenLateral,
+    paddingTop: aire.aireVertical,
+    paddingBottom: aire.aireVertical,
   },
   titulo: {
     fontSize: tipografia.titulo,
@@ -676,15 +678,16 @@ const estilos = StyleSheet.create({
     color: colores.aviso,
   },
   lista: {
-    gap: espaciado.md,
-    paddingBottom: espaciado.xl,
+    gap: aire.separacionBloques,
+    paddingBottom: espaciado.lg,
   },
   tarjeta: {
     backgroundColor: colores.superficie,
     borderRadius: radio.chico,
     borderWidth: 1,
     borderColor: colores.linea,
-    padding: espaciado.xl,
+    paddingVertical: aire.rellenoTarjetaVertical,
+    paddingHorizontal: aire.rellenoTarjetaHorizontal,
   },
   nombre: {
     fontSize: tipografia.cuerpo,

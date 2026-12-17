@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
 import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 import { coordenadasDeLaAlerta, instanteDeLaAlerta } from './descripcionDeAlerta';
 import { MapaDelFamiliar } from '../../mapa/MapaDelFamiliar';
@@ -244,9 +245,9 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    paddingHorizontal: espaciado.lg,
-    paddingVertical: espaciado.lg,
-    gap: espaciado.md,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
+    gap: aire.separacionBloques,
   },
   encabezado: {
     gap: espaciado.sm,
@@ -279,7 +280,8 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radio.chico,
     backgroundColor: colores.superficie,
-    padding: espaciado.md,
+    paddingVertical: aire.rellenoAvisoVertical,
+    paddingHorizontal: aire.rellenoAvisoHorizontal,
   },
   textoGuardia: {
     flex: 1,
@@ -335,7 +337,8 @@ const estilos = StyleSheet.create({
     borderColor: colores.aviso,
     borderWidth: 1,
     borderRadius: radio.chico,
-    padding: espaciado.lg,
+    paddingVertical: aire.rellenoTarjetaVertical,
+    paddingHorizontal: aire.rellenoTarjetaHorizontal,
     gap: espaciado.sm,
   },
   tituloTarjeta: {

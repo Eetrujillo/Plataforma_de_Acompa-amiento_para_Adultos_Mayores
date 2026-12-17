@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import type { BloqueTransferencia, EstadoDesvinculacion } from './useDesvinculacionDispositivo';
 import type { CuidadorVinculado } from '../datos/puertoRed';
 import type { PerfilSenior } from '../datos/puertoPerfiles';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -367,7 +368,8 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    padding: espaciado.xxl,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
   },
   titulo: {
     fontSize: tipografia.titulo,
@@ -408,7 +410,8 @@ const estilos = StyleSheet.create({
     borderRadius: radio.chico,
     borderWidth: 1,
     borderColor: colores.linea,
-    padding: espaciado.lg,
+    paddingVertical: aire.rellenoTarjetaVertical,
+    paddingHorizontal: aire.rellenoTarjetaHorizontal,
     marginBottom: toque.separacion,
   },
   fila: {
@@ -504,7 +507,8 @@ const estilos = StyleSheet.create({
     borderRadius: radio.grande,
     borderWidth: 2,
     borderColor: colores.tinta,
-    padding: espaciado.lg,
+    paddingVertical: aire.rellenoTarjetaVertical,
+    paddingHorizontal: aire.rellenoTarjetaHorizontal,
     marginTop: espaciado.sm,
   },
   tituloConfirmacion: {

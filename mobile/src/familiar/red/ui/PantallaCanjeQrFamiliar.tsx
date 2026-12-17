@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
 import type { EstadoCanjeQr, VisorQrFamiliar } from './useCanjeQrFamiliar';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -181,8 +182,9 @@ const estilos = StyleSheet.create({
   },
   cuerpo: {
     flex: 1,
-    padding: espaciado.xxl,
-    gap: espaciado.lg,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
+    gap: aire.separacionBloques,
   },
   titulo: {
     fontSize: tipografia.titulo,

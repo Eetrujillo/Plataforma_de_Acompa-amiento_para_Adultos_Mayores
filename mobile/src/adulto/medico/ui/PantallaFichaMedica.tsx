@@ -190,7 +190,8 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    paddingHorizontal: espaciado.xl,
+    // S1: margen lateral de pantalla 24 (espaciado.xl + 4).
+    paddingHorizontal: espaciado.xl + 4,
   },
   cabecera: {
     flexDirection: 'row',
@@ -198,13 +199,15 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: espaciado.sm,
-    marginTop: espaciado.sm,
-    marginBottom: espaciado.md,
+    // S1: aire superior (16) y separación entre bloques (16).
+    marginTop: espaciado.lg,
+    marginBottom: espaciado.lg,
   },
   titulo: {
     fontSize: tipografia.titulo,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.titulo * tipografia.interlineado,
   },
   volver: {
     minHeight: toque.botonAuxiliar,
@@ -220,19 +223,22 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   badge: {
     alignSelf: 'flex-start',
     backgroundColor: colores.exitoFondo,
     borderRadius: radio.chico,
-    paddingVertical: espaciado.sm,
-    paddingHorizontal: espaciado.md + 2,
-    marginBottom: espaciado.md,
+    // S1: relleno mínimo de caja con texto 14 vertical × 18 horizontal.
+    paddingVertical: espaciado.md + 2,
+    paddingHorizontal: espaciado.lg + 2,
+    marginBottom: espaciado.lg,
   },
   badgeTexto: {
     fontSize: tipografia.cuerpo,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.cuerpo * tipografia.interlineado,
   },
   cargando: {
     fontSize: tipografia.cuerpo,
@@ -243,7 +249,7 @@ const estilos = StyleSheet.create({
     paddingBottom: espaciado.xxl,
   },
   seccion: {
-    marginBottom: espaciado.md,
+    marginBottom: espaciado.lg,
   },
   rotulo: {
     fontSize: tipografia.cuerpo,
@@ -256,7 +262,7 @@ const estilos = StyleSheet.create({
     lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   bloque: {
-    gap: espaciado.md,
+    gap: espaciado.lg,
   },
   frase: {
     fontSize: tipografia.cuerpo,
@@ -271,12 +277,13 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: espaciado.lg,
-    marginBottom: espaciado.md,
+    marginBottom: espaciado.lg,
   },
   botonTexto: {
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.superficie,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   botonLlamar: {
     minHeight: toque.boton,
@@ -285,17 +292,21 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: espaciado.lg,
-    marginTop: espaciado.sm,
+    // S1: separación entre controles (12).
+    marginTop: espaciado.md,
   },
   botonLlamarTexto: {
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.superficie,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   bandaSos: {
     // Alto del control más grande del binario (SN-2): la zona del SOS queda
     // reservada aunque la tarjeta sea sólo lectura.
     minHeight: toque.boton,
     marginTop: espaciado.sm,
+    // S1: aire inferior antes de la barra de pestañas (16).
+    marginBottom: espaciado.lg,
   },
 });

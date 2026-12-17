@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import type { ReactElement } from 'react';
 import type { AsignacionCuidador, PuertoRedCuidadores } from '../../red/datos/puertoRedCuidadores';
 import { useAsignaciones } from './useAsignaciones';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -330,8 +331,9 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    padding: espaciado.lg,
-    gap: espaciado.sm,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
+    gap: aire.separacionBloques,
   },
   encabezado: {
     flexDirection: 'row',
@@ -394,7 +396,8 @@ const estilos = StyleSheet.create({
     color: colores.exito,
     backgroundColor: colores.exitoFondo,
     borderRadius: radio.chico,
-    padding: espaciado.md,
+    paddingVertical: aire.rellenoAvisoVertical,
+    paddingHorizontal: aire.rellenoAvisoHorizontal,
   },
   textoSecundario: {
     fontSize: tipografia.cuerpoSecundario,
@@ -405,7 +408,8 @@ const estilos = StyleSheet.create({
     borderRadius: radio.chico,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colores.linea,
-    padding: espaciado.md,
+    paddingVertical: aire.rellenoTarjetaVertical,
+    paddingHorizontal: aire.rellenoTarjetaHorizontal,
     gap: espaciado.sm,
   },
   nombre: {

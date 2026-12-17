@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
 import type { EstadoCanal } from '../../../compartido/realtime/puertoRealtime';
 import type { PerfilSenior } from '../../perfiles/datos/puertoPerfiles';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 import { instanteDeLaDesconexion, perfilDelAviso } from './descripcionDeAviso';
 import type { AvisoDePerfil } from './useAvisoDesconexion';
@@ -109,7 +110,8 @@ const estilos = StyleSheet.create({
     borderColor: colores.aviso,
     borderWidth: 1,
     borderRadius: radio.chico,
-    padding: espaciado.lg,
+    paddingVertical: aire.rellenoAvisoVertical,
+    paddingHorizontal: aire.rellenoAvisoHorizontal,
     gap: espaciado.sm,
   },
   titulo: {

@@ -162,7 +162,8 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    paddingHorizontal: espaciado.xl,
+    // S1: margen lateral de pantalla 24 (espaciado.xl + 4).
+    paddingHorizontal: espaciado.xl + 4,
   },
   cabecera: {
     flexDirection: 'row',
@@ -170,13 +171,15 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: espaciado.sm,
-    marginTop: espaciado.sm,
-    marginBottom: espaciado.md,
+    // S1: aire superior (16) y separación entre bloques (16).
+    marginTop: espaciado.lg,
+    marginBottom: espaciado.lg,
   },
   titulo: {
     fontSize: tipografia.titulo,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.titulo * tipografia.interlineado,
   },
   volver: {
     minHeight: toque.botonAuxiliar,
@@ -192,6 +195,7 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   contenido: {
     paddingBottom: espaciado.xxl,
@@ -208,7 +212,7 @@ const estilos = StyleSheet.create({
     lineHeight: tipografia.cuerpo * tipografia.interlineado,
   },
   bloque: {
-    gap: espaciado.md,
+    gap: espaciado.lg,
   },
   frase: {
     fontSize: tipografia.cuerpo,
@@ -228,15 +232,18 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.superficie,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   tarjeta: {
+    // S1 · patrón de fila: radio 18, borde 2, relleno 18 × 20, alto mínimo 96.
     backgroundColor: colores.superficie,
     borderColor: colores.linea,
-    borderWidth: 1,
-    borderRadius: radio.chico,
-    padding: espaciado.md,
-    marginBottom: toque.separacion,
-    minHeight: toque.minimo,
+    borderWidth: 2,
+    borderRadius: radio.medio,
+    paddingVertical: espaciado.lg + 2,
+    paddingHorizontal: espaciado.xl,
+    marginBottom: espaciado.lg,
+    minHeight: toque.tarjeta,
     gap: espaciado.xs,
   },
   hora: {
@@ -254,5 +261,7 @@ const estilos = StyleSheet.create({
     // reservada aunque la bitácora sea sólo lectura.
     minHeight: toque.boton,
     marginTop: espaciado.sm,
+    // S1: aire inferior antes de la barra de pestañas (16).
+    marginBottom: espaciado.lg,
   },
 });

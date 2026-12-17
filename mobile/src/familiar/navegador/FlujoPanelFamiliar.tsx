@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PerfilSenior, PuertoPerfiles } from '../perfiles/datos/puertoPerfiles';
@@ -43,6 +43,8 @@ import type { PuertoUbicacion } from '../ubicacion/datos/puertoUbicacion';
 import { useUbicacion } from '../ubicacion/ui/useUbicacion';
 import { PantallaUbicacion } from '../ubicacion/ui/PantallaUbicacion';
 import { useAvisoDesconexion } from '../dispositivo/ui/useAvisoDesconexion';
+import { BarraInferior, type DestinoFamiliar } from './BarraInferior';
+import { aire } from '../diseno';
 import { colores, espaciado, tipografia } from '../tema';
 
 /**
@@ -118,6 +120,36 @@ type Vista =
   | 'alertas'
   | 'ubicacion';
 
+/**
+ * S1/S2: cada vista de sesión pertenece a UNO de los cuatro destinos de la
+ * barra inferior. Los artboards lo dicen (hu-005 → Inicio, hu-013/hu-017 →
+ * Rutina, hu-020 → Bitácora, hu-007/hu-008/hu-011/hu-012 → Familia); las
+ * vistas que ningún artboard nombra se alinean con su bloque:
+ * la ubicación del día (P23) va con la bitácora y las alertas, y el alta de
+ * un perfil (P6) con el Inicio, de donde se abre.
+ */
+function destinoDeVista(vista: Vista): DestinoFamiliar {
+  switch (vista) {
+    case 'panel':
+    case 'alta':
+      return 'inicio';
+    case 'actividades':
+    case 'rutinaAsignada':
+      return 'rutina';
+    case 'bitacora':
+    case 'alertas':
+    case 'ubicacion':
+      return 'bitacora';
+    case 'red':
+    case 'desvincular':
+    case 'qrPropio':
+    case 'canje':
+    case 'redVinculada':
+    case 'asignaciones':
+      return 'familia';
+  }
+}
+
 export function FlujoPanelFamiliar({
   perfiles,
   red,
@@ -132,8 +164,31 @@ export function FlujoPanelFamiliar({
   usuario,
   alSesionVencida,
   alEmitirQr,
-}: PropsFlujoPanelFamiliar): ReactElement {
+}: PropsFlujoPanelFamiliar): ReactElement | null {
   const [vista, setVista] = useState<Vista>('panel');
+  /**
+   * S1/S2: el adulto mayor sobre el que navega la barra. Se fija al abrir
+   * cualquier tarjeta del panel: sin él, Rutina y Bitácora no tienen de quién
+   * hablar y la barra vuelve al Inicio en vez de inventar un perfil.
+   */
+  const [perfilActivo, setPerfilActivo] = useState<PerfilSenior | null>(null);
+  /**
+   * S12: el 401 de cualquiera de las vistas apaga el flujo ENTERO —barra
+   * incluida— y no deja media pantalla mintiendo mientras el navegador raíz
+   * limpia la bóveda y va al login.
+   */
+  const [sesionVencida, setSesionVencida] = useState(false);
+  const salidaVencida = useRef(alSesionVencida);
+
+  useEffect(() => {
+    salidaVencida.current = alSesionVencida;
+  });
+
+  const avisarSesionVencida = useCallback((): void | Promise<void> => {
+    setSesionVencida(true);
+    return salidaVencida.current();
+  }, []);
+
   const [perfilEnRed, setPerfilEnRed] = useState<PerfilSenior | null>(null);
   const [perfilADesvincular, setPerfilADesvincular] = useState<PerfilSenior | null>(null);
   const [perfilEnRutina, setPerfilEnRutina] = useState<PerfilSenior | null>(null);
@@ -154,215 +209,281 @@ export function FlujoPanelFamiliar({
   /** T8/S7: la asignación del espacio cuidador cuya rutina está abierta. */
   const [asignacionEnRutina, setAsignacionEnRutina] = useState<AsignacionEnEspacioCuidador | null>(null);
 
+  if (sesionVencida) {
+    // S12: el flujo se apaga completo; el navegador raíz va al login.
+    return null;
+  }
+
+  /**
+   * S1/S2: el contenedor de las vistas de sesión. La barra inferior se monta
+   * UNA vez acá —no dentro de cada pantalla— y el destino activo sale de la
+   * vista que se está mostrando.
+   */
+  const marco = (vistaDeSesion: ReactElement): ReactElement => (
+    <View style={estilosIntermedios.marco}>
+      <View style={estilosIntermedios.contenido}>{vistaDeSesion}</View>
+      <BarraInferior activo={destinoDeVista(vista)} alElegir={alElegirDestino} />
+    </View>
+  );
+
+  /**
+   * S2: la barra cambia de vista sin salir del manejo por estados. Inicio
+   * vuelve al panel (que REMONTA y recarga del servidor) y Familia abre la red
+   * de la cuenta; Rutina y Bitácora hablan del adulto mayor elegido, así que
+   * sin uno elegido vuelven al panel en vez de inventar un perfil.
+   */
+  function alElegirDestino(destino: DestinoFamiliar): void {
+    if (destino === 'inicio') {
+      setVista('panel');
+      return;
+    }
+    if (destino === 'familia') {
+      if (destinoDeVista(vista) !== 'familia') {
+        setVista('redVinculada');
+      }
+      return;
+    }
+    if (destino === 'rutina') {
+      if (vista === 'actividades' || vista === 'rutinaAsignada') {
+        return;
+      }
+      if (perfilActivo === null) {
+        setVista('panel');
+        return;
+      }
+      setPerfilEnRutina(perfilActivo);
+      setActividadAEditar(null);
+      setVista('actividades');
+      return;
+    }
+    if (vista === 'bitacora') {
+      return;
+    }
+    if (perfilActivo === null) {
+      setVista('panel');
+      return;
+    }
+    setPerfilEnBitacora(perfilActivo);
+    setVista('bitacora');
+  }
+
   if (vista === 'alta') {
-    return (
+    return marco(
       <AltaQueCrea
         perfiles={perfiles}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alRegresar={() => setVista('panel')}
-      />
+      />,
     );
   }
 
   if (vista === 'red' && perfilEnRed !== null) {
-    return (
+    return marco(
       <RedQueMira
         senior={perfilEnRed}
         red={red}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alRegresar={() => {
           setPerfilEnRed(null);
           setVista('panel');
         }}
-      />
+      />,
     );
   }
 
   if (vista === 'actividades' && perfilEnRutina !== null) {
     if (actividadAEditar !== null) {
-      return (
+      return marco(
         <FormularioQueEdita
           senior={perfilEnRutina}
           actividad={actividadAEditar}
           actividades={actividades}
-          alSesionVencida={alSesionVencida}
+          alSesionVencida={avisarSesionVencida}
           alGuardado={() => {
             // El regreso al listado lo REMONTA y recarga del servidor.
             setActividadAEditar(null);
             setRutinaKey(k => k + 1);
           }}
           alRegresar={() => setActividadAEditar(null)}
-        />
+        />,
       );
     }
-    return (
+    return marco(
       <RutinaQueLista
         key={rutinaKey}
         senior={perfilEnRutina}
         actividades={actividades}
         red={red}
         usuario={usuario}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alCrear={() => setActividadAEditar(ACTIVIDAD_VACIA)}
         alEditar={setActividadAEditar}
         alRegresar={() => {
           setPerfilEnRutina(null);
           setVista('panel');
         }}
-      />
+      />,
     );
   }
 
   if (vista === 'bitacora' && perfilEnBitacora !== null) {
-    return (
+    return marco(
       <BitacoraQueEscribe
         senior={perfilEnBitacora}
         bitacora={bitacora}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alRegresar={() => {
           setPerfilEnBitacora(null);
           setVista('panel');
         }}
-      />
+      />,
     );
   }
 
   if (vista === 'alertas' && perfilEnAlertas !== null) {
-    return (
+    return marco(
       <AlertasQueVigilan
         senior={perfilEnAlertas}
         sos={sos}
         realtime={realtime}
         {...(guardia === undefined ? {} : { guardia })}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alRegresar={() => {
           setPerfilEnAlertas(null);
           setVista('panel');
         }}
-      />
+      />,
     );
   }
 
   if (vista === 'ubicacion' && perfilEnUbicacion !== null) {
-    return (
+    return marco(
       <UbicacionQueMira
         senior={perfilEnUbicacion}
         ubicacion={ubicacion}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alRegresar={() => {
           setPerfilEnUbicacion(null);
           setVista('panel');
         }}
-      />
+      />,
     );
   }
 
   if (vista === 'desvincular' && perfilADesvincular !== null) {
-    return (
+    return marco(
       <DesvinculacionQueConfirma
         senior={perfilADesvincular}
         perfiles={perfiles}
         red={red}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alRegresar={() => {
           setPerfilADesvincular(null);
           setVista('panel');
         }}
-      />
+      />,
     );
   }
 
   if (vista === 'qrPropio') {
-    return (
+    return marco(
       <QrPropioQueMuestra
         redCuidadores={redCuidadores}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alRegresar={() => setVista('panel')}
-      />
+      />,
     );
   }
 
   if (vista === 'canje') {
-    return (
+    return marco(
       <CanjeQueVincula
         redCuidadores={redCuidadores}
         visor={visor}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         // La salida del éxito vuelve al panel: se REMONTA y recarga del servidor.
         alRegresar={() => setVista('panel')}
-      />
+      />,
     );
   }
 
   if (vista === 'redVinculada') {
-    return (
+    return marco(
       <RedVinculadaQueLista
         redCuidadores={redCuidadores}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alRegresar={() => setVista('panel')}
-      />
+      />,
     );
   }
 
   if (vista === 'asignaciones' && perfilEnAsignaciones !== null) {
-    return (
+    return marco(
       <AsignacionesQueAdministra
         perfil={perfilEnAsignaciones}
         redCuidadores={redCuidadores}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alRegresar={() => {
           setPerfilEnAsignaciones(null);
           setVista('panel');
         }}
-      />
+      />,
     );
   }
 
   if (vista === 'rutinaAsignada' && asignacionEnRutina !== null) {
-    return (
+    return marco(
       <RutinaAsignadaQueLee
         asignacion={asignacionEnRutina}
         perfiles={perfiles}
         actividades={actividades}
-        alSesionVencida={alSesionVencida}
+        alSesionVencida={avisarSesionVencida}
         alRegresar={() => {
           setAsignacionEnRutina(null);
           setVista('panel');
         }}
-      />
+      />,
     );
   }
 
-  return (
+  return marco(
     <PanelQueLista
       perfiles={perfiles}
       redCuidadores={redCuidadores}
       realtime={realtime}
-      alSesionVencida={alSesionVencida}
+      alSesionVencida={avisarSesionVencida}
       alCrearPerfil={() => setVista('alta')}
       {...(alEmitirQr === undefined ? {} : { alEmitirQr })}
+      // S1/S2: abrir la tarjeta de un adulto mayor lo deja como el elegido:
+      // es el perfil sobre el que navegan Rutina y Bitácora en la barra.
       alVerRed={perfil => {
+        setPerfilActivo(perfil);
         setPerfilEnRed(perfil);
         setVista('red');
       }}
       alDesvincularDispositivo={perfil => {
+        setPerfilActivo(perfil);
         setPerfilADesvincular(perfil);
         setVista('desvincular');
       }}
       alAbrirRutina={perfil => {
+        setPerfilActivo(perfil);
         setPerfilEnRutina(perfil);
         setActividadAEditar(null);
         setVista('actividades');
       }}
       alVerBitacora={perfil => {
+        setPerfilActivo(perfil);
         setPerfilEnBitacora(perfil);
         setVista('bitacora');
       }}
       alAbrirAlertas={perfil => {
+        setPerfilActivo(perfil);
         setPerfilEnAlertas(perfil);
         setVista('alertas');
       }}
       alVerUbicacion={perfil => {
+        setPerfilActivo(perfil);
         setPerfilEnUbicacion(perfil);
         setVista('ubicacion');
       }}
@@ -380,7 +501,7 @@ export function FlujoPanelFamiliar({
         setAsignacionEnRutina(asignacion);
         setVista('rutinaAsignada');
       }}
-    />
+    />,
   );
 }
 
@@ -1253,13 +1374,22 @@ function RutinaAsignadaQueLista({
 }
 
 const estilosIntermedios = StyleSheet.create({
+  /** S1/S2: el contenedor de las vistas de sesión — contenido arriba, barra al pie. */
+  marco: {
+    flex: 1,
+    backgroundColor: colores.fondo,
+  },
+  contenido: {
+    flex: 1,
+  },
   centro: {
     flex: 1,
     backgroundColor: colores.fondo,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: espaciado.xxl,
-    gap: espaciado.lg,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
+    gap: aire.separacionBloques,
   },
   estado: {
     fontSize: tipografia.cuerpo,

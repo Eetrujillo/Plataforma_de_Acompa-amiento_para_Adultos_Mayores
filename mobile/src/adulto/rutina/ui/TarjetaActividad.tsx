@@ -118,10 +118,11 @@ const estilos = StyleSheet.create({
     backgroundColor: colores.superficie,
     borderWidth: 2,
     borderColor: colores.linea,
-    borderRadius: radio.grande,
-    paddingVertical: espaciado.md,
-    paddingHorizontal: espaciado.lg,
-    marginBottom: espaciado.md,
+    // S1 · patrón de fila: radio 18, relleno 18 × 20, separación entre bloques 16.
+    borderRadius: radio.medio,
+    paddingVertical: espaciado.lg + 2,
+    paddingHorizontal: espaciado.xl,
+    marginBottom: espaciado.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: espaciado.md + 2,
@@ -151,6 +152,7 @@ const estilos = StyleSheet.create({
   estado: {
     fontSize: tipografia.etiqueta,
     fontWeight: '700',
+    lineHeight: tipografia.etiqueta * tipografia.interlineado,
   },
   horaCompletada: {
     fontSize: tipografia.etiqueta,
@@ -159,9 +161,10 @@ const estilos = StyleSheet.create({
     lineHeight: tipografia.etiqueta * tipografia.interlineado,
   },
   chip: {
-    minHeight: toque.minimo,
+    // S1: botón pequeño del sistema (52 de alto, radio 14).
+    minHeight: toque.botonMini,
     alignSelf: 'flex-start',
-    borderRadius: radio.medio,
+    borderRadius: radio.chico,
     borderWidth: 2,
     // S10: el verde del estado, nunca el rojo del SOS.
     borderColor: colores.exito,

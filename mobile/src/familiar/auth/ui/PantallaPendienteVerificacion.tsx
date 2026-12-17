@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ReactElement } from 'react';
 import type { EstadoPendiente } from './usePendienteVerificacion';
 import { formatoRestante } from './useCuentaRegresiva';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -130,7 +131,8 @@ const estilos = StyleSheet.create({
     flex: 1,
     backgroundColor: colores.fondo,
     justifyContent: 'center',
-    padding: espaciado.xxl,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
   },
   titulo: {
     fontSize: tipografia.titulo,
@@ -151,7 +153,8 @@ const estilos = StyleSheet.create({
     borderColor: colores.linea,
     borderWidth: 1,
     borderRadius: radio.grande,
-    padding: espaciado.lg,
+    paddingVertical: aire.rellenoAvisoVertical,
+    paddingHorizontal: aire.rellenoAvisoHorizontal,
     marginBottom: espaciado.lg,
   },
   alerta: {

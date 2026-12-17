@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import type { PeriodoDeAvance } from '../../../compartido/bitacora/puertoBitacora';
 import type { EstadoAvance, EstadoBitacora } from './useBitacora';
 import { horaDeLaNota } from '../../../compartido/bitacora/nota';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -232,9 +233,9 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    paddingHorizontal: espaciado.lg,
-    paddingVertical: espaciado.lg,
-    gap: espaciado.md,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
+    gap: aire.separacionBloques,
   },
   encabezado: {
     gap: espaciado.sm,
@@ -246,7 +247,7 @@ const estilos = StyleSheet.create({
     fontWeight: '700',
   },
   bloque: {
-    gap: espaciado.md,
+    gap: aire.separacionBloques,
   },
   filaDia: {
     flexDirection: 'row',
@@ -290,7 +291,8 @@ const estilos = StyleSheet.create({
     borderColor: colores.linea,
     borderWidth: 1,
     borderRadius: radio.chico,
-    padding: espaciado.md,
+    paddingVertical: aire.rellenoTarjetaVertical,
+    paddingHorizontal: aire.rellenoTarjetaHorizontal,
     marginBottom: espaciado.sm,
     gap: espaciado.xs,
   },

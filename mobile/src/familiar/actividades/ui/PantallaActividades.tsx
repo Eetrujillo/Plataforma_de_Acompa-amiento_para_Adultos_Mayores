@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import type { EstadoActividades } from './useActividades';
 import type { Actividad, DecisionDeAprobacion } from '../datos/puertoActividades';
 import { horaDePared } from '../dominio/hora';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -451,7 +452,8 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    padding: espaciado.xl,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
     gap: espaciado.sm,
   },
   encabezado: {
@@ -480,7 +482,7 @@ const estilos = StyleSheet.create({
     flex: 1,
   },
   contenido: {
-    gap: espaciado.md,
+    gap: aire.separacionBloques,
     paddingBottom: espaciado.xxl,
   },
   estado: {
@@ -507,14 +509,16 @@ const estilos = StyleSheet.create({
     color: colores.exito,
     backgroundColor: colores.exitoFondo,
     borderRadius: radio.chico,
-    padding: espaciado.md,
+    paddingVertical: aire.rellenoAvisoVertical,
+    paddingHorizontal: aire.rellenoAvisoHorizontal,
   },
   tarjeta: {
     backgroundColor: colores.superficie,
     borderRadius: radio.chico,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colores.linea,
-    padding: espaciado.lg,
+    paddingVertical: aire.rellenoTarjetaVertical,
+    paddingHorizontal: aire.rellenoTarjetaHorizontal,
     gap: espaciado.md,
   },
   cabezaDeTarjeta: {

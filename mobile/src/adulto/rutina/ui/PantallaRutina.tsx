@@ -327,9 +327,9 @@ function BandaPermisos({
         accessibilityRole="button"
         accessibilityLabel="Activar avisos"
         accessibilityHint="Abre el permiso de avisos puntuales"
-        style={estilos.boton}
+        style={estilos.botonSecundario}
       >
-        <Text style={estilos.botonTexto} allowFontScaling>
+        <Text style={estilos.botonSecundarioTexto} allowFontScaling>
           Activar avisos
         </Text>
       </Pressable>
@@ -341,23 +341,27 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    paddingHorizontal: espaciado.xl,
+    // S1: margen lateral de pantalla 24 (espaciado.xl + 4).
+    paddingHorizontal: espaciado.xl + 4,
   },
   cabecera: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    marginTop: espaciado.sm,
-    marginBottom: espaciado.md,
+    // S1: aire superior bajo la barra de estado (16) y separación entre bloques (16).
+    marginTop: espaciado.lg,
+    marginBottom: espaciado.lg,
   },
   titulo: {
     fontSize: tipografia.titulo,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.titulo * tipografia.interlineado,
   },
   fecha: {
     fontSize: tipografia.cuerpo,
     color: colores.tintaSecundaria,
+    lineHeight: tipografia.cuerpo * tipografia.interlineado,
   },
   contenido: {
     paddingBottom: espaciado.xxl,
@@ -370,12 +374,13 @@ const estilos = StyleSheet.create({
     borderColor: colores.linea,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: espaciado.md,
+    marginBottom: espaciado.lg,
   },
   entradaFichaTexto: {
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   cargando: {
     fontSize: tipografia.cuerpo,
@@ -383,13 +388,13 @@ const estilos = StyleSheet.create({
     lineHeight: tipografia.cuerpo * tipografia.interlineado,
   },
   bloque: {
-    gap: espaciado.md,
+    gap: espaciado.lg,
   },
   vacioTitulo: {
-    fontSize: 26,
-    fontWeight: '800',
+    fontSize: tipografia.titulo,
+    fontWeight: '700',
     color: colores.tinta,
-    lineHeight: 26 * tipografia.interlineado,
+    lineHeight: tipografia.titulo * tipografia.interlineado,
   },
   errorTitulo: {
     fontSize: tipografia.cuerpo,
@@ -414,20 +419,41 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.superficie,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
+  },
+  /** S1: el aviso no lleva el primario de la pantalla — el primario es la única salida. */
+  botonSecundario: {
+    minHeight: toque.boton,
+    borderRadius: radio.medio,
+    backgroundColor: colores.superficie,
+    borderWidth: 2,
+    borderColor: colores.tinta,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: espaciado.lg,
+  },
+  botonSecundarioTexto: {
+    fontSize: tipografia.cuerpoGrande,
+    fontWeight: '700',
+    color: colores.tinta,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   bandaSos: {
     // Alto del control más grande del binario (SN-2): si mañana el botón del SOS
     // mide eso, entra sin tocar la lista.
     minHeight: toque.boton,
     marginTop: espaciado.sm,
+    // S1: aire inferior antes de la barra de pestañas (16).
+    marginBottom: espaciado.lg,
   },
   banner: {
     backgroundColor: colores.avisoFondo,
     borderWidth: 2,
     borderColor: colores.aviso,
     borderRadius: radio.chico,
-    paddingVertical: espaciado.sm + 2,
-    paddingHorizontal: espaciado.md + 2,
+    // S1: relleno de aviso 14 vertical × 18 horizontal.
+    paddingVertical: espaciado.md + 2,
+    paddingHorizontal: espaciado.lg + 2,
     marginBottom: espaciado.md,
   },
   bannerTexto: {
@@ -448,5 +474,6 @@ const estilos = StyleSheet.create({
   letraCerrar: {
     fontSize: tipografia.titulo,
     color: colores.tinta,
+    lineHeight: tipografia.titulo * tipografia.interlineado,
   },
 });

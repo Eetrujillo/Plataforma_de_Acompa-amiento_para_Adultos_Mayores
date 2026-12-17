@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 // del adulto mayor capturó (`capturedAt`), no la llegada del servidor.
 import { horaDeLaNota } from '../../../compartido/bitacora/nota';
 import { MapaDelFamiliar } from '../../mapa/MapaDelFamiliar';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 import type { EstadoUbicacion } from './useUbicacion';
 
@@ -195,9 +196,9 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    paddingHorizontal: espaciado.lg,
-    paddingVertical: espaciado.lg,
-    gap: espaciado.md,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
+    gap: aire.separacionBloques,
   },
   encabezado: {
     gap: espaciado.sm,
@@ -209,7 +210,7 @@ const estilos = StyleSheet.create({
     fontWeight: '700',
   },
   bloque: {
-    gap: espaciado.md,
+    gap: aire.separacionBloques,
   },
   filaDia: {
     flexDirection: 'row',

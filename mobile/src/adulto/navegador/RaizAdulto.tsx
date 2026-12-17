@@ -12,6 +12,7 @@ import { PantallaUbicacion } from '../ubicacion/ui/PantallaUbicacion';
 import { EntradaBitacora } from '../bitacora/ui/EntradaBitacora';
 import { EntradaUbicacion } from '../ubicacion/ui/EntradaUbicacion';
 import { BotonSos } from '../sos/ui/BotonSos';
+import { BarraInferior, type DestinoAdulto } from './BarraInferior';
 import type { EstadoSos } from '../sos/ui/useSos';
 import type { SesionSenior } from '../../compartido/sesion/sesion';
 import { colores, espaciado, tipografia, toque } from '../tema';
@@ -91,6 +92,27 @@ type Arranque =
   | { tipo: 'conSesion'; sesion: SesionSenior };
 
 type NavegacionDelTablero = NativeStackNavigationProp<PantallasTablero>;
+
+/**
+ * S2: los cuatro destinos de la barra inferior llevan a las cuatro pantallas
+ * del tablero. «Auxilio» es la tarjeta médica; las demás conservan su nombre.
+ */
+function navegarADestino(navigation: NavegacionDelTablero, destino: DestinoAdulto): void {
+  switch (destino) {
+    case 'Rutina':
+      navigation.navigate('Rutina');
+      break;
+    case 'Auxilio':
+      navigation.navigate('Ficha');
+      break;
+    case 'Bitacora':
+      navigation.navigate('Bitacora');
+      break;
+    case 'Ubicacion':
+      navigation.navigate('Ubicacion');
+      break;
+  }
+}
 
 /**
  * Componente separado para llamar el gancho con la sesión ya resuelta: las
@@ -187,37 +209,68 @@ function TableroVivo({
                 />
               }
             />
+            {/* S2: la barra inferior queda al pie, debajo de la banda del SOS. */}
+            <BarraInferior
+              activo="Rutina"
+              onNavegar={destino => {
+                navegarADestino(navigation, destino);
+              }}
+            />
           </View>
         )}
       </PilaTablero.Screen>
       <PilaTablero.Screen name="Ficha">
         {({ navigation }: { navigation: NavegacionDelTablero }) => (
-          <TarjetaViva
-            sesion={sesion}
-            alRevocar={alRevocar}
-            sos={sos}
-            volver={() => navigation.goBack()}
-          />
+          <View style={estilos.columnaTablero}>
+            <TarjetaViva
+              sesion={sesion}
+              alRevocar={alRevocar}
+              sos={sos}
+              volver={() => navigation.goBack()}
+            />
+            <BarraInferior
+              activo="Auxilio"
+              onNavegar={destino => {
+                navegarADestino(navigation, destino);
+              }}
+            />
+          </View>
         )}
       </PilaTablero.Screen>
       <PilaTablero.Screen name="Bitacora">
         {({ navigation }: { navigation: NavegacionDelTablero }) => (
-          <BitacoraViva
-            sesion={sesion}
-            alRevocar={alRevocar}
-            sos={sos}
-            volver={() => navigation.goBack()}
-          />
+          <View style={estilos.columnaTablero}>
+            <BitacoraViva
+              sesion={sesion}
+              alRevocar={alRevocar}
+              sos={sos}
+              volver={() => navigation.goBack()}
+            />
+            <BarraInferior
+              activo="Bitacora"
+              onNavegar={destino => {
+                navegarADestino(navigation, destino);
+              }}
+            />
+          </View>
         )}
       </PilaTablero.Screen>
       <PilaTablero.Screen name="Ubicacion">
         {({ navigation }: { navigation: NavegacionDelTablero }) => (
-          <UbicacionViva
-            sesion={sesion}
-            ubicacion={ubicacion}
-            sos={sos}
-            volver={() => navigation.goBack()}
-          />
+          <View style={estilos.columnaTablero}>
+            <UbicacionViva
+              sesion={sesion}
+              ubicacion={ubicacion}
+              sos={sos}
+              volver={() => navigation.goBack()}
+            />
+            <BarraInferior
+              activo="Ubicacion"
+              onNavegar={destino => {
+                navegarADestino(navigation, destino);
+              }}
+            />
+          </View>
         )}
       </PilaTablero.Screen>
     </PilaTablero.Navigator>
@@ -477,12 +530,13 @@ const estilos = StyleSheet.create({
   columnaTablero: {
     flex: 1,
     backgroundColor: colores.fondo,
-    paddingHorizontal: espaciado.xl,
-    paddingTop: espaciado.sm,
   },
   filaEntradas: {
     flexDirection: 'row',
     gap: toque.separacion,
+    // S1: margen lateral de pantalla 24 (espaciado.xl + 4), igual que las pantallas.
+    paddingHorizontal: espaciado.xl + 4,
+    paddingTop: espaciado.sm,
     marginBottom: espaciado.md,
   },
   entradaMitad: {

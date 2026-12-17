@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 import type { ReactElement } from 'react';
-import { colores, espaciado, radio, tipografia, toque } from '../../tema';
+import { colores, radio, tipografia, toque } from '../../tema';
 
 /**
  * P20 · T3: la entrada a la bitácora del adulto, a UN toque desde la rutina.
@@ -39,11 +39,11 @@ const estilos = StyleSheet.create({
     borderColor: colores.linea,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: espaciado.md,
   },
   texto: {
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
 });

@@ -29,6 +29,7 @@ import { PantallaRegistroFamiliar } from '../auth/ui/PantallaRegistroFamiliar';
 import { PantallaPendienteVerificacion } from '../auth/ui/PantallaPendienteVerificacion';
 import { PantallaOlvidoClave } from '../auth/ui/PantallaOlvidoClave';
 import { PantallaNuevaClave } from '../auth/ui/PantallaNuevaClave';
+import { aire } from '../diseno';
 import { colores, espaciado, tipografia } from '../tema';
 
 /**
@@ -275,7 +276,8 @@ const estilos = StyleSheet.create({
     backgroundColor: colores.fondo,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: espaciado.xxl,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
   },
   texto: {
     fontSize: tipografia.cuerpo,

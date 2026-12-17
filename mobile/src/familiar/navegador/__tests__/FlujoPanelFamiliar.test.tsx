@@ -1074,3 +1074,132 @@ describe('panel ⇄ ubicación (P23 · HU-027)', () => {
     expect(screen.queryByRole('header', { name: `Ubicación de ${ROSA.fullName}` })).toBeNull();
   }, 15_000);
 });
+
+// ---------------------------------------------------------------------------
+// S1/S2: la barra de navegación inferior del familiar. Vive en el contenedor
+// de las vistas de SESIÓN — una sola vez, no una por pantalla —, marca el
+// destino de la vista que se está mirando y cambiar de destino cambia de
+// vista. Las pantallas de autenticación no son vistas de sesión: viven en la
+// raíz y se comprueban en `RaizFamiliar.test.tsx`.
+// ---------------------------------------------------------------------------
+
+describe('la barra inferior en las vistas de sesión (S1, S2)', () => {
+  beforeEach(() => {
+    memoria.responder('GET /api/seniors', 200, { seniors: [ROSA] });
+  });
+
+  it('aparece en el panel con los cuatro destinos y marca Inicio como activo', async () => {
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+
+    expect(screen.getAllByTestId('barra-inferior')).toHaveLength(1);
+    expect(screen.getAllByTestId(/^destino-/)).toHaveLength(4);
+    expect(screen.getByTestId('destino-inicio').props.accessibilityState).toEqual({
+      selected: true,
+    });
+    for (const otro of ['rutina', 'bitacora', 'familia']) {
+      expect(screen.getByTestId(`destino-${otro}`).props.accessibilityState).toEqual({
+        selected: false,
+      });
+    }
+  }, 15_000);
+
+  it('sigue en la rutina del adulto elegido, sin duplicarse, y marca Rutina como activa', async () => {
+    memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [],
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+    expect(await screen.findByText('La rutina del día 2026-03-14')).toBeTruthy();
+
+    expect(screen.getAllByTestId('barra-inferior')).toHaveLength(1);
+    expect(screen.getByTestId('destino-rutina').props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(screen.getByTestId('destino-inicio').props.accessibilityState).toEqual({
+      selected: false,
+    });
+  }, 15_000);
+
+  it('tocar Bitácora cambia de vista: abre la bitácora del adulto elegido y mueve el destino activo', async () => {
+    memoria.responder(`GET /api/seniors/${ROSA.id}/activities`, 200, {
+      date: '2026-03-14',
+      activities: [],
+    });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/logbook`, 200, {
+      date: '2026-03-14',
+      notes: [],
+    });
+    memoria.responder(`GET /api/seniors/${ROSA.id}/progress?period=day`, 200, {
+      period: 'day',
+      from: '2026-03-14',
+      to: '2026-03-14',
+      summary: { total: 0, completed: 0, expired: 0, pending: 0 },
+    });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+
+    fireEvent.press(await screen.findByLabelText(`Ver la rutina de ${ROSA.fullName}`));
+    await screen.findByText('La rutina del día 2026-03-14');
+
+    fireEvent.press(screen.getByTestId('destino-bitacora'));
+
+    expect(await screen.findByRole('header', { name: `Bitácora de ${ROSA.fullName}` })).toBeTruthy();
+    expect(screen.getByTestId('destino-bitacora').props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(screen.getAllByTestId('barra-inferior')).toHaveLength(1);
+  }, 15_000);
+
+  it('tocar Familia abre la red de la cuenta y tocar Inicio vuelve al panel', async () => {
+    memoria.responder('GET /api/network/caregivers', 200, { caregivers: [] });
+    memoria.responder('GET /api/network/familiars', 200, { familiars: [] });
+
+    render(<FlujoPanelFamiliar {...props()} />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+
+    fireEvent.press(screen.getByTestId('destino-familia'));
+    expect(await screen.findByRole('header', { name: 'Tu red de cuidadores' })).toBeTruthy();
+    expect(screen.getByTestId('destino-familia').props.accessibilityState).toEqual({
+      selected: true,
+    });
+
+    fireEvent.press(screen.getByTestId('destino-inicio'));
+    await waitFor(() =>
+      expect(screen.getByRole('header', { name: 'Panel del familiar' })).toBeTruthy(),
+    );
+    expect(screen.getByTestId('destino-inicio').props.accessibilityState).toEqual({
+      selected: true,
+    });
+  }, 15_000);
+
+  it('sin un adulto mayor elegido, tocar Rutina no inventa uno: vuelve al panel sin pedir rutina', async () => {
+    render(<FlujoPanelFamiliar {...props()} />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+
+    fireEvent.press(screen.getByTestId('destino-rutina'));
+
+    expect(screen.getByRole('header', { name: 'Panel del familiar' })).toBeTruthy();
+    expect(
+      memoria.pedidos.some(
+        pedido => pedido.metodo === 'GET' && /\/activities$/.test(pedido.url),
+      ),
+    ).toBe(false);
+  }, 15_000);
+
+  it('un 401 apaga el flujo completo, barra incluida — S12', async () => {
+    memoria.usarSesion({ token: 'jwt-que-dejaba-de-valer' });
+    memoria.responder('GET /api/seniors', 401, {
+      error: { code: 'UNAUTHORIZED', message: 'La sesión no es válida' },
+    });
+
+    const { toJSON } = render(<FlujoPanelFamiliar {...props()} />);
+
+    await waitFor(() => expect(alSesionVencida).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(toJSON()).toBeNull());
+  }, 15_000);
+});

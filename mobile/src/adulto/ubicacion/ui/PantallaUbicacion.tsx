@@ -285,7 +285,8 @@ const estilos = StyleSheet.create({
   pantalla: {
     flex: 1,
     backgroundColor: colores.fondo,
-    paddingHorizontal: espaciado.xl,
+    // S1: margen lateral de pantalla 24 (espaciado.xl + 4).
+    paddingHorizontal: espaciado.xl + 4,
   },
   cabecera: {
     flexDirection: 'row',
@@ -293,13 +294,15 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: espaciado.sm,
-    marginTop: espaciado.sm,
-    marginBottom: espaciado.md,
+    // S1: aire superior (16) y separación entre bloques (16).
+    marginTop: espaciado.lg,
+    marginBottom: espaciado.lg,
   },
   titulo: {
     fontSize: tipografia.titulo,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.titulo * tipografia.interlineado,
   },
   volver: {
     minHeight: toque.botonAuxiliar,
@@ -315,12 +318,13 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   contenido: {
     paddingBottom: espaciado.xxl,
   },
   bloque: {
-    gap: espaciado.md,
+    gap: espaciado.lg,
   },
   bandaEnvioBloque: {
     gap: espaciado.sm,
@@ -349,10 +353,12 @@ const estilos = StyleSheet.create({
   tarjeta: {
     backgroundColor: colores.superficie,
     borderColor: colores.linea,
-    borderWidth: 1,
-    borderRadius: radio.chico,
-    padding: espaciado.md,
-    gap: espaciado.sm,
+    borderWidth: 2,
+    // S1 · patrón de fila: radio 18, relleno 18 × 20.
+    borderRadius: radio.medio,
+    paddingVertical: espaciado.lg + 2,
+    paddingHorizontal: espaciado.xl,
+    gap: espaciado.md,
   },
   bloqueError: {
     gap: espaciado.sm,
@@ -369,6 +375,7 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.superficie,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   botonSecundario: {
     minHeight: toque.boton,
@@ -383,6 +390,10 @@ const estilos = StyleSheet.create({
     marginTop: toque.separacion,
   },
   botonAccion: {
+    // S1: botón pequeño del sistema (52 de alto y 130 de ancho, radio 14).
+    minHeight: toque.botonMini,
+    minWidth: toque.anchoBotonMini,
+    borderRadius: radio.chico,
     marginTop: toque.separacion,
     alignSelf: 'flex-start',
   },
@@ -390,11 +401,14 @@ const estilos = StyleSheet.create({
     fontSize: tipografia.cuerpoGrande,
     fontWeight: '700',
     color: colores.tinta,
+    lineHeight: tipografia.cuerpoGrande * tipografia.interlineado,
   },
   bandaSos: {
     // Alto del control más grande del binario (SN-2): la zona del SOS queda
     // reservada aunque la pantalla sea de sólo lectura.
     minHeight: toque.boton,
     marginTop: espaciado.sm,
+    // S1: aire inferior antes de la barra de pestañas (16).
+    marginBottom: espaciado.lg,
   },
 });

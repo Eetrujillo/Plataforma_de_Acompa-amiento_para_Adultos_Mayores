@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import type { EstadoRedVinculada } from './useRedVinculada';
 import type { CuidadorVinculado } from '../datos/puertoRedCuidadores';
+import { aire } from '../../diseno';
 import { colores, espaciado, radio, tipografia, toque } from '../../tema';
 
 /**
@@ -248,8 +249,9 @@ const estilos = StyleSheet.create({
     backgroundColor: colores.fondo,
   },
   contenido: {
-    padding: espaciado.xxl,
-    gap: espaciado.lg,
+    paddingHorizontal: aire.margenLateral,
+    paddingVertical: aire.aireVertical,
+    gap: aire.separacionBloques,
   },
   titulo: {
     fontSize: tipografia.titulo,

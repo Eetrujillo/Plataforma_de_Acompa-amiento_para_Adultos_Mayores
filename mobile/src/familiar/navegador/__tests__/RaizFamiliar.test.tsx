@@ -135,6 +135,18 @@ describe('RaizFamiliar · con token válido no se renderiza el login (G1, P1-T4/
 
     await waitFor(() => expect(screen.getByText('Entra a tu cuenta')).toBeTruthy());
     expect(dobles.sesion()).toBeNull();
+    // S2: el inicio de sesión no es una vista de sesión — no lleva barra.
+    expect(screen.queryByTestId('barra-inferior')).toBeNull();
+  });
+
+  it('el registro tampoco lleva la barra inferior: no es una vista de sesión', async () => {
+    render(<RaizFamiliar />);
+
+    await waitFor(() => expect(screen.getByText('Entra a tu cuenta')).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    await waitFor(() => expect(screen.getByRole('header', { name: 'Crear tu cuenta' })).toBeTruthy());
+    expect(screen.queryByTestId('barra-inferior')).toBeNull();
   });
 });
 
