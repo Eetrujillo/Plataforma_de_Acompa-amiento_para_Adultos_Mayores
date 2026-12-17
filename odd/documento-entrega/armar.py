@@ -1,14 +1,17 @@
 # -*- coding: utf-8 -*-
-"""T5 - ensambla el documento final: reescritura + secciones nuevas + numeracion.
+"""T5/T6/T7 - ensambla el documento final: reescritura + secciones nuevas +
+casos de uso + prosa ampliada + numeracion.
 
 Entrada: el .docx original de Descargas (no se modifica), bloques.json,
-reescritura.json, secciones.md y secciones2.md.
+reescritura.json, secciones.md, secciones2.md, nuevos-casos.md, prosa-ampliada.md
+y las figuras de casos de uso.
 Salida: docs/entrega/documento-final-entrega.docx
 """
-import json, re, copy, sys, os
+import json, re, copy, os
 import docx
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
+from docx.shared import Inches
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(BASE, '..', '..'))
@@ -59,15 +62,13 @@ def set_text(p_el, text, lead_bold=None, all_bold=None):
         return r
 
     if all_bold:
-        p_el.append(run(text, True))
-        return
+        p_el.append(run(text, True)); return
     if lead_bold and text:
         m = re.search(r'[.:]', text)
         corte = (m.end() if m and m.end() <= max(40, int(len(text) * 0.6)) else 0)
         if corte:
             p_el.append(run(text[:corte], True))
-            p_el.append(run(text[corte:], False))
-            return
+            p_el.append(run(text[corte:], False)); return
     p_el.append(run(text, False))
 
 def set_cell_text(tc_el, text):
@@ -76,11 +77,7 @@ def set_cell_text(tc_el, text):
         p = OxmlElement('w:p'); tc_el.append(p); ps = [p]
     set_text(ps[0], text, lead_bold=False, all_bold=False)
     for extra in ps[1:]:
-        if not ptext(extra).strip():
-            tc_el.remove(extra)
-        else:
-            set_text(extra, '', lead_bold=False, all_bold=False)
-            tc_el.remove(extra)
+        tc_el.remove(extra)
 
 # ---------------------------------------------------------- 1. mapa de bloques
 
@@ -103,19 +100,42 @@ for i, (k, el) in enumerate(items):
             for tc, val in zip(tr.findall(qn('w:tc')), row):
                 set_cell_text(tc, val)
 
+# --- 1.3: los sprints se alinean con el registro de requisitos del proyecto
+# (docs/backlog.md: los sprints 1, 2 y 3 agrupan HU-001-012, HU-013-022 + 029-030 y HU-023-028)
+set_text(items[62][1], 'Sprint 2 — Rutinas, bitácora y sin conexión (HU-013 a HU-022, HU-029 y '
+    'HU-030): el día a día y lo que debe sobrevivir a la falta de red: crear, aprobar, confirmar y '
+    'registrar, con las colas locales de confirmaciones y de la alerta de emergencia.')
+set_text(items[63][1], 'Sprint 3 — Emergencias y ubicación (HU-023 a HU-028): lo que no puede fallar: '
+    'el botón de llamada, la alerta de emergencia con la ficha médica y la ubicación, los avisos en '
+    'tiempo real, la atención de la alerta y el aviso de desconexión del teléfono.')
+
+# --- 1.4: la seccion duplicaba el nuevo 4. ALCANCE; queda como registro de decisiones
+set_text(items[64][1], '1.4 Decisiones de alcance registradas durante el desarrollo')
+set_text(items[65][1], 'El alcance y sus límites quedaron fijados en el capítulo 4; esta sección '
+    'registra las dos decisiones que se tomaron durante el desarrollo y que cambiaron lo previsto '
+    'en el anteproyecto. La primera: la entrega de notificaciones con la aplicación cerrada se '
+    'dejó pendiente; los avisos operan en tiempo real con la aplicación abierta y el canal de '
+    'notificaciones quedó implementado con una entrega por registro del servidor, listo para el '
+    'servicio de mensajería. La segunda: la persistencia usa Mongoose en lugar de Prisma 7, porque '
+    'este último no ofrece un conector estable para MongoDB. En los dos casos la decisión se tomó '
+    'al planificar el sprint correspondiente y se documentó con su causa y su efecto sobre la '
+    'arquitectura; ninguna de las dos altera el alcance funcional de las treinta historias.')
+
 # ------------------------------------------------------ 3. lector de markdown
 
-def leer(path):
+def parsear_lineas(lines):
     out, i = [], 0
-    lines = open(path, encoding='utf-8').read().split('\n')
     while i < len(lines):
         ln = lines[i].rstrip()
         if not ln.strip(): i += 1; continue
-        if ln.startswith('## '): out.append(('h2', ln[3:].strip()))
+        if ln.startswith('### '): out.append(('h3', ln[4:].strip()))
+        elif ln.startswith('## '): out.append(('h2', ln[3:].strip()))
         elif ln.startswith('# '): out.append(('h1', ln[2:].strip()))
         elif ln.startswith('P '): out.append(('p', ln[2:].strip()))
         elif ln.startswith('L '): out.append(('li', ln[2:].strip()))
-        elif ln.startswith('T '): out.append(('cap', ln[2:].strip()))
+        elif ln.startswith('B '): out.append(('b', ln[2:].strip()))
+        elif ln.startswith('C ') or ln.startswith('T '): out.append(('cap', ln[2:].strip()))
+        elif ln.startswith('IMG '): out.append(('img', ln[4:].strip()))
         elif ln.startswith('|'):
             rows = []
             while i < len(lines) and lines[i].strip().startswith('|'):
@@ -129,12 +149,45 @@ def leer(path):
         i += 1
     return out
 
+def leer(path):
+    return parsear_lineas(open(path, encoding='utf-8').read().split('\n'))
+
+def leer_reemplazos(path):
+    """Archivo con secciones '## REEMPLAZAR <titulo>' -> [(titulo, bloques)]."""
+    if not os.path.exists(path):
+        return []
+    res, titulo, buf = [], None, []
+    for ln in open(path, encoding='utf-8').read().split('\n'):
+        if ln.startswith('## REEMPLAZAR '):
+            if titulo: res.append((titulo, parsear_lineas(buf)))
+            titulo, buf = ln[len('## REEMPLAZAR '):].strip(), []
+        elif titulo is not None:
+            buf.append(ln)
+    if titulo: res.append((titulo, parsear_lineas(buf)))
+    return res
+
 TEMPLATE_TBLPR = copy.deepcopy(doc.tables[1]._tbl.tblPr)
 
 def nuevo_parrafo(text, style):
     p = doc.add_paragraph(text)
     p.style = doc.styles[style]
     el = p._p
+    el.getparent().remove(el)
+    return el
+
+def nuevo_etiqueta(text):
+    """Parrafo con la etiqueta (hasta los dos puntos) en negrita."""
+    p = doc.add_paragraph('')
+    p.style = doc.styles['Body Text']
+    el = p._p
+    corte = text.find(':')
+    if 0 < corte < len(text) * 0.5:
+        set_text(el, text[:corte + 1], all_bold=True)
+        r = OxmlElement('w:r'); t = OxmlElement('w:t')
+        t.set(qn('xml:space'), 'preserve'); t.text = text[corte + 1:]
+        r.append(t); el.append(r)
+    else:
+        set_text(el, text, lead_bold=False, all_bold=False)
     el.getparent().remove(el)
     return el
 
@@ -150,24 +203,75 @@ def nueva_tabla(rows):
     el.getparent().remove(el)
     return el
 
+FIGURAS = {'adulto': 'casos-adulto.png', 'familiar': 'casos-familiar.png'}
+
+def nueva_imagen(nombre):
+    doc.add_picture(os.path.join(BASE, 'figuras', FIGURAS[nombre]), width=Inches(6.2))
+    p = doc.paragraphs[-1]
+    p.style = doc.styles['Figure']
+    el = p._p
+    el.getparent().remove(el)
+    return el
+
+def crear(kind, val, tras_heading):
+    if kind == 'h1':
+        return nuevo_parrafo(val, 'Heading 1'), True
+    if kind == 'h2':
+        return nuevo_parrafo(val, 'Heading 2'), True
+    if kind == 'h3':
+        return nuevo_parrafo(val, 'Heading 3'), True
+    if kind == 'cap':
+        estilo = 'FigureCaption' if val.startswith('Figura') else 'Body Text'
+        return nuevo_parrafo(val, estilo), False
+    if kind == 'p':
+        return nuevo_parrafo(val, 'First Paragraph' if tras_heading else 'Body Text'), False
+    if kind == 'li':
+        return nuevo_parrafo(val, 'Compact'), False
+    if kind == 'b':
+        return nuevo_etiqueta(val), False
+    if kind == 'tbl':
+        return nueva_tabla(val), False
+    if kind == 'img':
+        return nueva_imagen(val), False
+    raise SystemExit('bloque desconocido: ' + kind)
+
 def insertar(anchor, bloques):
-    """Inserta los bloques antes de anchor."""
     tras_heading = False
     for kind, val in bloques:
-        if kind == 'h1':
-            el = nuevo_parrafo(val, 'Heading 1'); tras_heading = True
-        elif kind == 'h2':
-            el = nuevo_parrafo(val, 'Heading 2'); tras_heading = True
-        elif kind == 'cap':
-            el = nuevo_parrafo(val, 'Body Text'); tras_heading = False
-        elif kind == 'p':
-            el = nuevo_parrafo(val, 'First Paragraph' if tras_heading else 'Body Text')
-            tras_heading = False
-        elif kind == 'li':
-            el = nuevo_parrafo(val, 'Compact'); tras_heading = False
-        elif kind == 'tbl':
-            el = nueva_tabla(val); tras_heading = False
+        el, tras_heading = crear(kind, val, tras_heading)
         anchor.addprevious(el)
+
+NIVEL = {'Heading1': 1, 'Heading2': 2, 'Heading3': 3}
+
+def estilo_de(el):
+    ppr = el.find(qn('w:pPr'))
+    if ppr is None: return ''
+    ps = ppr.find(qn('w:pStyle'))
+    return ps.get(qn('w:val')) if ps is not None else ''
+
+def reemplazar_seccion(titulo, bloques):
+    hijos = list(body)
+    for idx, el in enumerate(hijos):
+        if el.tag != qn('w:p'): continue
+        if ptext(el).strip().lower() != titulo.strip().lower(): continue
+        nv = NIVEL.get(estilo_de(el), 0)
+        if nv == 0: continue
+        a_borrar, j = [], idx + 1
+        while j < len(hijos):
+            e2 = hijos[j]
+            if e2.tag == qn('w:p'):
+                nv2 = NIVEL.get(estilo_de(e2), 0)
+                if nv2 and nv2 <= nv: break
+            a_borrar.append(e2); j += 1
+        for e2 in a_borrar: body.remove(e2)
+        ref, tras_heading = el, True
+        for kind, val in bloques:
+            nuevo, tras_heading = crear(kind, val, tras_heading)
+            ref.addnext(nuevo); ref = nuevo
+        print('seccion reemplazada:', titulo, '| parrafos eliminados:', len(a_borrar))
+        return True
+    print('  !! seccion no encontrada:', titulo)
+    return False
 
 # ----------------------------------------------- 4. indice, listas y pie de pag
 
@@ -199,7 +303,7 @@ for el in [
 ]:
     anchor_toc.addprevious(el)
 
-# ------------------------------------- 5. secciones nuevas en su sitio
+# ------------------------------------- 5. secciones nuevas en su sitio (T2/T3)
 
 sec456 = leer(os.path.join(BASE, 'secciones.md'))
 sec2 = leer(os.path.join(BASE, 'secciones2.md'))
@@ -207,20 +311,42 @@ i_tf = next(k for k, b in enumerate(sec2) if b[0] == 'h1' and b[1].startswith('T
 i_an = next(k for k, b in enumerate(sec2) if b[0] == 'h1' and b[1].startswith('ANEXO A'))
 trabajos_futuros, anexos = sec2[i_tf:i_an], sec2[i_an:]
 
-insertar(items[49][1], sec456)     # antes de CAPITULO 1
+insertar(items[49][1], sec456)              # antes de CAPITULO 1
 insertar(items[212][1], trabajos_futuros)   # antes de CONCLUSIONES
-insertar(items[227][1], anexos)     # antes de ANEXO E
+insertar(items[227][1], anexos)             # antes de ANEXO E
 
-# rotulo de la tabla sin numero de 1.1
 cap_rnf = nuevo_parrafo('Tabla 2. Requisitos no funcionales transversales y su criterio verificable', 'Body Text')
 items[53][1].addprevious(cap_rnf)
-fuente_rnf = nuevo_parrafo('Fuente: elaboración propia.', 'Body Text')
-items[53][1].addnext(fuente_rnf)
+items[53][1].addnext(nuevo_parrafo('Fuente: elaboración propia.', 'Body Text'))
 
-# ------------------------------------------- 6. numeracion correlativa y campos
+# ------------------------------------- 6. T6: historias de usuario y casos de uso
 
-FIG = {}    # etiqueta vieja -> numero nuevo
+casos = leer(os.path.join(BASE, 'nuevos-casos.md'))
+chunks, titulo, buf = [], None, []
+for kind, val in casos:
+    if kind == 'h2':
+        if titulo: chunks.append((titulo, buf))
+        titulo, buf = val, []
+    elif titulo is not None:
+        buf.append((kind, val))
+if titulo: chunks.append((titulo, buf))
+
+for titulo, bloques in chunks:
+    if titulo.strip().startswith('1.2.1'):
+        insertar(items[59][1], [('h2', titulo)] + bloques)   # antes de 1.3
+    elif titulo.strip().startswith('1.5'):
+        insertar(items[66][1], [('h2', titulo)] + bloques)   # antes de CAPITULO 2
+
+# ------------------------------------- 7. T7: prosa ampliada por reemplazo
+
+for titulo, bloques in leer_reemplazos(os.path.join(BASE, 'prosa-ampliada.md')):
+    reemplazar_seccion(titulo, bloques)
+
+# ------------------------------------------- 8. numeracion correlativa y campos
+
+FIG = {}
 TAB = {}
+NUEVO = {}
 cf = ct = 0
 for el in body.findall(qn('w:p')):
     txt = ptext(el).strip()
@@ -230,10 +356,11 @@ for el in body.findall(qn('w:p')):
     if kind == 'Figura':
         cf += 1; num = cf
         if id(el) in orig_els: FIG[old] = str(num)
+        else: NUEVO[(kind, old)] = str(num)
     else:
         ct += 1; num = ct
         if id(el) in orig_els: TAB[old] = str(num)
-    # reconstruye: "Figura " + SEQ + "." + " " + resto
+        else: NUEVO[(kind, old)] = str(num)
     pPr = el.find(qn('w:pPr'))
     for child in list(el):
         if child is not pPr: el.remove(child)
@@ -248,11 +375,12 @@ for el in body.findall(qn('w:p')):
     t1.set(qn('xml:space'), 'preserve'); t1.text = '. ' + rest
     r1.append(t1); el.append(r1)
 
-# ------------------------------------- 7. referencias cruzadas en el texto
+# ------------------------------------- 9. referencias cruzadas en el texto
 
 REF = re.compile(r'(Fig(?:ura)?s?\.?\s*|Tabla\s+)(\d+[a-z]?)((?:\s*(?:,\s*|y\s*)\d+[a-z]?)*)')
 
 def mapa(kind, old):
+    if (kind, old) in NUEVO: return NUEVO[(kind, old)]
     d = FIG if kind.startswith('Fig') else TAB
     return d.get(old, old)
 
@@ -265,8 +393,7 @@ def arreglar_refs(txt):
         return pre + tail
     return REF.sub(repl, txt)
 
-for el in body.iter():
-    if el.tag != qn('w:p'): continue
+for el in body.iter(qn('w:p')):
     txt = ptext(el)
     if re.match(r'^\s*(Figura|Tabla)\s+\d+[a-z]?\.', txt):   # rotulos: ya resueltos
         continue

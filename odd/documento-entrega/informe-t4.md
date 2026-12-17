@@ -37,3 +37,24 @@ referencias dentro de rango, 43 campos (3 TOC + 40 SEQ).
 2. Datos de la portada y del asesor: quedaron como estaban.
 3. El nombre de la figura 27/28 y los criterios internos «SN-9» y «RG-6» del anexo E se
    conservaron porque el texto los explica.
+
+## T6/T7 — segunda ronda (complementos pedidos por el humano)
+
+Ampliación tras comparar con `Proyecto2026-doc.pdf` (24.312 palabras, 36 figuras, 9 tablas).
+
+| Bloque | Antes | Ahora | Ejemplo |
+| --- | ---: | ---: | ---: |
+| Documento | 17.397 | **21.976** | 24.312 |
+| Introducción | 363 | 640 | 524 |
+| 1 Planteamiento | 588 | 893 | 873 |
+| 2 Justificación | 251 | 881 | 887 |
+| 6 Marcos de referencia | 2.116 | 3.406 | 3.635 |
+| Capítulo 1 | 1.083 | 3.269 | ~3.100 |
+| Figuras · tablas | 28 · 12 | **30 · 13** | 36 · 9 |
+
+Contenido agregado: §1.2.1 las treinta historias con actor y sprint; §1.5 casos de uso con dos
+figuras (`figuras/casos-adulto.png`, `casos-familiar.png`, generadas con `diagramas.py`) y ocho
+fichas; §1.4 reescrito para no duplicar el §4; §1.3 corregido contra `docs/backlog.md`.
+
+Sigue sin agregarse: instrumentos de evaluación con usuarios, socialización y divulgación (espera
+dato del humano) y constancia de derechos de autor (trámite).

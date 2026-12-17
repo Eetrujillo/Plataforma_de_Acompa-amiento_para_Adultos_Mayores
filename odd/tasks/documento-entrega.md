@@ -32,6 +32,9 @@ neutro sin terminología de nicho. Salida: `docs/entrega/documento-final-entrega
 | T3 | S1, S2 | inline — cierre: trabajos futuros, anexos A–D, índice, listas de figuras y tablas | — |
 | T4 | S3, S5 | inline — reescritura del cuerpo existente a español neutro y correcciones de numeración | — |
 | T5 | S1, S4 | inline — generación del `.docx` en `docs/entrega/` y verificación estructural | — |
+| T6 | S1, S2 | casos de uso (dos figuras + fichas) y tabla de las 30 historias con actor | — |
+| T7 | S1, S2, S3 | ampliar prosa: Introducción, 2 Justificación, 1 Planteamiento, 6.4 Estado del arte, 6.5 Comparación | — |
+| T8 | S2 | Socialización y divulgación (espera dato del humano) · anexo de instrumentos de evaluación | — |
 
 ## Log
 
@@ -71,3 +74,29 @@ neutro sin terminología de nicho. Salida: `docs/entrega/documento-final-entrega
 - **L11.** (decisión) se conservó el nombre propio de productos y normas y se tradujo toda la
   jerga de oficio; los criterios internos SN-9 y RG-6 del anexo E se conservaron porque el
   texto los explica.
+
+- **L12.** (evidencia) Comparación con `Proyecto2026-doc.pdf`: el ejemplo tiene 24.312 palabras, 36
+  figuras y 9 tablas; el documento reforzado tiene 17.397, 28 figuras y 12 tablas. Estructura
+  completa en ambos; el ejemplo es más profundo en Justificación (887 vs 251), Introducción (524 vs
+  363), Planteamiento (873 vs 588), marcos (3.635 vs 2.116) y capítulos 1 y 2. Ausentes en el nuestro:
+  casos de uso, maquetas/diseño de interfaz, diagramas C4, instrumentos de evaluación con usuarios,
+  socialización y divulgación y radicación de derechos de autor.
+- **L13.** (decisión del humano) se agregan T6 y T7; T8 queda a la espera del dato del evento de
+  divulgación. No se agregan instrumentos de evaluación con usuarios ni derechos de autor.
+- **L14.** (hallazgo) el §1.4 del capítulo 1 («Alcance y límites declarados») duplica el nuevo §4
+  Alcance; se reescribe como «1.4 Decisiones de alcance registradas durante el desarrollo» y se
+  remite al §4.
+
+- **L15.** (evidencia) T6 ensamblado: §1.2.1 (tabla de las 30 historias con actor y sprint, tomada
+  de `docs/backlog.md`) y §1.5 (dos figuras de casos de uso y ocho fichas con precondición, flujo,
+  alternos y postcondición). Las figuras nuevas quedan como Figura 1 y 2 y las 28 anteriores corren
+  +2; las dos figuras nuevas son PNG generados con `diagramas.py`.
+- **L16.** (hallazgo y corrección) el §1.3 decía «Sprint 3 (HU-023 a HU-030)» contra el registro de
+  requisitos, que pone HU-029 y HU-030 en el Sprint 2; se corrigió para coincidir con `docs/backlog.md`.
+  HU-023 (Botón Llamar) pasó de la ficha 4 a la ficha 3.
+- **L17.** (evidencia) T7 ensamblado: reemplazadas cinco secciones (Introducción 647, Planteamiento
+  897, Justificación 886, 6.4 Estado del arte 1.477, 6.5 Estado de comparación 798 palabras). Los
+  títulos coinciden con los encabezados existentes y el reemplazo se hace por sección, no por bloque.
+- **L18.** (evidencia) documento final: 21.976 palabras (el ejemplo, 24.312), 30 figuras, 13 tablas,
+  31 imágenes, 459 párrafos; rótulos correlativos, 0 referencias fuera de rango, 46 campos (3 de
+  índice y 43 de numeración). Jerga residual sólo en el abstract en inglés, como estaba previsto.
