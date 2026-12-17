@@ -100,3 +100,17 @@ neutro sin terminología de nicho. Salida: `docs/entrega/documento-final-entrega
 - **L18.** (evidencia) documento final: 21.976 palabras (el ejemplo, 24.312), 30 figuras, 13 tablas,
   31 imágenes, 459 párrafos; rótulos correlativos, 0 referencias fuera de rango, 46 campos (3 de
   índice y 43 de numeración). Jerga residual sólo en el abstract en inglés, como estaba previsto.
+
+- **L19.** (decisión del humano) el entregable es el **documento del proyecto** para presentar antes
+  de sustentar, sin guía del programa: la única referencia es el ejemplo del profesor. Se renombra
+  la portada («Documento del proyecto para optar al título de tecnólogo en desarrollo de software») y
+  la primera frase de la introducción; «opción de grado» y el Acuerdo 011 se conservan.
+- **L20.** (evidencia) se agrega el apartado **3.7 Cumplimiento de los objetivos**: tabla con el
+  objetivo general y los cuatro específicos del anteproyecto, el apartado que lo responde y la
+  evidencia. Total: 14 tablas, 30 figuras, 464 párrafos.
+- **L21.** (defecto corregido) los párrafos dentro de celdas de tabla se creaban como objetos
+  transitorios de lxml y `id()` dejaba de ser estable: la tabla de objetivos salió con números de
+  tabla viejos (6 y 7 en lugar de 3 y 4). Se corrigió guardando las referencias en `NEW_REFS`.
+- **L22.** (observación para el humano) el paso a español neutro dejó los objetivos específicos 2 y 3
+  con «servidor» donde el anteproyecto aprobado dice «backend». Si el jurado compara literalmente,
+  se revierte esa palabra en esos dos objetivos.

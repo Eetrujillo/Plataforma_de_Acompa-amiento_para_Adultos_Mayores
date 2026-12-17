@@ -100,6 +100,9 @@ for i, (k, el) in enumerate(items):
             for tc, val in zip(tr.findall(qn('w:tc')), row):
                 set_cell_text(tc, val)
 
+# --- portada: el entregable es el documento del proyecto
+set_text(items[1][1], 'Documento del proyecto para optar al título de tecnólogo en desarrollo de software')
+
 # --- 1.3: los sprints se alinean con el registro de requisitos del proyecto
 # (docs/backlog.md: los sprints 1, 2 y 3 agrupan HU-001-012, HU-013-022 + 029-030 y HU-023-028)
 set_text(items[62][1], 'Sprint 2 — Rutinas, bitácora y sin conexión (HU-013 a HU-022, HU-029 y '
@@ -214,26 +217,37 @@ def nueva_imagen(nombre):
     return el
 
 def crear(kind, val, tras_heading):
+    el = None
     if kind == 'h1':
-        return nuevo_parrafo(val, 'Heading 1'), True
-    if kind == 'h2':
-        return nuevo_parrafo(val, 'Heading 2'), True
-    if kind == 'h3':
-        return nuevo_parrafo(val, 'Heading 3'), True
-    if kind == 'cap':
+        el, tras_heading = nuevo_parrafo(val, 'Heading 1'), True
+    elif kind == 'h2':
+        el, tras_heading = nuevo_parrafo(val, 'Heading 2'), True
+    elif kind == 'h3':
+        el, tras_heading = nuevo_parrafo(val, 'Heading 3'), True
+    elif kind == 'cap':
         estilo = 'FigureCaption' if val.startswith('Figura') else 'Body Text'
-        return nuevo_parrafo(val, estilo), False
-    if kind == 'p':
-        return nuevo_parrafo(val, 'First Paragraph' if tras_heading else 'Body Text'), False
-    if kind == 'li':
-        return nuevo_parrafo(val, 'Compact'), False
-    if kind == 'b':
-        return nuevo_etiqueta(val), False
-    if kind == 'tbl':
-        return nueva_tabla(val), False
-    if kind == 'img':
-        return nueva_imagen(val), False
-    raise SystemExit('bloque desconocido: ' + kind)
+        el, tras_heading = nuevo_parrafo(val, estilo), False
+    elif kind == 'p':
+        el, tras_heading = nuevo_parrafo(val, 'First Paragraph' if tras_heading else 'Body Text'), False
+    elif kind == 'li':
+        el, tras_heading = nuevo_parrafo(val, 'Compact'), False
+    elif kind == 'b':
+        el, tras_heading = nuevo_etiqueta(val), False
+    elif kind == 'tbl':
+        el, tras_heading = nueva_tabla(val), False
+    elif kind == 'img':
+        el, tras_heading = nueva_imagen(val), False
+    else:
+        raise SystemExit('bloque desconocido: ' + kind)
+    NEW_REFS.append(el)
+    NEW_PARAS.add(id(el))
+    for x in el.iter(qn('w:p')):
+        NEW_REFS.append(x)
+        NEW_PARAS.add(id(x))
+    return el, tras_heading
+
+NEW_PARAS = set()
+NEW_REFS = []
 
 def insertar(anchor, bloques):
     tras_heading = False
@@ -342,6 +356,10 @@ for titulo, bloques in chunks:
 for titulo, bloques in leer_reemplazos(os.path.join(BASE, 'prosa-ampliada.md')):
     reemplazar_seccion(titulo, bloques)
 
+# ------------------------------------- 7b. cierre del capitulo 3: objetivos
+
+insertar(items[206][1], leer(os.path.join(BASE, 'objetivos.md')))
+
 # ------------------------------------------- 8. numeracion correlativa y campos
 
 FIG = {}
@@ -384,12 +402,20 @@ def mapa(kind, old):
     d = FIG if kind.startswith('Fig') else TAB
     return d.get(old, old)
 
-def arreglar_refs(txt):
+def mapa(kind, old):
+    if (kind, old) in NUEVO: return NUEVO[(kind, old)]
+    d = FIG if kind.startswith('Fig') else TAB
+    return d.get(old, old)
+
+def mapa_nuevo(kind, old):
+    return NUEVO.get((kind, old), old)
+
+def arreglar_refs(txt, fn=mapa):
     def repl(m):
         pre = m.group(1)
         kind = 'Figura' if pre.strip().lower().startswith('fig') else 'Tabla'
         tail = m.group(0)[len(pre):]
-        tail = re.sub(r'\d+[a-z]?', lambda x: mapa(kind, x.group(0)), tail)
+        tail = re.sub(r'\d+[a-z]?', lambda x: fn(kind, x.group(0)), tail)
         return pre + tail
     return REF.sub(repl, txt)
 
@@ -398,7 +424,9 @@ for el in body.iter(qn('w:p')):
     if re.match(r'^\s*(Figura|Tabla)\s+\d+[a-z]?\.', txt):   # rotulos: ya resueltos
         continue
     if not REF.search(txt): continue
-    nuevo = arreglar_refs(txt)
+    # los parrafos nuevos usan numeros finales o marcadores propios; los originales, la numeracion vieja
+    fn = mapa_nuevo if id(el) in NEW_PARAS else mapa
+    nuevo = arreglar_refs(txt, fn)
     if nuevo != txt:
         set_text(el, nuevo)
 
