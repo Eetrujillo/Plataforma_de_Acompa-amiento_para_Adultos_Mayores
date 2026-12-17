@@ -1,0 +1,504 @@
+{
+ "p": {
+  "15": "Este documento presenta el diseño, la implementación y la verificación de «Plataforma de acompañamiento para adultos mayores», un sistema compuesto por un servidor sobre Node.js y una pareja de aplicaciones móviles Android construidas sobre una única base de código React Native: la aplicación del adulto mayor, que no pide nunca credenciales, y la del familiar/cuidador, con su panel de coordinación. El sistema organiza las rutinas diarias con aprobación previa del familiar, mantiene una bitácora con avance por relación de cuidado, registra alertas SOS con la ficha médica a la vista y la ubicación consentida, avisa la desconexión del teléfono del adulto y funciona sin conexión guardando lo pendiente en colas locales que se sincronizan al recuperar señal. Cada pieza se describe con la decisión que la originó y con la evidencia que la respalda, de modo que el lector puede reconstruir el sistema desde este documento y el repositorio.",
+  "16": "El servidor se desarrolló con rebanadas verticales sobre arquitectura hexagonal en nueve módulos —autenticación, perfiles, vinculación por QR, red de cuidadores, actividades, bitácora, SOS, ubicación y dispositivo—, con MongoDB 7 en conjunto de réplicas como persistencia y Socket.IO 4 para los avisos en tiempo real. La seguridad asume la Ley Estatutaria 1581 de 2012: los consentimientos y su evidencia viven en el servidor, los códigos sensibles se guardan resumido criptográficamente y un perfil ajeno responde siempre 404. La accesibilidad de la aplicación del adulto mayor aplica los umbrales WCAG 2.2 del proyecto: texto base de veinte puntos escalables, áreas táctiles de 48 por 48 píxeles y cero credenciales, verificados con baterías de pruebas dedicadas sobre las pantallas reales.",
+  "17": "El trabajo se desarrolló con Scrum en tres sprints, con la lista de requisitos del producto poblada por treinta historias de usuario y 371 confirmaciones de código desde la reducción de la base. El resultado cuenta con 910 casos de prueba en el servidor (100 archivos, integración sobre el conjunto de réplicas real), 118 baterías de pruebas en las aplicaciones móviles y una verificación funcional de los criterios de aceptación de las historias, documentada módulo por módulo con capturas tomadas en dos teléfonos Android reales. El sistema está desplegado en producción sobre Docker Compose y nginx como proxy inverso, con despliegue automatizado por integración continua; la entrega push con Firebase Cloud Messaging queda declarada como única pieza estructural pendiente.",
+  "27": "Capítulo 2 — Diseño e implementación. La arquitectura del servidor y de las dos aplicaciones, las decisiones técnicas y su justificación, cada módulo implementado con su evidencia, y el despliegue.",
+  "39": "El proyecto se justifica por la necesidad social del cuidado no presencial, por la evidencia técnica disponible sobre diseño para personas mayores y por su viabilidad: todas las piezas del sistema son de código abierto o de plan gratuito, y el costo operativo se limita a un servidor virtual. La necesidad es doble: la persona mayor necesita una herramienta que pueda operar sin ayuda y que no la exponga a pantallas que no entienda, y su red de cuidado necesita información oportuna y confiable sobre el día a día y sobre las emergencias. Las revisiones de diseño para personas mayores muestran que los umbrales de texto, contraste y tamaño táctil, junto con el vocabulario cotidiano, son condiciones de adopción y no adornos [5], [7].",
+  "46": "Desarrollar el servidor de la aplicación móvil, aplicando el enfoque de desarrollo guiado por pruebas.",
+  "47": "Desarrollar las aplicaciones móviles para los usuarios cuidador, familiar y adulto mayor, de tal forma que se comuniquen mediante el mismo servidor.",
+  "51": "Los requisitos se levantaron como historias de usuario a partir del contexto del cuidado no presencial, con formato roles-acción-beneficio y criterios de aceptación verificables. Cada historia quedó registrada en la lista de requisitos del producto de Scrum; el backlog completo, con su redacción final, vive en el repositorio del proyecto (el registro de requisitos del proyecto) y se traza en cincuenta y cinco documentos de diseño en los documentos de diseño del proyecto, que conservan la decisión, las tareas y la prueba de cada incremento. El proceso combinó tres fuentes: la observación del escenario de cuidado, la revisión de evidencia técnica sobre diseño para personas mayores y las restricciones normativas de la protección de datos colombiana; de allí salieron treinta historias agrupadas en ocho grupos funcionales y una lista de requisitos no funcionales transversales que se fijaron antes de escribir código.",
+  "52": "Los requisitos no funcionales transversales se fijaron desde el inicio, antes de escribir código, porque condicionan la arquitectura completa y no son verificables a posteriori sin retrabajo: la accesibilidad de la aplicación del adulto mayor se expresó en umbrales numéricos comprobables, la protección de datos se ancló a la Ley 1581 de 2012 con consentimientos separados por finalidad, y el funcionamiento sin conexión se declaró como obligación de cola local y sincronización. La tabla siguiente resume cada requisito con su criterio verificable, y todos ellos reaparecen en el capítulo de pruebas como baterías de pruebas dedicadas o como verificaciones funcionales.",
+  "55": "La lista de requisitos del producto quedó en treinta historias de usuario agrupadas en ocho grupos funcionales que se corresponden con los nueve módulos del servidor y con las dos aplicaciones móviles. La agrupación no es arbitraria: cada grupo reúne las historias que comparten una misma entidad de dominio y un mismo responsable de la relación de cuidado, de modo que una historia se puede desarrollar y verificar de extremo a extremo sin esperar a otro grupo. La tabla siguiente muestra los módulos con su rango de historias y su contenido; los rangos se conservan como referencia de trazabilidad en los documentos de cada historia.",
+  "58": "Fuente: elaboración propia a partir de la lista de requisitos del producto del proyecto.",
+  "68": "El sistema se compone de tres piezas: un servidor HTTP sobre Node.js [23] con la API central, la aplicación del adulto mayor y la aplicación del familiar/cuidador. Las dos aplicaciones se construyen desde una única base de código React Native pero no comparten pantallas ni navegación: comparten TypeScript, el cliente HTTP, el manejo de sesión y los modelos de dominio. La separación es deliberada: los dos usuarios tienen restricciones opuestas —una persona mayor que necesita pocas decisiones por pantalla y un familiar que necesita información densa y muchas acciones—, y un componente común habría obligado a comprometer ambos extremos. El servidor expone el contrato único que ambos consumen, de modo que la consistencia del dominio se garantiza en el servidor y no en la interfaz.",
+  "71": "2.2 Arquitectura del servidor: rebanadas verticales sobre arquitectura hexagonal",
+  "72": "El servidor se organiza en nueve módulos —autenticación, perfiles, vinculación, red de cuidadores, actividades, bitácora, emergencias, ubicación y dispositivo—, cada uno con tres capas: dominio (entidades y reglas), aplicación (casos de uso y puertos) e infraestructura (adaptadores de persistencia y rutas HTTP). Los puertos y adaptadores se instancian solo en el punto unico de composición (el archivo server.ts); el dominio no importa infraestructura, y la aplicación de cada módulo recibe sus dependencias como puertos, de modo que las pruebas contra la API atraviesan el mismo contrato que usan las aplicaciones móviles [22]. El modelo se adoptó con la arquitectura hexagonal como base conceptual y con la regla práctica de que ninguna decisión de persistencia pudiera filtrarse a las reglas del cuidado.",
+  "74": "Figura 2. Arquitectura hexagonal del servidor. Fuente: elaboración propia.",
+  "75": "La apuesta por las rebanadas verticales —cada historia entrega su interfaz, su lógica y su persistencia completas— fue la decisión que sostuvo el trabajo paralelo de tres integrantes sin bloqueos entre ellos, tal como se estableció en la metodología. En lugar de construir por capas horizontales, que habrían obligado a esperar el modelo de datos completo antes de la primera pantalla, cada historia se cerró con su parte de arriba y de abajo: la ruta HTTP, el caso de uso, el adaptador y la prueba de contrato. Esa forma de trabajar también fijó la estrategia de pruebas, porque cada corte dejaba un contrato verificable por HTTP y una deuda imposible de esconder: si un módulo no respondía lo que prometía, su prueba fallaba antes de que otro integrante lo consumiera.",
+  "76": "Tabla 2. Los nueve módulos del servidor y su responsabilidad",
+  "80": "La persistencia usa MongoDB 7 en conjunto de réplicas rs0 con Mongoose. Esta decisión modificó lo planificado en el anteproyecto (que fijaba Prisma 7): al momento de implementar se verificó que Prisma 7 no ofrece conector estable para MongoDB, y se decidió Mongoose 8 por su soporte nativo de documentos y TypeScript, documentando el cambio y su justificación como cambio de alcance técnico controlado. La base se eligió porque el modelo del cuidado es documental —una actividad con sus ocurrencias, una ficha médica con campos opcionales, un vínculo con permisos—, y esa forma se conservó con Mongoose: cada colección guarda el documento completo de su agregado y las relaciones viven en la propiedad del vínculo y no en un campo del perfil.",
+  "87": "Una sola base de código React Native produce dos aplicaciones instalables Android con variantes de compilación de Gradle (variante adulto o familiar) y dos puntos de entrada independientes, uno por aplicación. Las aplicaciones no comparten componentes de UI ni navegación; comparten TypeScript, el cliente HTTP (Axios), la sesión (almacenamiento seguro del sistema y almacenamiento local) y el en tiempo real (Socket.IO 4). El paquete del adulto mayor y el del familiar se compilan y se instalan por separado, con permisos distintos: el primero declara ubicación y teléfono, el segundo notificaciones y cámara para el escáner del QR; ninguna aplicación puede alcanzar las pantallas de la otra porque sus navegadores son árboles separados. El modelo de construcción es el que permite mantener un solo repositorio y una sola batería de pruebas sin mezclar audiencias.",
+  "89": "Figura 4. Dos aplicaciones, una base. Fuente: elaboración propia.",
+  "103": "Centro de alertas SOS con mapa (OpenStreetMap sobre react-native-maps) y en tiempo real.",
+  "108": "El sistema asume la Ley Estatutaria 1581 de 2012 desde el diseño, no como parche final: los consentimientos se registran antes de tratar cualquier dato y su evidencia queda en el servidor, los datos sensibles se tratan por finalidades separadas y los códigos que viajan por correo o dentro de un QR se guardan resumido criptográficamente. La regla que atraviesa los nueve módulos es que el servidor no confía en el cliente: cada ruta vuelve a comprobar la propiedad del recurso, la sesión y el consentimiento, y un recurso ajeno responde como inexistente. Las medidas se describen a continuación en el mismo orden en que se verifican en las pruebas del capítulo 3.",
+  "111": "Los códigos sensibles se guardan resumido criptográficamente (SHA-256): verificación, restablecimiento, vinculación e invitaciones; el valor en claro solo viaja en el correo o dentro del QR, nunca en el HTTP.",
+  "113": "Bloqueo de sesión persistido tras fallos repetidos y cierre de sesión por versión de sesión.",
+  "120": "El despliegue usa Docker Compose: MongoDB 7 en conjunto de réplicas en su servicio, servidor construido en varias etapas detrás de nginx 1.27 como proxy inverso de la API. El flujo de integración y despliegue es GitHub Actions con despliegue por SSH: cada envio a la rama de produccion reconstruye los contenedores en el servidor virtual, y la API de producción está publicada y verificada. El compose declara tres servicios con volúmenes persistentes para la base y con verificaciones de estado, y el proxy cierra los puertos internos salvo el 80 y el 443; el secreto de sesión y la cadena de conexión se inyectan por entorno del servidor y no viven en el repositorio. La decisión de desplegar con compose y no con una plataforma administrada persiguió un costo mínimo y una superficie de datos controlada por el proyecto.",
+  "123": "La base de trabajo del desarrollo corre local (conjunto de réplicas en 127.0.0.1:4301), separada de la desplegada; las pruebas que escriben datos usan prefijos identificables y se limpian al terminar. Esa separación también protege la verificación: las corridas de integración trabajan sobre bases con prefijo identificable que se eliminan al cierre de cada archivo de pruebas, de modo que el conjunto de réplicas real se ejerce sin dejar residuos, y el entorno publicado se reserva para la verificación funcional y para el canje de QR que se demuestra en el capítulo 3. Las credenciales de ambos entornos se manejan fuera del repositorio y el despliegue solo se dispara desde la rama de produccion.",
+  "126": "La verificación combinó tres niveles complementarios, pensados para que un fallo no pudiera ocultarse en el nivel siguiente: las pruebas automatizadas que ejercen el contrato público, la verificación funcional de los criterios de aceptación sobre el sistema desplegado y la revisión de accesibilidad y usabilidad contra los umbrales declarados. Los tres niveles usan la misma pieza de verdad —el sistema en ejecución— y no documentos intermedios: las pruebas del servidor llaman la API por HTTP real y las de la aplicación montan los componentes con el estado real de sus máquinas. El capítulo presenta primero los resultados automatizados, después la verificación módulo por módulo con las capturas que la sustentan y al final la evaluación del objetivo 4:",
+  "127": "Pruebas automatizadas —desarrollo guiado por pruebas en el servidor y baterías de pruebas de componentes en las aplicaciones—.",
+  "133": "Fuente: corrida observada en esta entrega sobre la rama main (15-dic-2026). La corrida sin base emplea sustitutos en memoria: los 150 saltados son las pruebas contra MongoDB real, que pasan en la corrida con base de prueba.",
+  "134": "Lo distintivo de la estrategia: las pruebas del servidor también corren contra el conjunto de réplicas real (28 archivos de pruebas de persistencia, bases con prefijo identificable que se limpian al terminar), de modo que lo que pasa en pruebas es lo que pasa en producción. Los casos cubren todos los módulos por HTTP real, sin llamar internamente a los casos de uso, para que la prueba verifique el contrato público y no el detalle interno. La corrida con base cerró con 910 casos que pasan en 63,9 segundos; la corrida sin base usa sustitutos en memoria y deja 150 casos saltados, que son exactamente las pruebas de persistencia. En las aplicaciones móviles, 118 baterías de pruebas y 1.378 pruebas corren con Jest y Testing Library en 20,2 segundos, y la verificación de tipos de ambos proyectos (la verificación de tipos) cierra sin errores, como registra la Figura 27.",
+  "136": "Figura 6. Pruebas del servidor en verde. Fuente: ejecución de las pruebas contra la base real.",
+  "138": "Figura 7. Baterías de pruebas de las aplicaciones en verde. Fuente: ejecución de las pruebas de las aplicaciones.",
+  "139": "La diferencia entre las dos corridas del servidor explica por qué la estrategia vale la pena: los 150 casos saltados sin base no son una debilidad sino la marca visible de las pruebas que exigen MongoDB real, y el hecho de que los mismos archivos pasen con la base encendida demuestra que los sustitutos en memoria y la persistencia real se comportan igual frente al contrato. Cada archivo de pruebas con base limpia sus colecciones al terminar, por lo que la corrida es repetible; la duración total del servidor con conjunto de réplicas ronda el minuto, lo que permite ejecutarla antes de cada confirmación de código. La Figura 27, en el Anexo E, completa el panorama con la verificación de tipos de los dos proyectos.",
+  "141": "Cada historia de usuario se verificó contra sus criterios de aceptación sobre el sistema real (servidor local y producción con adulto-mayor.apolobyte.online, dos teléfonos Android con los APK release instalados). La tabla resume el resultado por módulo y la figura donde está su evidencia. La verificación siguió el guion de cada historia: se preparó el estado necesario en la aplicación del familiar, se ejecutó la acción en el teléfono del adulto mayor cuando correspondía y se comprobó el efecto observable en ambas pantallas y en la API de producción; cuando un criterio hablaba de un dato guardado, se verificó su rastro en el servidor. Las capturas se tomaron en los dos teléfonos reales y se numeran en el orden en que el guion las produjo:",
+  "189": "La evaluación se realizó por inspección experta contra ISO 9241-11 (efectividad, eficiencia, satisfacción) y contra los umbrales WCAG 2.2 AA declarados en el anteproyecto, sin sesiones con participantes, en línea con el enfoque de diseño centrado en las personas de ISO 9241-210 [19]; el instrumento completo, con sus criterios y resultados, está en el Anexo E y se resume aquí. La inspección se apoyó en tres fuentes de evidencia: las capturas tomadas en el teléfono real, las baterías de pruebas de accesibilidad que recorren las pantallas del adulto mayor en todos sus estados y los valores reales del tema de la aplicación —tipografía, tamaños táctiles y función de contraste—. Cada criterio se registró con su resultado y la evidencia que lo sostiene, de modo que la tabla final no depende de una apreciación personal.",
+  "190": "Tabla 6. Cumplimiento de los umbrales de accesibilidad del proyecto (verificado en código y baterías de pruebas automatizadas)",
+  "192": "Fuente: elaboración propia a partir del código y las baterías de pruebas de accesibilidad.",
+  "196": "Límites declarados: la evaluación es heurística y de cumplimiento; no mide satisfacción percibida con participantes reales ni audita lectores de pantalla (TalkBack), coherente con las limitaciones declaradas en el anteproyecto. Las mediciones se hicieron sobre un teléfono de densidad concreta, aunque los umbrales son en píxeles CSS independientes de la densidad; el escalado de texto del sistema se comprobó en la batería de pruebas y no en un barrido de dispositivos. Estos límites no cambian el resultado de los criterios numéricos, que son deterministas, pero sí acotan lo que puede afirmarse sobre la experiencia de uso: la evaluación sostiene que la aplicación cumple los umbrales del proyecto, no que personas mayores la adopten sin dificultad.",
+  "198": "El despliegue por GitHub Actions y SSH quedó operativo: el flujo automático de despliegue corre en cada envio a la rama de produccion y su última ejecución de la fecha cerró en verde (19 s, 15-dic-2026). La API de producción responde en https://adulto-mayor.apolobyte.online/api: las rutas públicas contestan con el contrato del sistema (p. ej. /api/auth/me sin sesión responde 401 con el formato de error del contrato, y una ruta inexistente responde 404 con NOT_FOUND). El registro con verificación por correo, el canje de QR y las alertas SOS con en tiempo real se comprobaron contra el entorno publicado durante el desarrollo. El mismo entorno sirvió para tomar las capturas que documenta este capítulo, de modo que la evidencia gráfica corresponde al sistema que está en operación y no a un compilación local.",
+  "204": "Mantiene los umbrales de accesibilidad prometidos, verificados por baterías de pruebas dedicadas y revisión de pantallas.",
+  "207": "Notificaciones push con Firebase Cloud Messaging como siguiente incremento: el contrato del canal de notificaciones ya está definido y hoy su única entrega es el registro en el servidor; el proyecto de Firebase y su implementación cierran el aviso con la aplicación cerrada. El trabajo consiste en implementar ese canal contra el servicio de mensajería, registrar el identificador del dispositivo y cargar la credencial del proyecto de Firebase en el entorno desplegado; con eso, las alertas SOS, las alertas de omisión y los avisos de desconexión llegarían con la aplicación cerrada, que es el único caso que hoy depende del canal en tiempo real.",
+  "208": "Auditoría de accesibilidad con lectores de pantalla (TalkBack) para certificar conformidad WCAG más allá de los umbrales numéricos. Las baterías de pruebas ya afirman roles, etiquetas y estados, pero un lector real revela defectos de orden de foco y de anuncio que las pruebas de componente no ven; la auditoría debería grabar recorridos completos en el teléfono del adulto mayor y corregir lo que aparezca, antes de declarar conformidad.",
+  "209": "Pruebas de carga y resiliencia del despliegue (reinicio de contenedores, conmutación por falla del conjunto de réplicas) antes de ampliar la base de usuarios reales. El entorno desplegado usa un conjunto de réplicas de un solo nodo, suficiente para la operación actual pero sin tolerancia a la caída del servidor; el siguiente paso es medir latencia bajo carga con varios perfiles activos y probar el reinicio de contenedores sin pérdida de alertas en cola.",
+  "211": "Controles de integración continua obligatorios (pruebas y verificación de tipos en verde como condición de integración) para reducir el riesgo hoy registrado solo como regla del equipo. El repositorio ya cuenta con baterías de pruebas y verificación de tipos rápidas, y la corrida del servidor con conjunto de réplicas ronda el minuto; convertir ambas en condición de integración evitaría que una regresión llegue a la rama de despliegue sin haber sido vista por nadie.",
+  "213": "Se desarrollaron dos aplicaciones móviles Android desde una única base de código y un servidor con arquitectura hexagonal de nueve módulos, completando el alcance de treinta historias de usuario en tres sprints con Scrum y 371 confirmaciones de código. El objetivo general del proyecto queda respondido por un sistema en operación y no por un prototipo: las dos aplicaciones se instalan como aplicaciones separadas, comparten el contrato del servidor y se verificaron módulo por módulo en dos teléfonos reales.",
+  "214": "El desarrollo guiado por pruebas y la integración contra el conjunto de réplicas real sostuvieron un sistema con más de 850 casos del servidor y 118 baterías de pruebas móviles, donde lo verificado en pruebas es el contrato público y el estado persistente real. Los 910 casos del servidor pasan contra la base real y los 150 que se saltan sin Mongo son exactamente las pruebas de persistencia, una diferencia que demuestra que la base se ejerce de verdad y que los sustitutos en memoria no maquillan el comportamiento.",
+  "215": "La accesibilidad y la seguridad no fueron una capa final sino requisitos verificados desde el diseño: cero credenciales para el adulto mayor, umbrales WCAG en pruebas automatizadas, consentimientos con evidencia en servidor y códigos sensibles resumidos criptográficamente. La evaluación del objetivo 4 confirma que los umbrales numéricos se cumplen en todas las pantallas y estados, con un piso de contraste medido de 5,57:1 y objetivos táctiles de 48 por 48 píxeles.",
+  "217": "El proyecto demuestra la viabilidad técnica y operativa de la propuesta: está desplegado en producción, con despliegue automatizado y una pieza pendiente (notificaciones push con Firebase Cloud Messaging) explícita y documentada. El costo operativo se reduce a un servidor virtual, la API pública responde con el contrato del sistema y el despliegue completo se reconstruye desde la rama de producción con cada confirmación, lo que deja una base operable para el siguiente incremento.",
+  "221": "Anexo A. Contratos de la interfaz HTTP del servidor, con el inventario de rutas por módulo.",
+  "222": "Anexo B. Corridas completas de las pruebas automatizadas (Figuras 6, 7 y 28).",
+  "223": "Anexo C. Manual de despliegue y operación del sistema.",
+  "228": "Este anexo contiene el instrumento completo con el que se evaluó el cuarto objetivo específico del proyecto: la facilidad de aprendizaje, la operabilidad y la protección contra errores de la aplicación del adulto mayor. La evaluación se hizo por inspección experta contra las tres dimensiones de usabilidad de la norma ISO 9241-11 —efectividad, eficiencia y satisfacción— [18] y contra los umbrales verificables de las WCAG 2.2 en nivel AA declarados en el anteproyecto [14], sin sesiones con participantes. El instrumento se organizó en dos listas de verificación: la primera recorre las pantallas y las acciones del adulto mayor con criterios observables; la segunda registra el cumplimiento de los umbrales numéricos de accesibilidad. Cada criterio se anotó con su resultado y con la evidencia que lo sostiene, tomada de las capturas del capítulo 3, de las baterías de pruebas de accesibilidad y de los valores reales del tema.",
+  "229": "Las fuentes de evidencia son tres y se usan de forma cruzada. Las capturas tomadas en el teléfono real documentan el estado visible de las pantallas principales —rutina, tarjeta de auxilio, bitácora, consentimiento de ubicación— y se citan con su número de figura del capítulo 3. Las baterías de pruebas de accesibilidad (accesibilidad.test.tsx de rutina, bitácora y ubicación) recorren las pantallas en todos sus estados y afirman sobre cada uno los umbrales de tipografía, área táctil, contraste y roles de accesibilidad, de modo que un cambio de estilo que rompa un umbral hace fallar la batería de pruebas. Los valores del tema (tipografia.ts, toque.ts y contraste.ts) son la fuente de los números que las baterías de pruebas verifican: piso de cuerpo de 20 puntos, piso de título de 28, área táctil mínima de 48 por 48 píxeles, separación de 8 píxeles y la función de contraste con la fórmula de luminancia relativa de las WCAG 2.2.",
+  "234": "Fuente: elaboración propia a partir de la inspección experta, las capturas del capítulo 3, las baterías de pruebas de accesibilidad y los valores del tema.",
+  "241": "El segundo instrumento registra ocho umbrales de accesibilidad declarados en el anteproyecto y verificados sobre el tema real de la aplicación. Los valores no se estimaron: el contraste se mide con la fórmula de luminancia relativa de las WCAG 2.2 sobre los pares de color que cada pantalla usa, los tamaños táctiles y de texto provienen de constantes del tema y las baterías de pruebas de accesibilidad afirman sobre cada estado de cada pantalla que los valores se cumplen. La verificación de tipos de ambos proyectos —servidor y móvil— se muestra en la Figura 27 como evidencia complementaria de que el código que sostiene esas baterías de pruebas compila sin errores; la Tabla 9 resume los umbrales con su valor implementado y su resultado.",
+  "243": "Figura 27. Verificación de tipos del servidor y de las aplicaciones. Fuente: resultado de la verificación de tipos en los dos proyectos.",
+  "246": "Fuente: elaboración propia a partir del tema de la aplicación (tipografia.ts, toque.ts, contraste.ts) y de las baterías de pruebas de accesibilidad.",
+  "247": "El contraste se verificó sobre los pares que las pantallas usan realmente y no sobre la paleta completa: el texto principal sobre el fondo del teléfono mide 12,54:1, el texto secundario sobre el mismo fondo 6,03:1, el texto principal sobre superficie blanca 13,31:1, el secundario sobre superficie 6,40:1 y el verde de éxito sobre superficie 6,50:1. El par más exigente de los que la aplicación emplea para texto secundario ronda 5,57:1, por encima del umbral AA de 4,5:1, y los títulos de 30 puntos usan el umbral de texto grande de 3:1 mientras el cuerpo exige el estricto. Las baterías de pruebas de accesibilidad de bitácora y ubicación miden esos pares con la función cumpleAA y fallan si alguno baja del umbral, de modo que la paleta queda fijada por prueba y no solo por revisión visual.",
+  "248": "El tamaño de objetivo mínimo se fijó en 48×48 píxeles CSS —el doble del umbral AA de 24×24 y por encima del AAA de 44×44— y las baterías de pruebas lo afirman sobre las tarjetas y los botones de cada estado, junto con la separación mínima de 8 píxeles entre controles. El texto base tiene un piso de 20 puntos y un título de 28 a 30, con interlineado de 1,5; las baterías de pruebas de las tres pantallas del adulto mayor comprueban que todos los tamaños declarados superen ese piso y que el escalado del sistema no esté bloqueado en ningún componente de texto. Esas aserciones son la evidencia de que el umbral de cambio de tamaño de texto al 200 % no depende de una prerrogativa del sistema operativo: la aplicación nunca fija allowFontScaling en falso.",
+  "249": "El uso del color se resolvió con dos reglas verificadas. La primera es que el rojo es exclusivo del SOS: las baterías de pruebas recorren todos los estilos de cada estado y comprueban que el rojo de la señal no aparece en ningún otro rol, de modo que el color de emergencia no se confunde con el de un aviso o un error de formulario. La segunda es que el error nunca se comunica solo con color: los bloques de error llevan un texto y un rol de accesibilidad status que las pruebas cuentan exactamente, de modo que un lector de pantalla anuncia el estado sin depender del matiz. A ello se suman las etiquetas accesibles de las tarjetas, que nombran hora, título y estado, de manera que el significado de cada control tampoco depende de su posición en la pantalla. Ambas reglas se afirman en las tres baterías de pruebas de accesibilidad y corresponden a los criterios SN-9 y RG-6 del proyecto.",
+  "262": "Dispositivo único: las capturas se toman en un teléfono con una densidad concreta; los umbrales son en píxeles CSS independientes de densidad, pero el escalado del sistema se probó en un solo dispositivo. El escalado de texto se afirma por batería de pruebas —ningún componente bloquea el escalado— y el área táctil por constante del tema, de modo que los criterios numéricos no dependen del teléfono; lo que no se cubre es la variación de tamaño de letra que cada usuario configura en su teléfono, porque el barrido de escalado se hizo sobre un solo dispositivo. Las capturas del adulto mayor se tomaron en un teléfono ZTE con Android 14 y las del familiar en un Galaxy A30 con Android 11.",
+  "263": "Sin lector de pantalla: no se audita TalkBack ni otro lector, declarado como límite en el anteproyecto. Las baterías de pruebas sí comprueban roles, etiquetas, estados y que el error se anuncie con rol status, y las etiquetas accesibles de las tarjetas nombran hora, título y estado; la auditoría con lector real permite detectar defectos de orden de foco y de anuncio que las pruebas de componente no observan, y por eso figura como recomendación del trabajo. Los criterios de las WCAG 2.2 que dependen del lector —orden de foco, nombre accesible completo, anuncio de cambios— quedan así verificados de forma parcial.",
+  "22": "The work followed Scrum in three sprints, with a Product Backlog of thirty user stories and 371 code commits. The result has 910 test cases in the backend (100 test files, integration tests against the real replica set), 118 test suites in the mobile applications, and functional verification of acceptance criteria documented module by module with captures taken on two real Android phones. The system is deployed in production over Docker Compose and nginx as a reverse proxy, with automated delivery; push delivery through Firebase Cloud Messaging is declared as the only pending structural piece."
+ },
+ "t": {
+  "53": [
+   [
+    "Requisito no funcional",
+    "Criterio verificable"
+   ],
+   [
+    "Accesibilidad (app del adulto mayor)",
+    "Texto base ≥ 20 puntos escalables; áreas táctiles ≥ 48×48 px CSS; contraste ≥ 4,5:1 (WCAG 2.2 AA); SOS siempre visible"
+   ],
+   [
+    "Cero credenciales",
+    "El adulto mayor nunca registra ni escribe contraseñas; su sesión nace del canje del QR"
+   ],
+   [
+    "Protección de datos (Ley 1581/2012)",
+    "Consentimiento previo con evidencia en servidor (acceptedTermsAt, termsVersion, ipAddress); ubicación con consentimiento revocable"
+   ],
+   [
+    "Seguridad",
+    "Códigos sensibles guardados como resumen criptográfico (SHA-256); contraseñas con bcrypt; perfil ajeno responde 404, nunca 403; bloqueo de sesión persistido; cierre por versión de sesión"
+   ],
+   [
+    "Sin conexión",
+    "El dispositivo del adulto mayor guarda lo pendiente en colas locales y lo sincroniza al recuperar red; una alerta SOS en cola nunca se descarta"
+   ],
+   [
+    "Trazabilidad",
+    "Cada historia con sus pruebas y su documento de diseño; confirmaciones de codigo con formato convencional con revisión por unidad de trabajo"
+   ]
+  ],
+  "77": [
+   [
+    "Módulo",
+    "Responsabilidad",
+    "Piezas distintivas"
+   ],
+   [
+    "auth",
+    "Registro, verificación de correo, sesión, bloqueo, restablecimiento",
+    "Códigos resumido criptográficamente, cierre por versión de sesión, bloqueo persistido"
+   ],
+   [
+    "seniors",
+    "Perfiles del adulto mayor, ficha médica, desvinculación, asignaciones",
+    "Ficha médica en ruta propia; comprobación de rol; 404 para perfiles ajenos"
+   ],
+   [
+    "pairing",
+    "Emisión y canje del QR del adulto mayor",
+    "Código 32 bytes base64url, SHA-256 en base, vigencia 24 h, canje atómico"
+   ],
+   [
+    "network",
+    "Red de cuidadores del familiar",
+    "QR propio del cuidador, canje, asignaciones por perfil"
+   ],
+   [
+    "activities",
+    "Actividades, aprobación, rutina, omisiones",
+    "Hora de pared contra el timezone del perfil; ocurrencias materializadas; retiro suave"
+   ],
+   [
+    "logbook",
+    "Bitácora del día",
+    "Hora y autor del servidor; avance por RELACIÓN con SeniorActorPort"
+   ],
+   [
+    "sos",
+    "Alertas de emergencia",
+    "Una sola alerta abierta por perfil; hora de activación del cliente; ficha y ubicación en la alerta"
+   ],
+   [
+    "location",
+    "Ubicación consentida",
+    "Consentimiento revocable; retención de 30 días con purga programada"
+   ],
+   [
+    "device",
+    "Conexión del teléfono",
+    "Latido derivado de la actividad; detector por lectura; aviso en tiempo real + push"
+   ]
+  ],
+  "84": [
+   [
+    "Colección",
+    "Contenido",
+    "Notas de diseño"
+   ],
+   [
+    "users",
+    "Cuentas de familiares y cuidadores",
+    "Contraseña con bcrypt; versión de sesión para cierre global"
+   ],
+   [
+    "seniors",
+    "Perfiles del adulto mayor",
+    "Ficha médica declarada; deviceHeartbeat como subdocumento"
+   ],
+   [
+    "seniorlinks",
+    "Vínculos de la red de cuidado",
+    "La propiedad se resuelve por vínculo, no por campo en el perfil"
+   ],
+   [
+    "activities / ocurrencias",
+    "Actividades y sus ocurrencias diarias",
+    "seriesId compartido; hora de pared; deletedAt/deletedBy para retiro suave"
+   ],
+   [
+    "logentries",
+    "Notas de bitácora",
+    "Un documento por nota; autor y hora del servidor"
+   ],
+   [
+    "sosalerts",
+    "Alertas SOS",
+    "status nace ACTIVE; instante del cliente validado; ubicación fijada al crear"
+   ],
+   [
+    "locationpoints",
+    "Puntos de ubicación",
+    "Consentimiento revocable; purga a 30 días"
+   ],
+   [
+    "códigos",
+    "Códigos de verificación, reset y canje",
+    "Solo hash en base; el valor en claro viaja en el correo o el QR"
+   ]
+  ],
+  "132": [
+   [
+    "Batería de pruebas",
+    "Herramienta",
+    "Archivos",
+    "Casos",
+    "Resultado"
+   ],
+   [
+    "Servidor — con conjunto de réplicas",
+    "Node Test Runner + MongoDB conjunto de réplicas real (MONGO_URL sobre base de prueba)",
+    "100 (28 de ellos .mongo.test.ts)",
+    "910",
+    "910 pasan · 0 fallan · 0 saltados (63,9 s)"
+   ],
+   [
+    "Servidor — sin MongoDB",
+    "Node Test Runner (sustitutos en memoria)",
+    "100",
+    "910",
+    "760 pasan · 0 fallan · 150 saltados (48,3 s)"
+   ],
+   [
+    "Móvil — componentes y dominio",
+    "Jest + Testing Library",
+    "118 baterías de pruebas",
+    "1.378",
+    "1.378 pasan (20,2 s)"
+   ],
+   [
+    "Tipos — servidor y móvil",
+    "la verificación de tipos en los dos proyectos",
+    "2 proyectos",
+    "—",
+    "Sin errores en ambos (17,0 s)"
+   ]
+  ],
+  "143": [
+   [
+    "Módulo",
+    "Historias",
+    "Verificación funcional",
+    "Evidencia"
+   ],
+   [
+    "Cuentas y roles",
+    "HU-001–006",
+    "✅ Completa",
+    "Fig. 13 (inicio de sesión)"
+   ],
+   [
+    "Perfil y ficha",
+    "HU-007",
+    "✅ Completa",
+    "Fig. 10 (tarjeta de auxilio del adulto)"
+   ],
+   [
+    "Vinculación QR",
+    "HU-008–012",
+    "✅ Completa",
+    "Fig. 15 (QR del adulto), Fig. 16 (QR del cuidador), Fig. 18 (red del perfil), Fig. 19 (asignaciones)"
+   ],
+   [
+    "Actividades",
+    "HU-013–020",
+    "✅ Completa",
+    "Fig. 20 (formulario de nueva actividad), Fig. 8 (rutina del adulto)"
+   ],
+   [
+    "Bitácora",
+    "HU-021–022",
+    "✅ Completa",
+    "Fig. 23 (avance y nota), Fig. 11 (bitácora del adulto con la nota)"
+   ],
+   [
+    "Emergencias",
+    "HU-023–026",
+    "✅ Completa",
+    "Fig. 9 (SOS con cuenta regresiva), Fig. 10 (ficha en pantalla), Fig. 21 (centro de alertas), Fig. 22 (alerta atendida)"
+   ],
+   [
+    "Ubicación y conexión",
+    "HU-027–028",
+    "✅ Completa",
+    "Fig. 12 (consentimiento y envío), Fig. 26 (mapa del familiar), Fig. 24 (desvinculación), Fig. 25 (modo guardia)"
+   ],
+   [
+    "Sin conexión",
+    "HU-029–030",
+    "✅ Completa",
+    "colas offline y sincronización cubiertas por las baterías de pruebas Jest (118 baterías de pruebas)"
+   ]
+  ],
+  "191": [
+   [
+    "Criterio WCAG 2.2",
+    "Umbral",
+    "Valor implementado",
+    "Evidencia"
+   ],
+   [
+    "1.4.3 Contraste texto normal",
+    "≥ 4,5:1 (AA)",
+    "Medido con fórmula de luminancia relativa WCAG 2.2 sobre los pares reales de cada pantalla",
+    "accesibilidad.test.tsx + revisión de pares"
+   ],
+   [
+    "2.5.8 Tamaño de objetivo mínimo",
+    "≥ 24×24 px (AA)",
+    "48×48 px — supera también el AAA (44×44)",
+    "toque.ts + baterías de pruebas"
+   ],
+   [
+    "1.4.4 Cambio de tamaño de texto",
+    "200 % sin pérdida",
+    "allowFontScaling siempre activo",
+    "baterías de pruebas de accesibilidad"
+   ],
+   [
+    "Tamaño de texto base",
+    "≥ 20 pt (criterio del proyecto)",
+    "cuerpo 20–22 pt, títulos 28–30 pt, interlineado 1,5",
+    "tipografia.ts + baterías de pruebas"
+   ],
+   [
+    "1.4.1 Uso del color",
+    "El color no es el único medio",
+    "El rojo del SOS no viste otros roles; el error usa texto y role=status",
+    "baterías de pruebas (SN-9, RG-6)"
+   ]
+  ],
+  "233": [
+   [
+    "Dimensión ISO 9241-11",
+    "Criterio del inspector",
+    "Cómo se evidencia",
+    "Resultado"
+   ],
+   [
+    "E1. Efectividad",
+    "El adulto mayor confirma una actividad del día en ≤ 2 toques, sin texto libre ni credenciales",
+    "Captura de la rutina y recuento de toques",
+    "Cumple: 1 toque, la tarjeta es el control (Fig. 8)"
+   ],
+   [
+    "E2. Efectividad",
+    "El adulto mayor activa el SOS con una sola acción sostenida y ve la confirmación",
+    "Captura del botón SOS en mantenimiento y de la cuenta regresiva",
+    "Cumple: 3 s sostenidos y cuenta visible (Fig. 9)"
+   ],
+   [
+    "E3. Efectividad",
+    "La ficha médica muestra grupo sanguíneo, alergias y medicación, con botón «Llamar» a un toque",
+    "Captura de la tarjeta de auxilio",
+    "Cumple: campos y botón «Llamar» (Fig. 10)"
+   ],
+   [
+    "E4. Efectividad",
+    "La rutina se lee completa en una pantalla, sin scroll horizontal ni texto cortado",
+    "Captura de la rutina del día",
+    "Cumple: una columna vertical, sin recorte (Fig. 8)"
+   ],
+   [
+    "F1. Eficiencia",
+    "Ninguna pantalla del adulto mayor pide usuario ni contraseña",
+    "Recorrido completo de las pantallas y verificación en el código",
+    "Cumple: la sesión nace del canje del QR"
+   ],
+   [
+    "F2. Eficiencia",
+    "El número de pasos para la acción principal de cada pantalla es ≤ 2",
+    "Recuento por pantalla en la tabla de recorrido",
+    "Cumple: 1 toque confirmar, 1 toque llamar, 1 toque abrir bitácora"
+   ],
+   [
+    "F3. Eficiencia",
+    "Los mensajes de error son texto único y accionable (un solo formato, sin jerga)",
+    "Módulo de mensajes y baterías de pruebas de estado de error",
+    "Cumple: una frase por situación, p. ej. «Sin conexión. Reintentando…»"
+   ],
+   [
+    "S1. Satisfacción (heurística)",
+    "Cada acción da feedback inmediato (cambio de estado visible en ≤ 1 s)",
+    "Captura del estado confirmado y código de la marca optimista",
+    "Cumple: marca optimista inmediata y transiciones ≤ 200 ms"
+   ],
+   [
+    "S2. Satisfacción (heurística)",
+    "El vocabulario es cotidiano y en segunda persona («Tu rutina de hoy»)",
+    "Revisión textual de cada pantalla",
+    "Cumple: «Mi rutina», «Mi bitácora», «Deshacer»"
+   ],
+   [
+    "A1. Facilidad de aprendizaje",
+    "La navegación tiene ≤ 4 destinos fijos y cada uno se nombra con palabras cotidianas",
+    "Código de navegación y capturas",
+    "Cumple: 4 destinos fijos (Rutina, Ficha, Bitácora, Ubicación)"
+   ],
+   [
+    "A2. Facilidad de aprendizaje",
+    "Los mismos controles se ven y se comportan igual en todas las pantallas",
+    "Comparación de capturas de rutina, bitácora y ficha",
+    "Cumple: un solo tema y los mismos componentes"
+   ],
+   [
+    "A3. Facilidad de aprendizaje",
+    "El primer uso no exige instrucciones: la pantalla inicial muestra la acción siguiente",
+    "Captura de la pantalla inicial tras el canje del QR",
+    "Cumple: la rutina es la pantalla inicial (Fig. 8)"
+   ],
+   [
+    "P1. Protección contra errores",
+    "El SOS exige presión sostenida (3 s) con cuenta visible y cancelación al soltar antes del umbral",
+    "Captura de la cuenta regresiva",
+    "Cumple: 3 s y cuenta; soltar antes no envía (Fig. 9)"
+   ],
+   [
+    "P2. Protección contra errores",
+    "La confirmación de una actividad se puede deshacer",
+    "Captura del estado confirmado y código de la ventana",
+    "Cumple: «Deshacer» durante 10 s"
+   ],
+   [
+    "P3. Protección contra errores",
+    "Ninguna acción destructiva ocurre sin confirmación; el retiro de actividades es suave y solo en la app del familiar",
+    "Revisión del recorrido y del código",
+    "Cumple: diálogo «Retirar» en la app del familiar"
+   ],
+   [
+    "P4. Protección contra errores",
+    "Sin red, la app no muestra errores técnicos: encola y avisa que enviará al reconectar",
+    "Código de colas y baterías de pruebas offline",
+    "Cumple: cola local y aviso «Sin conexión. Mostrando tu rutina.»"
+   ],
+   [
+    "P5. Protección contra errores",
+    "Llamar a un contacto se hace desde la ficha, con el nombre y el número a la vista, mediante un control dedicado",
+    "Código de la ficha médica y captura",
+    "Cumple: botón «Llamar a …» (Fig. 10)"
+   ]
+  ],
+  "245": [
+   [
+    "Criterio",
+    "Umbral",
+    "Valor del proyecto",
+    "Método",
+    "Resultado"
+   ],
+   [
+    "1.4.3 Contraste (texto normal)",
+    "≥ 4,5:1 (AA)",
+    "Fórmula de luminancia relativa WCAG 2.2 sobre los pares reales de cada pantalla",
+    "Baterias de pruebas de accesibilidad (SN-3) + revisión de pares",
+    "Cumple: los pares medidos van de 5,57:1 a 13,31:1"
+   ],
+   [
+    "1.4.3 Contraste (texto grande ≥ 28)",
+    "≥ 3:1",
+    "Umbral de 3:1 para texto grande y de 4,5:1 para el texto normal",
+    "Módulo de contraste + revisión de pares",
+    "Cumple: umbral de 3:1 en títulos de 30 puntos"
+   ],
+   [
+    "2.5.8 Tamaño de objetivo mínimo",
+    "≥ 24×24 px (AA)",
+    "48×48 px, el mínimo del tema",
+    "Constantes del tema + baterías de pruebas (SN-2)",
+    "Cumple: el doble del mínimo AA"
+   ],
+   [
+    "2.5.5 Tamaño de objetivo mejorado",
+    "≥ 44×44 px (AAA)",
+    "48×48 supera también el AAA",
+    "Constantes del tema",
+    "Cumple: 48 > 44"
+   ],
+   [
+    "1.4.4 Cambio de tamaño de texto",
+    "200 % sin pérdida",
+    "Escalado del sistema permitido: ningún componente bloquea el escalado",
+    "Baterias de pruebas: «los Textos no bloquean el escalado»",
+    "Cumple: ningún texto lo bloquea"
+   ],
+   [
+    "Tamaño de texto base",
+    "≥ 20 pt (criterio del proyecto)",
+    "Piso de 20 pt: cuerpo 21, cuerpo grande 22, etiqueta 20, título 30",
+    "Constantes del tema + baterías de pruebas (todo texto ≥ 20; título ≥ 28)",
+    "Cumple: piso de 20 y título de 30"
+   ],
+   [
+    "1.4.1 Uso del color",
+    "El color no es el único medio",
+    "El rojo del SOS no viste otros roles; el error usa texto y rol de estado",
+    "Baterias de pruebas (SN-9 y RG-6)",
+    "Cumple: el rojo es exclusivo del SOS"
+   ],
+   [
+    "Separación entre controles",
+    "≥ 8 px (criterio del proyecto)",
+    "8 px de separación entre controles",
+    "Constantes del tema + baterías de pruebas",
+    "Cumple: 8 px afirmados en cada estado"
+   ]
+  ]
+ }
+}
