@@ -7,33 +7,40 @@
 <style>
 :root{
   --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
-  --line:#D9D5CB; --ok:#1B6B43; --warn:#A2570B; --warn-bg:#FBEEDC;
-  --info:#1A5EA8; --sos:#B3261E; --sos-deep:#951B14; --sos-light:#FBE9E7;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E; --sos-deep:#951B14;
 }
 *{box-sizing:border-box;margin:0}
-body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
-.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
-.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
-.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 22px 0 26px;font-size:19px;font-weight:600;color:var(--ink)}
-.screen{flex:1;display:flex;flex-direction:column;padding:8px 22px 0}
-p{font-size:21px;line-height:1.55}
-h1{font-size:30px;line-height:1.35;margin:6px 0 12px}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:16px;padding:28px 24px 48px}
+.meta{font-size:12px;letter-spacing:.06em;color:var(--ink-2)}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid var(--line);border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 24px;font-size:20px;font-weight:600;color:var(--ink);flex:none}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 24px 16px;overflow-y:auto}
+.screen>*{flex-shrink:0}
+p{font-size:21px;line-height:1.5}
+h1{font-size:30px;line-height:1.5;font-weight:700;margin:0 0 16px}
 .fade{opacity:.55}
-.press-wrap{margin-top:auto;padding-bottom:14px;display:flex;flex-direction:column;gap:12px}
-.press-state{background:var(--sos-light);border:2px solid var(--sos);border-radius:20px;padding:14px 18px}
-.press-state p{color:var(--ink);font-weight:700;font-size:22px}
-.penote{font-size:20px;color:var(--ink-2)}
-.ringbox{display:grid;place-items:center;margin:6px auto 2px;position:relative;width:120px;height:120px}
+.fade-date{font-size:20px;line-height:1.5;color:var(--ink-2)}
+.press-wrap{margin-top:auto;padding-bottom:16px;display:flex;flex-direction:column;gap:16px}
+.press-state{background:var(--surface);border:2px solid var(--sos);border-radius:18px;padding:14px 18px}
+.press-state p{color:var(--ink);font-weight:700;font-size:22px;line-height:1.5}
+.press-state .penote{font-size:20px;line-height:1.5;color:var(--ink-2);font-weight:400}
+.ringbox{display:grid;place-items:center;margin:0 auto;position:relative;width:120px;height:120px}
 .ring{transform:rotate(-90deg)}
-.big-sos{width:160px;height:160px;border-radius:50%;background:var(--sos);color:#fff;font-size:40px;font-weight:800;display:grid;place-items:center;border:none;font-family:inherit;box-shadow:inset 0 -8px 0 var(--sos-deep);margin:6px auto 4px}
-.count{font-size:24px;color:var(--sos);font-weight:800;text-align:center}
-.bar{border-top:2px solid var(--line);background:var(--surface);padding:12px 18px 20px;display:flex;flex-direction:column;gap:10px}
-.row{display:flex;gap:10px;align-items:stretch}
-.btn{flex:1;min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
-.btn-aux{background:var(--bg);color:var(--ink);border:2px solid var(--ink)}
-.btn-sos{background:var(--sos);color:#fff;min-height:84px;box-shadow:inset 0 -6px 0 var(--sos-deep)}
-.sos-hint{font-size:20px;color:var(--ink-2);text-align:center}
-:where(button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:18px}
+.big-sos{width:160px;height:160px;border-radius:50%;background:var(--sos);color:var(--surface);font-size:40px;font-weight:700;display:grid;place-items:center;border:none;font-family:inherit;box-shadow:inset 0 -8px 0 var(--sos-deep);margin:0 auto;cursor:pointer}
+.count{font-size:24px;line-height:1.5;color:var(--sos);font-weight:700;text-align:center;position:absolute;inset:0;display:grid;place-items:center}
+.bar{flex:none;border-top:2px solid var(--line);background:var(--surface);padding:12px 24px 16px;display:flex;flex-direction:column;gap:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center}
+.sos-hint{font-size:20px;line-height:1.5;color:var(--ink-2);text-align:center}
+.btn-aux{min-height:64px;border-radius:18px;font-size:22px;font-weight:700;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;padding:0 16px;background:var(--surface);color:var(--ink);border:2px solid var(--ink);cursor:pointer}
+.btn-sos{background:var(--sos);color:var(--surface);min-height:84px;border:none;border-radius:18px;box-shadow:inset 0 -6px 0 var(--sos-deep);font-family:inherit;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;width:100%}
+nav.tabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--surface);border-top:1px solid var(--line);padding:8px 12px}
+nav.tabs button{min-height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:transparent;border:none;border-radius:14px;font-family:inherit;font-size:20px;line-height:1.5;font-weight:600;color:var(--ink-2);padding:8px 0;cursor:pointer}
+nav.tabs svg{width:28px;height:28px;flex:none;display:block}
+nav.tabs .ind{display:block;width:32px;height:4px;border-radius:2px;background:transparent}
+nav.tabs button[aria-current="page"]{color:var(--ink);font-weight:700}
+nav.tabs button[aria-current="page"] .ind{background:var(--ink)}
+:where(a,button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:18px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -44,8 +51,8 @@ h1{font-size:30px;line-height:1.35;margin:6px 0 12px}
   <div class="screen">
     <!-- Contenido de fondo: la rutina queda visible y atenuada (el SOS nunca queda detrás de un modal) -->
     <div class="fade" aria-hidden="true">
-      <p class="meta" style="text-align:left;font-size:19px;color:var(--ink-2)">Martes 18 dic.</p>
-      <h1 style="font-size:26px">Mi rutina</h1>
+      <p class="fade-date">Martes 18 dic.</p>
+      <h1>Mi rutina</h1>
       <p>10:00 Desayuno y remedios — Completada ✓</p>
       <p>17:30 Visita al médico — Pendiente</p>
     </div>
@@ -58,7 +65,7 @@ h1{font-size:30px;line-height:1.35;margin:6px 0 12px}
 
       <div class="ringbox" role="img" aria-label="Presionando: faltan 2 segundos para enviar la alerta">
         <svg class="ring" width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="52" fill="none" stroke="#E5C4C0" stroke-width="10"/>
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#D9D5CB" stroke-width="10"/>
           <circle cx="60" cy="60" r="52" fill="none" stroke="#B3261E" stroke-width="10"
                   stroke-dasharray="326.7" stroke-dashoffset="217.8" stroke-linecap="round"/>
         </svg>
@@ -71,9 +78,32 @@ h1{font-size:30px;line-height:1.35;margin:6px 0 12px}
   <div class="bar">
     <p class="sos-hint">Mantén presionado el botón si es una emergencia</p>
     <div class="row">
-      <button class="btn btn-aux" type="button">Llamar</button>
-      <button class="btn btn-sos" type="button">SOS</button>
+      <button class="btn-aux" type="button">Llamar</button>
+      <button class="btn-sos" type="button">SOS</button>
     </div>
   </div>
+  <nav class="tabs" aria-label="Navegación principal">
+    <button type="button" aria-current="page">
+      <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h20M4 14h13M4 21h9"/><path d="M18 21l3 3 6-6"/></svg>
+      <span class="ind" aria-hidden="true"></span>
+      Rutina
+    </button>
+    <button type="button">
+      <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="22" height="17" rx="4"/><path d="M14 10v9M9.5 14.5h9"/></svg>
+      <span class="ind" aria-hidden="true"></span>
+      Auxilio
+    </button>
+    <button type="button">
+      <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="17" height="20" rx="3"/><path d="M10 10h9M10 15h9M10 20h6"/></svg>
+      <span class="ind" aria-hidden="true"></span>
+      Bitácora
+    </button>
+    <button type="button">
+      <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3c4.4 0 8 3.6 8 8 0 6-8 14-8 14S6 17 6 11c0-4.4 3.6-8 8-8Z"/><circle cx="14" cy="11" r="3"/></svg>
+      <span class="ind" aria-hidden="true"></span>
+      Ubicación
+    </button>
+  </nav>
+</div>
 </body>
 </html>

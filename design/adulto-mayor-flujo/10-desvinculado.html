@@ -7,30 +7,32 @@
 <style>
 :root{
   --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
-  --line:#D9D5CB; --ok:#1B6B43; --warn:#A2570B; --warn-bg:#FBEEDC;
-  --info:#1A5EA8; --sos:#B3261E; --sos-deep:#951B14;
+  --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
+  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E; --sos-deep:#951B14;
 }
 *{box-sizing:border-box;margin:0}
-body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
-.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
-.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
-.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 22px 0 26px;font-size:19px;font-weight:600;color:var(--ink)}
-.screen{flex:1;display:flex;flex-direction:column;padding:14px 22px 0}
-p{font-size:21px;line-height:1.55}
-h1{font-size:30px;line-height:1.35;margin:8px 0 12px}
-.icbox{width:80px;border-radius:50%;aspect-ratio:1;display:grid;place-items:center;background:var(--warn-bg);border:2px solid var(--warn)}
-.aviso{background:var(--surface);border:2px solid var(--line);border-radius:20px;padding:14px 18px;margin-top:16px}
-.cta{padding:8px 0 20px;display:flex;flex-direction:column;gap:10px}
-.btn{min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
-.btn-prim{background:var(--ok);color:#fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
-.btn-sec{background:var(--bg);color:var(--ink);border:2px solid var(--ink);font-weight:600}
-.bar{border-top:2px solid var(--line);background:var(--surface);padding:12px 18px 20px;display:flex;flex-direction:column;gap:10px}
-.row{display:flex;gap:10px;align-items:stretch}
-.btn2{flex:1;min-height:64px;border-radius:18px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
-.btn-aux{background:var(--bg);color:var(--ink);border:2px solid var(--ink)}
-.btn-sos{background:var(--sos);color:#fff;min-height:84px;box-shadow:inset 0 -6px 0 var(--sos-deep)}
-.sos-hint{font-size:20px;color:var(--ink-2);text-align:center}
-:where(button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:18px}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:16px;padding:28px 24px 48px}
+.meta{font-size:12px;letter-spacing:.06em;color:var(--ink-2)}
+label.ql{display:block;font-size:14px;font-weight:700;color:var(--ink-2);letter-spacing:.05em;margin:16px 4px 8px}
+.phone{width:390px;height:844px;background:var(--bg);border:2px solid var(--line);border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 24px;font-size:20px;font-weight:600;color:var(--ink);flex:none}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 24px 16px;overflow-y:auto}
+.screen>*{flex-shrink:0}
+p{font-size:21px;line-height:1.5}
+h1{font-size:30px;line-height:1.5;font-weight:700;margin:0 0 16px}
+.icbox{width:80px;height:80px;border-radius:50%;display:grid;place-items:center;background:var(--warn-bg);border:2px solid var(--warn);margin-bottom:16px}
+.aviso{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px 18px;margin-top:16px}
+.aviso p{font-size:20px;line-height:1.5;color:var(--ink-2)}
+.call{margin-top:16px;font-weight:700}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.btn{min-height:64px;border-radius:18px;font-size:22px;font-weight:700;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;padding:0 16px;border:none;cursor:pointer}
+.btn-prim{background:var(--ok);color:var(--surface)}
+.bar{flex:none;border-top:2px solid var(--line);background:var(--surface);padding:12px 24px 16px;display:flex;flex-direction:column;gap:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center}
+.sos-hint{font-size:20px;line-height:1.5;color:var(--ink-2);text-align:center}
+.btn-aux{min-height:64px;border-radius:18px;font-size:22px;font-weight:700;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;padding:0 16px;background:var(--surface);color:var(--ink);border:2px solid var(--ink);cursor:pointer}
+.btn-sos{background:var(--sos);color:var(--surface);min-height:84px;border:none;border-radius:18px;box-shadow:inset 0 -6px 0 var(--sos-deep);font-family:inherit;font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;width:100%}
+:where(a,button):focus-visible{outline:3px solid var(--info);outline-offset:3px;border-radius:18px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -45,17 +47,17 @@ h1{font-size:30px;line-height:1.35;margin:8px 0 12px}
     <h1>Se cortó la vinculación</h1>
     <p>Tu teléfono ya no está conectado con María.</p>
     <div class="aviso">
-      <p style="font-size:20px;color:var(--ink-2)">Nada se perdió: tu rutina y tu historia quedan guardadas.</p>
+      <p>Nada se perdió: tu rutina y tu historia quedan guardadas.</p>
     </div>
-    <p style="margin-top:14px;font-weight:700">Pedile a María un código QR nuevo para conectar de nuevo.</p>
-    <div class="cta">
+    <p class="call">Pedile a María un código QR nuevo para conectar de nuevo.</p>
+    <div class="btns">
       <button class="btn btn-prim" type="button">Conectar de nuevo</button>
     </div>
-    <div style="flex:1"></div>
   </div>
   <div class="bar">
     <p class="sos-hint">Mantén presionado el botón si es una emergencia</p>
-    <button class="btn2 btn-sos" type="button" style="width:100%">SOS</button>
+    <button class="btn-sos" type="button">SOS</button>
   </div>
+</div>
 </body>
 </html>

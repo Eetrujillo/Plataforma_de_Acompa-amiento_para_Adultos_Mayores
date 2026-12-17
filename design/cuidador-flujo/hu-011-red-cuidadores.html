@@ -8,45 +8,54 @@
 :root{
   --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
   --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
-  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+  --info:#1A5EA8; --info-bg:#E4EEF8;
 }
 *{box-sizing:border-box;margin:0}
-body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
-.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
-label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
-.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
-.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
-.screen{flex:1;display:flex;flex-direction:column;padding:2px 22px 18px;overflow:hidden}
-header.top{display:flex;align-items:center;gap:10px;padding:8px 0 6px}
-.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
-h1{font-size:24px}
-.roles{font-size:14px;color:var(--ink-2);line-height:1.5;margin-bottom:12px;padding:0 4px}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);line-height:1.4;display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.04em;color:var(--ink-2)}
+label.ql{display:block;font-size:13px;font-weight:700;color:var(--ink-2);margin:14px 4px 8px}
+.phone{width:390px;height:844px;box-sizing:content-box;background:var(--bg);border:2px solid var(--line);border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 24px;font-size:15px;color:var(--ink);flex:none}
+.screen{flex:1;display:flex;flex-direction:column;padding:12px 24px 16px;overflow:hidden;position:relative}
+.screen>*{flex-shrink:0}
+header.top{display:flex;align-items:center;gap:12px;padding:0 0 16px}
+.back{width:48px;height:48px;flex:none;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:26px;line-height:1.25}
+.roles{font-size:15px;color:var(--ink-2);line-height:1.4;margin-bottom:16px}
 .roles b{color:var(--ink)}
-.person{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:12px 14px;display:flex;gap:12px;align-items:center;margin-bottom:10px}
-.av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
-.person .name{font-size:16px;font-weight:800;line-height:1.25}
-.person .sub{font-size:13px;color:var(--ink-2);margin-top:2px}
-.role{margin-left:auto;font-size:12.5px;font-weight:800;border-radius:999px;padding:5px 10px;flex:none;white-space:nowrap}
-.r-main{background:var(--ink);color:#fff}
-.r-car{background:var(--info-bg);color:var(--info)}
-.menu{border:none;background:none;font-family:inherit;font-size:18px;color:var(--ink-2);min-width:44px;min-height:44px}
-.tip{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:6px}
-.tip p{font-size:13.5px;line-height:1.45;flex:1}
-.btn{min-height:54px;border-radius:14px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
-.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
-.inv{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
-.inv .t{font-size:13px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
-.inv .who{font-size:16px;font-weight:700;margin-top:2px}
-.modal{position:absolute;inset:0;background:rgba(20,26,30,.42);display:flex;align-items:flex-end;padding:12px;border-radius:34px}
-.sheet{background:var(--bg);border-radius:22px;padding:18px 18px 20px;width:100%;position:relative}
-.sheet h2{font-size:20px;margin-bottom:4px}
-.sheet .sub{font-size:14px;color:var(--ink-2);line-height:1.5;margin-bottom:10px}
-.sheet label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:10px 2px 5px}
-.sheet input,.sheet select{width:100%;height:50px;border-radius:12px;background:var(--surface);border:2px solid var(--line);padding:0 12px;font-size:16px;font-family:inherit;color:var(--ink)}
+.person{display:grid;grid-template-columns:52px 1fr;column-gap:8px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:18px;min-height:72px;margin-bottom:12px}
+.av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:21px;font-weight:800;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.person .name{font-size:17px;font-weight:700;line-height:1.3}
+.person .sub{font-size:14px;color:var(--ink-2);line-height:1.4;margin-top:2px}
+.role{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:5px 10px;margin-top:6px}
+.r-main{background:var(--ink);color:var(--surface)}
+.r-car{background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.menu{grid-column:1/-1;width:100%;height:48px;margin-top:12px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-family:inherit;font-size:18px;color:var(--ink-2);display:grid;place-items:center}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:16px}
+.card .t{font-size:15px;font-weight:700;color:var(--ink-2);line-height:1.4}
+.card .who{font-size:17px;font-weight:700;line-height:1.4;margin-top:4px}
+.card .d{font-size:15px;color:var(--ink-2);line-height:1.4;margin-top:4px}
+.tip{display:flex;gap:12px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:14px 18px;margin-top:16px}
+.tip p{font-size:15px;line-height:1.4;flex:1}
+.tip svg{flex:none;margin-top:2px}
+.btn{min-height:52px;border-radius:18px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%;padding:0 16px;text-align:center}
+.btn-prim{background:var(--ok);color:var(--surface)}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600}
+.btn-warn{background:var(--surface);color:var(--warn);border:2px solid var(--warn);font-weight:600}
+.modal{position:absolute;inset:0;background:rgba(20,26,30,.42);display:flex;align-items:flex-end;padding:12px}
+.sheet{background:var(--bg);border-radius:18px;padding:18px 20px 20px;width:100%;position:relative;border:2px solid var(--line)}
+.sheet h2{font-size:20px;line-height:1.3;margin-bottom:6px;padding-right:52px}
+.sheet .sub{font-size:15px;color:var(--ink-2);line-height:1.4;margin-bottom:12px}
+.sheet label{display:block;font-size:14px;font-weight:700;color:var(--ink-2);margin:12px 0 6px}
+.sheet input,.sheet select{width:100%;min-height:48px;border-radius:12px;background:var(--surface);border:2px solid var(--line);padding:0 16px;font-size:17px;font-family:inherit;color:var(--ink)}
 .sheet input:focus,.sheet select:focus{outline:none;border-color:var(--info)}
-.sheet .muted{font-size:12.5px;color:var(--ink-2);margin:6px 2px 0}
-.x{position:absolute;top:12px;right:12px;width:42px;height:42px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit}
-:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
+.sheet .muted{font-size:14px;color:var(--ink-2);line-height:1.4;margin-top:6px}
+.x{position:absolute;top:16px;right:16px;width:48px;height:48px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:16px;font-family:inherit;color:var(--ink)}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--surface);border-top:1px solid var(--line);padding:8px 12px 20px;flex:none}
+nav.tabs button{min-height:64px;border:none;background:transparent;border-radius:14px;font-family:inherit;font-size:16px;font-weight:600;color:var(--ink-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;line-height:1.2}
+nav.tabs button svg{display:block}
+nav.tabs button[aria-current="page"]{color:var(--ink);font-weight:700}
+:where(button,input,select):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -58,7 +67,7 @@ h1{font-size:24px}
   <div class="status"><span>19:04</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <header class="top">
-      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <h1>Cuidadores de Rosa</h1>
     </header>
 
@@ -66,33 +75,45 @@ h1{font-size:24px}
 
     <div class="person">
       <div class="av" aria-hidden="true">E</div>
-      <div><p class="name">Esteban Trujillo</p><p class="sub">Vos <small>· desde mayo 2024</small></p></div>
-      <span class="role r-main">Principal</span>
+      <div>
+        <p class="name">Esteban Trujillo</p>
+        <p class="sub">Vos <small>· desde mayo 2024</small></p>
+        <span class="role r-main">Principal</span>
+      </div>
       <button class="menu" type="button" aria-label="Opciones de tu rol">⋯</button>
     </div>
 
     <div class="person">
       <div class="av" aria-hidden="true">M</div>
-      <div><p class="name">María González</p><p class="sub">Hija <small>· desde octubre 2025</small></p></div>
-      <span class="role r-car">Cuidadora</span>
+      <div>
+        <p class="name">María González</p>
+        <p class="sub">Hija <small>· desde octubre 2025</small></p>
+        <span class="role r-car">Cuidadora</span>
+      </div>
       <button class="menu" type="button" aria-label="Transferir el cargo principal o revocar">⋯</button>
     </div>
 
-    <div class="inv">
+    <div class="card">
       <p class="t">Invitación en camino</p>
       <p class="who">pablo@correo.cl</p>
-      <p style="font-size:13.5px;color:var(--ink-2);margin-top:2px">Llega por correo y abre en la sesión de él. Puedes revocarla antes de que la use.</p>
-      <button class="btn" type="button" style="margin-top:10px;min-height:48px;border-radius:12px;background:var(--surface);border:2px solid var(--warn);color:var(--warn);font-size:15px;font-weight:700;font-family:inherit" >Revocar la invitación</button>
+      <p class="d">Llega por correo y abre en la sesión de él. Puedes revocarla antes de que la use.</p>
+      <button class="btn btn-warn" type="button" style="margin-top:16px">Revocar la invitación</button>
     </div>
 
     <div class="tip">
-      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="#1A5EA8" stroke-width="2.2"/><path d="M11 6.5v5.5" stroke="#1A5EA8" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="15.2" r="1.4" fill="#1A5EA8"/></svg>
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="var(--info)" stroke-width="2.2"/><path d="M11 6.5v5.5" stroke="var(--info)" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="15.2" r="1.4" fill="var(--info)"/></svg>
       <p>Solo quien está vinculado a Rosa ve su ficha médica. Para cualquier otro perfil, la app responde «no encontrado».</p>
     </div>
 
     <div style="flex:1"></div>
     <button class="btn btn-prim" type="button">Invitar a otro familiar</button>
   </div>
+  <nav class="tabs" aria-label="Navegación principal">
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Rutina</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Bitácora</button>
+    <button type="button" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Familia</button>
+  </nav>
 </div>
 
 <label class="ql" for="a2">variante b · hoja de invitación (rol + correo, minúsculas al enviar)</label>
@@ -100,10 +121,10 @@ h1{font-size:24px}
   <div class="status"><span>19:04</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <header class="top">
-      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <h1>Invitar cuidador</h1>
     </header>
-    <div class="modal" style="inset:0;border-radius:34px;display:flex;align-items:flex-end">
+    <div class="modal">
       <div class="sheet" role="dialog" aria-label="Invitar a otro familiar">
         <button class="x" type="button" aria-label="Cerrar">✕</button>
         <h2>Invitar a otro familiar</h2>
@@ -117,10 +138,16 @@ h1{font-size:24px}
         <select id="rol"><option>Cuidador</option><option>Cuidador principal</option></select>
         <p class="muted">El cargo de principal se asigna o se transfiere desde el menú de cada cuidador.</p>
 
-        <button class="btn btn-prim" type="button" style="margin-top:14px">Enviar la invitación</button>
+        <button class="btn btn-prim" type="button" style="margin-top:16px">Enviar la invitación</button>
       </div>
     </div>
   </div>
+  <nav class="tabs" aria-label="Navegación principal">
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Rutina</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Bitácora</button>
+    <button type="button" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Familia</button>
+  </nav>
 </div>
 </body>
 </html>

@@ -8,32 +8,35 @@
 :root{
   --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
   --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
-  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+  --info:#1A5EA8; --info-bg:#E4EEF8;
 }
 *{box-sizing:border-box;margin:0}
-body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
-.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
-label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
-.phone{width:390px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
-.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
-.screen{padding:10px 24px 22px;display:flex;flex-direction:column}
-p{font-size:16px;line-height:1.5}
-h1{font-size:26px;line-height:1.3;margin:10px 0 8px}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);line-height:1.4;display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.04em;color:var(--ink-2)}
+label.ql{display:block;font-size:13px;font-weight:700;color:var(--ink-2);margin:14px 4px 8px}
+.phone{width:390px;height:844px;box-sizing:content-box;background:var(--bg);border:2px solid var(--line);border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 24px;font-size:15px;color:var(--ink);flex:none}
+.screen{flex:1;display:flex;flex-direction:column;padding:12px 24px 20px;overflow:hidden;position:relative}
+.screen>*{flex-shrink:0}
+p{font-size:17px;line-height:1.4}
+h1{font-size:26px;line-height:1.25;margin:12px 0 8px}
 .icbox{width:64px;border-radius:50%;aspect-ratio:1;display:grid;place-items:center;margin-top:8px}
 .ic-info{background:var(--info-bg);border:2px solid var(--info)}
 .ic-ok{background:var(--ok-bg);border:2px solid var(--ok)}
 .ic-warn{background:var(--warn-bg);border:2px solid var(--warn)}
-.mail{font-size:16px;font-weight:700}
-.btn{min-height:52px;border-radius:14px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%;margin-top:12px}
-.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.mail{font-size:17px;font-weight:700;margin-top:6px}
+.small{font-size:15px;color:var(--ink-2);line-height:1.4;margin-top:6px}
+.btn{min-height:52px;border-radius:18px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%;padding:0 16px;margin-top:16px}
+.btn-prim{background:var(--ok);color:var(--surface)}
 .btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600}
-.btn-sec[disabled]{opacity:.55}
-.spam{font-size:14px;color:var(--ink-2);margin-top:10px}
-.cooldown{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--warn);font-weight:600;margin-top:10px}
-.deep{margin-top:14px;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px}
-.deep .t{font-size:13px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin-bottom:6px}
+.btn-sec[disabled]{border-color:var(--line);color:var(--ink-2)}
+.spam{font-size:15px;color:var(--ink-2);margin-top:12px}
+.cooldown{display:flex;gap:8px;align-items:center;font-size:15px;line-height:1.4;color:var(--warn);font-weight:600;margin-top:12px}
+.deep{margin-top:16px;background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:14px 18px}
+.deep .t{font-size:15px;line-height:1.4;font-weight:700;color:var(--ink-2);margin-bottom:6px}
+.deep .d{font-size:15px;line-height:1.4;color:var(--ink-2)}
 /* Contrato: vencido y usado responden lo mismo, sin distinguir (RF-3.3) */
-:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:14px}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -45,12 +48,12 @@ h1{font-size:26px;line-height:1.3;margin:10px 0 8px}
   <div class="status"><span>19:14</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <div class="icbox ic-info" aria-hidden="true">
-      <svg width="34" height="34" viewBox="0 0 34 34"><rect x="4" y="8" width="26" height="18" rx="4" fill="none" stroke="#1A5EA8" stroke-width="2.6"/><path d="M5 10l12 9 12-9" fill="none" stroke="#1A5EA8" stroke-width="2.6"/></svg>
+      <svg width="34" height="34" viewBox="0 0 34 34"><rect x="4" y="8" width="26" height="18" rx="4" fill="none" stroke="var(--info)" stroke-width="2.6"/><path d="M5 10l12 9 12-9" fill="none" stroke="var(--info)" stroke-width="2.6"/></svg>
     </div>
     <h1>Revisá tu correo</h1>
     <p>Te mandamos un enlace para confirmar tu cuenta:</p>
     <p class="mail">esteban@correo.cl</p>
-    <p style="font-size:14px;color:var(--ink-2);margin-top:6px">Tu cuenta queda esperando la confirmación. Sin ella no podés entrar.</p>
+    <p class="small">Tu cuenta queda esperando la confirmación. Sin ella no podés entrar.</p>
     <button class="btn btn-prim" type="button">Reenviar el enlace</button>
     <p class="spam">Mirá la carpeta de spam si no aparece en unos minutos.</p>
   </div>
@@ -61,13 +64,13 @@ h1{font-size:26px;line-height:1.3;margin:10px 0 8px}
   <div class="status"><span>19:16</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <div class="icbox ic-warn" aria-hidden="true">
-      <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="#A2570B" stroke-width="2.6"/><path d="M17 9v10" stroke="#A2570B" stroke-width="2.8" stroke-linecap="round"/><circle cx="17" cy="24" r="1.8" fill="#A2570B"/></svg>
+      <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="var(--warn)" stroke-width="2.6"/><path d="M17 9v10" stroke="var(--warn)" stroke-width="2.8" stroke-linecap="round"/><circle cx="17" cy="24" r="1.8" fill="var(--warn)"/></svg>
     </div>
     <h1>Ya pediste varios reenvíos</h1>
     <p>Cada correo permite 3 reenvíos por hora. Tocá de nuevo cuando pase la ventana.</p>
     <button class="btn btn-sec" type="button" disabled>Reenviar el enlace</button>
     <p class="cooldown">
-      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="#A2570B" stroke-width="2.4"/><path d="M10 5.5v5h3.5" fill="none" stroke="#A2570B" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--warn)" stroke-width="2.4"/><path d="M10 5.5v5h3.5" fill="none" stroke="var(--warn)" stroke-width="2.4" stroke-linecap="round"/></svg>
       Pasó 1 hora desde el último reenvío: inténtalo de nuevo.
     </p>
   </div>
@@ -78,14 +81,14 @@ h1{font-size:26px;line-height:1.3;margin:10px 0 8px}
   <div class="status"><span>09:02</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <div class="icbox ic-ok" aria-hidden="true">
-      <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="#1B6B43" stroke-width="2.6"/><path d="M10.5 17.5l4.5 4.5 8-9.5" fill="none" stroke="#1B6B43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="var(--ok)" stroke-width="2.6"/><path d="M10.5 17.5l4.5 4.5 8-9.5" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </div>
     <h1>Correo confirmado</h1>
     <p>Tu cuenta quedó lista. Iniciá sesión con tu correo y contraseña.</p>
     <button class="btn btn-prim" type="button">Iniciar sesión</button>
     <div class="deep">
       <p class="t">Estado del enlace si falla</p>
-      <p style="font-size:15px;color:var(--ink-2)">Cuando el enlace venció o ya se usó, la app muestra un solo mensaje sin decir cuál fue: <b>«El enlace de verificación no es válido o ya se usó»</b>, con el botón de reenvío como salida (<abbr style="cursor:help" title="RF-3.3">RF-3.3</abbr>).</p>
+      <p class="d">Cuando el enlace venció o ya se usó, la app muestra un solo mensaje sin decir cuál fue: <b>«El enlace de verificación no es válido o ya se usó»</b>, con el botón de reenvío como salida (<abbr style="cursor:help" title="RF-3.3">RF-3.3</abbr>).</p>
     </div>
   </div>
 </div>

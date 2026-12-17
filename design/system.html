@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sistema de diseño — Plataforma de acompañamiento</title>
+<style>
+  :root {
+    --fondo: #FAF8F3;
+    --lienzo: #E9E5DB;
+    --superficie: #FFFFFF;
+    --tinta: #24313B;
+    --tinta-secundaria: #51616D;
+    --linea: #D9D5CB;
+    --exito: #1B6B43;
+    --exito-fondo: #E3F1E7;
+    --aviso: #A2570B;
+    --aviso-fondo: #FBEEDC;
+    --info: #1A5EA8;
+    --info-fondo: #E4EEF8;
+    --sos: #B3261E;
+    --sos-profundo: #951B14;
+    --sobre-sos: #FFFFFF;
+    --sombra-hoja: 0 10px 30px rgba(40, 35, 20, .14);
+    --duracion: 200ms;
+    --fuente: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--fondo); color: var(--tinta); font-family: var(--fuente); }
+  body { padding: 48px 56px 72px; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 22px; line-height: 1.25; margin: 56px 0 6px; padding-bottom: 10px; border-bottom: 2px solid var(--linea); }
+  h3 { font-size: 17px; margin: 28px 0 10px; }
+  .nota { font-size: 15px; line-height: 1.5; color: var(--tinta-secundaria); margin: 0 0 6px; max-width: 1000px; }
+  .rejilla { display: grid; gap: 16px; }
+  .muestras { grid-template-columns: repeat(5, 1fr); margin-top: 18px; }
+  .muestra { background: var(--superficie); border: 1px solid var(--linea); border-radius: 14px; overflow: hidden; }
+  .muestra .color { height: 76px; border-bottom: 1px solid var(--linea); }
+  .muestra .datos { padding: 10px 12px 12px; }
+  .muestra .nombre { font-size: 14px; font-weight: 700; }
+  .muestra .hex { font-size: 13px; color: var(--tinta-secundaria); font-variant-numeric: tabular-nums; }
+  .muestra .uso { font-size: 12.5px; line-height: 1.4; color: var(--tinta-secundaria); margin-top: 6px; }
+  .fila { display: flex; align-items: baseline; gap: 24px; padding: 10px 0; border-bottom: 1px dashed var(--linea); }
+  .fila .tok { width: 220px; font-size: 13.5px; color: var(--tinta-secundaria); }
+  .fila .val { width: 120px; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--tinta-secundaria); }
+  .fila .demo { flex: 1; }
+  .t30 { font-size: 30px; line-height: 1.5; }
+  .t28 { font-size: 28px; line-height: 1.5; }
+  .t22 { font-size: 22px; line-height: 1.5; }
+  .t21 { font-size: 21px; line-height: 1.5; }
+  .t20 { font-size: 20px; line-height: 1.5; }
+  .t26 { font-size: 26px; line-height: 1.35; }
+  .t17 { font-size: 17px; line-height: 1.35; }
+  .t16 { font-size: 16px; line-height: 1.35; }
+  .barra { background: var(--info-fondo); border: 1px solid var(--info); height: 18px; border-radius: 4px; }
+  .radio-caja { width: 120px; height: 64px; background: var(--lienzo); border: 1px solid var(--linea); }
+  .sombra-caja { width: 220px; height: 96px; background: var(--superficie); border: 1px solid var(--linea); border-radius: 18px; box-shadow: var(--sombra-hoja); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--tinta-secundaria); }
+  .comp { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; margin-top: 16px; }
+  .btn { min-height: 48px; border-radius: 20px; border: 1px solid transparent; font: inherit; font-size: 20px; letter-spacing: .2px; cursor: pointer; padding: 0 22px; transition: background-color var(--duracion) ease, transform var(--duracion) ease; }
+  .btn:focus-visible { outline: 3px solid var(--info); outline-offset: 3px; }
+  .btn-primario { background: var(--exito); color: #FFFFFF; min-height: 64px; font-size: 21px; }
+  .btn-primario:hover { filter: brightness(.92); }
+  .btn-auxiliar { background: var(--superficie); color: var(--tinta); border-color: var(--linea); min-height: 64px; font-size: 21px; }
+  .btn-auxiliar:hover { background: var(--exito-fondo); }
+  .btn-mini { background: var(--superficie); color: var(--tinta); border-color: var(--linea); min-height: 52px; width: 130px; font-size: 20px; border-radius: 14px; }
+  .sos { width: 84px; height: 84px; border-radius: 999px; background: var(--sos); color: var(--sobre-sos); border: 0; box-shadow: inset 0 -6px 0 var(--sos-profundo); font: inherit; font-size: 14px; font-weight: 700; letter-spacing: .4px; cursor: pointer; transition: transform var(--duracion) ease; }
+  .sos:active { transform: scale(.97); }
+  .sos:focus-visible { outline: 3px solid var(--info); outline-offset: 4px; }
+  .tarjeta { width: 340px; background: var(--superficie); border: 1px solid var(--linea); border-radius: 18px; padding: 16px 18px; min-height: 96px; display: flex; align-items: center; gap: 14px; }
+  .tarjeta .punto { width: 48px; height: 48px; border-radius: 14px; background: var(--exito-fondo); border: 1px solid var(--exito); display: flex; align-items: center; justify-content: center; color: var(--exito); font-size: 22px; }
+  .tarjeta .tit { font-size: 21px; line-height: 1.35; }
+  .tarjeta .sub { font-size: 20px; color: var(--tinta-secundaria); line-height: 1.4; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 999px; font-size: 17px; font-weight: 600; }
+  .chip-exito { background: var(--exito-fondo); color: var(--exito); border: 1px solid var(--exito); }
+  .chip-aviso { background: var(--aviso-fondo); color: var(--aviso); border: 1px solid var(--aviso); }
+  .chip-info { background: var(--info-fondo); color: var(--info); border: 1px solid var(--info); }
+  .campo { width: 320px; }
+  .campo label { display: block; font-size: 16px; color: var(--tinta-secundaria); margin-bottom: 6px; }
+  .campo input { width: 100%; min-height: 48px; padding: 0 14px; font: inherit; font-size: 17px; color: var(--tinta); background: var(--superficie); border: 1px solid var(--linea); border-radius: 12px; }
+  .campo input:focus-visible { outline: 3px solid var(--info); outline-offset: 1px; border-color: var(--info); }
+  .muestra-familiar { width: 360px; background: var(--superficie); border: 1px solid var(--linea); border-radius: 18px; padding: 14px 16px; }
+  .muestra-familiar .tit { font-size: 17px; font-weight: 700; }
+  .muestra-familiar .sub { font-size: 16px; color: var(--tinta-secundaria); margin-top: 2px; }
+  .mov { display: flex; gap: 20px; align-items: center; margin-top: 12px; }
+  .caja-mov { width: 120px; height: 64px; border-radius: 14px; background: var(--info); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px; transition: transform var(--duracion) ease; }
+  .caja-mov:hover { transform: translateY(-6px); }
+  @media (prefers-reduced-motion: reduce) {
+    .btn, .sos, .caja-mov { transition: none; }
+    .caja-mov:hover { transform: none; }
+  }
+  .pie { margin-top: 48px; font-size: 14px; color: var(--tinta-secundaria); border-top: 1px solid var(--linea); padding-top: 16px; }
+  .navdemo { width: 390px; background: var(--fondo); border: 1px solid var(--linea); border-radius: 18px; padding: 12px 0 0; overflow: hidden; }
+  .navdemo > .nota { padding: 0 14px 8px; font-size: 13.5px; }
+  nav.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: var(--superficie); border-top: 1px solid var(--linea); padding: 8px 12px 12px; }
+  nav.tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; background: transparent; border: 0; border-radius: 14px; font: inherit; font-size: 16px; color: var(--tinta-secundaria); cursor: pointer; padding: 6px 2px; }
+  nav.tabs button .ico { font-size: 24px; line-height: 1; }
+  nav.tabs button[aria-current="page"] { color: var(--tinta); font-weight: 700; box-shadow: inset 0 4px 0 var(--tinta); border-radius: 14px 14px 0 0; }
+  nav.tabs button:focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
+  nav.tabs.adultos button { min-height: 84px; font-size: 20px; gap: 6px; }
+  nav.tabs.adultos button .ico { font-size: 28px; }
+</style>
+</head>
+<body>
+  <h1>Sistema de diseño — Plataforma de acompañamiento</h1>
+  <p class="nota">Tokens reales de la aplicación, tomados de <code>mobile/src/adulto/tema/</code> y <code>mobile/src/familiar/tema/</code>. Los dos binarios tienen tema propio: coinciden en el color y difieren en tipografía, radios y medidas táctiles.</p>
+
+  <h2>Colores</h2>
+  <p class="nota">Doce colores comunes y tres exclusivos del botón de emergencia del adulto mayor. El rojo es exclusivo del SOS (SN-9).</p>
+  <div class="rejilla muestras">
+    <div class="muestra"><div class="color" style="background:#FAF8F3"></div><div class="datos"><div class="nombre">fondo</div><div class="hex">#FAF8F3</div><div class="uso">Fondo de pantalla</div></div></div>
+    <div class="muestra"><div class="color" style="background:#E9E5DB"></div><div class="datos"><div class="nombre">lienzo</div><div class="hex">#E9E5DB</div><div class="uso">Marco y zona de contenido</div></div></div>
+    <div class="muestra"><div class="color" style="background:#FFFFFF"></div><div class="datos"><div class="nombre">superficie</div><div class="hex">#FFFFFF</div><div class="uso">Tarjetas y campos</div></div></div>
+    <div class="muestra"><div class="color" style="background:#24313B"></div><div class="datos"><div class="nombre">tinta</div><div class="hex">#24313B</div><div class="uso">Texto principal</div></div></div>
+    <div class="muestra"><div class="color" style="background:#51616D"></div><div class="datos"><div class="nombre">tintaSecundaria</div><div class="hex">#51616D</div><div class="uso">Texto secundario</div></div></div>
+    <div class="muestra"><div class="color" style="background:#D9D5CB"></div><div class="datos"><div class="nombre">linea</div><div class="hex">#D9D5CB</div><div class="uso">Bordes y separadores</div></div></div>
+    <div class="muestra"><div class="color" style="background:#1B6B43"></div><div class="datos"><div class="nombre">exito</div><div class="hex">#1B6B43</div><div class="uso">Cumplido, confirmación</div></div></div>
+    <div class="muestra"><div class="color" style="background:#E3F1E7"></div><div class="datos"><div class="nombre">exitoFondo</div><div class="hex">#E3F1E7</div><div class="uso">Fondo de cumplido</div></div></div>
+    <div class="muestra"><div class="color" style="background:#A2570B"></div><div class="datos"><div class="nombre">aviso</div><div class="hex">#A2570B</div><div class="uso">Pendiente y avisos</div></div></div>
+    <div class="muestra"><div class="color" style="background:#FBEEDC"></div><div class="datos"><div class="nombre">avisoFondo</div><div class="hex">#FBEEDC</div><div class="uso">Fondo del aviso</div></div></div>
+    <div class="muestra"><div class="color" style="background:#1A5EA8"></div><div class="datos"><div class="nombre">info</div><div class="hex">#1A5EA8</div><div class="uso">Enlaces, foco</div></div></div>
+    <div class="muestra"><div class="color" style="background:#E4EEF8"></div><div class="datos"><div class="nombre">infoFondo</div><div class="hex">#E4EEF8</div><div class="uso">Fondo de información</div></div></div>
+    <div class="muestra"><div class="color" style="background:#B3261E"></div><div class="datos"><div class="nombre">sos</div><div class="hex">#B3261E</div><div class="uso">Botón de emergencia (solo SOS)</div></div></div>
+    <div class="muestra"><div class="color" style="background:#951B14"></div><div class="datos"><div class="nombre">sosProfundo</div><div class="hex">#951B14</div><div class="uso">Relieve del botón SOS</div></div></div>
+    <div class="muestra"><div class="color" style="background:#FFFFFF"></div><div class="datos"><div class="nombre">sobreSos</div><div class="hex">#FFFFFF</div><div class="uso">Texto e icono sobre SOS</div></div></div>
+  </div>
+
+  <h2>Tipografía</h2>
+  <h3>Adulto mayor — pila del sistema, escalado siempre activo</h3>
+  <div class="fila"><span class="tok">tipografia.titulo</span><span class="val">30 px</span><span class="demo t30">Rutina del día</span></div>
+  <div class="fila"><span class="tok">tipografia.cuerpoGrande</span><span class="val">22 px</span><span class="demo t22">Tomar la pastilla de la mañana</span></div>
+  <div class="fila"><span class="tok">tipografia.cuerpo</span><span class="val">21 px</span><span class="demo t21">Confirmá cuando la hayas tomado</span></div>
+  <div class="fila"><span class="tok">tipografia.etiqueta</span><span class="val">20 px</span><span class="demo t20">Confirmar actividad</span></div>
+  <div class="fila"><span class="tok">tipografia.pisoCuerpo</span><span class="val">20 px</span><span class="demo t20">Mínimo de cuerpo (SN-1)</span></div>
+  <div class="fila"><span class="tok">tipografia.pisoTitulo</span><span class="val">28 px</span><span class="demo t28">Mínimo de título (SN-1)</span></div>
+  <div class="fila"><span class="tok">tipografia.interlineado</span><span class="val">1.5</span><span class="demo t21">Interlineado mínimo: el texto respira y se lee sin esfuerzo.</span></div>
+  <h3>Familiar o cuidador</h3>
+  <div class="fila"><span class="tok">tipografia.titulo</span><span class="val">26 px</span><span class="demo t26">Panel de Lili</span></div>
+  <div class="fila"><span class="tok">tipografia.cuerpo</span><span class="val">17 px</span><span class="demo t17">Actividades de hoy</span></div>
+  <div class="fila"><span class="tok">tipografia.cuerpoSecundario</span><span class="val">16 px</span><span class="demo t16">Sin emergencias activas</span></div>
+  <div class="fila"><span class="tok">tipografia.interlineado</span><span class="val">1.35</span><span class="demo t17">Interlineado del binario familiar.</span></div>
+
+  <h2>Espaciado</h2>
+  <div class="fila"><span class="tok">espaciado.xs</span><span class="val">4 px</span><span class="demo"><div class="barra" style="width:4px"></div></span></div>
+  <div class="fila"><span class="tok">espaciado.sm</span><span class="val">8 px</span><span class="demo"><div class="barra" style="width:8px"></div></span></div>
+  <div class="fila"><span class="tok">espaciado.md</span><span class="val">12 px</span><span class="demo"><div class="barra" style="width:12px"></div></span></div>
+  <div class="fila"><span class="tok">espaciado.lg</span><span class="val">16 px</span><span class="demo"><div class="barra" style="width:16px"></div></span></div>
+  <div class="fila"><span class="tok">espaciado.xl</span><span class="val">20 px</span><span class="demo"><div class="barra" style="width:20px"></div></span></div>
+  <div class="fila"><span class="tok">espaciado.xxl</span><span class="val">28 px</span><span class="demo"><div class="barra" style="width:28px"></div></span></div>
+
+  <h2>Radios</h2>
+  <div class="comp">
+    <div><div class="radio-caja" style="border-radius:14px"></div><p class="nota">chico (adulto) · 14 px</p></div>
+    <div><div class="radio-caja" style="border-radius:18px"></div><p class="nota">medio (adulto) · 18 px</p></div>
+    <div><div class="radio-caja" style="border-radius:20px"></div><p class="nota">grande (adulto) · 20 px</p></div>
+    <div><div class="radio-caja" style="border-radius:999px"></div><p class="nota">redondo (adulto) · 999 px</p></div>
+    <div><div class="radio-caja" style="border-radius:12px"></div><p class="nota">chico (familiar) · 12 px</p></div>
+    <div><div class="radio-caja" style="border-radius:18px"></div><p class="nota">grande (familiar) · 18 px</p></div>
+  </div>
+
+  <h2>Sombras</h2>
+  <p class="nota">El tema no declara tokens de sombra: estas dos son las que usan los artboards aprobados.</p>
+  <div class="comp">
+    <div class="sombra-caja">hoja · 0 10px 30px rgba(40,35,20,.14)</div>
+    <div><button class="sos" type="button" aria-label="Botón de emergencia de ejemplo">SOS</button><p class="nota">relieve: inset 0 -6px 0 #951B14</p></div>
+  </div>
+
+  <h2>Movimiento</h2>
+  <p class="nota">Techo de 200 ms (SN-8) y nada se anima si el sistema pide menos movimiento. No hay curvas ni escalonado declarados.</p>
+  <div class="mov">
+    <div class="caja-mov">200 ms</div>
+    <p class="nota">Pasá el cursor por la caja: se eleva en 200 ms. Con «reducir movimiento» activo, no se mueve.</p>
+  </div>
+
+  <h2>Navegación inferior</h2>
+  <p class="nota">Barra fija al pie, cuatro destinos de igual ancho, ícono arriba y etiqueta abajo. Se apoya encima del borde inferior y, en el adulto mayor, debajo de la barra fija del SOS. Nunca ícono solo.</p>
+  <div class="comp">
+    <div class="navdemo">
+      <p class="nota">App del adulto mayor · etiqueta 20 px, alto 84 px</p>
+      <nav class="tabs adultos" aria-label="Navegación inferior del adulto mayor (ejemplo)">
+        <button type="button" aria-current="page"><span class="ico" aria-hidden="true">☰</span><span>Rutina</span></button>
+        <button type="button"><span class="ico" aria-hidden="true">✚</span><span>Auxilio</span></button>
+        <button type="button"><span class="ico" aria-hidden="true">▤</span><span>Bitácora</span></button>
+        <button type="button"><span class="ico" aria-hidden="true">◉</span><span>Ubicación</span></button>
+      </nav>
+    </div>
+    <div class="navdemo">
+      <p class="nota">App del familiar · etiqueta 16 px, alto 64 px</p>
+      <nav class="tabs" aria-label="Navegación inferior del familiar (ejemplo)">
+        <button type="button" aria-current="page"><span class="ico" aria-hidden="true">⌂</span><span>Inicio</span></button>
+        <button type="button"><span class="ico" aria-hidden="true">☰</span><span>Rutina</span></button>
+        <button type="button"><span class="ico" aria-hidden="true">▤</span><span>Bitácora</span></button>
+        <button type="button"><span class="ico" aria-hidden="true">☺</span><span>Familia</span></button>
+      </nav>
+    </div>
+  </div>
+
+  <h2>Componentes</h2>
+  <h3>Botones del adulto mayor</h3>
+  <div class="comp">
+    <button class="btn btn-primario" type="button">Confirmar actividad</button>
+    <button class="btn btn-auxiliar" type="button">Ver la bitácora</button>
+    <button class="btn btn-mini" type="button">Deshacer</button>
+    <button class="sos" type="button" aria-label="Emergencia">SOS</button>
+  </div>
+  <h3>Tarjeta de actividad y estados</h3>
+  <div class="comp">
+    <div class="tarjeta"><div class="punto" aria-hidden="true">✓</div><div><div class="tit">Tomar la pastilla de la mañana</div><div class="sub">Cumplida · 08:00</div></div></div>
+    <div class="tarjeta"><div class="punto" style="background:var(--aviso-fondo);border-color:var(--aviso);color:var(--aviso)" aria-hidden="true">!</div><div><div class="tit">Caminar 20 minutos</div><div class="sub">Pendiente · 10:30</div></div></div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <span class="chip chip-exito">✓ Cumplida</span>
+      <span class="chip chip-aviso">! Pendiente</span>
+      <span class="chip chip-info">i Enviando sin conexión</span>
+    </div>
+  </div>
+  <h3>Campo y tarjeta del familiar</h3>
+  <div class="comp">
+    <div class="campo"><label for="correo">Correo electrónico</label><input id="correo" type="email" value="esteban@ejemplo.co"></div>
+    <div class="muestra-familiar"><div class="tit">Tomar la pastilla de la mañana</div><div class="sub">Aprobada · 08:00 · diaria</div></div>
+  </div>
+
+  <p class="pie">Sistema sincronizado desde <code>mobile/src/adulto/tema/*.ts</code> y <code>mobile/src/familiar/tema/*.ts</code>. Contraste medido con la fórmula de luminancia relativa de WCAG 2.2: el par más ajustado es aviso sobre avisoFondo, 4,70:1.</p>
+</body>
+</html>

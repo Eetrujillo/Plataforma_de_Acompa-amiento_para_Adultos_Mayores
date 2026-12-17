@@ -8,40 +8,48 @@
 :root{
   --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
   --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
-  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+  --info:#1A5EA8; --info-bg:#E4EEF8;
 }
 *{box-sizing:border-box;margin:0}
-body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
-.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
-label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
-.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
-.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
-.screen{flex:1;display:flex;flex-direction:column;padding:2px 20px 16px;overflow:hidden}
-header.top{display:flex;align-items:center;gap:10px;padding:8px 2px 6px}
-.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
-h1{font-size:24px}
-.person{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center;margin:2px 0 14px}
-.av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:21px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
-.person .name{font-size:18px;font-weight:800}
-.person .sub{font-size:13.5px;color:var(--ink-2);margin-top:2px}
-.warn409{display:flex;gap:10px;align-items:flex-start;background:var(--warn-bg);border:2px solid var(--warn);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);line-height:1.4;display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.04em;color:var(--ink-2)}
+label.ql{display:block;font-size:13px;font-weight:700;color:var(--ink-2);margin:14px 4px 8px}
+.phone{width:390px;height:844px;box-sizing:content-box;background:var(--bg);border:2px solid var(--line);border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 24px;font-size:15px;color:var(--ink);flex:none}
+.screen{flex:1;display:flex;flex-direction:column;padding:12px 24px 16px;overflow:hidden;position:relative}
+.screen>*{flex-shrink:0}
+header.top{display:flex;align-items:center;gap:12px;padding:0 0 16px}
+.back{width:48px;height:48px;flex:none;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:26px;line-height:1.25}
+.person{display:grid;grid-template-columns:52px 1fr;column-gap:8px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:18px;min-height:72px;margin-bottom:16px}
+.av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:21px;font-weight:800;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.person .name{font-size:17px;font-weight:700;line-height:1.3}
+.person .sub{font-size:14px;color:var(--ink-2);line-height:1.4;margin-top:2px}
+.warn409{display:flex;gap:12px;align-items:flex-start;background:var(--warn-bg);border:2px solid var(--warn);border-radius:12px;padding:14px 18px;margin-bottom:16px}
 .warn409 b{color:var(--warn)}
-.warn409 p{font-size:14px;line-height:1.5;flex:1}
-.steps{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
-.steps p.t{font-size:13px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin-bottom:8px}
-.steps ol{margin-left:20px}
-.steps li{font-size:14.5px;line-height:1.6;color:var(--ink-2)}
+.warn409 p{font-size:15px;line-height:1.4;flex:1}
+.warn409 svg{flex:none;margin-top:2px}
+.steps{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:16px}
+.steps .t{font-size:15px;font-weight:700;color:var(--ink-2);line-height:1.4;margin-bottom:12px}
+.steps ol{margin:0 0 0 20px}
+.steps li{font-size:15px;line-height:1.4;color:var(--ink-2)}
+.steps li+li{margin-top:8px}
 .steps li b{color:var(--ink)}
-.modal{position:absolute;inset:0;background:rgba(20,26,30,.45);display:flex;align-items:flex-end;padding:12px;border-radius:34px}
-.sheet{background:var(--bg);border-radius:22px;padding:18px;width:100%;position:relative}
-.sheet .x{position:absolute;top:12px;right:12px;width:42px;height:42px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit}
-.sheet h2{font-size:21px;line-height:1.3;padding-right:44px}
-.sheet .sub{font-size:15px;color:var(--ink-2);line-height:1.55;margin-top:10px}
+.btn{min-height:52px;border-radius:18px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%;padding:0 16px;text-align:center}
+.btn-prim{background:var(--warn);color:var(--surface)}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600;margin-top:12px}
+.modal{position:absolute;inset:0;background:rgba(20,26,30,.45);display:flex;align-items:flex-end;padding:12px}
+.sheet{background:var(--bg);border-radius:18px;border:2px solid var(--line);padding:18px 20px 20px;width:100%;position:relative}
+.sheet .x{position:absolute;top:16px;right:16px;width:48px;height:48px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:16px;font-family:inherit;color:var(--ink)}
+.sheet h2{font-size:21px;line-height:1.3;padding-right:56px}
+.sheet .sub{font-size:15px;color:var(--ink-2);line-height:1.4;margin-top:12px}
 .sheet .sub b{color:var(--ink)}
-.btns{display:flex;gap:10px;margin-top:18px}
-.btn{min-height:54px;border-radius:14px;font-size:16px;font-weight:700;border:none;font-family:inherit}
-.btn-prim{background:var(--warn);color:#fff;flex:1}
-.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);flex:1;font-weight:600}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.btns .btn{font-size:16px;padding:0 10px}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--surface);border-top:1px solid var(--line);padding:8px 12px 20px;flex:none}
+nav.tabs button{min-height:64px;border:none;background:transparent;border-radius:14px;font-family:inherit;font-size:16px;font-weight:600;color:var(--ink-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;line-height:1.2}
+nav.tabs button svg{display:block}
+nav.tabs button[aria-current="page"]{color:var(--ink);font-weight:700}
 :where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -54,7 +62,7 @@ h1{font-size:24px}
   <div class="status"><span>19:16</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <header class="top">
-      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <h1>Teléfono de Rosa</h1>
     </header>
 
@@ -64,7 +72,7 @@ h1{font-size:24px}
     </div>
 
     <div class="warn409">
-      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 3 24 23 H2 Z" fill="none" stroke="#A2570B" stroke-width="2.6" stroke-linejoin="round"/><rect x="11.9" y="10" width="2.2" height="7" rx="1.1" fill="#A2570B"/><circle cx="13" cy="19.8" r="1.5" fill="#A2570B"/></svg>
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 3 24 23 H2 Z" fill="none" stroke="var(--warn)" stroke-width="2.6" stroke-linejoin="round"/><rect x="11.9" y="10" width="2.2" height="7" rx="1.1" fill="var(--warn)"/><circle cx="13" cy="19.8" r="1.5" fill="var(--warn)"/></svg>
       <p>No puedes desvincular el teléfono si <b>no eres el cuidador principal</b>. El 409 <b>CURRENT_OWNER</b> del contrato se muestra con la ruta para transferir el cargo primero (RF-9.3).</p>
     </div>
 
@@ -78,9 +86,15 @@ h1{font-size:24px}
     </div>
 
     <div style="flex:1"></div>
-    <button class="btn btn-prim" type="button" style="width:100%;background:var(--warn)">Desvincular teléfono</button>
-    <button class="btn btn-sec" type="button" style="width:100%;margin-top:10px">Transferir el cargo principal</button>
+    <button class="btn btn-prim" type="button">Desvincular teléfono</button>
+    <button class="btn btn-sec" type="button">Transferir el cargo principal</button>
   </div>
+  <nav class="tabs" aria-label="Navegación principal">
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Rutina</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Bitácora</button>
+    <button type="button" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Familia</button>
+  </nav>
 </div>
 
 <label class="ql" for="c2">variante b · confirmación antes del DELETE (RF-9.1)</label>
@@ -88,7 +102,7 @@ h1{font-size:24px}
   <div class="status"><span>19:18</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <header class="top">
-      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <h1>Teléfono de Rosa</h1>
     </header>
     <div class="modal">
@@ -104,6 +118,12 @@ h1{font-size:24px}
       </div>
     </div>
   </div>
+  <nav class="tabs" aria-label="Navegación principal">
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Rutina</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Bitácora</button>
+    <button type="button" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Familia</button>
+  </nav>
 </div>
 </body>
 </html>

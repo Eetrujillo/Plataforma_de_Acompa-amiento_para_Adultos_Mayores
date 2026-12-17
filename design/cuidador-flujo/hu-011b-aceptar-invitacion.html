@@ -8,33 +8,38 @@
 :root{
   --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
   --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
-  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+  --info:#1A5EA8; --info-bg:#E4EEF8;
 }
 *{box-sizing:border-box;margin:0}
-body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px 48px}
-.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
-label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:12px 4px 8px}
-.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
-.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
-.screen{flex:1;display:flex;flex-direction:column;padding:6px 24px 18px}
-h1{font-size:26px;line-height:1.3;margin:2px 0 6px}
-.sub{font-size:15px;color:var(--ink-2);line-height:1.5;margin-bottom:14px}
-.card{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center;margin-bottom:14px}
-.av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
-.card .name{font-size:18px;font-weight:800}
-.card .sub{font-size:13.5px;color:var(--ink-2);margin-top:2px}
-.points{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px 14px 6px;margin-bottom:14px}
-.points li{font-size:14.5px;line-height:1.6;color:var(--ink-2);list-style:disc;margin-left:2px}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);line-height:1.4;display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.04em;color:var(--ink-2)}
+label.ql{display:block;font-size:13px;font-weight:700;color:var(--ink-2);margin:14px 4px 8px}
+.phone{width:390px;height:844px;box-sizing:content-box;background:var(--bg);border:2px solid var(--line);border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 24px;font-size:15px;color:var(--ink);flex:none}
+.screen{flex:1;display:flex;flex-direction:column;padding:12px 24px 20px;overflow:hidden;position:relative}
+.screen>*{flex-shrink:0}
+h1{font-size:26px;line-height:1.25;margin:0 0 6px}
+.sub{font-size:16px;color:var(--ink-2);line-height:1.4;margin-bottom:16px}
+.card{display:grid;grid-template-columns:52px 1fr;column-gap:8px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:18px;min-height:72px;margin-bottom:16px}
+.av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:21px;font-weight:800;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.card .name{font-size:17px;font-weight:700;line-height:1.3}
+.card .sub{font-size:14px;color:var(--ink-2);margin:2px 0 0;line-height:1.4}
+.gate{display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--ink);line-height:1.4;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:14px 18px;margin-bottom:16px}
+.points{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:18px 20px 18px 38px;margin-bottom:16px}
+.points li{font-size:15px;line-height:1.4;color:var(--ink-2);list-style:disc}
+.points li+li{margin-top:8px}
 .points li b{color:var(--ink)}
-.okbar{display:flex;gap:10px;align-items:center;background:var(--ok-bg);border:2px solid var(--ok);border-radius:14px;padding:12px 14px;margin-top:6px}
-.okbar p{font-size:15px;font-weight:700;color:var(--ok)}
-.errbar{display:flex;gap:10px;align-items:flex-start;background:var(--warn-bg);border:2px solid var(--warn);border-radius:14px;padding:12px 14px;margin-top:6px}
-.errbar p{font-size:14px;line-height:1.5;flex:1}
-.btn{min-height:56px;border-radius:16px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
-.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
-.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600;margin-top:10px}
-.gate{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--ink-2);line-height:1.45;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-bottom:14px}
-:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:14px}
+.okbar{display:flex;gap:12px;align-items:center;background:var(--ok-bg);border:2px solid var(--ok);border-radius:12px;padding:14px 18px}
+.okbar p{font-size:16px;font-weight:700;line-height:1.4;color:var(--ok)}
+.okbar svg{flex:none}
+.errbar{display:flex;gap:12px;align-items:flex-start;background:var(--warn-bg);border:2px solid var(--warn);border-radius:12px;padding:14px 18px;margin-top:16px}
+.errbar p{font-size:15px;line-height:1.4;flex:1}
+.errbar svg{flex:none;margin-top:2px}
+.plain{font-size:15px;color:var(--ink-2);line-height:1.4;margin-top:16px}
+.btn{min-height:52px;border-radius:18px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%;padding:0 16px;text-align:center}
+.btn-prim{background:var(--ok);color:var(--surface)}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600;margin-top:12px}
+:where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -74,16 +79,16 @@ h1{font-size:26px;line-height:1.3;margin:2px 0 6px}
   <div class="status"><span>09:34</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <div class="okbar">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="#1B6B43" stroke-width="2.6"/><path d="M9 15.5l4 4 8-9" fill="none" stroke="#1B6B43" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="var(--ok)" stroke-width="2.6"/><path d="M9 15.5l4 4 8-9" fill="none" stroke="var(--ok)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <p>Ya cuidas de Rosa ✅</p>
     </div>
-    <p style="font-size:15px;color:var(--ink-2);line-height:1.5;margin:10px 2px 0">Rosa aparece en tu inicio con el estado <b>Vinculada</b>. Su perfil y su ficha quedan visibles para ti y para los demás cuidadores que la tienen.</p>
+    <p class="plain">Rosa aparece en tu inicio con el estado <b>Vinculada</b>. Su perfil y su ficha quedan visibles para ti y para los demás cuidadores que la tienen.</p>
 
-    <div class="errbar" style="margin-top:16px">
-      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="#A2570B" stroke-width="2.6"/><path d="M13 8v6" stroke="#A2570B" stroke-width="2.8" stroke-linecap="round"/><circle cx="13" cy="17.6" r="1.4" fill="#A2570B"/></svg>
+    <div class="errbar">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--warn)" stroke-width="2.6"/><path d="M13 8v6" stroke="var(--warn)" stroke-width="2.8" stroke-linecap="round"/><circle cx="13" cy="17.6" r="1.4" fill="var(--warn)"/></svg>
       <p>Si el enlace ya se usó, venció, fue revocado o no es para tu sesión, la app muestra <b>un solo mensaje</b> del contrato (409 INVITATION_NOT_USABLE) — sin decir cuál de los cinco fue (RF-8.3): «La invitación no está disponible».</p>
     </div>
-    <p style="font-size:14px;color:var(--ink-2);margin-top:10px;line-height:1.5">En ese caso, pide a Esteban que te revise y comparta una invitación nueva por correo.</p>
+    <p class="plain" style="margin-top:12px">En ese caso, pide a Esteban que te revise y comparta una invitación nueva por correo.</p>
   </div>
 </div>
 </body>

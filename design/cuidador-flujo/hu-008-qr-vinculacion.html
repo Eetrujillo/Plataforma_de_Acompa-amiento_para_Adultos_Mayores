@@ -8,38 +8,50 @@
 :root{
   --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
   --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
-  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+  --info:#1A5EA8; --info-bg:#E4EEF8;
 }
 *{box-sizing:border-box;margin:0}
-body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
-.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
-label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
-.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
-.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
-.screen{flex:1;display:flex;flex-direction:column;padding:2px 22px 18px}
-header.top{display:flex;align-items:center;gap:10px;padding:8px 0 6px}
-.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
-h1{font-size:24px}
-.qrbox{background:var(--surface);border:2px solid var(--ink);border-radius:22px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:8px}
-.qr{width:210px;height:210px;display:grid;grid-template-columns:repeat(13,1fr);gap:2.5px}
-.qr i{background:var(--ink);border-radius:2px}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);line-height:1.4;display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.04em;color:var(--ink-2)}
+label.ql{display:block;font-size:13px;font-weight:700;color:var(--ink-2);margin:14px 4px 8px}
+.phone{width:390px;height:844px;box-sizing:content-box;background:var(--bg);border:2px solid var(--line);border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 24px;font-size:15px;color:var(--ink);flex:none}
+.screen{flex:1;display:flex;flex-direction:column;padding:12px 24px 16px;overflow:hidden;position:relative}
+.screen>*{flex-shrink:0}
+header.top{display:flex;align-items:center;gap:12px;padding:0 0 12px}
+.back{width:48px;height:48px;flex:none;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:26px;line-height:1.25}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:16px}
+.qrbox{background:var(--surface);border:2px solid var(--ink);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.qr{width:190px;height:190px;display:grid;grid-template-columns:repeat(13,1fr);gap:2.5px}
+.qr i{background:var(--ink);border-radius:2px;font-style:normal}
 .qr i.o{background:transparent}
-.expires{display:flex;gap:10px;align-items:center;font-size:15px;font-weight:700;color:var(--warn)}
+.qrbox .d{font-size:15px;color:var(--ink-2);text-align:center;line-height:1.4}
+.expires{display:flex;gap:12px;align-items:center;font-size:15px;line-height:1.4;font-weight:700;color:var(--warn)}
 .expires .ic{flex:none}
-.steps{display:flex;gap:8px;align-items:flex-start;margin:14px 4px 0}
-.steps li{font-size:14.5px;line-height:1.5;color:var(--ink-2);list-style:none;padding-left:20px;position:relative}
-.steps li::before{content:"1";position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:var(--info-bg);color:var(--info);font-size:12px;font-weight:800;display:grid;place-items:center}
+.steps{display:flex;flex-direction:column;gap:8px;margin:16px 0 0;padding:0}
+.steps li{font-size:15px;line-height:1.4;color:var(--ink-2);list-style:none;padding-left:28px;position:relative}
+.steps li::before{content:"1";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:var(--info-bg);color:var(--info);font-size:13px;font-weight:700;display:grid;place-items:center}
 .steps li:nth-child(2)::before{content:"2"}
 .steps li:nth-child(3)::before{content:"3"}
 .steps li b{color:var(--ink)}
-.privacy{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:12px}
-.privacy p{font-size:13.5px;line-height:1.45;flex:1}
-.actions{margin-top:auto;display:flex;flex-direction:column;gap:10px}
-.btn{min-height:56px;border-radius:16px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%}
-.btn-prim{background:var(--ink);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.privacy{display:flex;gap:12px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:14px 18px;margin-top:16px}
+.privacy p{font-size:15px;line-height:1.4;flex:1}
+.privacy svg{flex:none;margin-top:2px}
+.actions{margin-top:auto;display:grid;grid-template-columns:1fr;gap:12px;padding-top:16px}
+.btn{min-height:52px;border-radius:18px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;font-family:inherit;width:100%;padding:0 16px;text-align:center}
+.btn-prim{background:var(--ok);color:var(--surface)}
 .btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600}
-.linked{background:var(--ok-bg);border:2px solid var(--ok);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center}
-.linked p{font-size:15px;font-weight:700;color:var(--ok)}
+.linked{display:flex;gap:12px;align-items:center;background:var(--ok-bg);border:2px solid var(--ok);border-radius:12px;padding:14px 18px}
+.linked p{font-size:16px;line-height:1.4;font-weight:700;color:var(--ok)}
+.linked svg{flex:none}
+.plain{font-size:15px;color:var(--ink-2);line-height:1.4;margin-top:16px}
+.t{font-size:17px;font-weight:700;line-height:1.4}
+.d{font-size:15px;color:var(--ink-2);line-height:1.4;margin-top:8px}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--surface);border-top:1px solid var(--line);padding:8px 12px 20px;flex:none}
+nav.tabs button{min-height:64px;border:none;background:transparent;border-radius:14px;font-family:inherit;font-size:16px;font-weight:600;color:var(--ink-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;line-height:1.2}
+nav.tabs button svg{display:block}
+nav.tabs button[aria-current="page"]{color:var(--ink);font-weight:700}
 :where(button):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -52,7 +64,7 @@ h1{font-size:24px}
   <div class="status"><span>19:06</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <header class="top">
-      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <h1>Código QR de Rosa</h1>
     </header>
 
@@ -67,14 +79,14 @@ h1{font-size:24px}
         <i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i>
         <i></i><i></i><i class="o"></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i>
         <i></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i>
-        <i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i>
+        <i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i>
         <i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
         <i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i></i>
         <i></i><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i>
       </div>
-      <p style="font-size:14px;color:var(--ink-2);text-align:center;line-height:1.4">Se muestra como imagen tal como la devuelve el backend.<br>El token nunca aparece como texto.</p>
+      <p class="d">Se muestra como imagen tal como la devuelve el backend.<br>El token nunca aparece como texto.</p>
       <p class="expires">
-        <svg class="ic" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="#A2570B" stroke-width="2.4"/><path d="M11 5.5v5.5l3.5 2.5" fill="none" stroke="#A2570B" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <svg class="ic" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="var(--warn)" stroke-width="2.4"/><path d="M11 5.5v5.5l3.5 2.5" fill="none" stroke="var(--warn)" stroke-width="2.4" stroke-linecap="round"/></svg>
         Vence mañana 19 de diciembre, 6:53 p.m. (hora del perfil)
       </p>
     </div>
@@ -86,7 +98,7 @@ h1{font-size:24px}
     </ul>
 
     <div class="privacy">
-      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="8" width="14" height="10" rx="3" fill="none" stroke="#1A5EA8" stroke-width="2.2"/><path d="M7.5 8V6.5a3.5 3.5 0 0 1 7 0V8" fill="none" stroke="#1A5EA8" stroke-width="2.2"/></svg>
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="8" width="14" height="10" rx="3" fill="none" stroke="var(--info)" stroke-width="2.2"/><path d="M7.5 8V6.5a3.5 3.5 0 0 1 7 0V8" fill="none" stroke="var(--info)" stroke-width="2.2"/></svg>
       <p>Cada QR sirve una sola vez y dura 24 horas. Generar uno nuevo invalida el anterior.</p>
     </div>
 
@@ -95,6 +107,12 @@ h1{font-size:24px}
       <button class="btn btn-sec" type="button" aria-label="Compartir la pantalla del QR">Guardar imagen · Compartir con Rosa</button>
     </div>
   </div>
+  <nav class="tabs" aria-label="Navegación principal">
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Rutina</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Bitácora</button>
+    <button type="button" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Familia</button>
+  </nav>
 </div>
 
 <label class="ql" for="a2">variante b · perfil ya vinculado (409: no se emite nuevo QR, RF-7.4)</label>
@@ -102,23 +120,29 @@ h1{font-size:24px}
   <div class="status"><span>19:06</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <header class="top">
-      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <h1>Código QR de Rosa</h1>
     </header>
 
-    <div class="linked" style="margin-top:10px">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="#1B6B43" stroke-width="2.8"/><path d="M10 17.5l4.5 4.5 9-10.5" fill="none" stroke="#1B6B43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="linked">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="var(--ok)" stroke-width="2.8"/><path d="M10 17.5l4.5 4.5 9-10.5" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <p>El teléfono de Rosa ya está vinculado</p>
     </div>
 
-    <div style="background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;margin-top:14px">
-      <p style="font-size:15px;font-weight:700">¿Se la van a dar a otra persona?</p>
-      <p style="font-size:14px;color:var(--ink-2);margin-top:6px;line-height:1.5">Primero desvincula el teléfono actual de Rosa. El perfil queda pendiente y ahí sí puedes generar un QR nuevo para el nuevo teléfono.</p>
-      <button class="btn btn-sec" type="button" style="margin-top:10px">Ir a desvincular el teléfono</button>
+    <div class="card" style="margin-top:16px">
+      <p class="t">¿Se la van a dar a otra persona?</p>
+      <p class="d">Primero desvincula el teléfono actual de Rosa. El perfil queda pendiente y ahí sí puedes generar un QR nuevo para el nuevo teléfono.</p>
+      <button class="btn btn-sec" type="button" style="margin-top:16px">Ir a desvincular el teléfono</button>
     </div>
 
-    <p style="font-size:14px;color:var(--ink-2);margin-top:14px;line-height:1.5">Si el teléfono de Rosa cambia, un código sirve una sola vez: se desvincula el teléfono actual en el panel, el perfil queda pendiente y ahí sí se genera un QR nuevo para que Rosa lo escanee.</p>
+    <p class="plain">Si el teléfono de Rosa cambia, un código sirve una sola vez: se desvincula el teléfono actual en el panel, el perfil queda pendiente y ahí sí se genera un QR nuevo para que Rosa lo escanee.</p>
   </div>
+  <nav class="tabs" aria-label="Navegación principal">
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Rutina</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Bitácora</button>
+    <button type="button" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Familia</button>
+  </nav>
 </div>
 </body>
 </html>

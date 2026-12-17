@@ -8,43 +8,48 @@
 :root{
   --bg:#FAF8F3; --canvas:#E9E5DB; --surface:#FFFFFF; --ink:#24313B; --ink-2:#51616D;
   --line:#D9D5CB; --ok:#1B6B43; --ok-bg:#E3F1E7; --warn:#A2570B; --warn-bg:#FBEEDC;
-  --info:#1A5EA8; --info-bg:#E4EEF8; --sos:#B3261E;
+  --info:#1A5EA8; --info-bg:#E4EEF8;
 }
 *{box-sizing:border-box;margin:0}
-body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
-.meta{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B6F72}
-label.ql{display:block;font-size:13px;font-weight:700;color:#4C556B;letter-spacing:.05em;text-transform:uppercase;margin:14px 4px 8px}
-.phone{width:390px;height:844px;background:var(--bg);border:2px solid #CFC9BC;border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
-.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 22px;font-size:15px;color:var(--ink)}
-.screen{flex:1;display:flex;flex-direction:column;padding:2px 22px 16px;overflow:hidden}
-header.top{display:flex;align-items:center;gap:10px;padding:8px 0 6px}
-.back{width:44px;height:44px;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
-h1{font-size:24px}
-.avrow{display:flex;gap:14px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
-.av{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;flex:none;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
-.avrow .name{font-size:19px;font-weight:800}
-.avrow .sub{font-size:14px;color:var(--ink-2);margin-top:2px}
-h2.sec{font-size:15px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;margin:4px 4px 10px;display:flex;justify-content:space-between;align-items:center}
-.edit{font-size:14px;font-weight:700;color:var(--info);border:none;background:none;font-family:inherit;min-height:44px}
-.field{background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px}
-.field .k{font-size:12.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em;font-weight:700}
-.field .v{font-size:17px;font-weight:600;margin-top:2px}
-.field .v small{font-weight:400;color:var(--ink-2)}
-.col{padding:2px 4px;flex:1;overflow:hidden}
-select,input,textarea{width:100%;min-height:50px;border-radius:12px;background:var(--surface);border:2px solid var(--line);padding:10px 12px;font-size:16px;font-family:inherit;color:var(--ink)}
+body{background:var(--canvas);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;color:var(--ink);line-height:1.4;display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 48px}
+.meta{font-size:12px;letter-spacing:.04em;color:var(--ink-2)}
+label.ql{display:block;font-size:13px;font-weight:700;color:var(--ink-2);margin:14px 4px 8px}
+.phone{width:390px;height:844px;box-sizing:content-box;background:var(--bg);border:2px solid var(--line);border-radius:34px;box-shadow:0 10px 30px rgba(40,35,20,.14);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 24px;font-size:15px;color:var(--ink);flex:none}
+.screen{flex:1;display:flex;flex-direction:column;padding:12px 24px 16px;overflow:hidden;position:relative}
+.screen>*{flex-shrink:0}
+header.top{display:flex;align-items:center;gap:12px;padding:0 0 16px}
+.back{width:48px;height:48px;flex:none;border:none;background:var(--surface);border:2px solid var(--line);border-radius:12px;display:grid;place-items:center}
+h1{font-size:26px;line-height:1.25}
+.avrow{display:grid;grid-template-columns:52px 1fr;column-gap:8px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+.av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:21px;font-weight:800;background:var(--info-bg);color:var(--info);border:2px solid var(--info)}
+.avrow .name{font-size:17px;font-weight:700;line-height:1.3}
+.avrow .sub{font-size:14px;color:var(--ink-2);margin-top:2px;line-height:1.4}
+h2.sec{font-size:15px;font-weight:700;color:var(--ink-2);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.edit{font-size:14px;font-weight:700;color:var(--info);background:var(--surface);border:2px solid var(--line);border-radius:12px;font-family:inherit;min-height:48px;padding:0 16px}
+.avrow .edit{grid-column:1/-1;width:100%;margin-top:12px}
+.field{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px 20px;min-height:72px;margin-bottom:12px}
+.field .k{font-size:14px;font-weight:700;color:var(--ink-2);line-height:1.4}
+.field .v{font-size:17px;font-weight:600;line-height:1.4;margin-top:2px}
+.field .v small{font-weight:400;color:var(--ink-2);font-size:15px}
+select,input,textarea{width:100%;min-height:48px;border-radius:12px;background:var(--surface);border:2px solid var(--line);padding:12px 16px;font-size:17px;font-family:inherit;color:var(--ink)}
 select:focus,input:focus,textarea:focus{outline:none;border-color:var(--info)}
-label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:10px 2px 5px}
-.counter{font-size:12.5px;color:var(--ink-2);margin:4px 2px 0}
+label{display:block;font-size:14px;font-weight:700;color:var(--ink-2);margin:12px 0 6px}
+.counter{font-size:14px;color:var(--ink-2);line-height:1.4;margin:6px 0 0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.chip{display:inline-flex;gap:8px;align-items:center;background:var(--info-bg);border:1.5px solid var(--info);color:var(--text,#1A5EA8);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600}
-.chip button{border:none;background:none;font-size:16px;color:inherit;font-family:inherit;min-width:32px;min-height:32px;display:grid;place-items:center}
-.save{display:flex;gap:10px;padding-top:12px}
-.btn{min-height:54px;border-radius:14px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit}
-.btn-prim{background:var(--ink);color:#fff;flex:1;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
-.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600;padding:0 18px}
-.nopin{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:10px 12px;margin-top:12px}
-.nopin p{font-size:13.5px;line-height:1.45;flex:1}
+.chip{display:inline-flex;gap:8px;align-items:center;background:var(--info-bg);border:2px solid var(--info);color:var(--info);border-radius:999px;padding:8px 12px;font-size:15px;font-weight:600}
+.chip button{border:none;background:transparent;font-size:16px;color:var(--info);font-family:inherit;min-width:32px;min-height:32px;display:grid;place-items:center}
+.save{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:16px}
+.btn{min-height:52px;border-radius:18px;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;width:100%;padding:0 16px}
+.btn-prim{background:var(--ok);color:var(--surface)}
+.btn-sec{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-weight:600}
+.nopin{display:flex;gap:12px;align-items:flex-start;background:var(--info-bg);border:2px solid var(--info);border-radius:12px;padding:14px 18px;margin-top:16px}
+.nopin p{font-size:15px;line-height:1.4;flex:1}
 .nopin svg{flex:none;margin-top:2px}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--surface);border-top:1px solid var(--line);padding:8px 12px 20px;flex:none}
+nav.tabs button{min-height:64px;border:none;background:transparent;border-radius:14px;font-family:inherit;font-size:16px;font-weight:600;color:var(--ink-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;line-height:1.2}
+nav.tabs button svg{display:block}
+nav.tabs button[aria-current="page"]{color:var(--ink);font-weight:700}
 :where(button,input,select,textarea):focus-visible{outline:3px solid var(--info);outline-offset:2px;border-radius:12px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -57,7 +62,7 @@ label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:1
   <div class="status"><span>19:08</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <header class="top">
-      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="#24313B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="back" type="button" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <h1>Perfil de Rosa</h1>
     </header>
 
@@ -67,7 +72,7 @@ label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:1
         <p class="name">Rosa Jiménez</p>
         <p class="sub">75 años · Cumple 18 de marzo · Zona horaria America/Bogota</p>
       </div>
-      <button class="edit" type="button" style="margin-left:auto">Editar</button>
+      <button class="edit" type="button">Editar</button>
     </div>
 
     <h2 class="sec">Ficha médica <button class="edit" type="button">Editar ficha</button></h2>
@@ -79,10 +84,16 @@ label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:1
     <div class="field"><p class="k">Contacto de emergencia</p><p class="v">María González <small>· 300 111 2233</small></p></div>
 
     <div class="nopin">
-      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="#1A5EA8" stroke-width="2.2"/><path d="M11 6.5v5.5" stroke="#1A5EA8" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="15.2" r="1.4" fill="#1A5EA8"/></svg>
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="var(--info)" stroke-width="2.2"/><path d="M11 6.5v5.5" stroke="var(--info)" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="15.2" r="1.4" fill="var(--info)"/></svg>
       <p>Esta ficha sale al lugar en el botón SOS del teléfono de Rosa. Se muestra solo lo que ella consintió compartir.</p>
     </div>
   </div>
+  <nav class="tabs" aria-label="Navegación principal">
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Rutina</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Bitácora</button>
+    <button type="button" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Familia</button>
+  </nav>
 </div>
 
 <label class="ql" for="a2">variante b · edición de la ficha, con los límites del contrato</label>
@@ -90,7 +101,7 @@ label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:1
   <div class="status"><span>19:09</span><span aria-hidden="true">▮▮▮ ⌁</span></div>
   <div class="screen">
     <header class="top">
-      <button class="back" type="button" aria-label="Cerrar edición"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="#24313B" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <button class="back" type="button" aria-label="Cerrar edición"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/></svg></button>
       <h1>Editar ficha médica</h1>
     </header>
 
@@ -112,12 +123,9 @@ label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:1
     <label for="medi">Medicamentos</label>
     <textarea id="medi" rows="2">Enalapril 10 mg, dos por día</textarea>
 
-    <div style="display:flex;gap:10px;flex-direction:row">
-      <div style="flex:1">
-        <label for="cdnom">Nombre del contacto</label>
-        <input id="cdnom" value="María González">
-      </div>
-    </div>
+    <label for="cdnom">Nombre del contacto</label>
+    <input id="cdnom" value="María González">
+
     <label for="cdtel">Teléfono de emergencia</label>
     <input id="cdtel" value="+57 300 111 2233">
     <p class="counter">6 a 20 caracteres: dígitos, espacios, guiones o +</p>
@@ -126,8 +134,14 @@ label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin:1
       <button class="btn btn-sec" type="button">Cancelar</button>
       <button class="btn btn-prim" type="button">Guardar ficha</button>
     </div>
-    <p style="font-size:12.5px;color:var(--ink-2);margin-top:8px">El servidor valida todo de vuelta; los mensajes de error son los del contrato.</p>
+    <p class="counter">El servidor valida todo de vuelta; los mensajes de error son los del contrato.</p>
   </div>
+  <nav class="tabs" aria-label="Navegación principal">
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Rutina</button>
+    <button type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Bitácora</button>
+    <button type="button" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Familia</button>
+  </nav>
 </div>
 </body>
 </html>
