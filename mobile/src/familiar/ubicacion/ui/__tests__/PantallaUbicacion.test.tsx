@@ -12,14 +12,14 @@ import type { EstadoUbicacion } from '../useUbicacion';
  * accionable y SIN mapa (S2), los cuatro estados de RG-4, la hora del punto
  * resuelta en la zona del PERFIL (RG-5) y cada control con rol, etiqueta y
  * pista (RG-6). El mapa se prueba contra el DOBLE global de
- * `react-native-maps`: el nodo anfitrión conserva las props que la pantalla
- * le pasó — el dibujo es del dispositivo, deuda manual declarada.
+ * `react-native-webview`: el nodo anfitrión conserva `source.html` y en ese
+ * documento se clava el punto — el dibujo es del dispositivo y de la red,
+ * deuda manual declarada.
  */
 
 const NOMBRE = 'Rosa Jiménez';
 const ZONA = 'America/Bogota';
 const MAPA = 'mapa-de-la-ubicacion';
-const MARCADOR = 'marcador-de-la-ubicacion';
 
 function puntoDe(id: string, capturedAt: string, lat: number, lng: number): PuntoDeUbicacion {
   return {
@@ -65,6 +65,16 @@ function primero(instancias: Instancia[]): Instancia {
     throw new Error('el nodo del mapa no se montó en el árbol');
   }
   return instancia;
+}
+
+/** El documento que el mapa le entrega al WebView. */
+function htmlDelMapa(pantalla: ReturnType<typeof render>): string {
+  const nodo = primero(porTestId(raizDe(pantalla), MAPA));
+  const fuente = nodo.props.source as { html?: unknown } | undefined;
+  if (fuente === undefined || typeof fuente.html !== 'string') {
+    throw new Error('el WebView del mapa no trajo source.html');
+  }
+  return fuente.html;
 }
 
 function controles(raiz: Instancia): Instancia[] {
@@ -123,10 +133,8 @@ describe('PantallaUbicacion · el último punto del día gana (S1)', () => {
   it('el mapa se centra en el punto de capturedAt MAYOR, no en el primero', () => {
     const pantalla = render(montar());
 
-    const marcador = porTestId(raizDe(pantalla), MARCADOR);
-    expect(marcador).toHaveLength(1);
     // 15:00Z es el último que el servidor trajo: ese punto va en el mapa.
-    expect(primero(marcador).props.coordinate).toEqual({ latitude: 4.712, longitude: -74.0731 });
+    expect(htmlDelMapa(pantalla)).toContain('L.marker([4.712, -74.0731]');
     expect(porTestId(raizDe(pantalla), MAPA)).toHaveLength(1);
   });
 
@@ -147,10 +155,7 @@ describe('PantallaUbicacion · el último punto del día gana (S1)', () => {
   it('un punto solo: es él el último, con su hora', () => {
     const pantalla = render(montar({ estado: { tipo: 'exito', dia: '2026-03-14', puntos: [MANANA] } }));
 
-    expect(primero(porTestId(raizDe(pantalla), MARCADOR)).props.coordinate).toEqual({
-      latitude: 4.711,
-      longitude: -74.0721,
-    });
+    expect(htmlDelMapa(pantalla)).toContain('L.marker([4.711, -74.0721]');
     expect(pantalla.getByText('Última ubicación a las 08:00')).toBeTruthy();
     expect(pantalla.getByText('Puntos del día: 1')).toBeTruthy();
   });

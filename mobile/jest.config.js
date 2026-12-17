@@ -2,18 +2,21 @@ module.exports = {
   preset: '@react-native/jest-preset',
   setupFiles: ['<rootDir>/jest.setup.js'],
   /**
-   * T3: `react-native-maps` es NATIVO — al importarlo el módulo real exige
-   * el TurboModule `RNMapsAirModule`, que no existe sin el binario de
-   * Android —, y el centro de alertas lo importa desde su pantalla. El
-   * doble anfitrión global vive en
+   * T2 (S1): `react-native-webview` es NATIVO — al importarlo el módulo
+   * real exige la vista `RNCWebView` del binario de Android —, y el mapa
+   * compartido del binario familiar lo importa desde su componente, que
+   * montan el centro de alertas y la lectura de la ubicación. El doble
+   * anfitrión global vive en
    * `src/familiar/sos/ui/__tests__/dobleDelMapa.tsx`: una sola pieza que
    * este mapeo pone en el lugar del paquete para TODAS las suites (el
    * `tsc` sigue viendo los tipos reales del paquete: el doble corre sólo
-   * en Jest). Sin él, las suites del navegador que cargan la composición
-   * real revientan al cargar el módulo, antes de renderizar nada.
+   * en Jest), y conserva `source.html` en el árbol para que las suites
+   * lean el documento del mapa. Sin él, las suites que cargan la
+   * composición real revientan al cargar el módulo, antes de renderizar
+   * nada.
    */
   moduleNameMapper: {
-    'react-native-maps': '<rootDir>/src/familiar/sos/ui/__tests__/dobleDelMapa.tsx',
+    'react-native-webview': '<rootDir>/src/familiar/sos/ui/__tests__/dobleDelMapa.tsx',
   },
   testPathIgnorePatterns: [
     '/node_modules/',

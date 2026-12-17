@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../compartido/http/errores';
 import { esRevocacionDeVinculo } from '../../desvinculacion/guardia';
-import { INTERVALO_ENVIO_UBICACION_MS, type EstadoEnvio } from '../dominio/envio';
+import {
+  INTERVALO_QUIETO_MS,
+  intervaloParaSiguienteEnvio,
+  type EstadoEnvio,
+} from '../dominio/envio';
 import {
   esMedicion,
   type EstadoPermisoUbicacion,
@@ -23,6 +27,15 @@ import type { PuertoUbicacion } from '../datos/repositorioUbicacion';
  * LOCATION_CONSENT_REQUIRED` del sobre APAGA el envío (S3) — el servidor
  * borró los puntos y cerró el grifo, el teléfono no vuelve a intentarlo
  * hasta que el par del consentimiento vuelva a ser vigente.
+ *
+ * S5: la cadencia es ADAPTATIVA y la decide el dominio
+ * (`intervaloParaSiguienteEnvio`): después de CADA envío se programa el
+ * siguiente ciclo a 5 minutos si el adulto mayor se movió más de 100 m desde
+ * el último punto enviado, o a 20 minutos en cualquier otro caso (primer
+ * punto, o no se movió lo suficiente). Cada ciclo mide y envía: ya no se salta
+ * ningún envío. Cuando no hay referencia — fallo del envío, sin medición, sin
+ * permiso, o el corte/reanudación del consentimiento — la referencia del punto
+ * anterior se borra y el próximo ciclo espera los 20 minutos de «quieto».
  */
 export type Programador = (ejecutar: () => void, ms: number) => () => void;
 
@@ -72,6 +85,10 @@ export function useEnvioUbicacion({
   const epocaRef = useRef(0);
   const mandandoRef = useRef(false);
   const canceladoresRef = useRef<Array<() => void>>([]);
+  /** S5: el último punto que el servidor aceptó (201) en esta ventana de
+   * consentimiento, o `null` cuando no hay referencia con la que comparar el
+   * movimiento — el próximo intervalo será entonces el de «quieto». */
+  const ultimoEnviadoRef = useRef<MedicionUbicacion | null>(null);
 
   const cortarTimers = useCallback(() => {
     for (const cancelar of canceladoresRef.current) {
@@ -87,10 +104,8 @@ export function useEnvioUbicacion({
     mandandoRef.current = true;
     const epoca = epocaRef.current;
     const vivo = (): boolean => vivoRef.current && epocaRef.current === epoca;
-    const agendarSiguiente = (): void => {
-      canceladoresRef.current.push(
-        programarRef.current(correrCiclo, INTERVALO_ENVIO_UBICACION_MS),
-      );
+    const agendarSiguiente = (intervalo: number): void => {
+      canceladoresRef.current.push(programarRef.current(correrCiclo, intervalo));
     };
 
     /** El ciclo corre en vuelo: la promesa es del ciclo, no del botón — su
@@ -98,13 +113,17 @@ export function useEnvioUbicacion({
     (async () => {
       /** `agendar` queda en `false` en los cortes (S3): ahí no hay siguiente. */
       let agendar = false;
+      /** S5: sin medición previa con la que comparar, la cadencia es la de
+       * quieto; sólo un envío con movimiento la acorta. */
+      let intervalo = INTERVALO_QUIETO_MS;
       try {
         let permiso: EstadoPermisoUbicacion;
         try {
           permiso = await medidor.consultarPermiso();
         } catch {
           // Sin dato verificado no se declara «sin permiso» — el estado se
-          // queda sin medición y la cadencia reintenta (S5).
+          // queda sin medición y la cadencia reintenta (S5) desde quieto.
+          ultimoEnviadoRef.current = null;
           if (vivo()) {
             setEstado({ tipo: 'sinMedicion' });
           }
@@ -115,6 +134,9 @@ export function useEnvioUbicacion({
           return;
         }
         if (permiso === 'noConcedido') {
+          // S5: sin medición no hay referencia — la cadencia vuelve a la de
+          // quieto.
+          ultimoEnviadoRef.current = null;
           setEstado({ tipo: 'sinPermiso' });
           agendar = true;
           return;
@@ -130,15 +152,24 @@ export function useEnvioUbicacion({
           return;
         }
         if (medicion === null || !esMedicion(medicion)) {
+          // S5: no hubo medición — sin referencia, el próximo intervalo es el
+          // de quieto.
+          ultimoEnviadoRef.current = null;
           setEstado({ tipo: 'sinMedicion' });
           agendar = true;
           return;
         }
 
+        const anterior = ultimoEnviadoRef.current;
+
         try {
           // S4: el cuerpo ES el punto — exactamente lo que midió el teléfono.
           await puerto.enviarPunto(seniorId, medicion);
           if (vivo()) {
+            // S5: el próximo intervalo se decide con el punto anterior y el
+            // que acaba de salir bien — más de 100 m → 5 min, si no → 20 min.
+            intervalo = intervaloParaSiguienteEnvio(anterior, medicion);
+            ultimoEnviadoRef.current = medicion;
             setEstado({ tipo: 'activo' });
           }
           agendar = vivo();
@@ -146,6 +177,10 @@ export function useEnvioUbicacion({
           if (!vivo()) {
             return;
           }
+          // S5: un envío fallido no deja un punto viejo como referencia — el
+          // próximo intervalo vuelve a ser el de quieto.
+          ultimoEnviadoRef.current = null;
+          intervalo = INTERVALO_QUIETO_MS;
           if (esRevocacionDeVinculo(error)) {
             // P16a: vínculo muerto — el navegador arma la salida y aquí no
             // queda nada intentando enviar con una sesión que ya no sirve.
@@ -171,7 +206,7 @@ export function useEnvioUbicacion({
       } finally {
         mandandoRef.current = false;
         if (agendar) {
-          agendarSiguiente();
+          agendarSiguiente(intervalo);
         }
       }
     })();
@@ -182,6 +217,9 @@ export function useEnvioUbicacion({
   const detener = useCallback(() => {
     epocaRef.current += 1;
     cortarTimers();
+    // S5: el servidor borró los puntos y cerró el grifo — no queda punto
+    // anterior como referencia.
+    ultimoEnviadoRef.current = null;
     setEstado({ tipo: 'sinConsentimiento', frase: null });
   }, [cortarTimers]);
 
@@ -189,6 +227,9 @@ export function useEnvioUbicacion({
   const reanudar = useCallback(() => {
     epocaRef.current += 1;
     cortarTimers();
+    // S5: un consentimiento nuevo es un envío nuevo — sin referencia, el
+    // primer punto sale siempre y su cadencia vuelve a ser la de quieto.
+    ultimoEnviadoRef.current = null;
     correrCiclo();
   }, [cortarTimers, correrCiclo]);
 

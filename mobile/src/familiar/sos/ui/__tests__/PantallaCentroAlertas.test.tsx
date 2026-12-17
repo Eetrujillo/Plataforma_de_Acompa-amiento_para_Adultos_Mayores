@@ -15,11 +15,11 @@ import type { EstadoCentro } from '../useCentroAlertas';
  * del servidor resuelta en la zona del PERFIL (RG-5) y cada control declara
  * rol, etiqueta y pista (RG-6).
  *
- * El mapa (S6 · T3) se prueba contra el DOBLE global de
- * `react-native-maps` (`__tests__/dobleDelMapa.tsx`, mapeado desde
- * `jest.config.js`): el nodo anfitrión conserva las props que la pantalla
- * le pasó, y con eso se clava el centro, el marcador y las teselas OSM —
- * no el dibujo, que es del dispositivo y de la clave del build.
+ * El mapa (S6 · T3; sin costo · S1) se prueba contra el DOBLE global de
+ * `react-native-webview` (`__tests__/dobleDelMapa.tsx`, mapeado desde
+ * `jest.config.js`): el nodo anfitrión conserva `source.html`, y con ese
+ * documento se clava el centro, el marcador y las teselas OSM — no el
+ * dibujo, que es del dispositivo y de la red.
  */
 
 const NOMBRE = 'Rosa Jiménez';
@@ -124,29 +124,27 @@ describe('PantallaCentroAlertas · el mapa de la alerta (S6 · T3)', () => {
     return instancia;
   }
 
-  it('con ubicación: el mapa se centra en la alerta, con su marcador y las teselas OSM sobre la capa nula', () => {
+  /** El documento que el mapa le entrega al WebView. */
+  function htmlDelMapa(pantalla: ReturnType<typeof render>): string {
+    const nodo = primero(porTestId(raizDe(pantalla), 'mapa-de-la-alerta'));
+    const fuente = nodo.props.source as { html?: unknown } | undefined;
+    if (fuente === undefined || typeof fuente.html !== 'string') {
+      throw new Error('el WebView del mapa no trajo source.html');
+    }
+    return fuente.html;
+  }
+
+  it('con ubicación: el mapa se centra en la alerta, con su marcador y las teselas OSM', () => {
     const pantalla = render(montar({ estado: EXITO_CON_ALERTA }));
 
     const mapa = porTestId(raizDe(pantalla), 'mapa-de-la-alerta');
     expect(mapa).toHaveLength(1);
-    const vistaDelMapa = primero(mapa);
-    expect(vistaDelMapa.props.mapType).toBe('none');
-    expect(vistaDelMapa.props.initialRegion).toEqual({
-      latitude: 4.711,
-      longitude: -74.0721,
-      latitudeDelta: 0.01,
-      longitudeDelta: 0.01,
-    });
-
-    const marcador = porTestId(raizDe(pantalla), 'marcador-de-la-alerta');
-    expect(marcador).toHaveLength(1);
-    expect(primero(marcador).props.coordinate).toEqual({ latitude: 4.711, longitude: -74.0721 });
-
-    const teselas = porTestId(raizDe(pantalla), 'teselas-de-la-alerta');
-    expect(teselas).toHaveLength(1);
-    const vistaDeTeselas = primero(teselas);
-    expect(vistaDeTeselas.props.urlTemplate).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
-    expect(vistaDeTeselas.props.maximumZ).toBe(19);
+    const html = htmlDelMapa(pantalla);
+    expect(html).toContain('setView([4.711, -74.0721]');
+    expect(html).toContain('L.marker([4.711, -74.0721]');
+    expect(html).toContain('Emergencia');
+    expect(html).toContain('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    expect(html).toContain('maxZoom: 19');
   });
 
   it('sin ubicación: no hay mapa y la tarjeta queda exactamente como siempre', () => {

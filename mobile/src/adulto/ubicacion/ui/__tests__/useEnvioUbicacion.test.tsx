@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { ErrorDelContrato, ErrorSinConexion } from '../../../../compartido/http/errores';
 import type { EstadoPermisoUbicacion, MedidorUbicacion, MedicionUbicacion } from '../../dominio/medicion';
-import { INTERVALO_ENVIO_UBICACION_MS } from '../../dominio/envio';
+import { INTERVALO_EN_MOVIMIENTO_MS, INTERVALO_QUIETO_MS } from '../../dominio/envio';
 import type { EstadoEnvio } from '../../dominio/envio';
 import type { PuertoUbicacion } from '../../datos/repositorioUbicacion';
 import { useEnvioUbicacion } from '../useEnvioUbicacion';
@@ -9,7 +9,7 @@ import { useEnvioUbicacion } from '../useEnvioUbicacion';
 /**
  * P23 · T2 con el cronómetro EXPLÍCITO (S5): el programador es el `setTimeout`
  * del sistema bajo `jest.useFakeTimers` — el tiempo avanza cuando la prueba
- * decide, nunca esperando treinta minutos reales.
+ * decide, nunca esperando veinte minutos reales.
  */
 
 const MEDICION: MedicionUbicacion = {
@@ -18,6 +18,15 @@ const MEDICION: MedicionUbicacion = {
   accuracy: 8,
   capturedAt: '2026-01-05T14:22:00.000Z',
 };
+
+/** ~22 m al norte: no supera el umbral de 100 m — quieto. */
+const CERCA: MedicionUbicacion = { ...MEDICION, lat: 4.7112 };
+
+/** ~133 m al norte: supera el umbral de 100 m — en movimiento. */
+const LEJOS: MedicionUbicacion = { ...MEDICION, lat: 4.7122 };
+
+/** ~244 m al norte de MEDICION: otro movimiento más, > 100 m de LEJOS. */
+const MAS_LEJOS: MedicionUbicacion = { ...MEDICION, lat: 4.7132 };
 
 interface EnvioPendiente {
   punto: MedicionUbicacion;
@@ -153,22 +162,21 @@ describe('useEnvioUbicacion · el envío periódico (S4, S5)', () => {
     expect(tipoDe(result.current)).toBe('activo');
   });
 
-  it('cada 30 minutos sale un punto NUEVO: rastrear es anexar (S5)', async () => {
+  it('cada ciclo mide y envía el punto NUEVO que midió el teléfono: rastrear es anexar (S4, S5)', async () => {
     const puerto = puertoDePrueba();
     const medidor = medidorDePrueba();
     armar(puerto, medidor);
     await arrancar();
     await resolverUltimoEnvio(puerto);
 
-    await avanzar(INTERVALO_ENVIO_UBICACION_MS - 1);
+    // El primer envío no tiene punto anterior: la cadencia es la de quieto.
+    medidor.medicion = LEJOS;
+    await avanzar(INTERVALO_QUIETO_MS - 1);
     expect(puerto.envios).toHaveLength(1);
 
     await avanzar(1);
     expect(puerto.envios).toHaveLength(2);
-    await resolverUltimoEnvio(puerto);
-
-    await avanzar(INTERVALO_ENVIO_UBICACION_MS);
-    expect(puerto.envios).toHaveLength(3);
+    expect(envioNumero(puerto, 1).punto).toEqual(LEJOS);
     await resolverUltimoEnvio(puerto);
   });
 
@@ -293,8 +301,8 @@ describe('useEnvioUbicacion · el consentimiento manda (S3)', () => {
     });
 
     // S3: el servidor cerró el grifo — el teléfono DEJA de enviar puntos.
-    await avanzar(INTERVALO_ENVIO_UBICACION_MS);
-    await avanzar(INTERVALO_ENVIO_UBICACION_MS);
+    await avanzar(INTERVALO_QUIETO_MS);
+    await avanzar(INTERVALO_QUIETO_MS);
     expect(puerto.envios).toHaveLength(1);
   });
 
@@ -313,7 +321,9 @@ describe('useEnvioUbicacion · el consentimiento manda (S3)', () => {
 
     expect(result.current.estado).toEqual({ tipo: 'falla', frase: 'sin conexión' });
 
-    await avanzar(INTERVALO_ENVIO_UBICACION_MS);
+    // S5: el fallo borra la referencia del punto anterior — el próximo espera
+    // los 20 minutos de «quieto».
+    await avanzar(INTERVALO_QUIETO_MS);
     expect(puerto.envios).toHaveLength(2);
   });
 
@@ -366,8 +376,8 @@ describe('useEnvioUbicacion · el consentimiento manda (S3)', () => {
 
     expect(rendered.result.current.estado).toEqual({ tipo: 'sinConsentimiento', frase: null });
 
-    await avanzar(INTERVALO_ENVIO_UBICACION_MS);
-    await avanzar(INTERVALO_ENVIO_UBICACION_MS);
+    await avanzar(INTERVALO_QUIETO_MS);
+    await avanzar(INTERVALO_QUIETO_MS);
     expect(puerto.envios).toHaveLength(1);
   });
 
@@ -379,8 +389,10 @@ describe('useEnvioUbicacion · el consentimiento manda (S3)', () => {
     await resolverUltimoEnvio(puerto);
     expect(tipoDe(rendered.result.current)).toBe('activo');
 
-    // Otro ciclo arrancó por el intervalo y sigue en vuelo cuando llega la revocación.
-    await avanzar(INTERVALO_ENVIO_UBICACION_MS);
+    // Otro ciclo arrancó por el intervalo (el primer envío agendó 20 min) y
+    // sigue en vuelo cuando llega la revocación.
+    medidor.medicion = LEJOS;
+    await avanzar(INTERVALO_QUIETO_MS);
     expect(puerto.envios).toHaveLength(2);
 
     rendered.rerender({ consentimientoVigente: false });
@@ -396,7 +408,7 @@ describe('useEnvioUbicacion · el consentimiento manda (S3)', () => {
 
     expect(rendered.result.current.estado).toEqual({ tipo: 'sinConsentimiento', frase: null });
 
-    await avanzar(INTERVALO_ENVIO_UBICACION_MS);
+    await avanzar(INTERVALO_QUIETO_MS);
     expect(puerto.envios).toHaveLength(2);
   });
 
@@ -420,8 +432,148 @@ describe('useEnvioUbicacion · el consentimiento manda (S3)', () => {
 
     expect(alRevocar).toHaveBeenCalledTimes(1);
 
-    await avanzar(INTERVALO_ENVIO_UBICACION_MS);
+    await avanzar(INTERVALO_QUIETO_MS);
     expect(puerto.envios).toHaveLength(1);
+  });
+});
+
+describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
+  it('el primer envío — sin punto anterior — programa 20 minutos', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const { result } = armar(puerto, medidor);
+    await arrancar();
+    await resolverUltimoEnvio(puerto);
+    expect(tipoDe(result.current)).toBe('activo');
+
+    await avanzar(INTERVALO_QUIETO_MS - 1);
+    expect(puerto.envios).toHaveLength(1);
+    await avanzar(1);
+    expect(puerto.envios).toHaveLength(2);
+  });
+
+  it('tras un envío sin movimiento (22 m) programa 20 minutos', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const { result } = armar(puerto, medidor);
+    await arrancar();
+    await resolverUltimoEnvio(puerto);
+
+    // El ciclo siguiente mide y envía igual — ya no se salta el envío —, pero
+    // no se movió más de 100 m: el próximo espera 20 minutos.
+    medidor.medicion = CERCA;
+    await avanzar(INTERVALO_QUIETO_MS);
+    expect(puerto.envios).toHaveLength(2);
+    expect(envioNumero(puerto, 1).punto).toEqual(CERCA);
+    await resolverUltimoEnvio(puerto);
+    expect(tipoDe(result.current)).toBe('activo');
+
+    await avanzar(INTERVALO_QUIETO_MS - 1);
+    expect(puerto.envios).toHaveLength(2);
+    await avanzar(1);
+    expect(puerto.envios).toHaveLength(3);
+    expect(envioNumero(puerto, 2).punto).toEqual(CERCA);
+  });
+
+  it('tras un envío con movimiento (133 m) programa 5 minutos, y vuelve a 20 si el siguiente no se mueve', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const { result } = armar(puerto, medidor);
+    await arrancar();
+    await resolverUltimoEnvio(puerto);
+
+    medidor.medicion = LEJOS;
+    await avanzar(INTERVALO_QUIETO_MS);
+    expect(puerto.envios).toHaveLength(2);
+    await resolverUltimoEnvio(puerto);
+    expect(tipoDe(result.current)).toBe('activo');
+
+    // Se movió más de 100 m: el próximo punto sale a los 5 minutos.
+    await avanzar(INTERVALO_EN_MOVIMIENTO_MS - 1);
+    expect(puerto.envios).toHaveLength(2);
+    await avanzar(1);
+    expect(puerto.envios).toHaveLength(3);
+    expect(envioNumero(puerto, 2).punto).toEqual(LEJOS);
+    await resolverUltimoEnvio(puerto);
+
+    // El tercero salió con la misma posición: quieto otra vez → 20 minutos.
+    await avanzar(INTERVALO_EN_MOVIMIENTO_MS);
+    expect(puerto.envios).toHaveLength(3);
+    await avanzar(INTERVALO_QUIETO_MS - INTERVALO_EN_MOVIMIENTO_MS);
+    expect(puerto.envios).toHaveLength(4);
+    await resolverUltimoEnvio(puerto);
+  });
+
+  it('vuelve a 20 minutos después de un fallo, aunque el anterior hubiera sido en movimiento', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const { result } = armar(puerto, medidor);
+    await arrancar();
+    await resolverUltimoEnvio(puerto);
+
+    // Segundo envío en movimiento: deja agendados 5 minutos.
+    medidor.medicion = LEJOS;
+    await avanzar(INTERVALO_QUIETO_MS);
+    await resolverUltimoEnvio(puerto);
+
+    medidor.medicion = MAS_LEJOS;
+    await avanzar(INTERVALO_EN_MOVIMIENTO_MS);
+    expect(puerto.envios).toHaveLength(3);
+
+    await act(async () => {
+      envioNumero(puerto, 2).rechazar(new ErrorSinConexion());
+      for (let i = 0; i < 8; i += 1) {
+        await Promise.resolve();
+      }
+    });
+    expect(result.current.estado).toEqual({ tipo: 'falla', frase: 'sin conexión' });
+
+    // El fallo borra la referencia del punto anterior: 20 minutos, no 5.
+    await avanzar(INTERVALO_EN_MOVIMIENTO_MS);
+    expect(puerto.envios).toHaveLength(3);
+    await avanzar(INTERVALO_QUIETO_MS - INTERVALO_EN_MOVIMIENTO_MS - 1);
+    expect(puerto.envios).toHaveLength(3);
+    await avanzar(1);
+    expect(puerto.envios).toHaveLength(4);
+    expect(envioNumero(puerto, 3).punto).toEqual(MAS_LEJOS);
+    await resolverUltimoEnvio(puerto);
+    expect(tipoDe(result.current)).toBe('activo');
+  });
+
+  it('el primer punto se envía siempre, y tras re-otorgar el consentimiento el primero vuelve a salir y espera 20 minutos', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const rendered = armar(puerto, medidor, { consentimientoVigente: null });
+    await arrancar();
+    expect(puerto.envios).toHaveLength(1);
+    expect(envioNumero(puerto, 0).punto).toEqual(MEDICION);
+    await resolverUltimoEnvio(puerto);
+
+    rendered.rerender({ consentimientoVigente: false });
+    await act(async () => {
+      for (let i = 0; i < 8; i += 1) {
+        await Promise.resolve();
+      }
+    });
+
+    // Un permiso nuevo es un envío nuevo: el primer punto sale aunque esté
+    // lejos del último que salió bien, y su cadencia vuelve a ser la de quieto.
+    medidor.medicion = LEJOS;
+    rendered.rerender({ consentimientoVigente: true });
+    await act(async () => {
+      for (let i = 0; i < 8; i += 1) {
+        await Promise.resolve();
+      }
+    });
+    expect(puerto.envios).toHaveLength(2);
+    expect(envioNumero(puerto, 1).punto).toEqual(LEJOS);
+    await resolverUltimoEnvio(puerto);
+    expect(tipoDe(rendered.result.current)).toBe('activo');
+
+    await avanzar(INTERVALO_EN_MOVIMIENTO_MS);
+    expect(puerto.envios).toHaveLength(2);
+    await avanzar(INTERVALO_QUIETO_MS - INTERVALO_EN_MOVIMIENTO_MS);
+    expect(puerto.envios).toHaveLength(3);
   });
 });
 
@@ -438,7 +590,7 @@ describe('useEnvioUbicacion · S8: nada de la ubicación se guarda ni se loguea'
       const medidor = medidorDePrueba();
       armar(puerto, medidor);
       await arrancar();
-      await avanzar(INTERVALO_ENVIO_UBICACION_MS);
+      await avanzar(INTERVALO_QUIETO_MS);
 
       const todoElLog = espias
         .flatMap(espia => espia.mock.calls)

@@ -2,7 +2,7 @@
  * Los textos derivados de la alerta (P22 · T2): RG-5 — la hora que se
  * MUESTRA se resuelve con `Intl` en la zona del PERFIL, la que el servidor
  * usó para resolver su día; acá no se calcula ningún instante. Y S6 — la
- * ubicación es TEXTO legible: el mapa (`react-native-maps` sobre teselas
+ * ubicación es TEXTO legible: el mapa (Leaflet en un WebView sobre teselas
  * OSM) es otra unidad y no se cuela acá.
  *
  * El cliente no interpreta: las coordenadas se muestran tal cual llegaron,
