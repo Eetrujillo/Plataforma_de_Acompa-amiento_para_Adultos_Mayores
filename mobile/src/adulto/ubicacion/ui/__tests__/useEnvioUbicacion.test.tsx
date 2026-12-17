@@ -7,6 +7,36 @@ import type { PuertoUbicacion } from '../../datos/repositorioUbicacion';
 import { useEnvioUbicacion } from '../useEnvioUbicacion';
 
 /**
+ * S1/S2/S5: el gancho importa el adaptador del servicio en primer plano, que
+ * habla con el módulo nativo de Notifee. El doble reemplaza el módulo entero —
+ * el runner no tiene Android — y las pruebas del servicio miran sus llamadas.
+ */
+jest.mock('@notifee/react-native', () => ({
+  __esModule: true,
+  default: {
+    createChannel: jest.fn(() => Promise.resolve('canal')),
+    getNotificationSettings: jest.fn(() =>
+      Promise.resolve({ authorizationStatus: 1, android: { alarm: 1 } }),
+    ),
+    requestPermission: jest.fn(() =>
+      Promise.resolve({ authorizationStatus: 1, android: { alarm: 1 } }),
+    ),
+    displayNotification: jest.fn(() => Promise.resolve()),
+    stopForegroundService: jest.fn(() => Promise.resolve()),
+    registerForegroundService: jest.fn(),
+    cancelNotification: jest.fn(() => Promise.resolve()),
+  },
+  AndroidImportance: { LOW: 2, HIGH: 4 },
+  AuthorizationStatus: { NOT_DETERMINED: 0, DENIED: 0, AUTHORIZED: 1 },
+  AndroidForegroundServiceType: { FOREGROUND_SERVICE_TYPE_LOCATION: 8 },
+}));
+
+import notifee, {
+  AndroidForegroundServiceType,
+  AuthorizationStatus,
+} from '@notifee/react-native';
+
+/**
  * P23 · T2 con el cronómetro EXPLÍCITO (S5): el programador es el `setTimeout`
  * del sistema bajo `jest.useFakeTimers` — el tiempo avanza cuando la prueba
  * decide, nunca esperando veinte minutos reales.
@@ -574,6 +604,226 @@ describe('useEnvioUbicacion · la cadencia adaptativa (S5)', () => {
     expect(puerto.envios).toHaveLength(2);
     await avanzar(INTERVALO_QUIETO_MS - INTERVALO_EN_MOVIMIENTO_MS);
     expect(puerto.envios).toHaveLength(3);
+  });
+});
+
+interface DobleDeNotifee {
+  createChannel: jest.Mock;
+  getNotificationSettings: jest.Mock;
+  requestPermission: jest.Mock;
+  displayNotification: jest.Mock;
+  stopForegroundService: jest.Mock;
+  cancelNotification: jest.Mock;
+}
+
+const notifeeDoble = notifee as unknown as DobleDeNotifee;
+
+/** La notificación que se mostró en la llamada `indice`. */
+function notificacionMostrada(indice = 0): {
+  id?: string;
+  title?: string;
+  body?: string;
+  android?: {
+    channelId?: string;
+    asForegroundService?: boolean;
+    ongoing?: boolean;
+    pressAction?: { id: string };
+    foregroundServiceTypes?: AndroidForegroundServiceType[];
+  };
+} {
+  const llamada = notifeeDoble.displayNotification.mock.calls[indice] as unknown[] | undefined;
+  if (llamada === undefined) {
+    throw new Error(`no se mostró la notificación ${indice}`);
+  }
+  return llamada[0] as {
+    id?: string;
+    title?: string;
+    body?: string;
+    android?: {
+      channelId?: string;
+      asForegroundService?: boolean;
+      ongoing?: boolean;
+      pressAction?: { id: string };
+      foregroundServiceTypes?: AndroidForegroundServiceType[];
+    };
+  };
+}
+
+/** Deja correr las promesas del adaptador (canal → permiso → notificación). */
+async function vaciarMicrotareas(): Promise<void> {
+  await act(async () => {
+    for (let i = 0; i < 12; i += 1) {
+      await Promise.resolve();
+    }
+  });
+}
+
+describe('useEnvioUbicacion · el servicio en primer plano de ubicación (S1, S2)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    notifeeDoble.createChannel.mockResolvedValue('canal');
+    notifeeDoble.getNotificationSettings.mockResolvedValue({
+      authorizationStatus: AuthorizationStatus.AUTHORIZED,
+      android: { alarm: 1 },
+    });
+    notifeeDoble.requestPermission.mockResolvedValue({
+      authorizationStatus: AuthorizationStatus.AUTHORIZED,
+      android: { alarm: 1 },
+    });
+    notifeeDoble.displayNotification.mockResolvedValue(undefined);
+    notifeeDoble.stopForegroundService.mockResolvedValue(undefined);
+    notifeeDoble.cancelNotification.mockResolvedValue(undefined);
+  });
+
+  it('cuando el envío queda activo, levanta el servicio en primer plano de tipo ubicación (S1, S2)', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const { result } = armar(puerto, medidor);
+    await arrancar();
+
+    // El ciclo corre pero el envío todavía no quedó activo: no hay servicio.
+    expect(notifeeDoble.displayNotification).not.toHaveBeenCalled();
+
+    await resolverUltimoEnvio(puerto);
+    await vaciarMicrotareas();
+    expect(tipoDe(result.current)).toBe('activo');
+
+    expect(notifeeDoble.displayNotification).toHaveBeenCalledTimes(1);
+    const notificacion = notificacionMostrada();
+    expect(notificacion.title).toBe('Compartiendo tu ubicación');
+    expect(notificacion.body ?? '').toMatch(/familiar/i);
+    expect(notificacion.android?.asForegroundService).toBe(true);
+    expect(notificacion.android?.ongoing).toBe(true);
+    expect(notificacion.android?.pressAction).toEqual({ id: 'default' });
+    expect(notificacion.android?.foregroundServiceTypes).toEqual([
+      AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_LOCATION,
+    ]);
+  });
+
+  it('un ciclo más no vuelve a levantar el servicio: no corre en cada envío (S1)', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    armar(puerto, medidor);
+    await arrancar();
+    await resolverUltimoEnvio(puerto);
+    await vaciarMicrotareas();
+    expect(notifeeDoble.displayNotification).toHaveBeenCalledTimes(1);
+
+    await avanzar(INTERVALO_QUIETO_MS);
+    await resolverUltimoEnvio(puerto);
+    await vaciarMicrotareas();
+
+    expect(notifeeDoble.displayNotification).toHaveBeenCalledTimes(1);
+    expect(notifeeDoble.stopForegroundService).not.toHaveBeenCalled();
+  });
+
+  it('sin permiso del sistema no levanta el servicio (S1, S2)', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba({ permiso: 'noConcedido' });
+    const { result } = armar(puerto, medidor);
+    await arrancar();
+    await vaciarMicrotareas();
+
+    expect(tipoDe(result.current)).toBe('sinPermiso');
+    expect(notifeeDoble.displayNotification).not.toHaveBeenCalled();
+  });
+
+  it('al revocar el consentimiento, el servicio se detiene y la notificación se va (S2)', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const rendered = armar(puerto, medidor, { consentimientoVigente: null });
+    await arrancar();
+    await resolverUltimoEnvio(puerto);
+    await vaciarMicrotareas();
+    const id = notificacionMostrada().id;
+    expect(id).toBeDefined();
+
+    rendered.rerender({ consentimientoVigente: false });
+    await vaciarMicrotareas();
+
+    expect(rendered.result.current.estado).toEqual({ tipo: 'sinConsentimiento', frase: null });
+    expect(notifeeDoble.stopForegroundService).toHaveBeenCalledTimes(1);
+    expect(notifeeDoble.cancelNotification).toHaveBeenCalledWith(id);
+  });
+
+  it('si el sistema quita el permiso, el servicio deja de estar encendido (S2)', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const { result } = armar(puerto, medidor);
+    await arrancar();
+    await resolverUltimoEnvio(puerto);
+    await vaciarMicrotareas();
+    expect(notifeeDoble.displayNotification).toHaveBeenCalledTimes(1);
+
+    medidor.permiso = 'noConcedido';
+    await avanzar(INTERVALO_QUIETO_MS);
+    await vaciarMicrotareas();
+
+    expect(tipoDe(result.current)).toBe('sinPermiso');
+    expect(notifeeDoble.stopForegroundService).toHaveBeenCalledTimes(1);
+    expect(notifeeDoble.cancelNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it('el 403 del consentimiento apaga también el servicio (S2)', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const { result } = armar(puerto, medidor);
+    await arrancar();
+    await resolverUltimoEnvio(puerto);
+    await vaciarMicrotareas();
+    expect(notifeeDoble.displayNotification).toHaveBeenCalledTimes(1);
+
+    medidor.medicion = LEJOS;
+    await avanzar(INTERVALO_QUIETO_MS);
+    await act(async () => {
+      envioNumero(puerto, 1).rechazar(
+        new ErrorDelContrato(403, {
+          error: { code: 'LOCATION_CONSENT_REQUIRED', message: 'sin consentimiento' },
+        }),
+      );
+      for (let i = 0; i < 8; i += 1) {
+        await Promise.resolve();
+      }
+    });
+    await vaciarMicrotareas();
+
+    expect(tipoDe(result.current)).toBe('sinConsentimiento');
+    expect(notifeeDoble.stopForegroundService).toHaveBeenCalledTimes(1);
+  });
+
+  it('al desmontar el hook, el servicio se detiene (S2)', async () => {
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const rendered = armar(puerto, medidor);
+    await arrancar();
+    await resolverUltimoEnvio(puerto);
+    await vaciarMicrotareas();
+    expect(notifeeDoble.displayNotification).toHaveBeenCalledTimes(1);
+
+    rendered.unmount();
+    await vaciarMicrotareas();
+
+    expect(notifeeDoble.stopForegroundService).toHaveBeenCalledTimes(1);
+    expect(notifeeDoble.cancelNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it('si Notifee lanza, el envío sigue saliendo (S1)', async () => {
+    notifeeDoble.displayNotification.mockRejectedValue(new Error('sin notifee'));
+    const puerto = puertoDePrueba();
+    const medidor = medidorDePrueba();
+    const { result } = armar(puerto, medidor);
+    await arrancar();
+    await resolverUltimoEnvio(puerto);
+    await vaciarMicrotareas();
+    expect(tipoDe(result.current)).toBe('activo');
+
+    medidor.medicion = LEJOS;
+    await avanzar(INTERVALO_QUIETO_MS);
+    expect(puerto.envios).toHaveLength(2);
+    expect(envioNumero(puerto, 1).punto).toEqual(LEJOS);
+    await resolverUltimoEnvio(puerto);
+    await vaciarMicrotareas();
+    expect(tipoDe(result.current)).toBe('activo');
   });
 });
 

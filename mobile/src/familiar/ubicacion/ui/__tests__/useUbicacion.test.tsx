@@ -1,8 +1,16 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { clienteMemoria } from '../../../auth/__tests__/soporte';
 import { crearUbicacion } from '../../datos/ubicacionApi';
-import type { PuntoDeUbicacion, PuertoUbicacion } from '../../datos/puertoUbicacion';
-import { useUbicacion, type PuertosUbicacion } from '../useUbicacion';
+import type {
+  DiaDeUbicacion,
+  PuntoDeUbicacion,
+  PuertoUbicacion,
+} from '../../datos/puertoUbicacion';
+import {
+  INTERVALO_REFRESCO_UBICACION_MS,
+  useUbicacion,
+  type PuertosUbicacion,
+} from '../useUbicacion';
 
 /**
  * El gancho de la ubicación (P23 · HU-027 en el binario familiar): TODO lo
@@ -198,6 +206,177 @@ describe('useUbicacion · moverse de día (S3)', () => {
 
     // El único pedido es el del montaje (que falló): la navegación no sale
     // de un estado que no sea éxito.
+    expect(urlsDe('GET')).toEqual([RUTA]);
+  });
+});
+
+/**
+ * S4: la pantalla de ubicación del familiar se refresca SOLA cada 30
+ * segundos mientras está abierta, además del refresco manual. El cronómetro
+ * es el falso del runner: el tiempo avanza cuando la prueba lo dice, nunca
+ * esperando medio minuto real.
+ */
+describe('useUbicacion · el refresco automático cada 30 s (S4)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  /** Avanza el cronómetro falso y vacía las microtareas de la lectura. */
+  async function avanzar(ms: number): Promise<void> {
+    await act(async () => {
+      jest.advanceTimersByTime(ms);
+      for (let i = 0; i < 8; i += 1) {
+        await Promise.resolve();
+      }
+    });
+  }
+
+  async function montarConCronometro() {
+    const vista = renderHook(() => useUbicacion(puertos));
+    await avanzar(0);
+    return vista;
+  }
+
+  /** Un puerto cuyas lecturas quedan EN VUELO hasta que la prueba las suelte. */
+  function puertoEnVuelo(): {
+    puerto: PuertoUbicacion;
+    dias: Array<string | undefined>;
+    soltar(indice: number): Promise<void>;
+  } {
+    const pendientes: Array<{ dia: string | undefined; resolver: () => void }> = [];
+    const dias: Array<string | undefined> = [];
+    const puerto: PuertoUbicacion = {
+      leerPuntos: (_seniorId, dia) =>
+        new Promise<DiaDeUbicacion>(resolver => {
+          dias.push(dia);
+          pendientes.push({
+            dia,
+            resolver: () =>
+              resolver({ date: dia ?? '2026-03-14', points: [MANANA] }),
+          });
+        }),
+    };
+    return {
+      puerto,
+      dias,
+      async soltar(indice: number): Promise<void> {
+        await act(async () => {
+          pendientes[indice]?.resolver();
+          for (let i = 0; i < 8; i += 1) {
+            await Promise.resolve();
+          }
+        });
+      },
+    };
+  }
+
+  it('la constante nombrada del intervalo son 30 segundos, no un número suelto', () => {
+    expect(INTERVALO_REFRESCO_UBICACION_MS).toBe(30_000);
+  });
+
+  it('no refresca antes de los 30 s: a los 29 999 ms sigue habiendo una sola lectura', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', points: [MANANA] });
+
+    await montarConCronometro();
+    expect(urlsDe('GET')).toEqual([RUTA]);
+
+    await avanzar(INTERVALO_REFRESCO_UBICACION_MS - 1);
+
+    expect(urlsDe('GET')).toEqual([RUTA]);
+  });
+
+  it('a los 30 s refresca solo: una recarga más y el estado se actualiza', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', points: [MANANA] });
+
+    const vista = await montarConCronometro();
+    expect(vista.result.current.estado).toEqual({
+      tipo: 'exito',
+      dia: '2026-03-14',
+      puntos: [MANANA],
+    });
+
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', points: [MANANA, TARDE] });
+    await avanzar(INTERVALO_REFRESCO_UBICACION_MS);
+
+    expect(urlsDe('GET')).toEqual([RUTA, RUTA]);
+    expect(vista.result.current.estado).toEqual({
+      tipo: 'exito',
+      dia: '2026-03-14',
+      puntos: [MANANA, TARDE],
+    });
+  });
+
+  it('el refresco periódico relee el día que quedó activo, no el hoy del perfil', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', points: [MANANA] });
+    memoria.responder(`GET ${RUTA}?date=2026-03-13`, 200, { date: '2026-03-13', points: [] });
+
+    const vista = await montarConCronometro();
+    await act(async () => {
+      await vista.result.current.retrocederDia();
+    });
+    await avanzar(0);
+
+    await avanzar(INTERVALO_REFRESCO_UBICACION_MS);
+
+    expect(urlsDe('GET')).toEqual([RUTA, `${RUTA}?date=2026-03-13`, `${RUTA}?date=2026-03-13`]);
+  });
+
+  it('dos recargas seguidas no se apilan: con una lectura en curso, el turno espera', async () => {
+    const enVuelo = puertoEnVuelo();
+    const vista = renderHook(() =>
+      useUbicacion({ seniorId: SENIOR, ubicacion: enVuelo.puerto, alSesionVencida }),
+    );
+    await avanzar(0);
+    expect(enVuelo.dias).toHaveLength(1);
+
+    // La lectura del montaje sigue en vuelo: el turno de los 30 s NO apila
+    // un segundo pedido, espera al que ya salió.
+    await avanzar(INTERVALO_REFRESCO_UBICACION_MS);
+    expect(enVuelo.dias).toHaveLength(1);
+    await avanzar(INTERVALO_REFRESCO_UBICACION_MS);
+    expect(enVuelo.dias).toHaveLength(1);
+
+    // Recién cuando la lectura termina se agenda el turno siguiente.
+    await enVuelo.soltar(0);
+    await avanzar(INTERVALO_REFRESCO_UBICACION_MS - 1);
+    expect(enVuelo.dias).toHaveLength(1);
+
+    await avanzar(1);
+    expect(enVuelo.dias).toHaveLength(2);
+
+    vista.unmount();
+  });
+
+  it('al desmontar se cancela el temporizador: no queda ningún pedido programado', async () => {
+    memoria.responder(`GET ${RUTA}`, 200, { date: '2026-03-14', points: [MANANA] });
+
+    // El programador es el `setTimeout` real bajo el cronómetro falso, pero
+    // espiado: el test ve con qué intervalo se agenda y que se CANCELA.
+    const cancelaciones: jest.Mock[] = [];
+    const programar = jest.fn((ejecutar: () => void, ms: number) => {
+      const id = setTimeout(ejecutar, ms);
+      const cancelar = jest.fn(() => clearTimeout(id));
+      cancelaciones.push(cancelar);
+      return cancelar;
+    });
+    const vista = renderHook(() =>
+      useUbicacion({ seniorId: SENIOR, ubicacion, alSesionVencida, programar }),
+    );
+    await avanzar(0);
+    expect(urlsDe('GET')).toEqual([RUTA]);
+    // S4: el refresco se agenda con la constante nombrada de 30 segundos.
+    expect(programar).toHaveBeenCalledTimes(1);
+    expect(programar.mock.calls[0]?.[1]).toBe(INTERVALO_REFRESCO_UBICACION_MS);
+
+    vista.unmount();
+    expect(cancelaciones[0]).toHaveBeenCalledTimes(1);
+
+    await avanzar(INTERVALO_REFRESCO_UBICACION_MS * 3);
+
     expect(urlsDe('GET')).toEqual([RUTA]);
   });
 });

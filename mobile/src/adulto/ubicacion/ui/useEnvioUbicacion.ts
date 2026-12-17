@@ -13,6 +13,7 @@ import {
   type MedicionUbicacion,
 } from '../dominio/medicion';
 import type { PuertoUbicacion } from '../datos/repositorioUbicacion';
+import { detenerServicioUbicacion, iniciarServicioUbicacion } from '../datos/servicioUbicacion';
 
 /**
  * P23 · T2: el envío periódico del punto de seguimiento (S4, S5, S3, S8).
@@ -89,6 +90,9 @@ export function useEnvioUbicacion({
    * consentimiento, o `null` cuando no hay referencia con la que comparar el
    * movimiento — el próximo intervalo será entonces el de «quieto». */
   const ultimoEnviadoRef = useRef<MedicionUbicacion | null>(null);
+  /** S1/S2: el servicio en primer plano está encendido. Evita volver a
+   * levantarlo en cada ciclo: el estado del envío cambia poco. */
+  const servicioEncendidoRef = useRef(false);
 
   const cortarTimers = useCallback(() => {
     for (const cancelar of canceladoresRef.current) {
@@ -270,6 +274,43 @@ export function useEnvioUbicacion({
     }
     // `null` es «la pantalla no cambió nada todavía»: el ciclo sigue el suyo.
   }, [consentimientoVigente, reanudar, detener]);
+
+  /**
+   * S1/S2: el servicio en primer plano de tipo `location` mantiene el envío
+   * vivo con la app en segundo plano y su notificación fija es el aviso
+   * persistente del adulto mayor. Se enciende cuando el envío queda ACTIVO
+   * — consentimiento vigente, permiso concedido y ciclo corriendo — y se apaga
+   * cuando se corta: sin consentimiento (revocado, 403, 401) o sin permiso.
+   * La falla puntual de red no lo apaga: el ciclo sigue y el próximo intento
+   * necesita el proceso despierto. Se reacciona al TIPO de estado, no a cada
+   * render ni a cada ciclo, y el guardia evita reencender o apagar de más.
+   */
+  const tipoEstado = estado.tipo;
+  useEffect(() => {
+    if (tipoEstado === 'activo') {
+      if (!servicioEncendidoRef.current) {
+        servicioEncendidoRef.current = true;
+        void iniciarServicioUbicacion();
+      }
+      return;
+    }
+    if (tipoEstado === 'sinPermiso' || tipoEstado === 'sinConsentimiento') {
+      if (servicioEncendidoRef.current) {
+        servicioEncendidoRef.current = false;
+        void detenerServicioUbicacion();
+      }
+    }
+  }, [tipoEstado]);
+
+  /** S2: al desmontar el hook, el servicio en primer plano se apaga con él. */
+  useEffect(() => {
+    return () => {
+      if (servicioEncendidoRef.current) {
+        servicioEncendidoRef.current = false;
+        void detenerServicioUbicacion();
+      }
+    };
+  }, []);
 
   return { estado, habilitarPermiso, enviarAhora: correrCiclo };
 }

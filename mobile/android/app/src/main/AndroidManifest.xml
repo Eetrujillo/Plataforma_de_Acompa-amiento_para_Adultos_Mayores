@@ -22,6 +22,12 @@
          re-declara con `dataSync` y se declara SU permiso de tipo. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- S1/S3: el envío de ubicación del adulto mayor sigue vivo con la app en
+         segundo plano con un servicio en primer plano de tipo `location`.
+         Android exige el permiso de SU tipo; NO se pide
+         ACCESS_BACKGROUND_LOCATION: el servicio se arranca con la app visible
+         y Android la considera «en uso». -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
     <application
       android:name=".MainApplication"
@@ -41,12 +47,13 @@
       <!-- Modo guardia (S2/S6): el servicio de Notifee que mantiene vivo el
            canal realtime en segundo plano. El AAR de Notifee ya lo declara con
            `foregroundServiceType="shortService"`; `tools:replace` lo pasa a
-           `dataSync`, que no tiene tope de tiempo y corresponde a una
-           descarga/escucha de datos sostenida como ésta. -->
+           `dataSync|location`, que no tiene tope de tiempo y corresponde a una
+           descarga/escucha de datos sostenida como ésta (guardia del familiar)
+           y al envío de ubicación del adulto mayor (S1/S3). -->
       <service
         android:name="app.notifee.core.ForegroundService"
         android:exported="false"
-        android:foregroundServiceType="dataSync"
+        android:foregroundServiceType="dataSync|location"
         tools:replace="android:foregroundServiceType" />
       <activity
         android:name=".MainActivity"
