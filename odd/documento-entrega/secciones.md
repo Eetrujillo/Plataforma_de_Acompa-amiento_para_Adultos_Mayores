@@ -90,6 +90,8 @@ P Las técnicas de recolección fueron tres: la revisión documental de la evide
 
 P El trabajo se planificó en dieciséis semanas según el cronograma del anteproyecto aprobado, con los hitos que exige el Acuerdo 011 de 2018 [12]: dos informes parciales, el documento final y la sustentación. El desarrollo efectivo respetó el orden de los tres incrementos previstos, con un ajuste declarado: la entrega de notificaciones con la aplicación cerrada no se cerró en el tercer sprint y quedó como la pieza pendiente del alcance, según se explica en el capítulo 2 y en la discusión del capítulo 3.
 
+P El desarrollo se apoyó en un arnés de agentes de inteligencia artificial: la redacción del código y de las pruebas se hizo con asistencia de inteligencia artificial bajo la especificación escrita del proyecto —las historias de usuario con sus criterios de aceptación, los contratos HTTP y las reglas de cada módulo—, mientras las personas del equipo fijaron el alcance, tomaron las decisiones de producto y aceptaron o rechazaron cada resultado. El apartado 3.9 explica cómo se planearon y evaluaron las pruebas con ese apoyo, y qué límites tiene la evidencia que producen.
+
 # 6. MARCOS DE REFERENCIA
 
 ## 6.1 Marco teórico

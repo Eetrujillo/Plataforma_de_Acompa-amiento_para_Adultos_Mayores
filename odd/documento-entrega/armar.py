@@ -360,6 +360,7 @@ for titulo, bloques in leer_reemplazos(os.path.join(BASE, 'prosa-ampliada.md')):
 # ------------------------------------- 7b. cierre del capitulo 3: objetivos
 
 insertar(items[206][1], leer(os.path.join(BASE, 'objetivos.md')))
+insertar(items[206][1], leer(os.path.join(BASE, 'pruebas-ia.md')))   # 3.9, antes de RECOMENDACIONES
 
 # ------------------------------------------- 8. numeracion correlativa y campos
 
@@ -460,6 +461,9 @@ DIAGRAMAS_NUEVOS = {
     'Figura 5.': ('modelo-datos.png', 6.4, 4.859),
     'Figura 6.': ('dos-aplicaciones.png', 6.4, 4.277),
     'Figura 7.': ('despliegue.png', 6.4, 5.159),
+    'Figura 8.': ('test-backend.png', 2.10, 1.75),
+    'Figura 9.': ('test-movil.png', 5.09, 2.12),
+    'Figura 30.': ('tipos.png', 2.59, 1.91),
 }
 EMU = 914400
 
