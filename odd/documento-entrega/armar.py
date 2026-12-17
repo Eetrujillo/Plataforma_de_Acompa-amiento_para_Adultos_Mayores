@@ -209,7 +209,7 @@ def nueva_tabla(rows):
 FIGURAS = {'adulto': 'casos-adulto.png', 'familiar': 'casos-familiar.png'}
 
 def nueva_imagen(nombre):
-    doc.add_picture(os.path.join(BASE, 'figuras', FIGURAS[nombre]), width=Inches(6.2))
+    doc.add_picture(os.path.join(BASE, 'figuras', FIGURAS[nombre]), width=Inches(6.4))
     p = doc.paragraphs[-1]
     p.style = doc.styles['Figure']
     el = p._p
@@ -450,3 +450,59 @@ print('escrito:', OUT)
 print('tablas finales:', ct, '| figuras finales:', cf)
 print('mapa tablas:', TAB)
 print('mapa figuras (>=12):', {k: v for k, v in FIG.items() if k in ('12', '12b', '13', '26', '27')})
+
+# --- 11. reemplazar los cinco diagramas viejos (ilegibles) por los nuevos, con su tamano en pagina
+import zipfile
+
+DIAGRAMAS_NUEVOS = {
+    'Figura 3.': ('flujo.png', 6.4, 5.959),
+    'Figura 4.': ('arquitectura.png', 6.4, 5.736),
+    'Figura 5.': ('modelo-datos.png', 6.4, 4.859),
+    'Figura 6.': ('dos-aplicaciones.png', 6.4, 4.277),
+    'Figura 7.': ('despliegue.png', 6.4, 5.159),
+}
+EMU = 914400
+
+def parchear_diagramas(path_docx):
+    zin = zipfile.ZipFile(path_docx)
+    doc_xml = zin.read('word/document.xml').decode('utf-8')
+    rels_xml = zin.read('word/_rels/document.xml.rels').decode('utf-8')
+    rel = dict(re.findall(r'Id="([^"]+)"[^>]*?Target="([^"]+)"', rels_xml))
+    cambios = {}
+    for m in re.finditer(r'<w:drawing>.*?</w:drawing>', doc_xml, flags=re.S):
+        emb = re.search(r'r:embed="([^"]+)"', m.group(0))
+        if not emb:
+            continue
+        texto = re.sub(r'<[^>]+>', '', doc_xml[m.end():m.end() + 4000])[:160]
+        for pref, (png, w, h) in DIAGRAMAS_NUEVOS.items():
+            if pref in texto:
+                cambios[emb.group(1)] = (os.path.join(BASE, 'figuras', png), int(w * EMU), int(h * EMU))
+                break
+    if not cambios:
+        print('  !! no se encontraron los diagramas a reemplazar')
+        return
+    def fix(m):
+        b = m.group(0)
+        emb = re.search(r'r:embed="([^"]+)"', b)
+        if emb and emb.group(1) in cambios:
+            _, cx, cy = cambios[emb.group(1)]
+            b = re.sub(r'<wp:extent cx="\d+" cy="\d+"/>', '<wp:extent cx="%d" cy="%d"/>' % (cx, cy), b, count=1)
+            b = re.sub(r'<a:ext cx="\d+" cy="\d+"/>', '<a:ext cx="%d" cy="%d"/>' % (cx, cy), b, count=1)
+        return b
+    salida = re.sub(r'<w:drawing>.*?</w:drawing>', fix, doc_xml, flags=re.S)
+    tmp = path_docx + '.tmp'
+    zout = zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED)
+    for it in zin.infolist():
+        data = zin.read(it.filename)
+        if it.filename == 'word/document.xml':
+            data = salida.encode('utf-8')
+        for rid, (png, _, _) in cambios.items():
+            if it.filename == 'word/' + rel[rid]:
+                data = open(png, 'rb').read()
+        zout.writestr(it, data)
+    zout.close()
+    zin.close()
+    os.replace(tmp, path_docx)
+    print('diagramas reemplazados:', len(cambios))
+
+parchear_diagramas(OUT)
