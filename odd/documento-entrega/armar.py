@@ -326,6 +326,7 @@ i_an = next(k for k, b in enumerate(sec2) if b[0] == 'h1' and b[1].startswith('A
 trabajos_futuros, anexos = sec2[i_tf:i_an], sec2[i_an:]
 
 insertar(items[49][1], sec456)              # antes de CAPITULO 1
+insertar(items[124][1], leer(os.path.join(BASE, 'nuevo-cap2.md')))   # 2.8 y 2.9, antes de CAPITULO 3
 insertar(items[212][1], trabajos_futuros)   # antes de CONCLUSIONES
 insertar(items[227][1], anexos)             # antes de ANEXO E
 

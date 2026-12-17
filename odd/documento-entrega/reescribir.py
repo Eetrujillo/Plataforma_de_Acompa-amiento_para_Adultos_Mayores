@@ -155,6 +155,34 @@ for i, b in enumerate(bs):
         if t2 != t:
             nuevos_p[str(i)] = t2
 
+# --- POST: cifras de prueba y mapa actualizados tras el rediseno (aplica a TODO, inclusive el abstract y las tablas)
+POST = [
+ ('118 baterías de pruebas', '121 baterías de pruebas'),
+ ('118 baterías', '121 baterías'),
+ ('118 test suites', '121 test suites'),
+ ('118 suites', '121 suites'),
+ ('1.378', '1.435'),
+ ('(20,2 s)', '(26,9 s)'),
+ ('20,2 segundos', '26,9 segundos'),
+ ('(OpenStreetMap sobre react-native-maps)', '(teselas de OpenStreetMap con Leaflet en un WebView)'),
+]
+
+for i, b in enumerate(bs):
+    if b['k'] == 'p':
+        cur = nuevos_p.get(str(i), b['text'])
+        n2 = cur
+        for a, rep in POST:
+            n2 = n2.replace(a, rep)
+        if n2 != cur:
+            nuevos_p[str(i)] = n2
+    elif b['k'] == 't':
+        rows = nuevos_t.get(str(i), b['rows'])
+        r2 = [[
+            (lambda c: [__import__('functools').reduce(lambda x, kv: x.replace(*kv), POST, c)][0])(c)
+            for c in row] for row in rows]
+        if r2 != rows:
+            nuevos_t[str(i)] = r2
+
 json.dump({'p': nuevos_p, 't': nuevos_t}, open('reescritura.json','w',encoding='utf-8'), ensure_ascii=False, indent=1)
 print('parrafos reescritos:', len(nuevos_p), '| tablas reescritas:', len(nuevos_t))
 for a in avisos: print('  !!', a)
